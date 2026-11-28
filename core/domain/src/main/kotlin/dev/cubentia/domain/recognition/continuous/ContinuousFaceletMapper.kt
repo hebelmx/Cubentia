@@ -40,11 +40,11 @@ internal const val MAX_OBS_PER_CELL = 256
  *
  * Deviations from mapper.py (GitHub #411). Each id is catalogued in `Fixtures/continuous/mapper-parity/expected-differences.json`;
  * `MapperParityReplayTest` pins the per-frame differences of its synthetic sessions: three run_spike scenarios (part a; there
- * only E3 produces any) and one scenario per named deviation (part b), on which each of D1-D4, I401 and I402 changes a
+ * only E3 produces any) and one scenario per named deviation (part b), on which each of D1-D4, I401, I402 and I432 changes a
  * compared field; the part (b) sessions also show E3 cue differences in every session and E8 differences in
- * `pyspike-d4-pastel-strong-cast-v1`. D1-D4, I401 and I402 are deliberate and each carries a verdict decided by truth labels: Kotlin is kept
+ * `pyspike-d4-pastel-strong-cast-v1`. D1-D4, I401, I402 and I432 are deliberate and each carries a verdict decided by truth labels: Kotlin is kept
  * where it is not worse than mapper.py on its evidence session (no more wrong stickers, the true outcome whenever mapper.py
- * reaches it); all six are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 is deliberate
+ * reaches it); all seven are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 is deliberate
  * and has no verdict: no parity session can carry a saved calibration, so it changes no compared field.
  * - **D1** (verdict: keep; Kotlin detects an early twist mapper.py misses): a face whose outer line looks twisted adds no
  *   observations on that frame, and the frame's AWB step is withheld when any face is line-twisted; mapper.py records them
@@ -81,6 +81,10 @@ internal const val MAX_OBS_PER_CELL = 256
  *   centres a calibration anchor is dropped unless the six-centre solve is decisive, and any ambiguous six-centre solve bars
  *   the calibration from that master fragment. The #401 twist guard (I401) and both pending-to-master promotion rules of
  *   the regrip merger ignore a calibration-made anchor and behave as when unanchored. With no saved calibration (every parity and replay session) nothing changes.
+ * - **I432** (verdict: keep; tie, resolves two extra true stickers on frame 107): [ContinuousColorModel.whiteReferencedHueDistance]
+ *   linearly blends from weighted Euclidean Lab distance at `min(cx, cp) <= 6.0` to hue-weighted distance at
+ *   `min(cx, cp) >= 20.0`, eliminating the discontinuity at `6.0` for slightly tinted white stickers (#432);
+ *   mapper.py hard-branches at `cx < 6.0 || cp < 6.0`.
  */
 class ContinuousFaceletMapper {
     private data class LabVec(

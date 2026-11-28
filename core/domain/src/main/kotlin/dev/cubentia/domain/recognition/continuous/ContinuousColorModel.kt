@@ -6,6 +6,7 @@ import kotlin.math.abs
 import kotlin.math.cbrt
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -17,6 +18,8 @@ import kotlin.math.sqrt
  */
 object ContinuousColorModel {
     private const val SHADING_TARGET_NORM = 210.0
+    private const val LOW_CHROMA_MIN = 6.0
+    private const val LOW_CHROMA_MAX = 20.0
     private const val INF = 1e18
 
     /** Source cell of each cell after one counter-clockwise quarter turn of a row-major 3×3. */
@@ -89,7 +92,7 @@ object ContinuousColorModel {
 
     /**
      * CIEDE2000-style hue-weighted distance relative to the cube's own WHITE center `(whiteA, whiteB)`
-     * (`mapper.py` `white_referenced_hue_dist`).
+     * (`mapper.py` `white_referenced_hue_dist`, with a smooth low-chroma blend over `[6.0, 20.0]` per #432 / I432).
      */
     fun whiteReferencedHueDistance(
         lab: Lab,
@@ -100,9 +103,7 @@ object ContinuousColorModel {
     ): Double {
         val dL = lab.l - proto.l
         if (isWhiteProto) {
-            val da = lab.a - proto.a
-            val db = lab.b - proto.b
-            return sqrt(0.35 * dL * dL + da * da + db * db)
+            return weightedEuclideanLabDistance(dL, lab, proto)
         }
         val uxx = lab.a - whiteA
         val uxy = lab.b - whiteB
@@ -110,16 +111,31 @@ object ContinuousColorModel {
         val upy = proto.b - whiteB
         val cx = hypot(uxx, uxy)
         val cp = hypot(upx, upy)
-        if (cx < 6.0 || cp < 6.0) {
-            val da = lab.a - proto.a
-            val db = lab.b - proto.b
-            return sqrt(0.35 * dL * dL + da * da + db * db)
+        val cMin = min(cx, cp)
+        if (cMin <= LOW_CHROMA_MIN) {
+            return weightedEuclideanLabDistance(dL, lab, proto)
         }
         val cosT = ((uxx * upx + uxy * upy) / (cx * cp)).coerceIn(-1.0, 1.0)
         val sinHalf = sqrt(max(0.0, 0.5 * (1.0 - cosT)))
         val dHue = 2.0 * sqrt(cx * cp) * sinHalf
         val dRad = abs(cx - cp)
-        return sqrt(0.25 * dL * dL + (1.80 * dHue) * (1.80 * dHue) + (0.22 * dRad) * (0.22 * dRad))
+        val dHueDist = sqrt(0.25 * dL * dL + (1.80 * dHue) * (1.80 * dHue) + (0.22 * dRad) * (0.22 * dRad))
+        if (cMin >= LOW_CHROMA_MAX) {
+            return dHueDist
+        }
+        val dEuc = weightedEuclideanLabDistance(dL, lab, proto)
+        val w = (cMin - LOW_CHROMA_MIN) / (LOW_CHROMA_MAX - LOW_CHROMA_MIN)
+        return (1.0 - w) * dEuc + w * dHueDist
+    }
+
+    private fun weightedEuclideanLabDistance(
+        dL: Double,
+        lab: Lab,
+        proto: Lab,
+    ): Double {
+        val da = lab.a - proto.a
+        val db = lab.b - proto.b
+        return sqrt(0.35 * dL * dL + da * da + db * db)
     }
 
     /**
