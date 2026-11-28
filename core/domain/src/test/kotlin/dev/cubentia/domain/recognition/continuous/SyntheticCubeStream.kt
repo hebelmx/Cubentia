@@ -24,7 +24,7 @@ import kotlin.math.sqrt
  * (randomly cyclically shifted + jittered) and sampled neutral per-cell RGBs/qualities.
  */
 internal object SyntheticCubeStream {
-    enum class Palette { STICKERED, STICKERLESS, PASTEL, OFF_PALETTE, SIX_AMBIGUOUS }
+    enum class Palette { STICKERED, STICKERLESS, PASTEL, OFF_PALETTE, SIX_AMBIGUOUS, ONE_OFF_REF }
 
     private val PALETTES: Map<Palette, Map<Color, RgbColor>> =
         mapOf(
@@ -77,6 +77,17 @@ internal object SyntheticCubeStream {
                     Color.RED to RgbColor(200.0, 40.0, 160.0),
                     Color.ORANGE to RgbColor(100.0, 20.0, 80.0),
                 ),
+            // Issue #401: five standard stickered colours plus one off-REF colour (magenta on B/BLUE, ΔE > 35 from REF)
+            // so the cube anchors on 3-5 standard centres before BLUE is observed.
+            Palette.ONE_OFF_REF to
+                mapOf(
+                    Color.WHITE to RgbColor(236.0, 238.0, 240.0),
+                    Color.YELLOW to RgbColor(235.0, 212.0, 32.0),
+                    Color.GREEN to RgbColor(34.0, 168.0, 72.0),
+                    Color.BLUE to RgbColor(196.0, 32.0, 168.0),
+                    Color.RED to RgbColor(204.0, 38.0, 42.0),
+                    Color.ORANGE to RgbColor(238.0, 118.0, 28.0),
+                ),
         )
 
     /** Story 10.37 E9: a palette's sticker RGB per colour (before shading). */
@@ -99,6 +110,8 @@ internal object SyntheticCubeStream {
         val fingerOcclusion: Boolean = false,
         /** Finger ellipse radii (x, y) in screen pixels; the default is the S5 finger (issue #401 drives a larger one). */
         val fingerRadiiPx: Pair<Double, Double> = 36.0 to 22.0,
+        /** Base sRGB colour of the synthetic finger before AWB scaling (default matches S5). */
+        val fingerRgb: RgbColor = RgbColor(196.0, 150.0, 128.0),
         val regripRange: IntRange? = null,
         val regripReturnEuler: Euler? = null,
         val startEuler: Euler = Euler(0.45, -0.55, 0.08),
@@ -539,7 +552,7 @@ internal object SyntheticCubeStream {
                         ry = cfg.fingerRadiiPx.second,
                         cosA = cos(angleRad),
                         sinA = sin(angleRad),
-                        rgb = RgbColor(196.0 * awbR, 150.0 * awbG, 128.0 * awbB),
+                        rgb = RgbColor(cfg.fingerRgb.r * awbR, cfg.fingerRgb.g * awbG, cfg.fingerRgb.b * awbB),
                     )
                 } else {
                     null

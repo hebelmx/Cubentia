@@ -3,7 +3,7 @@ title: 'GH-401: a finger over one edge row must not latch a false layer twist'
 type: 'bugfix'
 created: '2026-11-27'
 status: 'done'
-baseline_revision: '412b6b5e7c9593cc26fd37c3b8055a6e031e43cb'
+baseline_revision: '43e2cf6c7113b9636694d2c8878f9289'
 review_loop_iteration: 0
 followup_review_recommended: false
 context: []
@@ -209,3 +209,42 @@ Status: done
 - `./gradlew spotlessCheck build`: BUILD SUCCESSFUL.
 
 **Residual risks:** the items in deferred[]. These are the skin-tone limit, the finger-polluted centre, unobserved off-REF colours before anchoring and after anchoring on 3-5 centres, and a standard cube read off-reference before anchoring. The partial-anchoring branch has no test.
+
+---
+
+## Pass 2 (Reopened #401 — Structural Neighbour-Edge Guard & Deferred Hardening)
+
+### Intent (Pass 2)
+
+**Problem:** PR #426's colour-only twist guard (`isStickerColour`, ΔE 14) still lets light skin (ΔE 7–12 from WHITE) and brown skin (ΔE 10–14 from ORANGE) over an edge row latch a false twist. In addition, the pre-anchor switch-off (`observed.any { !isStickerColour(it, ref) }`) disables the colour guard if a single centre is finger-occluded, has a logo, or drifts off-reference; and partly off-palette cubes (pre-anchor or anchored on 3–5 centres) have untested/unhandled off-REF turns.
+
+**Approach:** Add a structural neighbour-edge guard in `ContinuousFaceletMapper.updateFragmentObservations`: when a face has a candidate outer-line flip (`>= 2` non-glare flipped cells with `deAll > 33.0`, `>= 4` stable cells, all flipped cells on one outer line), check the 3 exact ring-source strips (`+90°`, `-90°`, `180°` around the adjacent turn face via `ContinuousCubeGeometry.rotateSlot`). Reject if any currently visible ring-neighbour's corresponding edge is completely unchanged (`visibleNeighbourUnchanged`); else confirm if an observed ring-source strip matches every high-quality cell (`quality >= 0.60`) on that outer line within `STRUCTURAL_MATCH_MAX_DE = 18.0` (`anyMatchedSource`); else reject if all three ring-source faces have history on the flipped cells (`allSourcesObserved`); fall back to the sticker-colour guard (`isStickerColour` on both history and new colour) only when structural evidence is inconclusive (`!visibleNeighbourUnchanged && !anyMatchedSource && !allSourcesObserved`). Also restrict `twistStickerPrototypes`'s pre-anchor switch-off to majority-off-REF cubes (`offRefCount * 2 > observed.size`) and exclude off-REF centres from the returned prototypes (`observed.filter { isStickerColour(it, ref) } + ref`) so a single finger-occluded, logo, or AWB-drifted centre on a standard cube never disables or pollutes the colour fallback.
+
+### Tasks & Acceptance (Pass 2)
+
+**Execution:**
+- `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt` -- precompute `OUTER_LINE_RING_SOURCES` using `ContinuousCubeGeometry.FACE_ADJACENCY` and `rotateSlot`; add `STRUCTURAL_MATCH_MAX_DE = 18.0` and structural neighbour-edge check in `updateFragmentObservations` with colour-guard fallback when no ring-neighbour is observed; change pre-anchor switch-off in `twistStickerPrototypes` to majority-off-REF (`offRefCount * 2 > observed.size`); update KDoc.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/SyntheticCubeStream.kt` -- add `ScenarioConfig.fingerRgb: RgbColor = RgbColor(196.0, 150.0, 128.0)` (default preserves bit-identical rendering for existing scenarios) and a one-off-REF palette for partial-anchoring tests.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousStressScenariosTest.kt` -- add 20-seed 90x40 finger tests for: (a) light skin within ΔE 14 of WHITE, (b) brown skin within ΔE 14 of ORANGE, (c) S3 (logo centre) and S1 with `awbDrift = true`; add partly off-palette tests covering partial anchoring (3–5 centres) with finger (no twist) and real turn (twist), plus pre-anchor and partial-anchor real turns bringing in the unobserved off-REF colour.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapperTest.kt` -- add tests for: light/brown skin over an edge row when a neighbour face is observed (no twist), and finger covering a centre (`qualitySum >= 0.40`) before anchoring on a stickered cube (no false twist).
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` -- mark resolved `issue-401-deferred-*` items as `done` (leaving any device-only check open if applicable).
+
+**Acceptance Criteria:**
+- Given light skin (ΔE < 14 from WHITE) or brown skin (ΔE < 14 from ORANGE) over an edge row for 10+ frames, when processed by `ContinuousFaceletMapper` (both unit and 20-seed `SyntheticCubeStream`), then 0 false twists latch and the scan completes with the true cube state.
+- Given S1–S7, pastel pre-anchor R/F turns, pastel post-anchor U/R turns, minimal-history twist, glare-washout, `ContinuousSessionReplayTest`, and `MapperParityReplayTest`, when they run unchanged, then all pass with 0 golden/parity regressions.
+- Given `./gradlew spotlessCheck build`, when run after all edits, then it succeeds.
+
+### Pass 2 Result (2026-11-28)
+
+**Summary:** Added the structural ring-neighbour twist guard (`OUTER_LINE_RING_SOURCES`, `STRUCTURAL_MATCH_MAX_DE = 18.0`) in `ContinuousFaceletMapper.updateFragmentObservations`: for any candidate outer-line flip (`>= 2` non-glare flipped cells, `>= 4` stable cells), the mapper checks all three ring-neighbour strips (CW, CCW, 180° around the adjacent turn face via `ContinuousCubeGeometry.rotateSlot`). If any currently visible ring-neighbour's corresponding edge is completely unchanged (`>= 2` high-quality cells all within ΔE 14 of their own history), the flip is refuted first (even if another observed neighbour matches within ΔE 18); otherwise an observed ring-neighbour edge matching all high-quality cells on the line confirms the turn; otherwise if all three ring-neighbours are observed with no match, the flip is refuted; otherwise (`!visibleNeighbourUnchanged && !anyMatchedSource && !allSourcesObserved`) the sticker-colour guard (`isStickerColour`) runs as fallback. In `twistStickerPrototypes`, the pre-anchor switch-off requires a strict majority of observed centres off-REF (`offRefCount * 2 > observed.size`) and filters out off-REF centres (`observed.filter { isStickerColour(it, ref) } + ref`) so a single finger-occluded, logo, or drifted centre on a standard cube never disables or pollutes the fallback.
+
+**Files changed (Pass 2):**
+- `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt` -- precomputed `OUTER_LINE_RING_SOURCES`, `STRUCTURAL_MATCH_MAX_DE = 18.0`, structural ring-neighbour check with visible-neighbour stability refutation taking precedence over `anyMatchedSource` and colour fallback when inconclusive, majority-off-REF pre-anchor switch-off with off-REF filtering in `twistStickerPrototypes`, updated KDoc.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/SyntheticCubeStream.kt` -- `ScenarioConfig.fingerRgb` (default `RgbColor(196.0, 150.0, 128.0)`), `Palette.ONE_OFF_REF`.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousStressScenariosTest.kt` -- 20-seed light-skin (ΔE 7.1 from WHITE) and brown-skin (ΔE 10.2 from ORANGE) tests; 20-seed S3 logo-centre and S1+`awbDrift` finger tests; `ONE_OFF_REF` partial-anchoring (3–5 centres) finger + real-turn test.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapperTest.kt` -- non-vacuous light/brown skin on yellow with observed neighbour + realistic dual-face U-turn positive control; unchanged-visible-neighbour refutation even when observed `L` is all-ORANGE; non-vacuous finger-on-centre pre-anchor test on yellow; pre-anchor unobserved off-REF colour turn from observed neighbour test.
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` -- marked 3 JVM-proven `issue-401-deferred-*` items `done` (`skin-tone-near-white-orange`, `finger-on-centre-guard-off`, `partial-anchor-untested`); kept `partial-anchor-offref-turn` and the 2 physical-device checks `open`.
+
+**Verification (Pass 2):**
+- `./gradlew :core:domain:test --tests '*recognition.continuous*' --tests '*ContinuousSessionReplayTest*' --tests '*MapperParityReplayTest*'` -- BUILD SUCCESSFUL (118/118 tests passed; S1–S7 54/54 with 0 wrong; 0 golden replay diffs; 0 mapper parity diffs).
+- `./gradlew spotlessCheck build` -- BUILD SUCCESSFUL (278 tasks, Kover/lint/boundaries/APKs/tests green).

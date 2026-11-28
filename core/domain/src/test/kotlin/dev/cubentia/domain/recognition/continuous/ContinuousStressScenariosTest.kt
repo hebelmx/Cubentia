@@ -180,6 +180,151 @@ class ContinuousStressScenariosTest {
     }
 
     @Test
+    fun `light skin near WHITE and brown skin near ORANGE over an edge row latch no twist across 20 seeds`() {
+        // Issue #401 (structural neighbour-edge guard): skin tones within STICKER_COLOUR_MAX_DE (14) of WHITE or ORANGE
+        // pass the colour-only check, so the structural guard must reject them across 20 seeds.
+        val lightSkin = RgbColor(235.0, 212.0, 198.0)
+        val brownSkin = RgbColor(160.0, 92.0, 40.0)
+        val whiteRef = ContinuousColorModel.REF_CENTER_LAB.getValue(Color.WHITE)
+        val orangeRef = ContinuousColorModel.REF_CENTER_LAB.getValue(Color.ORANGE)
+        assertTrue(
+            ContinuousColorModel.labDistance(ContinuousColorModel.shadingInvariantLab(lightSkin), whiteRef) < 14.0,
+            "Test fixture lightSkin must sit within dE 14 of WHITE",
+        )
+        assertTrue(
+            ContinuousColorModel.labDistance(ContinuousColorModel.shadingInvariantLab(brownSkin), orangeRef) < 14.0,
+            "Test fixture brownSkin must sit within dE 14 of ORANGE",
+        )
+
+        val template = SyntheticCubeStream.buildScenarios()[0]
+        for ((label, skinRgb) in listOf("light-skin" to lightSkin, "brown-skin" to brownSkin)) {
+            val falseTwistSeeds = ArrayList<Long>()
+            val incompleteSeeds = ArrayList<Long>()
+            for (seed in 1L..20L) {
+                val cfg =
+                    template.copy(
+                        fingerOcclusion = true,
+                        fingerRadiiPx = 90.0 to 40.0,
+                        fingerRgb = skinRgb,
+                        dropProb = 0.0,
+                        falseQuadProb = 0.0,
+                        motionBlurProb = 0.0,
+                        twistAtFrame = null,
+                        seed = seed,
+                        nFrames = 160,
+                    )
+                val mapper = ContinuousFaceletMapper()
+                var last: ContinuousScanSnapshot? = null
+                var twisted = false
+                for (fr in SyntheticCubeStream.generateSequence(cfg)) {
+                    last = mapper.processFrame(fr.frameIndex, fr.detections)
+                    if (last.twistDetected) twisted = true
+                }
+                if (twisted) falseTwistSeeds.add(seed)
+                val complete = last as? ContinuousScanSnapshot.Complete
+                if (complete == null || complete.state.toFacelets() != cfg.state.toFacelets()) incompleteSeeds.add(seed)
+            }
+            assertEquals(emptyList<Long>(), falseTwistSeeds, "$label: false layer twist latched")
+            assertEquals(emptyList<Long>(), incompleteSeeds, "$label: scan did not complete correctly")
+        }
+    }
+
+    @Test
+    fun `large finger on S3 logo centre and S1 with AWB drift latches no false twist across 20 seeds`() {
+        // Issue #401: a logo centre (S3) or AWB drift (S1+awbDrift) must not disable the twist guard and let a 90x40
+        // finger latch a false twist.
+        val s1 = SyntheticCubeStream.buildScenarios()[0]
+        val s3 = SyntheticCubeStream.buildScenarios()[2]
+        val probes =
+            listOf(
+                "S3-logo" to
+                    s3.copy(
+                        fingerOcclusion = true,
+                        fingerRadiiPx = 90.0 to 40.0,
+                        dropProb = 0.0,
+                        falseQuadProb = 0.0,
+                        motionBlurProb = 0.0,
+                        twistAtFrame = null,
+                        nFrames = 160,
+                    ),
+                "S1-awbDrift" to
+                    s1.copy(
+                        awbDrift = true,
+                        fingerOcclusion = true,
+                        fingerRadiiPx = 90.0 to 40.0,
+                        dropProb = 0.0,
+                        falseQuadProb = 0.0,
+                        motionBlurProb = 0.0,
+                        twistAtFrame = null,
+                        nFrames = 160,
+                    ),
+            )
+        for ((label, baseCfg) in probes) {
+            val falseTwistSeeds = ArrayList<Long>()
+            for (seed in 1L..20L) {
+                val mapper = ContinuousFaceletMapper()
+                var twisted = false
+                for (fr in SyntheticCubeStream.generateSequence(baseCfg.copy(seed = seed))) {
+                    val snap = mapper.processFrame(fr.frameIndex, fr.detections)
+                    if (snap.twistDetected) twisted = true
+                }
+                if (twisted) falseTwistSeeds.add(seed)
+            }
+            assertEquals(emptyList<Long>(), falseTwistSeeds, "$label: false twist latched under 90x40 finger")
+        }
+    }
+
+    @Test
+    fun `partly off-palette cube anchored on 3 to 5 centres rejects finger and detects real turn`() {
+        // Issue #401: ONE_OFF_REF anchors on 3-5 standard centres before BLUE (magenta) is observed, exercising the
+        // partial-anchoring path; a finger (including light skin) must not latch, and a real U turn must still latch.
+        val base = SyntheticCubeStream.buildScenarios()[6].copy(palette = SyntheticCubeStream.Palette.ONE_OFF_REF)
+        val probe = base.copy(twistAtFrame = null)
+        val probeMapper = ContinuousFaceletMapper()
+        var partialAnchorFrame: Int? = null
+        for (fr in SyntheticCubeStream.generateSequence(probe)) {
+            val snap = probeMapper.processFrame(fr.frameIndex, fr.detections)
+            if (snap.globalAnchored && snap.mappedFacesCount in 3..5) {
+                partialAnchorFrame = fr.frameIndex
+                break
+            }
+        }
+        val anchorFrame = requireNotNull(partialAnchorFrame) { "ONE_OFF_REF must anchor on 3-5 centres" }
+
+        // 1. Real U turn while partially anchored (3-5 centres) must latch TwistDetected.
+        val twistAt = requireNotNull(base.twistAtFrame) { "S7 template must define twistAtFrame" }
+        assertTrue(anchorFrame < twistAt, "ONE_OFF_REF must anchor before twist frame $twistAt (anchored at $anchorFrame)")
+        val turnCfg = base.copy(twistAtFrame = twistAt, twistMove = "U")
+        val turnMapper = ContinuousFaceletMapper()
+        var firstTwist: Int? = null
+        for (fr in SyntheticCubeStream.generateSequence(turnCfg)) {
+            val snap = turnMapper.processFrame(fr.frameIndex, fr.detections)
+            if (fr.frameIndex == twistAt) {
+                assertTrue(snap.globalAnchored, "Must be anchored at twist frame $twistAt")
+                assertTrue(snap.mappedFacesCount in 3..5, "Must be partially anchored (3-5 faces), got ${snap.mappedFacesCount}")
+            }
+            if (snap.twistDetected && firstTwist == null) firstTwist = fr.frameIndex
+        }
+        assertTrue(firstTwist != null && firstTwist >= twistAt, "Real turn while partially anchored must latch (got $firstTwist)")
+
+        // 2. Large light-skin finger on the same partially-anchored palette must latch no false twist.
+        val fingerCfg =
+            base.copy(
+                twistAtFrame = null,
+                fingerOcclusion = true,
+                fingerRadiiPx = 90.0 to 40.0,
+                fingerRgb = RgbColor(235.0, 212.0, 198.0),
+                nFrames = 140,
+            )
+        val fingerMapper = ContinuousFaceletMapper()
+        var fingerTwisted = false
+        for (fr in SyntheticCubeStream.generateSequence(fingerCfg)) {
+            if (fingerMapper.processFrame(fr.frameIndex, fr.detections).twistDetected) fingerTwisted = true
+        }
+        assertFalse(fingerTwisted, "Light-skin finger on partially-anchored ONE_OFF_REF cube must not latch a twist")
+    }
+
+    @Test
     fun `pastel real R and F twists before global anchoring are still detected`() {
         // Issue #401 (Option A): an off-reference (pastel) cube switches the sticker-colour guard off before anchoring,
         // so real layer turns latch exactly as they did before the guard.
