@@ -76,7 +76,7 @@ class ContinuousQuickScanLargeFontTest {
      */
     @Test
     @Config(qualifiers = "w300dp-h300dp", fontScale = 1f)
-    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, netShown = false)
+    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, netShown = false, unclipped = false)
 
     /** Just under the medium width class a portrait window still stacks the preview above the panel. */
     @Test
@@ -86,6 +86,21 @@ class ContinuousQuickScanLargeFontTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-port", fontScale = 1f)
     fun compactPhone() = fits()
+
+    /** GH #415 fit matrix: the compact phone at 200% font keeps every control on the screen, unclipped. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port", fontScale = 2.0f)
+    fun compactPhoneAtDoubleFont() = fits()
+
+    /** GH #415 fit matrix: the narrow portrait window (300×1000 dp) at 200% font. */
+    @Test
+    @Config(qualifiers = "w300dp-h1000dp-port", fontScale = 2.0f)
+    fun narrowPortraitWindowAtDoubleFont() = fits(pairedLastRow = false)
+
+    /** GH #415 fit matrix: the squarish window (800×800 dp) at 200% font. */
+    @Test
+    @Config(qualifiers = "w800dp-h800dp", fontScale = 2.0f)
+    fun squarishPortraitWindowAtDoubleFont() = fits(pairedLastRow = false)
 
     @Test
     @Config(qualifiers = "w960dp-h600dp-land")
@@ -111,6 +126,7 @@ class ContinuousQuickScanLargeFontTest {
         twoPane: Boolean = false,
         pairedLastRow: Boolean? = null,
         netShown: Boolean = true,
+        unclipped: Boolean = true,
     ) {
         var touch = 0f
         val twist = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.LayerTwistDetected
@@ -141,16 +157,24 @@ class ContinuousQuickScanLargeFontTest {
         val net = rule.onNodeWithTag("quickScan:net").fetchSemanticsNode().boundsInRoot
         if (netShown) assertTrue("net cell in $net (8 dp = ${touch / 6} px)", minOf(net.width / 12, net.height / 9) >= touch / 6 - 0.5f)
         for (tag in tags + listOf("scanClose", "quickScan:torch")) {
-            val bounds =
+            val node =
                 rule
                     .onNodeWithTag(tag)
                     .assertIsDisplayed()
                     .fetchSemanticsNode()
-                    .boundsInRoot
+            val bounds = node.boundsInRoot
             assertTrue(
                 "$tag $bounds, root $root",
                 root.contains(bounds.topLeft) && bounds.right <= root.right && bounds.bottom <= root.bottom && bounds.height > 0f,
             )
+            // Visible (clipped) bounds equal the measured size: no control is partly cut off by its parent. [unclipped] is
+            // false only at 300×300 dp, where *Review and Correct* is cut by 3 dp at the window's bottom (open question, GH #415).
+            if (unclipped) {
+                assertTrue(
+                    "$tag visible $bounds, measured ${node.size}",
+                    bounds.width >= node.size.width - 0.5f && bounds.height >= node.size.height - 0.5f,
+                )
+            }
             if (tag in
                 tags
             ) {
