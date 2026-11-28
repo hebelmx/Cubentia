@@ -81,6 +81,9 @@ internal const val MAX_OBS_PER_CELL = 256
  *   centres a calibration anchor is dropped unless the six-centre solve is decisive, and any ambiguous six-centre solve bars
  *   the calibration from that master fragment. The #401 twist guard (I401) and both pending-to-master promotion rules of
  *   the regrip merger ignore a calibration-made anchor and behave as when unanchored. With no saved calibration (every parity and replay session) nothing changes.
+ * - **I434** (GH #434 B4): [filterPlausibleQuads] lowers the relative-area cutoff from `0.28 * maxA` to `0.18 * maxA`
+ *   (keeping the `2800.0` px² absolute floor and `quadQuality > 0.0` check) so steeply foreshortened/skewed side faces
+ *   fitted by [FaceLatticeFitter] are not silently discarded downstream; mapper.py uses `0.28 * maxA`.
  */
 class ContinuousFaceletMapper {
     private data class LabVec(
@@ -662,7 +665,8 @@ class ContinuousFaceletMapper {
         val out = ArrayList<QuadObservation>(finite.size)
         for (i in finite.indices) {
             val a = areas[i]
-            if (!a.isFinite() || a < 2800.0 || a < 0.28 * maxA) continue
+            // Deliberate deviation I434 (GH #434 B4): 0.18 * maxA (vs mapper.py's 0.28 * maxA) keeps steeply foreshortened side faces.
+            if (!a.isFinite() || a < 2800.0 || a < 0.18 * maxA) continue
             val (qAng, _) = ProjectiveGeometry.quadQuality(finite[i].quad)
             if (!qAng.isFinite() || qAng <= 0.0) continue
             out.add(finite[i])

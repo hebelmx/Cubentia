@@ -135,12 +135,12 @@ object FaceLatticeFitter {
             Array(n) { i ->
                 val nb = mutableListOf<Int>()
                 for (j in 0 until n) {
-                    if (j != i && distMat[i][j] in (0.48 * dMed)..(1.65 * dMed)) {
+                    if (j != i && distMat[i][j] in (0.35 * dMed)..(1.65 * dMed)) {
                         nb.add(j)
                     }
                 }
                 nb.sortBy { distMat[i][it] }
-                if (nb.size > 5) nb.subList(0, 5).toList() else nb
+                if (nb.size > 8) nb.subList(0, 8).toList() else nb
             }
         val seedOrder = (0 until n).sortedBy { abs(nbrsPerPt[it].size - 4) }
 
@@ -173,7 +173,7 @@ object FaceLatticeFitter {
                     val cross = v1x * v2y - v1y * v2x
                     val sinTh = cross / max(1e-6, l1 * l2)
                     if (sinTh < 0.40) continue
-                    if (max(l1, l2) / max(1e-6, min(l1, l2)) > 2.3) continue
+                    if (max(l1, l2) / max(1e-6, min(l1, l2)) > 3.0) continue
 
                     val dLoc = min(dMed, max(l1, l2))
                     val tolInitSq = (0.34 * dLoc) * (0.34 * dLoc)
