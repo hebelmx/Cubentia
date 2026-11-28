@@ -3440,3 +3440,21 @@ action_items:
     owner: "PO (BMad)"
     status: open
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-27-quickscan-framing-crop.md"
+  - id: "issue-415-deferred-tiny-window-net-hidden"
+    epic: 10
+    action: "In portrait windows smaller than the fit sizes of Story 10.32 (for example 300x300 dp split screen) the Quick Scan net hides so the cue and actions stay usable; revisit if split screen matters (low; accepted by the PO 2026-11-28; deferred from #415)"
+    owner: "PO (BMad)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
+  - id: "issue-415-deferred-debug-recording-full-frame"
+    epic: 10
+    action: "The debug-only Quick Scan session recording now keeps full-frame detector inputs, which include the area outside the preview; check curated frames before committing them to Fixtures/continuous (low; accepted by the PO 2026-11-28; deferred from #415)"
+    owner: "PO (BMad)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
+  - id: "issue-415-deferred-stale-frame-after-rebind"
+    epic: 10
+    action: "An analyzer frame still in flight when the preview is rebound after a resize can update outlines and the framing cue once; tag frame results with the preview generation (medium; deferred from #415, GuidedScanActivity.kt)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
