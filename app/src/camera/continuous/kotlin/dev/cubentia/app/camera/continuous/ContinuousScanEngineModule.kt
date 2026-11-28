@@ -70,7 +70,13 @@ internal class PipelineEngine(
                 mappedFacesCount = snapshot.mappedFacesCount,
             ) { pipeline.unreadSlots() }
         }
-        return ContinuousFrame(result.snapshot, result.viewOverlays, result.debug, analysed = !result.skipped)
+        return ContinuousFrame(
+            result.snapshot,
+            result.viewOverlays,
+            result.debug,
+            analysed = !result.skipped,
+            cubeSpacingPx = result.cubeSpacingPx,
+        )
     }
 
     override fun reset() = record(null)

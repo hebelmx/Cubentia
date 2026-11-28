@@ -44,6 +44,10 @@ internal data class ContinuousQuickScanFlow(
     val framingShown: Boolean = false,
     /** GH #415: consecutive analysed frames whose mostly-out-of-view reading differs from [framingShown]. */
     val framingRun: Int = 0,
+    /** GH #407: whether "Move the cube closer." is on (see [cueText]); it changes only after [FRAMING_CUE_FRAMES]. */
+    val moveCloserShown: Boolean = false,
+    /** GH #407: consecutive analysed frames whose spacing reading wants to flip [moveCloserShown]. */
+    val moveCloserRun: Int = 0,
 ) {
     val count: Int get() =
         when {
@@ -56,9 +60,10 @@ internal data class ContinuousQuickScanFlow(
     val cue get() = snapshot?.cue ?: ContinuousScanCue.BringIntoView
 
     /**
-     * GH #415: the one cue line, in the order of SCP 2026-11-27 quickscan-framing-crop section 3.4: a layer turned
-     * mid-scan, all 54 verified, "Bring the cube into view." (nothing tracked anywhere in the frame), then "Move the cube
-     * into the frame." while [framingShown], then the mapper's other cues in their own order.
+     * GH #415 / GH #407: the one cue line, in the order of SCP 2026-11-27 quickscan-framing-crop section 3.4: a layer
+     * turned mid-scan, all 54 verified, "Bring the cube into view." (nothing tracked anywhere in the frame), "Move the
+     * cube into the frame." while [framingShown], "Move the cube closer." while [moveCloserShown], then the mapper's
+     * other cues in their own order.
      */
     val cueText: Text get() {
         val mapper = cue
@@ -68,7 +73,12 @@ internal data class ContinuousQuickScanFlow(
                 mapper == ContinuousScanCue.BringIntoView ||
                 snapshot?.twistDetected == true ||
                 snapshot is ContinuousScanSnapshot.Complete
-        return if (!first && framingShown) Text(MOVE_INTO_FRAME_KEY) else mapper.toText()
+        return when {
+            first -> mapper.toText()
+            framingShown -> Text(MOVE_INTO_FRAME_KEY)
+            moveCloserShown -> Text(MOVE_CLOSER_KEY)
+            else -> mapper.toText()
+        }
     }
     val confirmClose get() = count > 0
 
@@ -127,9 +137,11 @@ internal data class ContinuousQuickScanFlow(
                 tracked[face] = TrackedOutline(corners)
             }
         }
-        // GH #415: a skipped frame neither advances nor resets the framing count.
+        // GH #415 / GH #407: a skipped frame neither advances nor resets the framing counts.
         var shown = framingShown
         var run = framingRun
+        var closerShown = moveCloserShown
+        var closerRun = moveCloserRun
         if (frame.analysed) {
             if (ViewClip.mostlyOutOfView(frame.viewOverlays.map { it.viewCorners }) != shown) {
                 run++
@@ -140,6 +152,22 @@ internal data class ContinuousQuickScanFlow(
             } else {
                 run = 0
             }
+            val spacing = frame.cubeSpacingPx
+            val wantsCloserFlip =
+                if (!closerShown) {
+                    spacing != null && spacing.isFinite() && spacing > 0.0 && spacing < MOVE_CLOSER_SHOW_PX
+                } else {
+                    spacing == null || !spacing.isFinite() || spacing <= 0.0 || spacing > MOVE_CLOSER_CLEAR_PX
+                }
+            if (wantsCloserFlip) {
+                closerRun++
+                if (closerRun >= FRAMING_CUE_FRAMES) {
+                    closerShown = !closerShown
+                    closerRun = 0
+                }
+            } else {
+                closerRun = 0
+            }
         }
         val next =
             copy(
@@ -149,6 +177,8 @@ internal data class ContinuousQuickScanFlow(
                 reviewAtMs = if (snap is ContinuousScanSnapshot.Complete) reviewAtMs ?: (nowMs + 1000L) else null,
                 framingShown = shown,
                 framingRun = run,
+                moveCloserShown = closerShown,
+                moveCloserRun = closerRun,
             )
         return if (next.count > count) next.copy(announcement = CountAnnouncement(next.count, (announcement?.serial ?: 0) + 1)) else next
     }
@@ -211,9 +241,18 @@ internal data class ContinuousQuickScanFlow(
         /** GH #415: "Move the cube into the frame." */
         const val MOVE_INTO_FRAME_KEY = "msg.quick-scan.continuous.move-into-frame"
 
+        /** GH #407: show "Move the cube closer." when full-frame 256-px scaled spacing stays below this threshold. */
+        const val MOVE_CLOSER_SHOW_PX = 12.0
+
+        /** GH #407: clear "Move the cube closer." when full-frame 256-px scaled spacing stays above this threshold. */
+        const val MOVE_CLOSER_CLEAR_PX = 14.0
+
+        /** GH #407: "Move the cube closer." */
+        const val MOVE_CLOSER_KEY = "msg.quick-scan.continuous.move-closer"
+
         fun countText(count: Int) = Text("msg.quick-scan.sides-mapped", mapOf("n" to count))
 
-        /** GH #415: every text the cue line can show (each mapper cue with each of its arguments, and the framing cue). */
+        /** GH #415 / GH #407: every text the cue line can show (each mapper cue with each of its arguments, and the framing cues). */
         fun allCueTexts(): List<Text> {
             val sides = 0..Face.entries.size
             val cues =
@@ -227,7 +266,7 @@ internal data class ContinuousQuickScanFlow(
                 ) + sides.map(ContinuousScanCue::TurnRemaining) + sides.map(ContinuousScanCue::TiltAwayLightRemaining) +
                     Face.entries.map(ContinuousScanCue::ResolveConflict) +
                     (0..Facelets.SIZE).map(ContinuousScanCue::TiltRemainingStickers)
-            return cues.map(ContinuousScanCue::toText) + Text(MOVE_INTO_FRAME_KEY)
+            return cues.map(ContinuousScanCue::toText) + Text(MOVE_INTO_FRAME_KEY) + Text(MOVE_CLOSER_KEY)
         }
     }
 }
