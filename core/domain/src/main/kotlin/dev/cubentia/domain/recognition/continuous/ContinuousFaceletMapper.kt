@@ -51,17 +51,8 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * compared field; the part (b) sessions also show E3 cue differences in every session and E8 differences in
  * `pyspike-d4-pastel-strong-cast-v1`. D1-D4, I401, I402 and I432 are deliberate and each carries a verdict decided by truth labels: Kotlin is kept
  * where it is not worse than mapper.py on its evidence session (no more wrong stickers, the true outcome whenever mapper.py
-<<<<<<< HEAD
- * reaches it); all six are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 and I433
- * are deliberate and have no verdict: no parity session can carry a saved calibration (I1037) and no existing parity
- * session changes a compared field under I433.
-||||||| 6fd62fbf
- * reaches it); all six are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 is deliberate
- * and has no verdict: no parity session can carry a saved calibration, so it changes no compared field.
-=======
- * reaches it); all seven are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 is deliberate
- * and has no verdict: no parity session can carry a saved calibration, so it changes no compared field.
->>>>>>> origin/main
+ * reaches it). E1-E8 are differences found by #411 and not yet reviewed. I1037, I433 and I436 are deliberate and
+ * change no compared field in the existing parity sessions.
  * - **D1** (verdict: keep; Kotlin detects an early twist mapper.py misses): a face whose outer line looks twisted adds no
  *   observations on that frame, and the frame's AWB step is withheld when any face is line-twisted; mapper.py records them
  *   until the 5-frame twist streak fires and always applies the step.
@@ -90,6 +81,9 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * - **E7**: every pending-to-master promotion also clears the net, support, conflicts and centre prototypes; mapper.py keeps
  *   the old net until the next anchored solve.
  * - **E8**: `ResolveConflict` names the first conflicted slot in URFDLB order; mapper.py sorts by face letter.
+ * - **I436** (GH #436 B6): zero-quality cells mark regions outside the camera frame. They retain the quad for
+ *   geometry-based tracking and attachment but supply no centre colour evidence and no sticker history. On a
+ *   clipped face with only three stable stickers, strong changes along one edge are withheld without counting a twist.
  * - **I1037** (Story 10.37 E9): when the built-in 3-5-centre anchor fails, a saved calibration passed to [processFrame]
  *   may anchor the orientation ([SavedCalibrationAnchor]); mapper.py has no saved calibration. Such an anchor is never
  *   latched: it is dropped before every colour solve and holds only while that frame's centres still pass. Once centre
@@ -730,14 +724,7 @@ class ContinuousFaceletMapper {
         val matched = LinkedHashMap<Int, AssignedFace>()
         val usedFaces = HashSet<Face>()
         val candidates = ArrayList<TrackCandidate>()
-        val centerCache = HashMap<Int, Pair<LabVec, Double>>()
-
-        fun detCenter(di: Int): Pair<LabVec, Double> =
-            centerCache.getOrPut(di) {
-                val obs = detections[di]
-                LabVec.from(ContinuousColorModel.shadingInvariantLab(obs.cellRgbs[4])) to
-                    obs.cellQualities[4].coerceAtLeast(0.01)
-            }
+        val centerCache = HashMap<Int, LabVec>()
 
         val awbScaleR = exp(-frag.logAwb[0])
         val awbScaleG = exp(-frag.logAwb[1])
@@ -764,13 +751,16 @@ class ContinuousFaceletMapper {
                 }
                 if (bestD < maxDisp) {
                     val aligned = ContinuousColorModel.rollQuad(det.quad, bestShift)
-                    val (curLab, curQ) = detCenter(di)
-                    val prevLab = LabVec.from(ContinuousColorModel.shadingInvariantLab(tf.rawRgbs[4]))
-                    val centerDe = curLab.dist(prevLab)
-                    if (curQ > 0.20 && tf.quals[4] > 0.20 && centerDe > 24.0) continue
+                    val curQ = det.cellQualities[4]
+                    if (curQ > 0.20 && tf.quals[4] > 0.20) {
+                        val curLab =
+                            centerCache.getOrPut(di) { LabVec.from(ContinuousColorModel.shadingInvariantLab(det.cellRgbs[4])) }
+                        val prevLab = LabVec.from(ContinuousColorModel.shadingInvariantLab(tf.rawRgbs[4]))
+                        if (curLab.dist(prevLab) > 24.0) continue
+                    }
 
-                    val histC = frag.faceRobustLab(fname, 4)
-                    if (curQ > 0.20 && histC != null && histC.count >= 2 && histC.qualitySum >= 0.40) {
+                    val histC = if (curQ > 0.20) frag.faceRobustLab(fname, 4) else null
+                    if (histC != null && histC.count >= 2 && histC.qualitySum >= 0.40) {
                         val cRgb = det.cellRgbs[4]
                         val awbRgb =
                             RgbColor(
@@ -803,16 +793,15 @@ class ContinuousFaceletMapper {
         unmatched: List<Int>,
     ) {
         val remaining = unmatched.toMutableList()
-        val centerCache = HashMap<Int, Pair<LabVec, Double>>()
+        val centerCache = HashMap<Int, LabVec>()
 
-        fun centerOf(di: Int): Pair<LabVec, Double> =
-            centerCache.getOrPut(di) {
-                val obs = detections[di]
-                LabVec.from(ContinuousColorModel.shadingInvariantLab(obs.cellRgbs[4])) to
-                    obs.cellQualities[4].coerceAtLeast(0.01)
-            }
+        fun centerOf(di: Int): LabVec? {
+            val obs = detections[di]
+            if (obs.cellQualities[4] <= 0.25) return null
+            return centerCache.getOrPut(di) { LabVec.from(ContinuousColorModel.shadingInvariantLab(obs.cellRgbs[4])) }
+        }
 
-        val assignedCenters = assigned.keys.mapTo(ArrayList()) { centerOf(it) }
+        val assignedCenters = assigned.keys.mapNotNullTo(ArrayList()) { centerOf(it) }
         val confirmed = frag.confirmedFaces()
         val awbScaleR = exp(-frag.logAwb[0])
         val awbScaleG = exp(-frag.logAwb[1])
@@ -834,16 +823,16 @@ class ContinuousFaceletMapper {
                     if (fb in usedFaces) continue
                     val rotB = Math.floorMod(ebRaw - ebCanon, 4)
                     val qb = ContinuousColorModel.rollQuad(detQ, rotB)
-                    val (cLab, cQ) = centerOf(di)
+                    val cLab = centerOf(di)
 
                     // Duplicate quad guard on the same frame
-                    if (cQ > 0.25 && assignedCenters.any { (aLab, aQ) -> aQ > 0.25 && cLab.dist(aLab) < 11.0 }) {
+                    if (cLab != null && assignedCenters.any { cLab.dist(it) < 11.0 }) {
                         continue
                     }
                     // Contradiction guard against already-confirmed center in this fragment (AWB-compensated: parity D4, GH #411;
                     // mapper.py compares the raw centre Lab)
                     // Kept (GH #411 D4): compensated centre against compensated history compares like with like under a strong cast.
-                    if (fb in confirmed && cQ > 0.25) {
+                    if (fb in confirmed && cLab != null) {
                         val hist = frag.faceRobustLab(fb, 4)
                         if (hist != null) {
                             val cRgb = detections[di].cellRgbs[4]
@@ -859,7 +848,7 @@ class ContinuousFaceletMapper {
                     }
 
                     assigned[di] = AssignedFace(fb, qb, rotB)
-                    assignedCenters.add(cLab to cQ)
+                    if (cLab != null) assignedCenters.add(cLab)
                     usedFaces.add(fb)
                     remaining.remove(di)
                     changed = true
@@ -890,7 +879,9 @@ class ContinuousFaceletMapper {
             anyGlare = anyGlare || obs.hasGlare
             val rgbs = ContinuousColorModel.rotateGridCcw(obs.cellRgbs, af.shift)
             val quals =
-                ContinuousColorModel.rotateGridCcw(obs.cellQualities, af.shift).map { it.coerceAtLeast(0.01) }
+                ContinuousColorModel.rotateGridCcw(obs.cellQualities, af.shift).map {
+                    if (it <= 0.0) 0.0 else it.coerceAtLeast(0.01)
+                }
             sampled[af.fragFace] = SampledFace(af.alignedQuad, rgbs, quals)
         }
 
@@ -955,6 +946,7 @@ class ContinuousFaceletMapper {
         // Parity D1 (GH #411): line-twisted faces skip this frame's observations and withhold its AWB step (see below).
         // Kept (GH #411 D1): a line-twisted face adds no samples, so a twist seen soon after the face is first observed is still detected.
         val lineTwistedFaces = HashSet<Face>()
+        val withheldCells = HashMap<Face, Set<Int>>()
         // Issue #401 (parity I401): a real layer turn rotates the entire ring of four faces around the adjacent turn
         // face. Confirm structurally when an observed ring-neighbour edge matches; reject when all three ring-neighbour
         // edges are observed with no match or when a currently visible ring-neighbour's corresponding edge did not turn;
@@ -979,7 +971,14 @@ class ContinuousFaceletMapper {
                         DoubleArray(9) { k ->
                             (sf.rgbs[k].r + sf.rgbs[k].g + sf.rgbs[k].b) / 3.0
                         }
-                    val faceMedBright = medianOf(faceBrights)
+                    val clippedFace = sf.quals.any { it == 0.0 }
+                    val visibleBrights =
+                        if (clippedFace) {
+                            faceBrights.filterIndexed { ci, _ -> sf.quals[ci] > 0.0 }.toDoubleArray()
+                        } else {
+                            faceBrights
+                        }
+                    val faceMedBright = medianOf(visibleBrights)
                     val cellHists = arrayOfNulls<RobustLab>(9)
                     for (ci in 0 until 9) {
                         if (ci == 4 || sf.quals[ci] < 0.60) continue
@@ -1002,7 +1001,7 @@ class ContinuousFaceletMapper {
                         }
                     }
                     val matchedEdge =
-                        if (rawFlippedCells.size >= 2 && stableCells >= 4) {
+                        if (rawFlippedCells.size >= 2 && (stableCells >= 4 || (stableCells == 3 && clippedFace))) {
                             (0 until 4).firstOrNull { e ->
                                 val line = OUTER_LINE_BY_EDGE[e]
                                 rawFlippedCells.all { it == line[0] || it == line[1] || it == line[2] }
@@ -1010,8 +1009,13 @@ class ContinuousFaceletMapper {
                         } else {
                             null
                         }
+                    // A clipped face can lack the fourth stable cell required to detect a turn.
+                    // Withhold only the contradictory line cells and continue recording the others.
+                    if (matchedEdge != null && stableCells == 3) {
+                        withheldCells[fname] = rawFlippedCells
+                    }
                     val lineTwist =
-                        if (matchedEdge != null) {
+                        if (matchedEdge != null && stableCells >= 4) {
                             // Kept (GH #411 I401): structural ring-neighbour check first, colour fallback otherwise.
                             var allSourcesObserved = true
                             var anyMatchedSource = false
@@ -1103,7 +1107,9 @@ class ContinuousFaceletMapper {
             for ((fname, triple) in pendingObs) {
                 if (fname in lineTwistedFaces) continue
                 val (rgbsAwb, labs, quals) = triple
+                val withheld = withheldCells[fname]
                 for (ci in 0 until 9) {
+                    if (quals[ci] == 0.0 || withheld?.contains(ci) == true) continue
                     frag.addObs(
                         fname,
                         ci,
