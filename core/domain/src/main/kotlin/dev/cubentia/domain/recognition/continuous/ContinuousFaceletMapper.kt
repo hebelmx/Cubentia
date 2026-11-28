@@ -33,6 +33,13 @@ import kotlin.math.sqrt
 internal const val MAX_OBS_PER_CELL = 256
 
 /**
+ * Consecutive unmatched non-empty frames required to clear `master.tracked` (GitHub issue #433; parity id I433):
+ * `master.tracked` survives `MASTER_UNMATCHED_GRACE_FRAMES - 1` (2) unmatched non-empty frames and clears on the 3rd,
+ * matching the 3-frame empty-frame grace (`emptyStreak >= 3`) and confirmed-pending miss grace (`maxMiss = 3`).
+ */
+internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
+
+/**
  * Pure-JVM mapper derived from `pc_spike/mapper.py` (not an exact port): intrinsics-free 2D shared-edge face graph,
  * historical center-color lock, 24-SO(3) regrip merger with symmetry/outlier guards, zero-mean bounded log-RGB AWB drift,
  * shading-invariant CIELAB + WHITE-referenced hue + exact 8-per-color balanced solver, local cubie invariant reopening,
@@ -44,8 +51,17 @@ internal const val MAX_OBS_PER_CELL = 256
  * compared field; the part (b) sessions also show E3 cue differences in every session and E8 differences in
  * `pyspike-d4-pastel-strong-cast-v1`. D1-D4, I401, I402 and I432 are deliberate and each carries a verdict decided by truth labels: Kotlin is kept
  * where it is not worse than mapper.py on its evidence session (no more wrong stickers, the true outcome whenever mapper.py
+<<<<<<< HEAD
+ * reaches it); all six are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 and I433
+ * are deliberate and have no verdict: no parity session can carry a saved calibration (I1037) and no existing parity
+ * session changes a compared field under I433.
+||||||| 6fd62fbf
+ * reaches it); all six are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 is deliberate
+ * and has no verdict: no parity session can carry a saved calibration, so it changes no compared field.
+=======
  * reaches it); all seven are kept, none reverted. E1-E8 are differences found by #411 and not yet reviewed. I1037 is deliberate
  * and has no verdict: no parity session can carry a saved calibration, so it changes no compared field.
+>>>>>>> origin/main
  * - **D1** (verdict: keep; Kotlin detects an early twist mapper.py misses): a face whose outer line looks twisted adds no
  *   observations on that frame, and the frame's AWB step is withheld when any face is line-twisted; mapper.py records them
  *   until the 5-frame twist streak fires and always applies the step.
@@ -85,6 +101,11 @@ internal const val MAX_OBS_PER_CELL = 256
  *   linearly blends from weighted Euclidean Lab distance at `min(cx, cp) <= 6.0` to hue-weighted distance at
  *   `min(cx, cp) >= 20.0`, eliminating the discontinuity at `6.0` for slightly tinted white stickers (#432);
  *   mapper.py hard-branches at `cx < 6.0 || cp < 6.0`.
+ * - **I433** (GitHub #433): `master.tracked` survives up to [MASTER_UNMATCHED_GRACE_FRAMES] - 1 (2) consecutive
+ *   unmatched non-empty frames while a tentative `pending` fragment tracks in parallel; if `master.tracked` re-matches
+ *   within the grace window, `pending` is cancelled and direct master tracking resumes without a 24-SO(3) regrip merge.
+ *   On the 3rd consecutive unmatched non-empty frame `master.tracked` clears (matching `emptyStreak >= 3`). mapper.py
+ *   clears `master.tracked` immediately on the 1st unmatched non-empty frame.
  * - **I434** (GH #434 B4): [filterPlausibleQuads] lowers the relative-area cutoff from `0.28 * maxA` to `0.18 * maxA`
  *   (keeping the `2800.0` px² absolute floor and `quadQuality > 0.0` check) so steeply foreshortened/skewed side faces
  *   fitted by [FaceLatticeFitter] are not silently discarded downstream; mapper.py uses `0.28 * maxA`.
@@ -304,6 +325,7 @@ class ContinuousFaceletMapper {
     private var twistDetected: Boolean = false
     private var twistFrame: Int? = null
     private var emptyStreak: Int = 0
+    private var masterMissStreak: Int = 0
     private var pendingMissStreak: Int = 0
     private var lastCue: ContinuousScanCue = ContinuousScanCue.BringIntoView
 
@@ -373,6 +395,7 @@ class ContinuousFaceletMapper {
         twistDetected = false
         twistFrame = null
         emptyStreak = 0
+        masterMissStreak = 0
         pendingMissStreak = 0
         lastCue = ContinuousScanCue.BringIntoView
         reappearanceMergeCountInternal.clear()
@@ -425,6 +448,7 @@ class ContinuousFaceletMapper {
             if (emptyStreak >= 3) {
                 master?.tracked?.clear()
                 pending?.tracked?.clear()
+                masterMissStreak = 0
             }
             val cue = computeCue(anyGlare = false, trackedNow = emptyList())
             lastCue = cue
@@ -449,17 +473,28 @@ class ContinuousFaceletMapper {
                 hasPrevUnattached = true
             }
         } else {
+            var masterMatched = false
             if (currentMaster.tracked.isNotEmpty()) {
                 val (assigned, unmatched) = matchToTracked(currentMaster, plausible)
                 if (assigned.isNotEmpty()) {
+                    masterMatched = true
+                    masterMissStreak = 0
+                    pending = null
+                    pendingMissStreak = 0
                     attachBySharedEdge(currentMaster, plausible, assigned, unmatched)
                     anyGlare = updateFragmentObservations(currentMaster, frameIndex, plausible, assigned)
                 } else {
-                    currentMaster.tracked.clear()
+                    // GH #433 (I433): keep master.tracked alive across transient 1-2 frame disturbances while
+                    // tracking a tentative pending fragment in parallel so real regrips incur zero latency.
+                    masterMissStreak++
+                    if (masterMissStreak >= MASTER_UNMATCHED_GRACE_FRAMES) {
+                        currentMaster.tracked.clear()
+                        masterMissStreak = 0
+                    }
                 }
             }
 
-            if (currentMaster.tracked.isEmpty()) {
+            if (!masterMatched) {
                 val curPending = pending
                 if (curPending == null) {
                     val created = newFragment()
@@ -495,7 +530,9 @@ class ContinuousFaceletMapper {
                         anyGlare = updateFragmentObservations(curPending, frameIndex, plausible, assigned)
                     }
                 }
-                tryMergePending(frameIndex)
+                if (currentMaster.tracked.isEmpty()) {
+                    tryMergePending(frameIndex)
+                }
             }
         }
 
@@ -1283,6 +1320,8 @@ class ContinuousFaceletMapper {
         }
         m.tracked = newTracked
         pending = null
+        pendingMissStreak = 0
+        masterMissStreak = 0
         reappearanceMergeCountInternal.add(frameIndex)
     }
 
@@ -1297,6 +1336,7 @@ class ContinuousFaceletMapper {
         slotSupport.clear()
         conflictedSlots.clear()
         pendingMissStreak = 0
+        masterMissStreak = 0
         // Story 10.37 E9 (I1037): a new master fragment; the calibration may anchor it (unless turned off by the torch).
         calibrationAnchored = false
         calibrationBarred = false
