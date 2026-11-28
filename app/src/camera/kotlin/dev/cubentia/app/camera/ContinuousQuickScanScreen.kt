@@ -159,9 +159,14 @@ internal fun ContinuousQuickScanScreen(
             sessionOverlay?.invoke(this)
         }
     }
-    val panel: @Composable (Modifier, Boolean) -> Unit = { modifier, short ->
+    // [stacked]: a portrait window (GH #415, PO 2026-11-28) reads cue, count, net, then the actions; side by side the
+    // panel keeps net, count, cue. TalkBack follows the same top-to-bottom order.
+    val panel: @Composable (Modifier, Boolean, Boolean) -> Unit = { modifier, short, stacked ->
         Column(modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ContinuousNet(state, Modifier.weight(1f).fillMaxWidth())
+            val cue: @Composable () -> Unit = {
+                Text(strings.resolve(state.cueText), Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickScan:cue"))
+            }
+            if (stacked) cue() else ContinuousNet(state, Modifier.weight(1f).fillMaxWidth())
             Text(strings.resolve(ContinuousQuickScanFlow.countText(state.count)), Modifier.testTag("quickScan:count"))
             // One node for the whole scan: TalkBack speaks a live region when a node it knows changes, and Compose sends
             // no such event for a node that was just added. Described only while it is the count shown: after the count
@@ -180,7 +185,7 @@ internal fun ContinuousQuickScanScreen(
                         if (label != null) contentDescription = label
                     }.testTag("quickScan:announcement"),
             )
-            Text(strings.resolve(state.cueText), Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickScan:cue"))
+            if (stacked) ContinuousNet(state, Modifier.weight(1f).fillMaxWidth()) else cue()
             val reset = strings.resolve(ContentText("btn.quick-scan.reset"))
             if (state.snapshot?.twistDetected == true) {
                 Button(actions.onReset, Modifier.fillMaxWidth().testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
@@ -231,7 +236,7 @@ internal fun ContinuousQuickScanScreen(
         if (quickScanSideBySide(window.width, window.height)) {
             Row(Modifier.fillMaxSize()) {
                 camera(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier.weight(1f).fillMaxHeight(), this@BoxWithConstraints.maxHeight < SHORT_PANEL_HEIGHT)
+                panel(Modifier.weight(1f).fillMaxHeight(), this@BoxWithConstraints.maxHeight < SHORT_PANEL_HEIGHT, false)
             }
         } else {
             Column(Modifier.fillMaxSize()) {
@@ -240,7 +245,7 @@ internal fun ContinuousQuickScanScreen(
                         quickScanCameraHeight(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight),
                     ),
                 )
-                panel(Modifier.weight(1f).fillMaxWidth(), false)
+                panel(Modifier.weight(1f).fillMaxWidth(), false, true)
             }
         }
     }

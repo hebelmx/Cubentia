@@ -158,6 +158,17 @@ class ContinuousQuickScanLargeFontTest {
             assertEquals(root.top, camera.top)
             assertTrue("stacked camera $camera is never tall", camera.height <= camera.width)
         }
+        // Top to bottom: in any portrait window (GH #415, PO 2026-11-28) cue, count, net, then the actions; side by side
+        // the panel keeps net, count, cue above the actions.
+        val order =
+            if (twoPane) {
+                listOf("quickScan:net", "quickScan:count", "quickScan:cue", "quickScan:reset")
+            } else {
+                listOf("quickScan:cue", "quickScan:count", "quickScan:net", "quickScan:reset")
+            }
+        order.zipWithNext().forEach { (above, below) ->
+            assertTrue("$above ${bounds(above)} above $below ${bounds(below)}", bounds(above).bottom <= bounds(below).top + 0.5f)
+        }
         assertTrue(
             "scanClose ${bounds("scanClose")}, torch ${bounds("quickScan:torch")}",
             bounds("scanClose").right <= bounds("quickScan:torch").left,
