@@ -267,14 +267,15 @@ internal fun quickScanSideBySide(
 
 /**
  * GH #415: the stacked camera pane's height in a [width]×[height] portrait window: 0.34 × the height on a phone (below
- * 600 dp wide), else min(0.75 × width, 0.45 × height), so it is never taller than 4:3 wide.
+ * 600 dp wide), else min(0.75 × width, 0.45 × height), so it is never taller than 4:3 wide. A phone pane is capped at
+ * its width, so a very narrow window (taller than about 2.9:1, no ordinary phone) never gets a tall pane either.
  */
 internal fun quickScanCameraHeight(
     width: Dp,
     height: Dp,
 ): Dp =
     if (width < WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp) {
-        height * PHONE_CAMERA_HEIGHT_FRACTION
+        minOf(height * PHONE_CAMERA_HEIGHT_FRACTION, width)
     } else {
         minOf(width * CAMERA_WIDTH_FRACTION, height * TABLET_CAMERA_HEIGHT_FRACTION)
     }

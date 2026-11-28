@@ -331,26 +331,31 @@ object ScanDiagnostics {
         }
 
     /**
-     * GH #405: while a continuous Quick Scan is stalled with all six sides mapped (an anchored [ContinuousScanSnapshot.Scanning]
-     * with `mappedFacesCount == 6`), logs one `quickScan unread …` line: per-kind counts of the unread non-centre slots
+     * GH #405: while a continuous Quick Scan is stalled with all six sides mapped ([scanning]: an anchored
+     * [ContinuousScanSnapshot.Scanning], with [mappedFacesCount] == 6), logs one `quickScan unread …` line: per-kind counts of the unread non-centre slots
      * and, per slot, why it is unread with its numbers against the solve's own thresholds ([UnreadSlot] constants). A
      * line repeating the last logged one (frame aside) is suppressed, and so is any line within [UNREAD_INTERVAL_MS] of
      * the last logged or suppressed repeat; [unread] is called at most once per [UNREAD_INTERVAL_MS], never for a frame
-     * the gate rejects. Numbers and fixed words only.
+     * the gate rejects. Numbers and fixed words only: the scan's frame index, committed count and gate values cross this
+     * boundary, never its snapshot or net (AD-13, GH #415).
      */
     fun onQuickScanUnread(
         nowMs: Long,
-        snapshot: ContinuousScanSnapshot,
+        frameIndex: Int,
+        committedCount: Int,
+        scanning: Boolean,
+        globalAnchored: Boolean,
+        mappedFacesCount: Int,
         unread: () -> List<UnreadSlot>,
     ) {
-        if (snapshot !is ContinuousScanSnapshot.Scanning || !snapshot.globalAnchored || snapshot.mappedFacesCount != 6) return
+        if (!scanning || !globalAnchored || mappedFacesCount != 6) return
         synchronized(unreadLock) {
             if (nowMs - unreadLastMs < UNREAD_INTERVAL_MS) return
             val slots = unread()
             if (slots.isEmpty()) return
             val body =
                 listOf(
-                    "committed=${snapshot.committedCount}",
+                    "committed=$committedCount",
                     "notObserved=${slots.count { it is UnreadSlot.NotObserved }}",
                     "notReady=${slots.count { it is UnreadSlot.NotReady }}",
                     "belowMargin=${slots.count { it is UnreadSlot.BelowMargin }}",
@@ -361,7 +366,7 @@ object ScanDiagnostics {
             unreadLastMs = nowMs
             if (body == unreadLastBody) return
             unreadLastBody = body
-            Log.d(TAG, listOf("quickScan", "unread", "frame=${snapshot.frameIndex}", body).joinToString(" "))
+            Log.d(TAG, listOf("quickScan", "unread", "frame=$frameIndex", body).joinToString(" "))
         }
     }
 

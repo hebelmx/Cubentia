@@ -51,6 +51,24 @@ class ContinuousQuickScanLargeFontTest {
     @Config(qualifiers = "w800dp-h800dp", fontScale = 1f)
     fun squarishPortraitWindow() = fits(pairedLastRow = false)
 
+    /** GH #415: a narrow portrait window (300×1000 dp, taller than any phone) stacks with a pane no taller than wide. */
+    @Test
+    @Config(qualifiers = "w300dp-h1000dp-port", fontScale = 1f)
+    fun narrowPortraitWindow() = fits(pairedLastRow = false)
+
+    /**
+     * GH #415: the stacked pane's height rule. Ordinary phones keep 0.34 × the window height; no portrait window, however
+     * narrow or square, gets a pane taller than wide.
+     */
+    @Test fun stackedCameraHeightIsNeverTallAndPhonesKeepTheirShare() {
+        assertEquals(891f * 0.34f, quickScanCameraHeight(411.dp, 891.dp).value, 0.01f)
+        assertEquals(640f * 0.34f, quickScanCameraHeight(360.dp, 640.dp).value, 0.01f)
+        assertEquals(300f, quickScanCameraHeight(300.dp, 1000.dp).value, 0.01f)
+        for ((w, h) in listOf(300 to 1000, 360 to 640, 411 to 891, 599 to 960, 600 to 960, 800 to 800, 800 to 1280, 1000 to 1000)) {
+            assertTrue("$w×$h", quickScanCameraHeight(w.dp, h.dp) <= w.dp)
+        }
+    }
+
     /** Just under the medium width class a portrait window still stacks the preview above the panel. */
     @Test
     @Config(qualifiers = "w599dp-h960dp-port", fontScale = 2.0f)
