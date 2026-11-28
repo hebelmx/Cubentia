@@ -893,4 +893,21 @@ class GuidedScanFlowTest {
         assertFalse("no flash", GuidedScanFlow.savedTorchTag(hasFlash = false, torchOn = true, applied = true))
         assertFalse(GuidedScanFlow.savedTorchTag(hasFlash = null, torchOn = true, applied = true))
     }
+
+    @Test fun aReviewCountsOnlyTheCorrectionsThatChangedASticker() {
+        val solved =
+            dev.cubentia.domain.cube.CubeState.SOLVED
+                .toFacelets()
+                .colors
+        val initial = solved.mapIndexed { i, color -> if (i == 0) null else color }
+        // One correction changed a sticker; one repeated what the scan already read (GH #415: only this count is logged).
+        val review =
+            GuidedScanPhase.Review(
+                ScanReview(initial, null),
+                corrections = mapOf(0 to solved[0], 1 to solved[1]),
+                initialStickers = initial,
+            )
+        assertEquals(1, review.changedStickers)
+        assertEquals(0, GuidedScanPhase.Review(ScanReview(initial, null)).changedStickers)
+    }
 }

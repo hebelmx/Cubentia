@@ -8,7 +8,6 @@ import dev.cubentia.domain.recognition.FaceSample
 import dev.cubentia.domain.recognition.FrameStats
 import dev.cubentia.domain.recognition.PhysicalObservation
 import dev.cubentia.domain.recognition.ScanReview
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.UnreadSlot
 import dev.cubentia.domain.tutor.Certainty
 import dev.cubentia.domain.tutor.PlacementOutcome
@@ -45,7 +44,11 @@ object ScanDiagnostics {
     /** GH #405: never invokes [unread]. */
     fun onQuickScanUnread(
         nowMs: Long,
-        snapshot: ContinuousScanSnapshot,
+        frameIndex: Int,
+        committedCount: Int,
+        scanning: Boolean,
+        globalAnchored: Boolean,
+        mappedFacesCount: Int,
         unread: () -> List<UnreadSlot>,
     ) = Unit
 
@@ -66,8 +69,7 @@ object ScanDiagnostics {
     fun onQuickScanRun(
         started: Long?,
         fallbackFaces: Int,
-        corrections: Map<Int, Color>?,
-        initial: List<Color?>?,
+        corrections: Int,
         outcome: String,
         earlyReview: Boolean = false,
     ) = Unit
