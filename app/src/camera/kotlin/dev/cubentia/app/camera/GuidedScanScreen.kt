@@ -123,7 +123,10 @@ internal sealed interface GuidedScanPhase {
          * are carried into the next review (an open product decision).
          */
         val early: Boolean = false,
-    ) : GuidedScanPhase
+    ) : GuidedScanPhase {
+        /** GH #415: how many corrections changed a sticker from what the scan read; the only number a run line logs (AD-13). */
+        val changedStickers: Int get() = corrections.count { (index, color) -> color != initialStickers.getOrNull(index) }
+    }
 
     data class Calibration(
         val session: dev.cubentia.domain.recognition.CalibrationSession =

@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -520,6 +521,34 @@ class ContinuousQuickScanScreenTest {
         assertEquals(green, at(200.0, 100.0))
         assertEquals(green, at(200.0, 192.0))
         assertEquals("peak dot", DEBUG_PEAK_COLOR.toArgb(), at(peak.x, peak.y))
+    }
+
+    /**
+     * GH #415: a square window is portrait (height >= width) and stacks, even when safe-area insets (stood in for here
+     * by padding around the screen) leave a content area wider than tall.
+     */
+    @Test
+    @Config(qualifiers = "w600dp-h600dp")
+    fun aSquareWindowStacksEvenWhenInsetsLeaveAWiderContentArea() {
+        rule.setContent {
+            CubentiaTheme {
+                Box(Modifier.padding(top = 24.dp, bottom = 48.dp)) {
+                    GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = ContinuousQuickScanFlow()) {
+                        Box(Modifier.fillMaxSize().testTag("preview"))
+                    }
+                }
+            }
+        }
+        val content = rule.onNodeWithTag("quickScan:continuous").fetchSemanticsNode().boundsInRoot
+        assertTrue("content $content", content.width > content.height)
+        val viewfinder = rule.onNodeWithTag("scanViewfinder").fetchSemanticsNode().boundsInRoot
+        assertEquals(content.left to content.right, viewfinder.left to viewfinder.right)
+        assertTrue(
+            rule
+                .onNodeWithTag("quickScan:net")
+                .fetchSemanticsNode()
+                .boundsInRoot.top >= viewfinder.bottom,
+        )
     }
 
     /** GH #415: the framing cue is the cue line's text, the one polite live region TalkBack announces. */

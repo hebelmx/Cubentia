@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -223,9 +224,11 @@ internal fun ContinuousQuickScanScreen(
             }
         }
     }
+    // GH #415: portrait or landscape is read from the window itself, before safe-area insets reduce the content area.
+    val window = LocalWindowInfo.current.containerDpSize
     BoxWithConstraints(Modifier.fillMaxSize().testTag("quickScan:continuous")) {
         // AD-17, GH #415: Quick Scan's own rule (not the Guided viewfinder's scanTwoPane): side by side only in landscape.
-        if (quickScanSideBySide(maxWidth, maxHeight)) {
+        if (quickScanSideBySide(window.width, window.height)) {
             Row(Modifier.fillMaxSize()) {
                 camera(Modifier.weight(1f).fillMaxHeight())
                 panel(Modifier.weight(1f).fillMaxHeight(), this@BoxWithConstraints.maxHeight < SHORT_PANEL_HEIGHT)

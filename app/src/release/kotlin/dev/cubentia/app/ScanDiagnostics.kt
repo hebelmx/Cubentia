@@ -69,8 +69,7 @@ object ScanDiagnostics {
     fun onQuickScanRun(
         started: Long?,
         fallbackFaces: Int,
-        corrections: Map<Int, Color>?,
-        initial: List<Color?>?,
+        corrections: Int,
         outcome: String,
         earlyReview: Boolean = false,
     ) = Unit
