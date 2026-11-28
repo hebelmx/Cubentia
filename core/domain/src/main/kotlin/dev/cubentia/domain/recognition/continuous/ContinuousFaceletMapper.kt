@@ -353,6 +353,12 @@ class ContinuousFaceletMapper {
         cellIdx: Int,
     ): List<Pair<Int, Double>> = master?.obsList(face, cellIdx)?.map { it.frameIndex to it.quality } ?: emptyList()
 
+    /** Test hook: latest white-balance-compensated RGB stored for one master cell. */
+    internal fun masterLatestCellRgb(
+        face: Face,
+        cellIdx: Int,
+    ): RgbColor? = master?.obsList(face, cellIdx)?.lastOrNull()?.rgbAwb
+
     /** Test hook: cumulative number of uncached per-cell robust-Lab computations since construction. */
     internal val robustRecomputeCount: Long get() = robustRecomputeCounter.count
 
@@ -924,25 +930,26 @@ class ContinuousFaceletMapper {
             normalizeLogAwbInPlace(nextLogAwb)
         }
 
-        val awbScaleR = exp(-nextLogAwb[0])
-        val awbScaleG = exp(-nextLogAwb[1])
-        val awbScaleB = exp(-nextLogAwb[2])
+        fun compensatedObservations(logAwb: DoubleArray): Map<Face, Triple<List<RgbColor>, List<LabVec>, List<Double>>> {
+            val awbScaleR = exp(-logAwb[0])
+            val awbScaleG = exp(-logAwb[1])
+            val awbScaleB = exp(-logAwb[2])
+            return sampled.mapValues { (_, sf) ->
+                val rgbsAwb =
+                    sf.rgbs.map { raw ->
+                        RgbColor(
+                            (raw.r * awbScaleR).coerceIn(0.0, 255.0),
+                            (raw.g * awbScaleG).coerceIn(0.0, 255.0),
+                            (raw.b * awbScaleB).coerceIn(0.0, 255.0),
+                        )
+                    }
+                val labs = rgbsAwb.map { LabVec.from(ContinuousColorModel.shadingInvariantLab(it)) }
+                Triple(rgbsAwb, labs, sf.quals)
+            }
+        }
 
         // 2. Nonrigid layer-twist check across ALL visible faces BEFORE mutating AWB or appending observations
-        val pendingObs = LinkedHashMap<Face, Triple<List<RgbColor>, List<LabVec>, List<Double>>>(sampled.size)
-        for ((fname, sf) in sampled) {
-            val rgbsAwb =
-                List(9) { ci ->
-                    val raw = sf.rgbs[ci]
-                    RgbColor(
-                        (raw.r * awbScaleR).coerceIn(0.0, 255.0),
-                        (raw.g * awbScaleG).coerceIn(0.0, 255.0),
-                        (raw.b * awbScaleB).coerceIn(0.0, 255.0),
-                    )
-                }
-            val labs = List(9) { ci -> LabVec.from(ContinuousColorModel.shadingInvariantLab(rgbsAwb[ci])) }
-            pendingObs[fname] = Triple(rgbsAwb, labs, sf.quals)
-        }
+        val pendingObs = compensatedObservations(nextLogAwb)
         // Parity D1 (GH #411): line-twisted faces skip this frame's observations and withhold its AWB step (see below).
         // Kept (GH #411 D1): a line-twisted face adds no samples, so a twist seen soon after the face is first observed is still detected.
         val lineTwistedFaces = HashSet<Face>()
@@ -1101,10 +1108,12 @@ class ContinuousFaceletMapper {
         // Parity D1 / E1 (GH #411): mapper.py applies the AWB step, records line-twisted faces and updates the trackers here
         // whatever the twist state.
         if (!twistDetected) {
-            if (lineTwistedFaces.isEmpty()) {
+            if (lineTwistedFaces.isEmpty() && withheldCells.isEmpty()) {
                 nextLogAwb.copyInto(frag.logAwb)
             }
-            for ((fname, triple) in pendingObs) {
+            // Withheld colors may have skewed the proposed AWB step. Record the remaining cells with the last trusted AWB.
+            val recordedObs = if (withheldCells.isEmpty()) pendingObs else compensatedObservations(frag.logAwb)
+            for ((fname, triple) in recordedObs) {
                 if (fname in lineTwistedFaces) continue
                 val (rgbsAwb, labs, quals) = triple
                 val withheld = withheldCells[fname]
@@ -1125,7 +1134,10 @@ class ContinuousFaceletMapper {
             }
             val newTracked = LinkedHashMap<Face, TrackedFace>()
             for ((fname, sf) in sampled) {
-                newTracked[fname] = TrackedFace(fname, sf.alignedQuad, sf.rgbs, sf.quals)
+                val withheld = withheldCells[fname]
+                // A withheld color cannot serve as the next frame's white-balance reference.
+                val quals = if (withheld == null) sf.quals else sf.quals.mapIndexed { ci, q -> if (ci in withheld) 0.0 else q }
+                newTracked[fname] = TrackedFace(fname, sf.alignedQuad, sf.rgbs, quals)
             }
             frag.tracked = newTracked
             frag.frameCount++

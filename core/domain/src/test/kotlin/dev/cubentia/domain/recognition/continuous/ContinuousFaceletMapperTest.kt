@@ -786,6 +786,41 @@ class ContinuousFaceletMapperTest {
     }
 
     @Test
+    fun `withheld clipped edge colors cannot shift white balance before or after recovery`() {
+        val mapper = ContinuousFaceletMapper()
+        val complete = stillGreenFace(0.9)
+        repeat(7) { mapper.processFrame(it, listOf(complete)) }
+
+        val lowQuality = complete.copy(cellQualities = List(9) { if (it == 3 || it == 5) 0.45 else 0.9 })
+        mapper.processFrame(7, listOf(lowQuality))
+        val awbBeforeClipping = mapper.masterLogAwb.toList()
+        val clipped =
+            complete.copy(
+                cellRgbs = List(9) { if (it in 0..2) RgbColor(204.0, 38.0, 42.0) else complete.cellRgbs[it] },
+                cellQualities = List(9) { if (it >= 7) 0.0 else 0.9 },
+            )
+        // Only 0, 1, 2, 4 and 6 have enough quality in both frames for AWB. A contaminated median follows the three changed cells.
+        val clippedSnapshot = mapper.processFrame(8, listOf(clipped))
+        assertFalse(clippedSnapshot.twistDetected)
+        assertEquals(1, clippedSnapshot.trackedQuads.size)
+        assertEquals(awbBeforeClipping, mapper.masterLogAwb.toList(), "withheld current colors cannot alter AWB")
+        for (ci in 0..2) {
+            assertEquals((1..7).toList(), mapper.masterCellObservations(Face.F, ci).map { it.first })
+        }
+        assertEquals((1..8).toList(), mapper.masterCellObservations(Face.F, 4).map { it.first })
+        assertEquals(complete.cellRgbs[4], mapper.masterLatestCellRgb(Face.F, 4))
+
+        // The recovery frame creates the same five overlapping pairs unless the clipped tracker excludes the withheld cells.
+        val recoveredSnapshot = mapper.processFrame(9, listOf(lowQuality))
+        assertEquals(1, recoveredSnapshot.trackedQuads.size)
+        assertEquals(awbBeforeClipping, mapper.masterLogAwb.toList(), "withheld previous colors cannot alter AWB")
+        for (ci in 0..2) {
+            assertEquals((1..7).toList() + 9, mapper.masterCellObservations(Face.F, ci).map { it.first })
+            assertEquals(complete.cellRgbs[ci], mapper.masterLatestCellRgb(Face.F, ci))
+        }
+    }
+
+    @Test
     fun `unavailable placeholders cannot make dim chroma loss look like glare on a clipped edge`() {
         val masked = setOf(0, 3, 6)
         val changed = setOf(1, 2)
