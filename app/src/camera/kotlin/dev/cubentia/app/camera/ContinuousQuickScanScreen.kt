@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -159,97 +161,139 @@ internal fun ContinuousQuickScanScreen(
             sessionOverlay?.invoke(this)
         }
     }
-    // [stacked]: a portrait window (GH #415, PO 2026-11-28) reads cue, count, net, then the actions; side by side the
-    // panel keeps net, count, cue. TalkBack follows the same top-to-bottom order.
-    val panel: @Composable (Modifier, Boolean, Boolean) -> Unit = { modifier, short, stacked ->
-        Column(modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val cue: @Composable () -> Unit = {
-                Text(strings.resolve(state.cueText), Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickScan:cue"))
+    // A portrait window (GH #415, PO 2026-11-28) reads cue, count, net, then the actions; side by side the panel keeps
+    // net, count, cue. TalkBack follows the same top-to-bottom order.
+    val cue: @Composable () -> Unit = {
+        Text(strings.resolve(state.cueText), Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickScan:cue"))
+    }
+    val count: @Composable () -> Unit = {
+        Text(strings.resolve(ContinuousQuickScanFlow.countText(state.count)), Modifier.testTag("quickScan:count"))
+        // One node for the whole scan: TalkBack speaks a live region when a node it knows changes, and Compose sends
+        // no such event for a node that was just added. Described only while it is the count shown: after the count
+        // fell, a swipe never reads the old number.
+        val label =
+            state.announcement?.takeIf { it.count == state.count }?.let {
+                strings.resolve(
+                    ContinuousQuickScanFlow.countText(it.count),
+                )
             }
-            if (stacked) cue() else ContinuousNet(state, Modifier.weight(1f).fillMaxWidth())
-            Text(strings.resolve(ContinuousQuickScanFlow.countText(state.count)), Modifier.testTag("quickScan:count"))
-            // One node for the whole scan: TalkBack speaks a live region when a node it knows changes, and Compose sends
-            // no such event for a node that was just added. Described only while it is the count shown: after the count
-            // fell, a swipe never reads the old number.
-            val label =
-                state.announcement?.takeIf { it.count == state.count }?.let {
-                    strings.resolve(
-                        ContinuousQuickScanFlow.countText(it.count),
-                    )
-                }
-            Spacer(
-                Modifier
-                    .size(1.dp)
-                    .semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        if (label != null) contentDescription = label
-                    }.testTag("quickScan:announcement"),
-            )
-            if (stacked) ContinuousNet(state, Modifier.weight(1f).fillMaxWidth()) else cue()
-            val reset = strings.resolve(ContentText("btn.quick-scan.reset"))
-            if (state.snapshot?.twistDetected == true) {
-                Button(actions.onReset, Modifier.fillMaxWidth().testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
-            } else {
-                OutlinedButton(
-                    actions.onReset,
-                    Modifier.fillMaxWidth().testTag("quickScan:reset"),
-                    enabled = actionsEnabled,
-                ) { Text(reset) }
+        Spacer(
+            Modifier
+                .size(1.dp)
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    if (label != null) contentDescription = label
+                }.testTag("quickScan:announcement"),
+        )
+    }
+    val actionRows: @Composable (Boolean) -> Unit = { short ->
+        val reset = strings.resolve(ContentText("btn.quick-scan.reset"))
+        if (state.snapshot?.twistDetected == true) {
+            Button(actions.onReset, Modifier.fillMaxWidth().testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
+        } else {
+            OutlinedButton(
+                actions.onReset,
+                Modifier.fillMaxWidth().testTag("quickScan:reset"),
+                enabled = actionsEnabled,
+            ) { Text(reset) }
+        }
+        OutlinedButton(actions.onFaceByFace, Modifier.fillMaxWidth().testTag("quickScan:faceByFace"), enabled = actionsEnabled) {
+            Text(strings.resolve(ContentText("btn.quick-scan.face-by-face")))
+        }
+        // *Review and Correct* (Q8): shown or gone at once, with no animation or announcement; never the emphasised
+        // action. Hidden, it still takes its place (not drawn, not tappable, and no node for TalkBack), so no other
+        // action moves under a finger when it appears or goes. On a short panel (a phone in landscape, or a portrait
+        // window under 480 dp tall) it shares the last row, so the net keeps a readable cell.
+        val offered = state.reviewAndCorrectOffered() && actionsEnabled
+        val reviewAndCorrect: @Composable (Modifier) -> Unit = { place ->
+            OutlinedButton(
+                actions.onReviewAndCorrect,
+                if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
+                enabled = offered,
+            ) {
+                Text(strings.resolve(ContentText("btn.quick-scan.review-and-correct")))
             }
-            OutlinedButton(actions.onFaceByFace, Modifier.fillMaxWidth().testTag("quickScan:faceByFace"), enabled = actionsEnabled) {
-                Text(strings.resolve(ContentText("btn.quick-scan.face-by-face")))
+        }
+        if (short) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The minimum touch height, which *Enter colors instead* beside it sets for itself too.
+                reviewAndCorrect(Modifier.weight(1f).heightIn(min = 48.dp))
+                Box(Modifier.weight(1f)) { EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled) }
             }
-            // *Review and Correct* (Q8): shown or gone at once, with no animation or announcement; never the emphasised
-            // action. Hidden, it still takes its place (not drawn, not tappable, and no node for TalkBack), so no other
-            // action moves under a finger when it appears or goes. On a short panel (a phone in landscape) it shares
-            // the last row, so the net keeps a readable cell.
-            val offered = state.reviewAndCorrectOffered() && actionsEnabled
-            val reviewAndCorrect: @Composable (Modifier) -> Unit = { place ->
-                OutlinedButton(
-                    actions.onReviewAndCorrect,
-                    if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
-                    enabled = offered,
-                ) {
-                    Text(strings.resolve(ContentText("btn.quick-scan.review-and-correct")))
-                }
-            }
-            if (short) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // The minimum touch height, which *Enter colors instead* beside it sets for itself too.
-                    reviewAndCorrect(Modifier.weight(1f).heightIn(min = 48.dp))
-                    Box(Modifier.weight(1f)) { EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled) }
-                }
-            } else {
-                reviewAndCorrect(Modifier.fillMaxWidth())
-                EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled)
-            }
+        } else {
+            reviewAndCorrect(Modifier.fillMaxWidth())
+            EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled)
         }
     }
     // GH #415: portrait or landscape is read from the window itself, before safe-area insets reduce the content area.
     val window = LocalWindowInfo.current.containerDpSize
     BoxWithConstraints(Modifier.fillMaxSize().testTag("quickScan:continuous")) {
+        val short = maxHeight < SHORT_PANEL_HEIGHT
         // AD-17, GH #415: Quick Scan's own rule (not the Guided viewfinder's scanTwoPane): side by side only in landscape.
         if (quickScanSideBySide(window.width, window.height)) {
             Row(Modifier.fillMaxSize()) {
                 camera(Modifier.weight(1f).fillMaxHeight())
-                panel(Modifier.weight(1f).fillMaxHeight(), this@BoxWithConstraints.maxHeight < SHORT_PANEL_HEIGHT, false)
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ContinuousNet(state, Modifier.weight(1f).fillMaxWidth())
+                    count()
+                    cue()
+                    actionRows(short)
+                }
             }
         } else {
-            Column(Modifier.fillMaxSize()) {
-                camera(
-                    Modifier.fillMaxWidth().height(
-                        quickScanCameraHeight(this@BoxWithConstraints.maxWidth, this@BoxWithConstraints.maxHeight),
+            val preferred = quickScanCameraHeight(maxWidth, maxHeight)
+            // GH #415 (SCP 2026-11-28 quickscan-square-window): the cue, count and actions are measured first; the
+            // preview keeps its share only while a readable net still fits below it, else it gets wider (shallower),
+            // down to the height that keeps *Close* and the torch at their touch size.
+            Layout(
+                contents =
+                    listOf(
+                        { camera(Modifier) },
+                        {
+                            Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                cue()
+                                count()
+                            }
+                        },
+                        { ContinuousNet(state, Modifier.padding(horizontal = 12.dp)) },
+                        { Column(Modifier.padding(horizontal = 12.dp)) { actionRows(short) } },
                     ),
-                )
-                panel(Modifier.weight(1f).fillMaxWidth(), false, true)
+                modifier = Modifier.fillMaxSize(),
+            ) { (cameraPane, top, net, actionPane), constraints ->
+                val width = constraints.maxWidth
+                val loose = Constraints(minWidth = width, maxWidth = width)
+                val topPlaced = top.map { it.measure(loose) }
+                val actionPlaced = actionPane.map { it.measure(loose) }
+                val room = (constraints.maxHeight - topPlaced.sumOf { it.height } - actionPlaced.sumOf { it.height }).coerceAtLeast(0)
+                val cameraHeight =
+                    minOf(preferred.roundToPx(), maxOf(room - STACKED_NET_MIN_HEIGHT.roundToPx(), STACKED_CAMERA_MIN_HEIGHT.roundToPx()))
+                val netHeight = (room - cameraHeight).coerceAtLeast(0)
+                val cameraPlaced = cameraPane.map { it.measure(Constraints.fixed(width, cameraHeight)) }
+                val netPlaced = net.map { it.measure(Constraints.fixed(width, netHeight)) }
+                layout(width, constraints.maxHeight) {
+                    var y = 0
+                    (cameraPlaced + topPlaced + netPlaced + actionPlaced).forEach {
+                        it.place(0, y)
+                        y += it.height
+                    }
+                }
             }
         }
     }
 }
+
+/** GH #415: the stacked net's least height, a readable 8 dp cell (9 rows), kept before the preview takes its share. */
+private val STACKED_NET_MIN_HEIGHT = 72.dp
+
+/** GH #415: the stacked preview's least height: *Close* and the torch at 48 dp with their 4 dp padding. */
+private val STACKED_CAMERA_MIN_HEIGHT = 56.dp
 
 /** Whether a view fraction lies on the visible preview. */
 private fun Double.inView() = this in 0.0..1.0

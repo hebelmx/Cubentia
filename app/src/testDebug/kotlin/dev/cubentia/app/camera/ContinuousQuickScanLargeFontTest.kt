@@ -69,6 +69,15 @@ class ContinuousQuickScanLargeFontTest {
         }
     }
 
+    /**
+     * GH #415: a small near-square portrait window (300×300 dp): the preview gets wider (down to the height that keeps
+     * *Close* and the torch at their touch size) so the cue, count and every action stay on the screen at their touch
+     * height, and the last two actions share a row. No room is left for the net there.
+     */
+    @Test
+    @Config(qualifiers = "w300dp-h300dp", fontScale = 1f)
+    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, netShown = false)
+
     /** Just under the medium width class a portrait window still stacks the preview above the panel. */
     @Test
     @Config(qualifiers = "w599dp-h960dp-port", fontScale = 2.0f)
@@ -96,11 +105,12 @@ class ContinuousQuickScanLargeFontTest {
      * [twoPane]: whether the panel sits right of the preview (any landscape window) or below it (any portrait window,
      * GH #415; then the preview is never taller than wide). [pairedLastRow]: whether *Review and Correct* shares the last row with
      * *Enter colors instead* (the short landscape panel) or sits above it (every other layout); null leaves the
-     * arrangement unchecked.
+     * arrangement unchecked. [netShown]: false only where the window leaves the net no room (GH #415, 300×300 dp).
      */
     private fun fits(
         twoPane: Boolean = false,
         pairedLastRow: Boolean? = null,
+        netShown: Boolean = true,
     ) {
         var touch = 0f
         val twist = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.LayerTwistDetected
@@ -126,10 +136,10 @@ class ContinuousQuickScanLargeFontTest {
                 .boundsInRoot
         // Six sides under a latched twist: *Review and Correct* is on the screen too, the fullest panel there is.
         val buttons = listOf("quickScan:reset", "quickScan:faceByFace", "quickScan:reviewAndCorrect", "scanEnterColors")
-        val tags = listOf("quickScan:count", "quickScan:cue", "quickScan:net") + buttons
+        val tags = listOf("quickScan:count", "quickScan:cue") + listOfNotNull("quickScan:net".takeIf { netShown }) + buttons
         // The net's cells never shrink to nothing: its cell is the smaller of a twelfth of its width and a ninth of its height.
         val net = rule.onNodeWithTag("quickScan:net").fetchSemanticsNode().boundsInRoot
-        assertTrue("net cell in $net (8 dp = ${touch / 6} px)", minOf(net.width / 12, net.height / 9) >= touch / 6 - 0.5f)
+        if (netShown) assertTrue("net cell in $net (8 dp = ${touch / 6} px)", minOf(net.width / 12, net.height / 9) >= touch / 6 - 0.5f)
         for (tag in tags + listOf("scanClose", "quickScan:torch")) {
             val bounds =
                 rule
@@ -165,7 +175,7 @@ class ContinuousQuickScanLargeFontTest {
                 listOf("quickScan:net", "quickScan:count", "quickScan:cue", "quickScan:reset")
             } else {
                 listOf("quickScan:cue", "quickScan:count", "quickScan:net", "quickScan:reset")
-            }
+            }.filter { netShown || it != "quickScan:net" }
         order.zipWithNext().forEach { (above, below) ->
             assertTrue("$above ${bounds(above)} above $below ${bounds(below)}", bounds(above).bottom <= bounds(below).top + 0.5f)
         }
