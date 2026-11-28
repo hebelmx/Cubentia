@@ -90,22 +90,32 @@ class LiteRtCenterDetector:
             q_scale, q_zp = self.out_quant
             out = (raw_out.astype(np.float32) - float(q_zp)) * float(q_scale)
 
-        hm = out[:, :, 0]
-        padded = np.pad(hm, 1, mode="constant", constant_values=-1.0)
-        local_max = np.maximum.reduce(
+        hm = out[:, :, 0].astype(np.float32, copy=False)
+        thresh_f32 = np.float32(threshold)
+        peak_eps = np.float32(1e-6)
+        valid = np.isfinite(hm) & (hm >= thresh_f32)
+        hm_valid = np.where(valid, hm, np.float32(-np.inf))
+        padded = np.pad(hm_valid, 1, mode="constant", constant_values=np.float32(-np.inf))
+        # Deterministic row-major (gy, gx) 3x3 NMS plateau tie-break matching StickerCenterModelTransform.decodePeaks:
+        # suppress if any valid later neighbor has (nScore - score) > PEAK_EPS, or any valid earlier neighbor
+        # has (nScore - score) >= -PEAK_EPS.
+        before_max = np.maximum.reduce(
             [
                 padded[0:hm_sz, 0:hm_sz],
                 padded[0:hm_sz, 1 : hm_sz + 1],
                 padded[0:hm_sz, 2 : hm_sz + 2],
                 padded[1 : hm_sz + 1, 0:hm_sz],
-                padded[1 : hm_sz + 1, 1 : hm_sz + 1],
+            ]
+        )
+        after_max = np.maximum.reduce(
+            [
                 padded[1 : hm_sz + 1, 2 : hm_sz + 2],
                 padded[2 : hm_sz + 2, 0:hm_sz],
                 padded[2 : hm_sz + 2, 1 : hm_sz + 1],
                 padded[2 : hm_sz + 2, 2 : hm_sz + 2],
             ]
         )
-        ys, xs = np.where((hm >= threshold) & (hm >= local_max - 1e-6))
+        ys, xs = np.where(valid & ~((before_max - hm) >= -peak_eps) & ~((after_max - hm) > peak_eps))
         if not len(ys):
             return [], dt_ms
         scores = hm[ys, xs]
@@ -116,6 +126,8 @@ class LiteRtCenterDetector:
             gy, gx = int(ys[idx]), int(xs[idx])
             dx = float(out[gy, gx, 1])
             dy = float(out[gy, gx, 2])
+            if not (math.isfinite(dx) and math.isfinite(dy)):
+                continue
             px_in = (gx + 0.5 + dx) * self.hm_stride
             py_in = (gy + 0.5 + dy) * self.hm_stride
             ox = (px_in - left) / scale

@@ -452,8 +452,9 @@ internal object StickerCenterModelTransform {
     )
 
     /**
-     * Decode `FLOAT32[64,64,3]` output (`[hm_prob, dx, dy]`) via 3×3 local-maximum suppression,
-     * matching `tools/center-model/eval_litert_center.py`.
+     * Decode `FLOAT32[64,64,3]` output (`[hm_prob, dx, dy]`) via 3×3 local-maximum suppression with
+     * deterministic row-major `(gy, gx)` tie-breaking so adjacent equal-score or within-[PEAK_EPS]
+     * cells in a 3×3 neighborhood emit a single peak.
      */
     fun decodePeaks(
         output: FloatArray,
@@ -498,8 +499,12 @@ internal object StickerCenterModelTransform {
                 loop@ for (ny in yMin..yMax) {
                     val nRow = ny * hmSize
                     for (nx in xMin..xMax) {
+                        if (nx == gx && ny == gy) continue
                         val nScore = output[(nRow + nx) * 3]
-                        if (nScore.isFinite() && nScore > score + PEAK_EPS) {
+                        if (!nScore.isFinite() || nScore < threshold) continue
+                        val diff = nScore - score
+                        val visitedBefore = ny < gy || (ny == gy && nx < gx)
+                        if (diff > PEAK_EPS || (visitedBefore && diff >= -PEAK_EPS)) {
                             isMax = false
                             break@loop
                         }
