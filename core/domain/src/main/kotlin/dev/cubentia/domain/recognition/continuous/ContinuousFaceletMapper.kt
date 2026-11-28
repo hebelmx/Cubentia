@@ -989,7 +989,6 @@ class ContinuousFaceletMapper {
                                 if (flippedHaveHist) {
                                     if (allHighQMatch) {
                                         anyMatchedSource = true
-                                        break
                                     }
                                 } else {
                                     allSourcesObserved = false
@@ -1019,9 +1018,11 @@ class ContinuousFaceletMapper {
                                     }
                                 }
                             }
-                            if (anyMatchedSource) {
+                            if (visibleNeighbourUnchanged) {
+                                false
+                            } else if (anyMatchedSource) {
                                 true
-                            } else if (allSourcesObserved || visibleNeighbourUnchanged) {
+                            } else if (allSourcesObserved) {
                                 false
                             } else {
                                 rawFlippedCells.count { ci ->
@@ -1082,11 +1083,12 @@ class ContinuousFaceletMapper {
     }
 
     /**
-     * Sticker colours for the single-face colour fallback of the layer-twist guard (issue #401), or null when the
-     * colour fallback cannot judge: before global anchoring, a strict majority of observed centres off every reference
-     * colour (a pastel or off-palette cube) switches the colour fallback off while a single finger-occluded, logo, or
-     * drifted centre on a standard cube keeps it on. When at least one ring-neighbour edge is observed, the structural
-     * neighbour-edge check runs instead of this fallback. Parity id I401 (GH #411).
+     * Sticker colours for the colour fallback of the layer-twist guard (issue #401), used only when structural
+     * ring-neighbour evidence is inconclusive (`!visibleNeighbourUnchanged && !anyMatchedSource && !allSourcesObserved`).
+     * Returns null when the colour fallback cannot judge: before global anchoring, a strict majority of observed centres
+     * off every reference colour (a pastel or off-palette cube) switches the colour fallback off while a single
+     * finger-occluded, logo, or drifted centre on a standard cube keeps it on (and is excluded from the returned
+     * prototypes so skin on a centre cannot match itself). Parity id I401 (GH #411).
      */
     private fun twistStickerPrototypes(frag: CubeFragment): List<LabVec>? {
         val ref = ContinuousColorModel.REF_CENTER_LAB.values.map { LabVec.from(it) }
@@ -1101,7 +1103,7 @@ class ContinuousFaceletMapper {
         // Anchored on fewer than six centres: the guard stays on after anchoring, whatever the palette.
         if (globalRotIdx != null && anchored != null) return anchored.values.toList() + observed + ref
         if (observed.isNotEmpty() && observed.count { !isStickerColour(it, ref) } * 2 > observed.size) return null
-        return observed + ref
+        return observed.filter { isStickerColour(it, ref) } + ref
     }
 
     private data class MergeRotScore(

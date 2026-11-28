@@ -3292,9 +3292,9 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-offref-turn"
     epic: 10
-    action: "After anchoring on 3-5 centres, a real turn that brings in an off-reference colour from a face not yet observed or anchored is not counted as a flip; resolved in #401 Pass 2 by structural ring-neighbour guard and proven by ONE_OFF_REF partial-anchoring test in ContinuousStressScenariosTest"
+    action: "After anchoring on 3-5 centres, a real turn that brings in an off-reference colour from an unobserved face is not counted when structural evidence is inconclusive (twistStickerPrototypes returns anchored + observed + ref); settle with a synthetic palette with one off-REF colour anchored on 3-5 centres where the turn's source face is unobserved (medium, unverified; deferred from #401, ContinuousFaceletMapper.kt twistStickerPrototypes)"
     owner: "Dev (Amelia)"
-    status: done
+    status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-untested"
     epic: 10
