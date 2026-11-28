@@ -357,6 +357,26 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
+    /**
+     * GH #415: a resize across the portrait boundary without recreating the Activity swaps the layout, which makes a new
+     * preview view; the camera is started again for it rather than staying bound to the old one.
+     */
+    @Test fun aResizeAcrossThePortraitBoundaryRestartsTheCameraOnTheNewPreview() {
+        quickScanActivity { scan, model ->
+            show(listOf(Face.U, Face.R))
+            assertEquals(1, camera.previews)
+            val startsBefore = camera.starts
+            RuntimeEnvironment.setQualifiers("w891dp-h411dp-land")
+            // An in-place resize: the configuration reaches the running Activity, which is not recreated.
+            scan.get().onConfigurationChanged(RuntimeEnvironment.getApplication().resources.configuration)
+            settle(model)
+            waitForCamera(continuous = true)
+            assertEquals(2, camera.previews)
+            assertTrue("starts ${camera.starts}", camera.starts > startsBefore)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides mapped: 2/6")
+        }
+    }
+
     @Test fun offHidesSolveButtonAndDirectIntentIsUnavailable() {
         quickLevel = FlagLevel.OFF
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()

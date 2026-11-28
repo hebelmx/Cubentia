@@ -44,6 +44,21 @@ class ScanDiagnosticsUnreadLineTest {
         pendingFragmentFaces = 0,
     )
 
+    /** The production call's shape: only the snapshot's numbers cross into [ScanDiagnostics] (AD-13, GH #415). */
+    private fun unreadLine(
+        nowMs: Long,
+        snapshot: ContinuousScanSnapshot,
+        unread: () -> List<UnreadSlot>,
+    ) = ScanDiagnostics.onQuickScanUnread(
+        nowMs,
+        snapshot.frameIndex,
+        snapshot.committedCount,
+        snapshot is ContinuousScanSnapshot.Scanning,
+        snapshot.globalAnchored,
+        snapshot.mappedFacesCount,
+        unread,
+    )
+
     private val unread =
         listOf(
             UnreadSlot.NotObserved(FaceSlot(Face.L, 2)),
@@ -54,7 +69,7 @@ class ScanDiagnosticsUnreadLineTest {
         )
 
     @Test fun `a stalled anchored six-face scan logs each unread slot with its numbers and thresholds`() {
-        ScanDiagnostics.onQuickScanUnread(10_000L, scanning()) { unread }
+        unreadLine(10_000L, scanning()) { unread }
         assertEquals(
             listOf(
                 "quickScan unread frame=7 committed=49 notObserved=1 notReady=1 belowMargin=1 aboveDistance=1 reopened=1 " +
@@ -71,8 +86,8 @@ class ScanDiagnosticsUnreadLineTest {
             asked++
             unread
         }
-        ScanDiagnostics.onQuickScanUnread(10_000L, scanning(anchored = false), supplier)
-        ScanDiagnostics.onQuickScanUnread(20_000L, scanning(mappedFaces = 5), supplier)
+        unreadLine(10_000L, scanning(anchored = false), supplier)
+        unreadLine(20_000L, scanning(mappedFaces = 5), supplier)
         val complete =
             ContinuousScanSnapshot.Complete(
                 frameIndex = 3,
@@ -85,25 +100,25 @@ class ScanDiagnosticsUnreadLineTest {
                 mappedFacesCount = 6,
                 pendingFragmentFaces = 0,
             )
-        ScanDiagnostics.onQuickScanUnread(30_000L, complete, supplier)
+        unreadLine(30_000L, complete, supplier)
         assertEquals(0, asked)
         assertTrue(lines().isEmpty())
     }
 
     @Test fun `nothing unread logs nothing`() {
-        ScanDiagnostics.onQuickScanUnread(10_000L, scanning()) { emptyList() }
+        unreadLine(10_000L, scanning()) { emptyList() }
         assertTrue(lines().isEmpty())
     }
 
     @Test fun `a line within 1000 ms of the last is suppressed without asking for the slots`() {
-        ScanDiagnostics.onQuickScanUnread(10_000L, scanning(frameIndex = 1)) { unread }
+        unreadLine(10_000L, scanning(frameIndex = 1)) { unread }
         var asked = false
-        ScanDiagnostics.onQuickScanUnread(10_999L, scanning(frameIndex = 2)) {
+        unreadLine(10_999L, scanning(frameIndex = 2)) {
             asked = true
             unread.take(1)
         }
         assertFalse(asked)
-        ScanDiagnostics.onQuickScanUnread(11_000L, scanning(frameIndex = 3)) { unread.take(1) }
+        unreadLine(11_000L, scanning(frameIndex = 3)) { unread.take(1) }
         val logged = lines()
         assertEquals(2, logged.size)
         assertTrue(logged[0], logged[0].startsWith("quickScan unread frame=1 "))
@@ -111,16 +126,16 @@ class ScanDiagnosticsUnreadLineTest {
     }
 
     @Test fun `a repeat of the last line on a later frame is suppressed until something changes`() {
-        ScanDiagnostics.onQuickScanUnread(10_000L, scanning(frameIndex = 1)) { unread }
-        ScanDiagnostics.onQuickScanUnread(20_000L, scanning(frameIndex = 50)) { unread }
+        unreadLine(10_000L, scanning(frameIndex = 1)) { unread }
+        unreadLine(20_000L, scanning(frameIndex = 50)) { unread }
         // The suppressed repeat restarts the 1000 ms gate: the slots are not asked for again within it.
         var asked = false
-        ScanDiagnostics.onQuickScanUnread(20_999L, scanning(frameIndex = 51, committed = 50)) {
+        unreadLine(20_999L, scanning(frameIndex = 51, committed = 50)) {
             asked = true
             unread
         }
         assertFalse(asked)
-        ScanDiagnostics.onQuickScanUnread(30_000L, scanning(frameIndex = 90, committed = 50)) { unread }
+        unreadLine(30_000L, scanning(frameIndex = 90, committed = 50)) { unread }
         val logged = lines()
         assertEquals(2, logged.size)
         assertTrue(logged[1], logged[1].startsWith("quickScan unread frame=90 committed=50 "))
