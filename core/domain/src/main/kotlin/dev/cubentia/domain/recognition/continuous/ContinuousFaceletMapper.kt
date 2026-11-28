@@ -55,8 +55,11 @@ internal const val MAX_OBS_PER_CELL = 256
  *   AWB scale and adds pending's log-AWB into master's; mapper.py copies `rgb_awb` unchanged and leaves master's log-AWB alone.
  * - **D4** (verdict: keep; tie): the shared-edge contradiction guard compares the AWB-compensated centre Lab; mapper.py the
  *   raw centre Lab.
- * - **I401** (verdict: keep; Kotlin completes where mapper.py reports a false twist): a twist flip counts only when the
- *   cell's history and new colour are both sticker colours (#401); mapper.py counts any non-glare change.
+ * - **I401** (verdict: keep; Kotlin completes where mapper.py reports a false twist): a candidate outer-line twist is
+ *   verified structurally against the three ring-neighbour edges around the adjacent turn face (confirming a match,
+ *   rejecting when all three neighbours are observed with no match or a visible neighbour's edge did not turn), falling
+ *   back to the sticker-colour check (both history and new colour near a sticker prototype) only when structural
+ *   evidence is inconclusive (#401); mapper.py counts any non-glare change.
  * - **I402** (verdict: keep; tie): per-cell observation lists are capped at [MAX_OBS_PER_CELL] (#402); mapper.py appends
  *   without bound.
  * - **E1**: once a twist is detected, [processFrame] returns at once (no tracking or sampling) and the detecting frame keeps
@@ -891,13 +894,6 @@ class ContinuousFaceletMapper {
 
         // 2. Nonrigid layer-twist check across ALL visible faces BEFORE mutating AWB or appending observations
         val pendingObs = LinkedHashMap<Face, Triple<List<RgbColor>, List<LabVec>, List<Double>>>(sampled.size)
-        // Parity D1 (GH #411): line-twisted faces skip this frame's observations and withhold its AWB step (see below).
-        // Kept (GH #411 D1): a line-twisted face adds no samples, so a twist seen soon after the face is first observed is still detected.
-        val lineTwistedFaces = HashSet<Face>()
-        // Issue #401 (parity I401): a layer turn swaps one sticker colour for another, so a flip counts only when both the cell's history
-        // and its new colour are sticker colours; a typical finger or shadow, arriving or leaving, is neither (a skin tone
-        // within the sticker tolerance of WHITE or ORANGE still passes: a known residual limit). Built on first use.
-        val stickerPrototypes by lazy(LazyThreadSafetyMode.NONE) { twistStickerPrototypes(frag) }
         for ((fname, sf) in sampled) {
             val rgbsAwb =
                 List(9) { ci ->
@@ -910,6 +906,17 @@ class ContinuousFaceletMapper {
                 }
             val labs = List(9) { ci -> LabVec.from(ContinuousColorModel.shadingInvariantLab(rgbsAwb[ci])) }
             pendingObs[fname] = Triple(rgbsAwb, labs, sf.quals)
+        }
+        // Parity D1 (GH #411): line-twisted faces skip this frame's observations and withhold its AWB step (see below).
+        // Kept (GH #411 D1): a line-twisted face adds no samples, so a twist seen soon after the face is first observed is still detected.
+        val lineTwistedFaces = HashSet<Face>()
+        // Issue #401 (parity I401): a real layer turn rotates the entire ring of four faces around the adjacent turn
+        // face. Confirm structurally when an observed ring-neighbour edge matches; reject when all three ring-neighbour
+        // edges are observed with no match or when a currently visible ring-neighbour's corresponding edge did not turn;
+        // fall back to the sticker-colour check only when structural evidence is inconclusive.
+        val stickerPrototypes by lazy(LazyThreadSafetyMode.NONE) { twistStickerPrototypes(frag) }
+        for ((fname, sf) in sampled) {
+            val labs = pendingObs.getValue(fname).second
 
             val centerHist = frag.faceRobustLab(fname, 4)
             if (
@@ -921,41 +928,113 @@ class ContinuousFaceletMapper {
             ) {
                 val centerDe = labs[4].dist(centerHist.lab)
                 if (centerDe < 12.0) {
-                    val flippedCells = HashSet<Int>()
+                    val rawFlippedCells = HashSet<Int>()
                     var stableCells = 0
                     val faceBrights =
                         DoubleArray(9) { k ->
                             (sf.rgbs[k].r + sf.rgbs[k].g + sf.rgbs[k].b) / 3.0
                         }
                     val faceMedBright = medianOf(faceBrights)
+                    val cellHists = arrayOfNulls<RobustLab>(9)
                     for (ci in 0 until 9) {
                         if (ci == 4 || sf.quals[ci] < 0.60) continue
                         val h = frag.faceRobustLab(fname, ci)
+                        cellHists[ci] = h
                         if (h != null && h.count >= 5 && h.qualitySum >= 2.2) {
                             val deAll = labs[ci].dist(h.lab)
                             if (deAll < 14.0) {
                                 stableCells++
-                            } else if (
-                                // Kept (GH #411 I401): a covered line whose new colour is no sticker colour is not a layer turn.
-                                deAll > 33.0 &&
-                                isStickerColour(labs[ci], stickerPrototypes) &&
-                                isStickerColour(h.lab, stickerPrototypes)
-                            ) {
+                            } else if (deAll > 33.0) {
                                 val chromaCur = hypot(labs[ci].a, labs[ci].b)
                                 val chromaHist = hypot(h.lab.a, h.lab.b)
                                 val rawBright = faceBrights[ci]
                                 val isGlareWashout =
                                     (chromaCur < chromaHist - 10.0) && (rawBright > faceMedBright + 18.0)
                                 if (!isGlareWashout) {
-                                    flippedCells.add(ci)
+                                    rawFlippedCells.add(ci)
                                 }
                             }
                         }
                     }
+                    val matchedEdge =
+                        if (rawFlippedCells.size >= 2 && stableCells >= 4) {
+                            (0 until 4).firstOrNull { e ->
+                                val line = OUTER_LINE_BY_EDGE[e]
+                                rawFlippedCells.all { it == line[0] || it == line[1] || it == line[2] }
+                            }
+                        } else {
+                            null
+                        }
                     val lineTwist =
-                        flippedCells.size >= 2 &&
-                            stableCells >= 4 &&
-                            OUTER_LINES.any { line -> flippedCells.all { it in line } }
+                        if (matchedEdge != null) {
+                            // Kept (GH #411 I401): structural ring-neighbour check first, colour fallback otherwise.
+                            var allSourcesObserved = true
+                            var anyMatchedSource = false
+                            var visibleNeighbourUnchanged = false
+                            for (src in OUTER_LINE_RING_SOURCES[fname.ordinal][matchedEdge]) {
+                                var flippedHaveHist = true
+                                var allHighQMatch = true
+                                for (k in 0 until 3) {
+                                    val ci = src.lineCells[k]
+                                    val sh = frag.faceRobustLab(src.srcFace, src.srcCells[k])
+                                    val hasHist = sh != null && sh.count >= 2 && sh.qualitySum >= 0.40
+                                    if (ci in rawFlippedCells && !hasHist) {
+                                        flippedHaveHist = false
+                                        break
+                                    }
+                                    if (hasHist && sf.quals[ci] >= 0.60 && labs[ci].dist(sh.lab) >= STRUCTURAL_MATCH_MAX_DE) {
+                                        allHighQMatch = false
+                                    }
+                                }
+                                if (flippedHaveHist) {
+                                    if (allHighQMatch) {
+                                        anyMatchedSource = true
+                                    }
+                                } else {
+                                    allSourcesObserved = false
+                                }
+                                // If this ring-neighbour is visible on the same frame and its corresponding edge is
+                                // still completely unchanged against its own history, the ring did not turn.
+                                val nbrObs = pendingObs[src.srcFace]
+                                if (nbrObs != null) {
+                                    val nbrLabs = nbrObs.second
+                                    val nbrQuals = nbrObs.third
+                                    var checkedCells = 0
+                                    var allStable = true
+                                    for (k in 0 until 3) {
+                                        val nci = src.srcCells[k]
+                                        if (nbrQuals[nci] < 0.60) continue
+                                        val nh = frag.faceRobustLab(src.srcFace, nci)
+                                        if (nh != null && nh.count >= 5 && nh.qualitySum >= 2.2) {
+                                            checkedCells++
+                                            if (nbrLabs[nci].dist(nh.lab) >= 14.0) {
+                                                allStable = false
+                                                break
+                                            }
+                                        }
+                                    }
+                                    if (checkedCells >= 2 && allStable) {
+                                        visibleNeighbourUnchanged = true
+                                    }
+                                }
+                            }
+                            if (visibleNeighbourUnchanged) {
+                                false
+                            } else if (anyMatchedSource) {
+                                true
+                            } else if (allSourcesObserved) {
+                                false
+                            } else {
+                                rawFlippedCells.count { ci ->
+                                    val h = cellHists[ci]
+                                    h != null &&
+                                        isStickerColour(labs[ci], stickerPrototypes) &&
+                                        isStickerColour(h.lab, stickerPrototypes)
+                                } >= 2
+                            }
+                        } else {
+                            false
+                        }
                     if (lineTwist) {
                         lineTwistedFaces.add(fname)
                         frag.twistStreak[fname.ordinal]++
@@ -1004,10 +1083,12 @@ class ContinuousFaceletMapper {
     }
 
     /**
-     * Sticker colours a layer turn can bring onto a face (issue #401), or null when the guard cannot judge: before global
-     * anchoring an observed centre off every reference colour (a pastel or off-palette cube) switches the guard off, so real
-     * turns are detected exactly as without it. The guard is colour-only, so it cannot reject every finger: a light or brown
-     * skin tone within [STICKER_COLOUR_MAX_DE] of WHITE or ORANGE still counts as a sticker colour. Parity id I401 (GH #411).
+     * Sticker colours for the colour fallback of the layer-twist guard (issue #401), used only when structural
+     * ring-neighbour evidence is inconclusive (`!visibleNeighbourUnchanged && !anyMatchedSource && !allSourcesObserved`).
+     * Returns null when the colour fallback cannot judge: before global anchoring, a strict majority of observed centres
+     * off every reference colour (a pastel or off-palette cube) switches the colour fallback off while a single
+     * finger-occluded, logo, or drifted centre on a standard cube keeps it on (and is excluded from the returned
+     * prototypes so skin on a centre cannot match itself). Parity id I401 (GH #411).
      */
     private fun twistStickerPrototypes(frag: CubeFragment): List<LabVec>? {
         val ref = ContinuousColorModel.REF_CENTER_LAB.values.map { LabVec.from(it) }
@@ -1021,8 +1102,8 @@ class ContinuousFaceletMapper {
         }
         // Anchored on fewer than six centres: the guard stays on after anchoring, whatever the palette.
         if (globalRotIdx != null && anchored != null) return anchored.values.toList() + observed + ref
-        if (observed.any { !isStickerColour(it, ref) }) return null
-        return observed + ref
+        if (observed.isNotEmpty() && observed.count { !isStickerColour(it, ref) } * 2 > observed.size) return null
+        return observed.filter { isStickerColour(it, ref) } + ref
     }
 
     private data class MergeRotScore(
@@ -1625,12 +1706,55 @@ class ContinuousFaceletMapper {
         ): Int = face.ordinal * 9 + cellIndex
 
         val CORNER_ORDER = intArrayOf(0, 2, 8, 6)
-        val OUTER_LINES = listOf(setOf(0, 1, 2), setOf(6, 7, 8), setOf(0, 3, 6), setOf(2, 5, 8))
+
+        private class RingSource(
+            val srcFace: Face,
+            val lineCells: IntArray,
+            val srcCells: IntArray,
+        )
+
+        /** Canonical outer lines indexed by quad edge (`0=top, 1=right, 2=bottom, 3=left`). */
+        private val OUTER_LINE_BY_EDGE: Array<IntArray> =
+            arrayOf(
+                intArrayOf(0, 1, 2),
+                intArrayOf(2, 5, 8),
+                intArrayOf(6, 7, 8),
+                intArrayOf(0, 3, 6),
+            )
 
         /**
-         * A cell's history or new colour counts as a sticker colour for the twist check when it lies within this shading-invariant
-         * ΔE of a sticker prototype: the same tolerance the check uses to call a cell stable (issue #401). The skin tone of
-         * the synthetic finger sits about ΔE 18 from the nearest sticker colour; some real skin tones sit closer and still pass.
+         * For each `(face, edgeIdx)`, the three ring-neighbour strips (CW, CCW, and 180° around the adjacent turn face)
+         * whose stickers can move onto that outer line during a real layer turn (issue #401).
+         */
+        private val OUTER_LINE_RING_SOURCES: Array<Array<List<RingSource>>> =
+            Array(Face.entries.size) { fOrd ->
+                val face = Face.entries[fOrd]
+                Array(4) { edgeIdx ->
+                    val line = OUTER_LINE_BY_EDGE[edgeIdx]
+                    val turnFace = ContinuousCubeGeometry.FACE_ADJACENCY.getValue(face to edgeIdx).first
+                    val sources = ArrayList<RingSource>(3)
+                    for (r in 0 until ContinuousCubeGeometry.SO3_COUNT) {
+                        if (ContinuousCubeGeometry.rotateFace(turnFace, r) != turnFace) continue
+                        val srcFace = ContinuousCubeGeometry.rotateFace(face, r)
+                        if (srcFace == face) continue
+                        val srcCells = IntArray(3) { k -> ContinuousCubeGeometry.rotateSlot(face, line[k], r).cellIndex }
+                        sources.add(RingSource(srcFace, line, srcCells))
+                    }
+                    sources
+                }
+            }
+
+        /**
+         * Maximum shading-invariant ΔE between a flipped outer-line cell's current colour and a ring-neighbour edge's
+         * historical colour for the structural twist guard (issue #401). Sits above cross-face same-sticker variance
+         * and below the minimum pairwise sticker separation across all supported palettes (≥ 25 ΔE).
+         */
+        const val STRUCTURAL_MATCH_MAX_DE = 18.0
+
+        /**
+         * A cell's history or new colour counts as a sticker colour for the single-face twist-guard fallback when it
+         * lies within this shading-invariant ΔE of a sticker prototype: the same tolerance the check uses to call a
+         * cell stable (issue #401).
          */
         const val STICKER_COLOUR_MAX_DE = 14.0
 
