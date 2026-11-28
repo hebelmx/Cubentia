@@ -229,69 +229,74 @@ object ProjectiveGeometry {
         return qAngle to meanLen
     }
 
-    /**
-     * If two clockwise quads share a 2D cube edge (within `0.14 * min(lenA, lenB)`), return `(edgeA, edgeB)`.
-     */
+    internal data class SharedEdgeMatch(
+        val edgeA: Int,
+        val edgeB: Int,
+        val error: Double,
+    )
+
+    /** The edge indices of the lowest-error match between two clockwise quads. */
     fun sharedEdge(
         quadA: Quad2D,
         quadB: Quad2D,
-    ): Pair<Int, Int>? {
-        val lenA = quadQuality(quadA).second
-        val lenB = quadQuality(quadB).second
-        val tol = 0.14 * min(lenA, lenB)
-        var best: Pair<Int, Int>? = null
-        var bestErr = tol
+    ): Pair<Int, Int>? = sharedEdgeMatch(quadA, quadB)?.let { it.edgeA to it.edgeB }
+
+    /** The mapper accepts a mean reversed-endpoint error below 14% of the shorter matched edge. */
+    internal fun sharedEdgeMatch(
+        quadA: Quad2D,
+        quadB: Quad2D,
+    ): SharedEdgeMatch? {
+        if (!quadA.isFinite() || !quadB.isFinite()) return null
         val ca = quadA.corners
         val cb = quadB.corners
+        val lengthsB = DoubleArray(4) { distance(cb[it], cb[(it + 1) % 4]) }
+        var best: SharedEdgeMatch? = null
+        var bestError = Double.POSITIVE_INFINITY
         for (ea in 0 until 4) {
             val a0 = ca[ea]
             val a1 = ca[(ea + 1) % 4]
+            val lenA = distance(a0, a1)
             for (eb in 0 until 4) {
-                val b0 = cb[eb]
-                val b1 = cb[(eb + 1) % 4]
-                val err = 0.5 * (distance(a0, b1) + distance(a1, b0))
-                if (err < bestErr) {
-                    bestErr = err
-                    best = ea to eb
+                val error = reversedEndpointError(a0, a1, cb[eb], cb[(eb + 1) % 4])
+                if (error < bestError && error < 0.14 * min(lenA, lengthsB[eb])) {
+                    bestError = error
+                    best = SharedEdgeMatch(ea, eb, error)
                 }
             }
         }
         return best
     }
 
-    /**
-     * True if clockwise [quad] shares a 2D cube edge (within `0.16 * min(meanL, eMeanL)`) with any quad in [existing].
-     */
+    /** The lattice accepts a mean reversed-endpoint error below 16% of the shorter matched edge. */
     fun sharesEdgeWithAny(
         quad: Quad2D,
         existing: List<Quad2D>,
     ): Boolean {
-        if (existing.isEmpty()) return false
+        if (existing.isEmpty() || !quad.isFinite()) return false
         val ca = quad.corners
-        val meanL = meanEdgeLength(ca)
+        val lengthsA = DoubleArray(4) { distance(ca[it], ca[(it + 1) % 4]) }
         for (eq in existing) {
+            if (!eq.isFinite()) continue
             val cb = eq.corners
-            val tol = 0.16 * min(meanL, meanEdgeLength(cb))
+            val lengthsB = DoubleArray(4) { distance(cb[it], cb[(it + 1) % 4]) }
             for (ea in 0 until 4) {
                 val a0 = ca[ea]
                 val a1 = ca[(ea + 1) % 4]
                 for (eb in 0 until 4) {
-                    val b0 = cb[eb]
-                    val b1 = cb[(eb + 1) % 4]
-                    if (0.5 * (distance(a0, b1) + distance(a1, b0)) < tol) return true
+                    val error = reversedEndpointError(a0, a1, cb[eb], cb[(eb + 1) % 4])
+                    if (error < 0.16 * min(lengthsA[ea], lengthsB[eb])) return true
                 }
             }
         }
         return false
     }
 
-    private fun meanEdgeLength(corners: List<Point2D>): Double {
-        var sum = 0.0
-        for (k in 0 until 4) {
-            sum += distance(corners[k], corners[(k + 1) % 4])
-        }
-        return sum / 4.0
-    }
+    private fun reversedEndpointError(
+        a0: Point2D,
+        a1: Point2D,
+        b0: Point2D,
+        b1: Point2D,
+    ): Double = 0.5 * (distance(a0, b1) + distance(a1, b0))
 
     /**
      * Pure-Kotlin Hartley-normalized DLT homography solver with cyclic Jacobi eigendecomposition
