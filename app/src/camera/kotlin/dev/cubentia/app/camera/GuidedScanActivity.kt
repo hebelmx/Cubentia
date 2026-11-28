@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -118,6 +119,15 @@ class GuidedScanActivity : ComponentActivity() {
 
     private var cameraStarted = false
     private var previewReady by mutableStateOf(false)
+
+    /**
+     * GH #415: counts the preview views made; a resize across the portrait boundary swaps the layout and makes a new one
+     * without recreating the Activity, and the camera must bind to that one.
+     */
+    private var previewViews by mutableIntStateOf(0)
+
+    /** GH #415: the phase class and preview view the camera was last started for. */
+    private var boundTo: Pair<kotlin.reflect.KClass<out GuidedScanPhase>, Int>? = null
 
     private val permission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -346,7 +356,9 @@ class GuidedScanActivity : ComponentActivity() {
                     val ready = previewReady && scan.calibrationLoaded
                     val torchLit = GuidedScanFlow.torchLit(phase, scan.hasFlash, scan.torchOn)
                     LaunchedEffect(torchLit) { frameSource.torch(torchLit) }
-                    LaunchedEffect(phase::class, ready) {
+                    LaunchedEffect(phase::class, ready, previewViews) {
+                        // GH #415: a new preview made in the same frame as a phase change is the one already bound.
+                        if (ready && cameraStarted && boundTo == phase::class to previewViews) return@LaunchedEffect
                         frameSource.stop()
                         cameraStarted = false
                         if (cameraPhase()) {
@@ -439,6 +451,7 @@ class GuidedScanActivity : ComponentActivity() {
                                 factory = { context ->
                                     frameSource.preview(context).also {
                                         previewReady = true
+                                        previewViews++
                                     }
                                 },
                                 modifier = Modifier.fillMaxSize(),
@@ -609,8 +622,7 @@ class GuidedScanActivity : ComponentActivity() {
             ScanDiagnostics.onQuickScanRun(
                 scan.quickStartedAt,
                 scan.guidedFacesAsked,
-                review?.corrections,
-                review?.initialStickers,
+                review?.changedStickers ?: 0,
                 outcome,
                 earlyReview = review?.early == true,
             )
@@ -632,6 +644,7 @@ class GuidedScanActivity : ComponentActivity() {
     private fun startCamera() {
         if (!previewReady || cameraStarted || !hasPermission() || !scan.calibrationLoaded || !cameraPhase()) return
         cameraStarted = true
+        boundTo = phase::class to previewViews
         frameSource.cornerMode(phase is GuidedScanPhase.CornerViewfinder)
         // Story 10.21: the torch may be lit in the calibration phase too.
         frameSource.calibrationMode(phase is GuidedScanPhase.Calibration)

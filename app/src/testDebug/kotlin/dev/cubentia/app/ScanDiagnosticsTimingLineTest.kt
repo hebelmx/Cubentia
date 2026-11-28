@@ -46,7 +46,7 @@ class ScanDiagnosticsTimingLineTest {
 
     @Test fun `the timing run line is logged before the quick scan run line`() {
         ScanDiagnostics.onQuickScanTimingRun(body)
-        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, null, null, "ACCEPTED")
+        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, 0, "ACCEPTED")
         val logged = lines()
         assertEquals(2, logged.size)
         assertTrue(logged[0], logged[0].startsWith("quickScan timing run frames="))
