@@ -391,7 +391,7 @@ class MapperParityReplayTest {
         const val PARITY_DIR = "mapper-parity"
         const val EXPECTED_FILE = "expected-differences.json"
         val COMPARED_FIELDS = setOf("net", "globalAnchored", "twistFrame", "conflictedSlots", "cue", "outcome", "snapshotCount")
-        val REQUIRED_DEVIATIONS = setOf("D1", "D2", "D3", "D4", "I401", "I402")
+        val REQUIRED_DEVIATIONS = setOf("D1", "D2", "D3", "D4", "I401", "I402", "I432")
 
         /** The deviations part (b) decides (keep or revert) with truth-scored evidence. */
         val VERDICT_DEVIATIONS = REQUIRED_DEVIATIONS
