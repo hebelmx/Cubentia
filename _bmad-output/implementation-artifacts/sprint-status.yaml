@@ -3428,3 +3428,15 @@ action_items:
     owner: "Architect (Winston)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md"
+  - id: "issue-415-deferred-device-before-after"
+    epic: 10
+    action: "Device check owed: on the Lenovo TB128XU (portrait and landscape) and the S24 FE, with the peak/lattice overlay and model-input thumbnail on, record fitted faces and time to 6/6 before and after, the per-stage timings at the 1280x960 analysis size, and whether TalkBack speaks 'Move the cube into the frame.'; #415 stays open until done (medium; deferred from #415)"
+    owner: "PO (BMad)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
+  - id: "issue-407-deferred-crop-on-off-comparison"
+    epic: 10
+    action: "Device comparison owed once the #407 fix merges: tracked-cube crop on and off, side-face coverage and time to 6/6 with the per-stage timings, on the Story 10.33 matrix or a Story 10.34 replay (low; from SCP 2026-11-27 quickscan-framing-crop)"
+    owner: "PO (BMad)"
+    status: open
+    ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-27-quickscan-framing-crop.md"
