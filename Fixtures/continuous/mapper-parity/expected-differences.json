@@ -155,6 +155,12 @@
       "deliberate": true,
       "summary": "Story 10.37 E9: when the built-in 3-5-centre anchor fails, a saved calibration passed to processFrame may anchor the orientation (SavedCalibrationAnchor: best of 24 orientations with average standard-Lab dE < 20 and margin >= 8, every observed centre CONFIDENT as its colour and within MAX_CENTRE_DELTA_E, torch tag equal to the torch lit). The anchor is never latched, a torch change after centre evidence turns the calibration off until reset, any ambiguous six-centre solve bars it from the fragment, and the #401 twist guard and both pending-to-master promotion rules of tryMergePending treat a calibration-made anchor as unanchored. mapper.py has no saved calibration. Deliberate, with no verdict: no parity session can carry a saved calibration.",
       "note": "No compared difference: no parity or replay session carries a saved calibration or a torch state, so every session runs the calibration-less path (recorded sessions store neither; see deferred-work.md). Covered by ContinuousSavedCalibrationTest."
+    },
+    {
+      "id": "I433",
+      "deliberate": true,
+      "summary": "Issue #433: master.tracked survives up to MASTER_UNMATCHED_GRACE_FRAMES - 1 (2) consecutive unmatched non-empty frames while a tentative pending fragment tracks in parallel, cancelling pending if master re-matches within the grace window and clearing master.tracked on the 3rd consecutive unmatched non-empty frame (matching emptyStreak >= 3); mapper.py clears master.tracked immediately on the 1st unmatched non-empty frame.",
+      "note": "No compared difference: no existing parity session changes any compared field. Deliberate fix for 1-2 frame spurious-quad or motion-jump disturbances forcing unnecessary 24-SO(3) regrip merges. Covered by ContinuousFaceletMapperTest."
     }
   ],
   "differences": [
