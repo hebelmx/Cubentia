@@ -169,6 +169,12 @@
         }
       ],
       "note": "Part (a) sessions: no compared difference. pyspike-d4-pastel-strong-cast-v1 frame 107: Kotlin commits the true labels U0=Y and L6=W (2 fewer conflicts: [U2, U8, D0, D3, D7] vs mapper.py [U0, U2, U8, D0, D3, D7, L6]); Truth: Kotlin wrong 3 / PARTIAL, mapper.py wrong 3 / PARTIAL (tie, keep). Covered by ContinuousColorModelTest."
+    },
+    {
+      "id": "I434",
+      "deliberate": true,
+      "summary": "Issue #434 (B4): filterPlausibleQuads lowers the relative-area cutoff from 0.28 * maxA to 0.18 * maxA (keeping the 2800.0 px^2 absolute floor and quadQuality > 0.0 check) so steeply foreshortened/skewed side faces fitted by FaceLatticeFitter are not silently discarded; mapper.py uses 0.28 * maxA.",
+      "note": "Part (a) sessions: no compared difference. Part (b): pyspike-d3-regrip-cast-drift-v1 frame 84 admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment one frame earlier, changing cue TiltAdjacent -> KeepTurningRealign; final outcome and net are unchanged (0 wrong / COMPLETE)."
     }
   ],
   "differences": [
@@ -407,6 +413,18 @@
       ],
       "deviation": "E3",
       "reason": "mapper.py counts observed faces, Kotlin confirmed faces: fewer remaining sides on the first frame and while a newly observed face is not yet confirmed, or the sticker cue instead of a side count once all six are observed."
+    },
+    {
+      "session": "pyspike-d3-regrip-cast-drift-v1",
+      "field": "cue",
+      "frames": [
+        [
+          84,
+          84
+        ]
+      ],
+      "deviation": "I434",
+      "reason": "filterPlausibleQuads admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment on frame 84, cueing KeepTurningRealign instead of TiltAdjacent."
     },
     {
       "session": "pyspike-d4-pastel-strong-cast-v1",
