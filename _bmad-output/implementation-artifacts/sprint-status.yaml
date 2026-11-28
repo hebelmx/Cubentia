@@ -3458,3 +3458,9 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
+  - id: "issue-415-deferred-tiny-window-actions-clip"
+    epic: 10
+    action: "In a portrait window far below the fit sizes of Story 10.32 (200x200 dp at 200% font) the bottom Quick Scan actions run off screen; make the panel scroll there if split screen matters (low for this size, rated high by the gate; accepted by the PO 2026-11-28; deferred from #415, ContinuousQuickScanScreen.kt)"
+    owner: "PO (BMad)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
