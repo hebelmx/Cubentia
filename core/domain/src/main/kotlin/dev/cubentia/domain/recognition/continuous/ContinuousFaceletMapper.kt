@@ -94,6 +94,9 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  *   within the grace window, `pending` is cancelled and direct master tracking resumes without a 24-SO(3) regrip merge.
  *   On the 3rd consecutive unmatched non-empty frame `master.tracked` clears (matching `emptyStreak >= 3`). mapper.py
  *   clears `master.tracked` immediately on the 1st unmatched non-empty frame.
+ * - **I434** (GH #434 B4): [filterPlausibleQuads] lowers the relative-area cutoff from `0.28 * maxA` to `0.18 * maxA`
+ *   (keeping the `2800.0` px² absolute floor and `quadQuality > 0.0` check) so steeply foreshortened/skewed side faces
+ *   fitted by [FaceLatticeFitter] are not silently discarded downstream; mapper.py uses `0.28 * maxA`.
  */
 class ContinuousFaceletMapper {
     private data class LabVec(
@@ -691,7 +694,8 @@ class ContinuousFaceletMapper {
         val out = ArrayList<QuadObservation>(finite.size)
         for (i in finite.indices) {
             val a = areas[i]
-            if (!a.isFinite() || a < 2800.0 || a < 0.28 * maxA) continue
+            // Deliberate deviation I434 (GH #434 B4): 0.18 * maxA (vs mapper.py's 0.28 * maxA) keeps steeply foreshortened side faces.
+            if (!a.isFinite() || a < 2800.0 || a < 0.18 * maxA) continue
             val (qAng, _) = ProjectiveGeometry.quadQuality(finite[i].quad)
             if (!qAng.isFinite() || qAng <= 0.0) continue
             out.add(finite[i])

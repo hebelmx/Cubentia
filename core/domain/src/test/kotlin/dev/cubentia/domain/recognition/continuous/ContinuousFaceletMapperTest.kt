@@ -1124,4 +1124,45 @@ class ContinuousFaceletMapperTest {
         assertEquals(0, sAfterPostMergeGrace.pendingFragmentFaces)
         assertEquals(mergesAfterRegrip, mapper.reappearanceMergeCount)
     }
+
+    @Test
+    fun `filterPlausibleQuads keeps steeply foreshortened side face in 0_18 to 0_28 maxA while rejecting smaller clutter`() {
+        // GH #434 (B4 / I434): front face 150x150 (area 22,500) + skewed foreshortened side face sharing its right edge
+        // (area 4,950 = 0.22 * maxA, >= 2800) must both pass; a 60x60 quad (3,600 = 0.16 * maxA < 0.18 * maxA) and a
+        // 40x40 quad (1,600 < 2800) must still be rejected.
+        val frontQuad =
+            Quad2D(listOf(Point2D(100.0, 100.0), Point2D(250.0, 100.0), Point2D(250.0, 250.0), Point2D(100.0, 250.0)))
+        val foreshortenedSideQuad =
+            Quad2D(listOf(Point2D(250.0, 100.0), Point2D(283.0, 75.0), Point2D(283.0, 225.0), Point2D(250.0, 250.0)))
+        val belowRelativeFloorQuad =
+            Quad2D(listOf(Point2D(350.0, 100.0), Point2D(410.0, 100.0), Point2D(410.0, 160.0), Point2D(350.0, 160.0)))
+        val belowAbsoluteFloorQuad =
+            Quad2D(listOf(Point2D(350.0, 200.0), Point2D(390.0, 200.0), Point2D(390.0, 240.0), Point2D(350.0, 240.0)))
+
+        fun obs(
+            q: Quad2D,
+            rgb: RgbColor,
+        ) = QuadObservation(
+            quad = q,
+            cellRgbs = List(9) { rgb },
+            cellQualities = List(9) { 0.8 },
+            sharpness = 0.9,
+            hasGlare = false,
+        )
+
+        val mapper = ContinuousFaceletMapper()
+        val snap =
+            mapper.processFrame(
+                frameIndex = 0,
+                detections =
+                    listOf(
+                        obs(frontQuad, RgbColor(34.0, 168.0, 72.0)),
+                        obs(foreshortenedSideQuad, RgbColor(210.0, 40.0, 45.0)),
+                        obs(belowRelativeFloorQuad, RgbColor(235.0, 212.0, 32.0)),
+                        obs(belowAbsoluteFloorQuad, RgbColor(30.0, 80.0, 210.0)),
+                    ),
+            )
+        assertEquals(2, mapper.lastPlausibleQuadCount, "Expected front + foreshortened side face only")
+        assertEquals(2, snap.trackedQuads.size, "Expected foreshortened side face to attach via shared edge")
+    }
 }
