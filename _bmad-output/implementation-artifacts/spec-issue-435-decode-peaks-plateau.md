@@ -8,21 +8,7 @@ review_loop_iteration: 0
 followup_review_recommended: false
 context: []
 warnings: []
-deferred:
-  - summary: >-
-      PC reference peak decoder eval_litert_center.py still uses symmetric 3x3 NMS without plateau tie-breaking.
-    evidence: |-
-      tools/center-model/eval_litert_center.py:108 uses (hm >= threshold) & (hm >= local_max - 1e-6) without row-major tie-breaking, emitting 30 peaks on lenovo-tb128xu_stka_bar-warm/corner-1 (3 equal-score adjacent pairs) and 29 on lenovo-tb128xu_stlb_bar-warm/corner-1 (2 pairs) vs 27 in Android decodePeaks. Out of scope here because gitignored Fixtures/corner/ stills are absent from this worktree.
-    location: >-
-      tools/center-model/eval_litert_center.py:108
-    severity: medium
-  - summary: >-
-      On-device PC-to-Android parity test TUNING_EXPECTATIONS and corner-peaks-parity.json retain pre-fix plateau duplicate counts.
-    evidence: |-
-      LiteRtStickerCenterDetectorDeviceTest.kt:114-118 asserts exact peak-count equality against TUNING_EXPECTATIONS (30 peaks for stka/corner-1, 29 for stlb/corner-1), which include equal-score plateau pairs now collapsed to 27 peaks by decodePeaks. Requires regenerating parity JSON with Fixtures/corner/ and running the instrumented test on a physical device.
-    location: >-
-      app/src/androidTestDebug/kotlin/dev/cubentia/app/camera/LiteRtStickerCenterDetectorDeviceTest.kt:114-118
-    severity: medium
+deferred: []
 ---
 
 <intent-contract>
@@ -108,14 +94,23 @@ deferred:
 - **Files changed:**
   - `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/StickerCenterModelTransform.kt` — deterministic 3×3 row-major plateau tie-break with `nScore < threshold` guard and accurate KDoc.
   - `app/src/testDebug/kotlin/dev/cubentia/app/camera/continuous/StickerCenterModelTransformTest.kt` — JVM regression tests for 1×2, 2×1, 2×2, diagonal, anti-diagonal, all 4 L-shapes, heatmap-border plateaus, within-`PEAK_EPS` and above-`PEAK_EPS` horizontal/vertical slopes, threshold-boundary sub-threshold neighbors, non-adjacent equal peaks, and non-finite neighbors, plus extracted `expectedCell` helper.
+  - `tools/center-model/eval_litert_center.py` — matching `float32` deterministic row-major `(gy, gx)` 3×3 NMS plateau tie-break with `nScore < threshold` and finite `(dx, dy)` guards.
+  - `core/domain/src/test/resources/fixtures/continuous/corner-peaks-parity.json` — regenerated across all 30 stills from the updated PC decoder (`lenovo-tb128xu_stka_bar-warm/corner-1`: 30→27, `lenovo-tb128xu_stlb_bar-warm/corner-1`: 29→27, `sm-s721u1_stla_bar-cool-2/corner-2`: 28→28).
+  - `app/src/androidTestDebug/kotlin/dev/cubentia/app/camera/LiteRtStickerCenterDetectorDeviceTest.kt` — updated `TUNING_EXPECTATIONS` from regenerated parity JSON.
 - **Review findings breakdown:**
   - Patched (4 grouped entries: `high 0`, `medium 1`, `low 3`): sub-threshold neighbor suppression guard (`medium`), KDoc accuracy (`low`), additional threshold/vertical/border tests (`low`), and `expectedCell` helper extraction (`low`).
-  - Deferred (2 grouped entries: `medium 2`): matching tie-break in `tools/center-model/eval_litert_center.py` and updating `corner-peaks-parity.json` / `LiteRtStickerCenterDetectorDeviceTest.TUNING_EXPECTATIONS` on a machine/device with gitignored `Fixtures/corner/`.
+  - Resolved follow-up (previously deferred, now cleared): updated `tools/center-model/eval_litert_center.py`, regenerated `corner-peaks-parity.json`, updated `LiteRtStickerCenterDetectorDeviceTest.TUNING_EXPECTATIONS`, and verified on-device parity on Lenovo TB128XU (`HA1S28MM`).
   - Rejected (3 grouped entries): downstream non-finite/padding winner suppression (`low`, unlikely in real INT8 model outputs and non-trivial fix), downstream `FaceLatticeFitter` test surface (`low`, already covered by `:core:domain:test` and #435 targets `StickerCenterModelTransformTest`), and within-`PEAK_EPS` winner preference (`false`, intentional IEEE-754 antisymmetric tie-break).
 - **Follow-up review recommendation:** `false` (first pass patched `high 0`, `medium 1`, `low 3` — below threshold of `high >= 1` or `medium >= 2`).
 - **Verification performed:**
-  - `export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ANDROID_HOME=$HOME/Android/Sdk && ./gradlew spotlessCheck build :app:compileDebugAndroidTestKotlin` — exit 0, `BUILD SUCCESSFUL` (all 13 tests in `StickerCenterModelTransformTest`, `:core:*:test`, Kover, lint, boundary/manifest/denylist checks, debug/benchmark/release APKs, and `:app:compileDebugAndroidTestKotlin` passed).
-- **Residual risks:** On-device `LiteRtStickerCenterDetectorDeviceTest.pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills` asserts exact peak counts (`30` for `stka/corner-1`, `29` for `stlb/corner-1`) copied from `corner-peaks-parity.json` (which contains 3 and 2 equal-score plateau duplicate pairs respectively); when hardware parity is next run with `Fixtures/corner/`, `eval_litert_center.py` and `TUNING_EXPECTATIONS` must be updated to match the fixed 27-peak output.
+  - `python3 -m unittest discover -s tools/center-model -p 'test_*.py' -v` — exit 0 (`Ran 7 tests in 0.004s OK`).
+  - `export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ANDROID_HOME=$HOME/Android/Sdk && ./gradlew spotlessCheck build :app:compileDebugAndroidTestKotlin` — exit 0, `BUILD SUCCESSFUL` (all 13 tests in `StickerCenterModelTransformTest`, `:core:domain:test` including `FaceLatticeFitterTest` on regenerated `corner-peaks-parity.json`, `:core:*:test`, Kover, lint, boundary/manifest/denylist checks, debug/benchmark/release APKs, and `:app:compileDebugAndroidTestKotlin` passed).
+  - On-device Lenovo TB128XU (`HA1S28MM`, Android 13) `LiteRtStickerCenterDetectorDeviceTest#pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills` — **PASSED** (not skipped, 0 failures):
+    - `lenovo-tb128xu_stka_bar-warm/corner-1`: RGB `pcPeaks=27 androidPeaks=27 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3`; YUV `androidPeaks=27 faces=3/3 sharedEdges=3/3`.
+    - `lenovo-tb128xu_stlb_bar-warm/corner-1`: RGB `pcPeaks=27 androidPeaks=27 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3`; YUV `androidPeaks=28 faces=3/3 sharedEdges=3/3`.
+    - `sm-s721u1_stla_bar-cool-2/corner-2`: RGB `pcPeaks=28 androidPeaks=28 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3`; YUV `androidPeaks=28 faces=3/3 sharedEdges=3/3`.
+  - Note: In the full-class `connectedDebugAndroidTest` run on debug (non-R8) APK, `copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb` passed and `endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives` passed accuracy/negative checks (`posWithFaces=60/60`, `negClean=15/15`, `posDetP50Ms=30.67 ms`) but exceeded the 50 ms R8 latency budget (`posE2eP50Ms=87.22 ms` on unminified debug APK).
+- **Residual risks:** None for issue #435.
 
 ## Design Notes
 
