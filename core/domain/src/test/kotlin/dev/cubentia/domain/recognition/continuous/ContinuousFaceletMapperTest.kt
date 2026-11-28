@@ -549,6 +549,127 @@ class ContinuousFaceletMapperTest {
     }
 
     @Test
+    fun `light skin near WHITE and brown skin near ORANGE with observed neighbour latch no twist while real turn does`() {
+        // Issue #401: structural neighbour-edge guard rejects light/brown skin within dE 14 of WHITE/ORANGE when a
+        // ring-neighbour is observed, while accepting a real U turn whose new top row matches the neighbour's top row.
+        val quadF = Quad2D(listOf(Point2D(200.0, 150.0), Point2D(320.0, 150.0), Point2D(320.0, 270.0), Point2D(200.0, 270.0)))
+        val quadR = Quad2D(listOf(Point2D(320.0, 150.0), Point2D(440.0, 150.0), Point2D(440.0, 270.0), Point2D(320.0, 270.0)))
+        val green = RgbColor(34.0, 168.0, 72.0)
+        val red = RgbColor(204.0, 38.0, 42.0)
+        val blue = RgbColor(28.0, 86.0, 206.0)
+        val yellow = RgbColor(235.0, 212.0, 32.0)
+        val lightSkin = RgbColor(235.0, 212.0, 198.0)
+        val shadedLightSkin = RgbColor(115.0, 104.0, 97.0) // Same shading-invariant Lab (dE 7.1 from WHITE), below glare brightness
+        val brownSkin = RgbColor(160.0, 92.0, 40.0)
+
+        val obsF = QuadObservation(quadF, List(9) { green }, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
+        // Neighbour R has a scrambled top row [RED, BLUE, YELLOW] (neither all-WHITE nor all-ORANGE).
+        val obsR =
+            QuadObservation(
+                quadR,
+                listOf(red, blue, yellow, red, red, red, red, red, red),
+                List(9) { 0.9 },
+                sharpness = 0.95,
+                hasGlare = false,
+            )
+
+        for (
+        (label, skin) in
+        listOf(
+            "light-skin" to lightSkin,
+            "shaded-light-skin" to shadedLightSkin,
+            "brown-skin" to brownSkin,
+        )
+        ) {
+            val mapper = ContinuousFaceletMapper()
+            repeat(7) { f -> mapper.processFrame(f, listOf(obsF, obsR)) }
+            val fingeredF = obsF.copy(cellRgbs = List(9) { i -> if (i in 0..2) skin else green })
+            var twisted = false
+            for (f in 7 until 17) {
+                if (mapper.processFrame(f, listOf(fingeredF, obsR)).twistDetected) twisted = true
+            }
+            assertFalse(twisted, "$label over F's top row must not latch a twist when R's top row does not match")
+        }
+
+        // Positive control: a real U turn moves R's top row [RED, BLUE, YELLOW] onto F's top row and must latch.
+        val turnMapper = ContinuousFaceletMapper()
+        repeat(7) { f -> turnMapper.processFrame(f, listOf(obsF, obsR)) }
+        val turnedF = obsF.copy(cellRgbs = listOf(red, blue, yellow, green, green, green, green, green, green))
+        var latched = false
+        for (f in 7 until 14) {
+            if (turnMapper.processFrame(f, listOf(turnedF, obsR)).twistDetected) latched = true
+        }
+        assertTrue(latched, "Real U turn moving R's top row onto F's top row must latch TwistDetected")
+    }
+
+    @Test
+    fun `finger covering one centre before anchoring does not disable twist guard on a stickered cube`() {
+        // Issue #401: a finger resting on one centre before anchoring makes that centre read as skin (off-REF), but a
+        // single off-REF centre must not switch the colour guard off for a stickered cube.
+        val quadF = Quad2D(listOf(Point2D(200.0, 200.0), Point2D(320.0, 200.0), Point2D(320.0, 320.0), Point2D(200.0, 320.0)))
+        val quadU = Quad2D(listOf(Point2D(200.0, 80.0), Point2D(320.0, 80.0), Point2D(320.0, 200.0), Point2D(200.0, 200.0)))
+        val green = RgbColor(34.0, 168.0, 72.0)
+        val white = RgbColor(236.0, 238.0, 240.0)
+        // U's centre is occluded by skin (off-REF) from frame 0, reaching qualitySum >= 0.40 before anchoring, while F
+        // has a standard GREEN centre. Notice U is the turn face (not a ring-neighbour) for F's top row, so F's top row
+        // exercises the colour-guard fallback directly!
+        val obsF = QuadObservation(quadF, List(9) { green }, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
+        val obsUWithFingerOnCentre =
+            QuadObservation(
+                quadU,
+                List(9) { i -> if (i == 4) fingerSkin else white },
+                List(9) { 0.9 },
+                sharpness = 0.95,
+                hasGlare = false,
+            )
+        val mapper = ContinuousFaceletMapper()
+        repeat(7) { f -> mapper.processFrame(f, listOf(obsF, obsUWithFingerOnCentre)) }
+
+        val fingeredF = obsF.copy(cellRgbs = List(9) { i -> if (i in 0..2) fingerSkin else green })
+        var twisted = false
+        for (f in 7 until 17) {
+            val snap = mapper.processFrame(f, listOf(fingeredF, obsUWithFingerOnCentre))
+            assertFalse(snap.globalAnchored)
+            if (snap.twistDetected) twisted = true
+        }
+        assertFalse(twisted, "A single finger-occluded centre must not disable the pre-anchor twist guard")
+    }
+
+    @Test
+    fun `partly off-palette cube before anchoring detects real turn bringing unobserved off-REF colour from neighbour`() {
+        // Issue #401: F and R have on-REF centres (unanchored), while R's top row holds an off-REF magenta sticker
+        // whose centre has not been observed; a real U turn moving R's top row onto F must still be detected via the
+        // structural neighbour-edge guard.
+        val quadF = Quad2D(listOf(Point2D(200.0, 150.0), Point2D(320.0, 150.0), Point2D(320.0, 270.0), Point2D(200.0, 270.0)))
+        val quadR = Quad2D(listOf(Point2D(320.0, 150.0), Point2D(440.0, 150.0), Point2D(440.0, 270.0), Point2D(320.0, 270.0)))
+        val green = RgbColor(34.0, 168.0, 72.0)
+        val red = RgbColor(204.0, 38.0, 42.0)
+        val offRefMagenta = RgbColor(196.0, 32.0, 168.0)
+
+        val obsF = QuadObservation(quadF, List(9) { green }, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
+        val obsR =
+            QuadObservation(
+                quadR,
+                listOf(offRefMagenta, offRefMagenta, offRefMagenta, red, red, red, red, red, red),
+                List(9) { 0.9 },
+                sharpness = 0.95,
+                hasGlare = false,
+            )
+        val mapper = ContinuousFaceletMapper()
+        repeat(7) { f -> mapper.processFrame(f, listOf(obsF, obsR)) }
+
+        val turnedF =
+            obsF.copy(cellRgbs = listOf(offRefMagenta, offRefMagenta, offRefMagenta, green, green, green, green, green, green))
+        var latched = false
+        for (f in 7 until 14) {
+            val snap = mapper.processFrame(f, listOf(turnedF, obsR))
+            assertFalse(snap.globalAnchored)
+            if (snap.twistDetected) latched = true
+        }
+        assertTrue(latched, "Real U turn bringing unobserved off-REF colour from observed neighbour R must latch")
+    }
+
+    @Test
     fun `regrip merge under AWB drift keeps masterLogAwb bounded zero-mean and exports consistent calibration`() {
         val cfg =
             SyntheticCubeStream.ScenarioConfig(
