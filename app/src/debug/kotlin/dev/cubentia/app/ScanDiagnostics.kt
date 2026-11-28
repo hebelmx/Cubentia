@@ -102,7 +102,7 @@ object ScanDiagnostics {
      * One continuous Quick Scan run, logged once when its screen finishes (Story 10.32), in the format
      * `evaluateQuickScan` parses: the time since the screen opened, how many faces the Guided hand-over was asked for
      * ([fallbackFaces]; 0 when *Scan face by face* was not used), no re-prompts (the hand-over never re-prompts), the
-     * review corrections that changed a sticker, and the outcome. A scan that ends from an early review (*Review and
+     * number of review [corrections] that changed a sticker (counted by the caller: only numbers cross, GH #415), and the outcome. A scan that ends from an early review (*Review and
      * Correct*: that review, or a retake or calibration opened from it) adds `earlyReview=1` after the outcome, so it is
      * told from a scan the camera finished; every other line is unchanged. Numbers and fixed words only: no frame,
      * pixel or sticker data.
@@ -110,18 +110,16 @@ object ScanDiagnostics {
     fun onQuickScanRun(
         started: Long?,
         fallbackFaces: Int,
-        corrections: Map<Int, Color>?,
-        initial: List<Color?>?,
+        corrections: Int,
         outcome: String,
         earlyReview: Boolean = false,
     ) {
-        val changed = corrections?.count { (index, color) -> color != initial?.get(index) } ?: 0
         run(
             "quickScan",
             "elapsedMs=${elapsed(started)}",
             "fallbackFaces=$fallbackFaces",
             "repromptFaces=0",
-            "corrections=$changed",
+            "corrections=$corrections",
             "outcome=$outcome",
             *listOfNotNull("earlyReview=1".takeIf { earlyReview }).toTypedArray(),
         )
@@ -331,26 +329,31 @@ object ScanDiagnostics {
         }
 
     /**
-     * GH #405: while a continuous Quick Scan is stalled with all six sides mapped (an anchored [ContinuousScanSnapshot.Scanning]
-     * with `mappedFacesCount == 6`), logs one `quickScan unread …` line: per-kind counts of the unread non-centre slots
+     * GH #405: while a continuous Quick Scan is stalled with all six sides mapped ([scanning]: an anchored
+     * [ContinuousScanSnapshot.Scanning], with [mappedFacesCount] == 6), logs one `quickScan unread …` line: per-kind counts of the unread non-centre slots
      * and, per slot, why it is unread with its numbers against the solve's own thresholds ([UnreadSlot] constants). A
      * line repeating the last logged one (frame aside) is suppressed, and so is any line within [UNREAD_INTERVAL_MS] of
      * the last logged or suppressed repeat; [unread] is called at most once per [UNREAD_INTERVAL_MS], never for a frame
-     * the gate rejects. Numbers and fixed words only.
+     * the gate rejects. Numbers and fixed words only: the scan's frame index, committed count and gate values cross this
+     * boundary, never its snapshot or net (AD-13, GH #415).
      */
     fun onQuickScanUnread(
         nowMs: Long,
-        snapshot: ContinuousScanSnapshot,
+        frameIndex: Int,
+        committedCount: Int,
+        scanning: Boolean,
+        globalAnchored: Boolean,
+        mappedFacesCount: Int,
         unread: () -> List<UnreadSlot>,
     ) {
-        if (snapshot !is ContinuousScanSnapshot.Scanning || !snapshot.globalAnchored || snapshot.mappedFacesCount != 6) return
+        if (!scanning || !globalAnchored || mappedFacesCount != 6) return
         synchronized(unreadLock) {
             if (nowMs - unreadLastMs < UNREAD_INTERVAL_MS) return
             val slots = unread()
             if (slots.isEmpty()) return
             val body =
                 listOf(
-                    "committed=${snapshot.committedCount}",
+                    "committed=$committedCount",
                     "notObserved=${slots.count { it is UnreadSlot.NotObserved }}",
                     "notReady=${slots.count { it is UnreadSlot.NotReady }}",
                     "belowMargin=${slots.count { it is UnreadSlot.BelowMargin }}",
@@ -361,7 +364,7 @@ object ScanDiagnostics {
             unreadLastMs = nowMs
             if (body == unreadLastBody) return
             unreadLastBody = body
-            Log.d(TAG, listOf("quickScan", "unread", "frame=${snapshot.frameIndex}", body).joinToString(" "))
+            Log.d(TAG, listOf("quickScan", "unread", "frame=$frameIndex", body).joinToString(" "))
         }
     }
 

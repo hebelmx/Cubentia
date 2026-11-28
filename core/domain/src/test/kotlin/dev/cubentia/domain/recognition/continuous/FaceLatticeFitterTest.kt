@@ -273,4 +273,98 @@ class FaceLatticeFitterTest {
         assertEquals(2, fitted.size, "Multi-scale p75 fallback must recover both 40 px cube faces")
         assertTrue(fitted.all { ProjectiveGeometry.quadArea(it.quad) > 8000.0 })
     }
+
+    @Test
+    fun `front face plus foreshortened side face both fit and share an edge`() {
+        // GH #434 (B4): front face d = 40 px + adjacent foreshortened side face d_short = 16 px, d_long = 40 px (aspect 2.5).
+        val centers = mutableListOf<Point2D>()
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                centers.add(Point2D(100.0 + c * 40.0, 100.0 + r * 40.0))
+                centers.add(Point2D(208.0 + c * 16.0, 100.0 + r * 40.0))
+            }
+        }
+        val fitted = FaceLatticeFitter.fit(centers, maxFaces = 3, minInliers = 6)
+        assertEquals(2, fitted.size, "Both front and foreshortened side face must fit")
+        val areas = fitted.map { ProjectiveGeometry.quadArea(it.quad) }.sorted()
+        assertEquals(5760.0, areas[0], 50.0)
+        assertEquals(14400.0, areas[1], 50.0)
+        assertTrue(
+            ProjectiveGeometry.sharedEdge(fitted[0].quad, fitted[1].quad) != null,
+            "Front and foreshortened side face must share a 2D edge",
+        )
+    }
+
+    @Test
+    fun `three faces with dMed equal to front scale still recover foreshortened third face`() {
+        // GH #434 (B4): two frontal faces (d = 40 px, 18 pts) + one foreshortened side face (d_short = 16 px, d_long = 40 px, 9 pts)
+        // pins dMed = 40.0 px, where the old 0.48 * dMed = 19.2 px lower bound and 2.3 aspect gate both rejected Face 3.
+        val centers = mutableListOf<Point2D>()
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                centers.add(Point2D(100.0 + c * 40.0, 220.0 + r * 40.0)) // Front (outer [80..200] x [200..320])
+                centers.add(Point2D(100.0 + c * 40.0, 100.0 + r * 40.0)) // Top (outer [80..200] x [80..200])
+                centers.add(Point2D(208.0 + c * 16.0, 220.0 + r * 40.0)) // Foreshortened right (outer [200..248] x [200..320])
+            }
+        }
+        val fitted = FaceLatticeFitter.fit(centers, maxFaces = 3, minInliers = 6)
+        assertEquals(3, fitted.size, "All 3 faces must fit when dMed = 40 px")
+        val areas = fitted.map { ProjectiveGeometry.quadArea(it.quad) }.sorted()
+        assertEquals(5760.0, areas[0], 50.0)
+        assertEquals(14400.0, areas[1], 50.0)
+        assertEquals(14400.0, areas[2], 50.0)
+        val shared =
+            (0 until 3).sumOf { i ->
+                (i + 1 until 3).count { j -> ProjectiveGeometry.sharedEdge(fitted[i].quad, fitted[j].quad) != null }
+            }
+        assertTrue(shared >= 2, "Expected >= 2 shared edges among 3 fitted faces, got $shared")
+    }
+
+    @Test
+    fun `skewed foreshortened side face fits even when 2-step and cross-edge neighbors outrank long axis past cap 5`() {
+        // GH #434 (B4): shear dy = -10 px per short step puts 1-step (18.9 px), cross-edge (28.5 px), diagonal (34.0 px),
+        // 2-step short (37.7 px), and 2-step diagonal (37.7 px) all strictly closer than the 40 px long-axis neighbors,
+        // pushing both long-axis basis vectors past the old 5-neighbor cap.
+        val centers = mutableListOf<Point2D>()
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                centers.add(Point2D(100.0 + c * 40.0, 140.0 + r * 40.0))
+                centers.add(Point2D(208.0 + c * 16.0, 135.0 + r * 40.0 - c * 10.0))
+            }
+        }
+        val fitted = FaceLatticeFitter.fit(centers, maxFaces = 3, minInliers = 6)
+        assertEquals(2, fitted.size, "Skewed foreshortened side face must fit with neighbor cap 8")
+        val areas = fitted.map { ProjectiveGeometry.quadArea(it.quad) }.sorted()
+        assertEquals(5760.0, areas[0], 80.0)
+        assertEquals(14400.0, areas[1], 80.0)
+    }
+
+    @Test
+    fun `foreshortened grid exceeding aspect 3_0 is rejected while front face still fits`() {
+        // GH #434 (B4): d_short = 12 px, d_long = 40 px gives aspect 3.33 > 3.0 (and minLen = 36 < 1.15 * 40).
+        // Use minInliers = 8 so a 7-point 45°-rotated rhombus (aspect 1.0, sinTh = 0.384) cannot fit the grid;
+        // the true 9-point aspect-3.33 lattice is rejected by the 3.0 basis-aspect and 3.2 quad-aspect gates.
+        val centers12 = mutableListOf<Point2D>()
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                centers12.add(Point2D(100.0 + c * 40.0, 100.0 + r * 40.0))
+                centers12.add(Point2D(206.0 + c * 12.0, 100.0 + r * 40.0))
+            }
+        }
+        val fitted12 = FaceLatticeFitter.fit(centers12, maxFaces = 3, minInliers = 8)
+        assertEquals(1, fitted12.size, "Degenerate aspect 3.33 grid must be rejected")
+        assertEquals(14400.0, ProjectiveGeometry.quadArea(fitted12[0].quad), 50.0)
+
+        // At d_short = 9 px, d_long = 40 px (aspect 4.44), even default minInliers = 6 rejects the grid completely.
+        val centers9 = mutableListOf<Point2D>()
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                centers9.add(Point2D(100.0 + c * 40.0, 100.0 + r * 40.0))
+                centers9.add(Point2D(205.0 + c * 9.0, 100.0 + r * 40.0))
+            }
+        }
+        val fitted9 = FaceLatticeFitter.fit(centers9, maxFaces = 3, minInliers = 6)
+        assertEquals(1, fitted9.size, "Degenerate aspect 4.44 grid must be rejected at default minInliers = 6")
+        assertEquals(14400.0, ProjectiveGeometry.quadArea(fitted9[0].quad), 50.0)
+    }
 }

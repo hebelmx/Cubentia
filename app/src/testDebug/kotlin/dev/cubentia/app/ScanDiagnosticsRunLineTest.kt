@@ -104,11 +104,9 @@ class ScanDiagnosticsRunLineTest {
     }
 
     @Test fun `a quick scan run logs the line evaluateQuickScan parses and no sticker data`() {
-        val solved = CubeState.SOLVED.toFacelets().colors
-        val initial = solved.mapIndexed { i, color -> if (i == 0) null else color }
-        // One correction changed a sticker; one repeated what the scan already read.
-        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 3, mapOf(0 to solved[0], 1 to solved[1]), initial, "ACCEPTED")
-        ScanDiagnostics.onQuickScanRun(null, 0, null, null, "CANCELLED")
+        // GH #415: the caller passes only the count of corrections that changed a sticker.
+        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 3, 1, "ACCEPTED")
+        ScanDiagnostics.onQuickScanRun(null, 0, 0, "CANCELLED")
         val lines = runs("quickScan")
         assertEquals(2, lines.size)
         assertTrue(
@@ -133,9 +131,9 @@ class ScanDiagnosticsRunLineTest {
     }
 
     @Test fun `a quick scan that ends from an early review adds earlyReview=1 and the evaluation still parses it`() {
-        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, emptyMap(), null, "ACCEPTED", earlyReview = true)
-        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, emptyMap(), null, "ACCEPTED", earlyReview = false)
-        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, emptyMap(), null, "ACCEPTED")
+        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, 0, "ACCEPTED", earlyReview = true)
+        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, 0, "ACCEPTED", earlyReview = false)
+        ScanDiagnostics.onQuickScanRun(ScanDiagnostics.startRun(), 0, 0, "ACCEPTED")
         val lines = runs("quickScan")
         assertEquals(3, lines.size)
         assertTrue(
