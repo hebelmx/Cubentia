@@ -212,6 +212,23 @@ internal data class ContinuousQuickScanFlow(
         const val MOVE_INTO_FRAME_KEY = "msg.quick-scan.continuous.move-into-frame"
 
         fun countText(count: Int) = Text("msg.quick-scan.sides-mapped", mapOf("n" to count))
+
+        /** GH #415: every text the cue line can show (each mapper cue with each of its arguments, and the framing cue). */
+        fun allCueTexts(): List<Text> {
+            val sides = 0..Face.entries.size
+            val cues =
+                listOf(
+                    ContinuousScanCue.BringIntoView,
+                    ContinuousScanCue.TiltAdjacent,
+                    ContinuousScanCue.KeepTurningRealign,
+                    ContinuousScanCue.TiltAwayLight,
+                    ContinuousScanCue.LayerTwistDetected,
+                    ContinuousScanCue.AllVerified,
+                ) + sides.map(ContinuousScanCue::TurnRemaining) + sides.map(ContinuousScanCue::TiltAwayLightRemaining) +
+                    Face.entries.map(ContinuousScanCue::ResolveConflict) +
+                    (0..Facelets.SIZE).map(ContinuousScanCue::TiltRemainingStickers)
+            return cues.map(ContinuousScanCue::toText) + Text(MOVE_INTO_FRAME_KEY)
+        }
     }
 }
 

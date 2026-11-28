@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -186,34 +188,36 @@ internal fun ContinuousQuickScanScreen(
                 }.testTag("quickScan:announcement"),
         )
     }
-    val actionRows: @Composable (Boolean) -> Unit = { short ->
+    val resetButton: @Composable (Modifier) -> Unit = { place ->
         val reset = strings.resolve(ContentText("btn.quick-scan.reset"))
         if (state.snapshot?.twistDetected == true) {
-            Button(actions.onReset, Modifier.fillMaxWidth().testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
+            Button(actions.onReset, place.testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
         } else {
-            OutlinedButton(
-                actions.onReset,
-                Modifier.fillMaxWidth().testTag("quickScan:reset"),
-                enabled = actionsEnabled,
-            ) { Text(reset) }
+            OutlinedButton(actions.onReset, place.testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
         }
-        OutlinedButton(actions.onFaceByFace, Modifier.fillMaxWidth().testTag("quickScan:faceByFace"), enabled = actionsEnabled) {
+    }
+    val faceByFaceButton: @Composable (Modifier) -> Unit = { place ->
+        OutlinedButton(actions.onFaceByFace, place.testTag("quickScan:faceByFace"), enabled = actionsEnabled) {
             Text(strings.resolve(ContentText("btn.quick-scan.face-by-face")))
         }
-        // *Review and Correct* (Q8): shown or gone at once, with no animation or announcement; never the emphasised
-        // action. Hidden, it still takes its place (not drawn, not tappable, and no node for TalkBack), so no other
-        // action moves under a finger when it appears or goes. On a short panel (a phone in landscape, or a portrait
-        // window under 480 dp tall) it shares the last row, so the net keeps a readable cell.
-        val offered = state.reviewAndCorrectOffered() && actionsEnabled
-        val reviewAndCorrect: @Composable (Modifier) -> Unit = { place ->
-            OutlinedButton(
-                actions.onReviewAndCorrect,
-                if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
-                enabled = offered,
-            ) {
-                Text(strings.resolve(ContentText("btn.quick-scan.review-and-correct")))
-            }
+    }
+    // *Review and Correct* (Q8): shown or gone at once, with no animation or announcement; never the emphasised
+    // action. Hidden, it still takes its place (not drawn, not tappable, and no node for TalkBack), so no other
+    // action moves under a finger when it appears or goes. On a short panel (a phone in landscape, or a portrait
+    // window under 480 dp tall) it shares the last row, so the net keeps a readable cell.
+    val offered = state.reviewAndCorrectOffered() && actionsEnabled
+    val reviewAndCorrect: @Composable (Modifier) -> Unit = { place ->
+        OutlinedButton(
+            actions.onReviewAndCorrect,
+            if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
+            enabled = offered,
+        ) {
+            Text(strings.resolve(ContentText("btn.quick-scan.review-and-correct")))
         }
+    }
+    val actionRows: @Composable (Boolean) -> Unit = { short ->
+        resetButton(Modifier.fillMaxWidth())
+        faceByFaceButton(Modifier.fillMaxWidth())
         if (short) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -249,6 +253,12 @@ internal fun ContinuousQuickScanScreen(
             }
         } else {
             val preferred = quickScanCameraHeight(maxWidth, maxHeight)
+            // GH #415 (PO 2026-11-28): the cue line keeps the height of the tallest cue it can show at this width and
+            // font size, so the preview's height (and what the framing cue counts as visible) never depends on the
+            // cue shown: a stationary cube never makes the cue oscillate.
+            val cueMeasurer = rememberTextMeasurer()
+            val cueStyle = LocalTextStyle.current
+            val cueTexts = remember(strings) { ContinuousQuickScanFlow.allCueTexts().map(strings::resolve).distinct() }
             // GH #415 (SCP 2026-11-28 quickscan-square-window): the cue, count and actions are measured first; the
             // preview keeps its share only while a readable net still fits below it, else it gets wider (shallower),
             // down to the height that keeps *Close* and the torch at their touch size.
@@ -256,22 +266,37 @@ internal fun ContinuousQuickScanScreen(
                 contents =
                     listOf(
                         { camera(Modifier) },
-                        {
-                            Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                cue()
-                                count()
-                            }
-                        },
+                        { Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.TopCenter) { cue() } },
+                        { Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) { count() } },
                         { ContinuousNet(state, Modifier.padding(horizontal = 12.dp)) },
-                        { Column(Modifier.padding(horizontal = 12.dp)) { actionRows(short) } },
+                        {
+                            StackedActions(
+                                short,
+                                Modifier.padding(horizontal = 12.dp),
+                                resetButton,
+                                faceByFaceButton,
+                                { reviewAndCorrect(it.heightIn(min = 48.dp)) },
+                                { Box(it) { EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled) } },
+                            )
+                        },
                     ),
                 modifier = Modifier.fillMaxSize(),
-            ) { (cameraPane, top, net, actionPane), constraints ->
+            ) { (cameraPane, cuePane, countPane, net, actionPane), constraints ->
                 val width = constraints.maxWidth
                 val loose = Constraints(minWidth = width, maxWidth = width)
-                val topPlaced = top.map { it.measure(loose) }
-                val actionPlaced = actionPane.map { it.measure(loose) }
-                val room = (constraints.maxHeight - topPlaced.sumOf { it.height } - actionPlaced.sumOf { it.height }).coerceAtLeast(0)
+                val textWidth = (width - 24.dp.roundToPx()).coerceAtLeast(0)
+                val cueHeight =
+                    cueTexts.maxOfOrNull { cueMeasurer.measure(it, cueStyle, constraints = Constraints(maxWidth = textWidth)).size.height }
+                        ?: 0
+                val topPlaced =
+                    cuePane.map { it.measure(Constraints(minWidth = width, maxWidth = width, minHeight = cueHeight)) } +
+                        countPane.map { it.measure(loose) }
+                val top = topPlaced.sumOf { it.height }
+                // The actions get the height left below the cue, the count and the preview's least height; they keep
+                // one per row while a readable net still fits too, else they pair up (the net may then shrink or go).
+                val actionRoom = (constraints.maxHeight - top - STACKED_CAMERA_MIN_HEIGHT.roundToPx()).coerceAtLeast(0)
+                val actionPlaced = actionPane.map { it.measure(loose.copy(maxHeight = actionRoom)) }
+                val room = (constraints.maxHeight - top - actionPlaced.sumOf { it.height }).coerceAtLeast(0)
                 val cameraHeight =
                     minOf(preferred.roundToPx(), maxOf(room - STACKED_NET_MIN_HEIGHT.roundToPx(), STACKED_CAMERA_MIN_HEIGHT.roundToPx()))
                 val netHeight = (room - cameraHeight).coerceAtLeast(0)
@@ -284,6 +309,57 @@ internal fun ContinuousQuickScanScreen(
                         y += it.height
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * GH #415: a portrait window's actions, [reset], [faceByFace], [reviewAndCorrect], [enterColors] top to bottom (the last
+ * two share a row when [short]) while that leaves a readable net ([STACKED_NET_MIN_HEIGHT]) in the height it is given;
+ * else the compact arrangement pairs them in two rows (reset beside face by face, review beside enter colors), each
+ * still at its touch height.
+ */
+@Composable
+private fun StackedActions(
+    short: Boolean,
+    modifier: Modifier,
+    reset: @Composable (Modifier) -> Unit,
+    faceByFace: @Composable (Modifier) -> Unit,
+    reviewAndCorrect: @Composable (Modifier) -> Unit,
+    enterColors: @Composable (Modifier) -> Unit,
+) {
+    Layout(
+        content = {
+            reset(Modifier)
+            faceByFace(Modifier)
+            reviewAndCorrect(Modifier)
+            enterColors(Modifier)
+        },
+        modifier = modifier,
+    ) { buttons, constraints ->
+        val width = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val half = ((width - gap) / 2).coerceAtLeast(0)
+        val stacked = if (short) listOf(listOf(0), listOf(1), listOf(2, 3)) else listOf(listOf(0), listOf(1), listOf(2), listOf(3))
+        val cellWidth = { row: List<Int> -> if (row.size == 1) width else half }
+        val height = { rows: List<List<Int>> -> rows.sumOf { row -> row.maxOf { buttons[it].minIntrinsicHeight(cellWidth(row)) } } }
+        val rows =
+            if (height(stacked) + STACKED_NET_MIN_HEIGHT.roundToPx() <=
+                constraints.maxHeight
+            ) {
+                stacked
+            } else {
+                listOf(listOf(0, 1), listOf(2, 3))
+            }
+        val placed = rows.map { row -> row.map { buttons[it].measure(Constraints(minWidth = cellWidth(row), maxWidth = cellWidth(row))) } }
+        val total = placed.sumOf { row -> row.maxOf { it.height } }
+        layout(width, total.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var y = 0
+            placed.forEach { row ->
+                val rowHeight = row.maxOf { it.height }
+                row.forEachIndexed { i, button -> button.place(i * (half + gap), y + (rowHeight - button.height) / 2) }
+                y += rowHeight
             }
         }
     }

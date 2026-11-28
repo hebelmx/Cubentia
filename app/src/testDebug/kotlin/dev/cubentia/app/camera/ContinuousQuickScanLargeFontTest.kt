@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Continuous viewfinder and controls fit without scrolling. */
 @RunWith(RobolectricTestRunner::class)
@@ -70,13 +72,52 @@ class ContinuousQuickScanLargeFontTest {
     }
 
     /**
-     * GH #415: a small near-square portrait window (300×300 dp): the preview gets wider (down to the height that keeps
-     * *Close* and the torch at their touch size) so the cue, count and every action stay on the screen at their touch
-     * height, and the last two actions share a row. No room is left for the net there.
+     * GH #415: a small near-square portrait window (300×300 dp, below the named fit sizes): the preview gets wider (down
+     * to the height that keeps *Close* and the torch at their touch size) and the actions pair up in two rows, so the cue,
+     * count and every action stay on the screen, unclipped, at their touch height. The net may hide there (PO 2026-11-28).
      */
     @Test
     @Config(qualifiers = "w300dp-h300dp", fontScale = 1f)
-    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, netShown = false, unclipped = false)
+    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, netShown = false)
+
+    /**
+     * GH #415 (PO 2026-11-28): the preview's height never depends on the cue shown. In a height-constrained portrait
+     * window a wrapped mapper cue replaced by the shorter framing cue (and back) leaves the preview's bounds unchanged,
+     * so a stationary cube never makes the framing cue oscillate. Native graphics, so the text really wraps.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h640dp-port", fontScale = 2.0f)
+    fun theFramingCueNeverMovesThePreview() = theCueNeverMovesThePreview()
+
+    /** The same at 300×300 dp, where the actions pair up. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w300dp-h300dp", fontScale = 1f)
+    fun theFramingCueNeverMovesThePreviewInASmallWindow() = theCueNeverMovesThePreview()
+
+    private fun theCueNeverMovesThePreview() {
+        val wrapped = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.KeepTurningRealign
+        val handoff = testHandoff(Face.entries.take(3))
+        val state = mutableStateOf(ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, wrapped)))
+        rule.setContent {
+            CubentiaTheme {
+                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, cornerTorch = false)
+            }
+        }
+
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val cue = bounds("quickScan:cue")
+        val camera = bounds("scanViewfinder")
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(wrapped.toText()))
+        rule.runOnIdle { state.value = state.value.copy(framingShown = true) }
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Move the cube into the frame.")
+        assertTrue("the framing cue is shorter than the wrapped cue", bounds("quickScan:cue").height < cue.height)
+        assertEquals(camera, bounds("scanViewfinder"))
+        rule.runOnIdle { state.value = state.value.copy(framingShown = false) }
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(wrapped.toText()))
+        assertEquals(camera, bounds("scanViewfinder"))
+    }
 
     /** Just under the medium width class a portrait window still stacks the preview above the panel. */
     @Test
@@ -126,7 +167,6 @@ class ContinuousQuickScanLargeFontTest {
         twoPane: Boolean = false,
         pairedLastRow: Boolean? = null,
         netShown: Boolean = true,
-        unclipped: Boolean = true,
     ) {
         var touch = 0f
         val twist = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.LayerTwistDetected
@@ -167,14 +207,11 @@ class ContinuousQuickScanLargeFontTest {
                 "$tag $bounds, root $root",
                 root.contains(bounds.topLeft) && bounds.right <= root.right && bounds.bottom <= root.bottom && bounds.height > 0f,
             )
-            // Visible (clipped) bounds equal the measured size: no control is partly cut off by its parent. [unclipped] is
-            // false only at 300×300 dp, where *Review and Correct* is cut by 3 dp at the window's bottom (open question, GH #415).
-            if (unclipped) {
-                assertTrue(
-                    "$tag visible $bounds, measured ${node.size}",
-                    bounds.width >= node.size.width - 0.5f && bounds.height >= node.size.height - 0.5f,
-                )
-            }
+            // Visible (clipped) bounds equal the measured size: no control is partly cut off by its parent.
+            assertTrue(
+                "$tag visible $bounds, measured ${node.size}",
+                bounds.width >= node.size.width - 0.5f && bounds.height >= node.size.height - 0.5f,
+            )
             if (tag in
                 tags
             ) {
