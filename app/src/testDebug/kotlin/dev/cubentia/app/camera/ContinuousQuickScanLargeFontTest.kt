@@ -3,6 +3,8 @@ package dev.cubentia.app.camera
 import android.app.Application
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -115,6 +117,65 @@ class ContinuousQuickScanLargeFontTest {
         assertTrue("the framing cue is shorter than the wrapped cue", bounds("quickScan:cue").height < cue.height)
         assertEquals(camera, bounds("scanViewfinder"))
         rule.runOnIdle { state.value = state.value.copy(framingShown = false) }
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(wrapped.toText()))
+        assertEquals(camera, bounds("scanViewfinder"))
+    }
+
+    /**
+     * GH #407: "Move the cube closer." displays cleanly on the cue line at 200% font without moving the preview or
+     * clipping any control.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h640dp-port", fontScale = 2.0f)
+    fun moveCloserCueDisplaysAtDoubleFontWithoutMovingPreviewOrClippingControls() {
+        val wrapped = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.KeepTurningRealign
+        val handoff = testHandoff(Face.entries.take(3))
+        val state = mutableStateOf(ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, wrapped)))
+        rule.setContent {
+            CubentiaTheme {
+                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, cornerTorch = false)
+            }
+        }
+
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val camera = bounds("scanViewfinder")
+        rule.runOnIdle { state.value = state.value.copy(moveCloserShown = true) }
+        val cueNode =
+            rule
+                .onNodeWithTag("quickScan:cue")
+                .assertIsDisplayed()
+                .assertTextEquals("Move the cube closer.")
+                .fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, cueNode.config[SemanticsProperties.LiveRegion])
+        val cueBounds = cueNode.boundsInRoot
+        assertTrue(
+            "cue $cueBounds (size ${cueNode.size}), root $root",
+            root.contains(cueBounds.topLeft) &&
+                cueBounds.right <= root.right &&
+                cueBounds.bottom <= root.bottom &&
+                cueBounds.width >= cueNode.size.width - 0.5f &&
+                cueBounds.height >= cueNode.size.height - 0.5f,
+        )
+        assertEquals(camera, bounds("scanViewfinder"))
+        for (tag in listOf(
+            "quickScan:count",
+            "quickScan:reset",
+            "quickScan:faceByFace",
+            "scanEnterColors",
+            "scanClose",
+            "quickScan:torch",
+        )) {
+            val node = rule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
+            val b = node.boundsInRoot
+            assertTrue(
+                "$tag $b (size ${node.size}), root $root",
+                root.contains(b.topLeft) && b.right <= root.right && b.bottom <= root.bottom &&
+                    b.width >= node.size.width - 0.5f && b.height >= node.size.height - 0.5f,
+            )
+        }
+        rule.runOnIdle { state.value = state.value.copy(moveCloserShown = false) }
         rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(wrapped.toText()))
         assertEquals(camera, bounds("scanViewfinder"))
     }

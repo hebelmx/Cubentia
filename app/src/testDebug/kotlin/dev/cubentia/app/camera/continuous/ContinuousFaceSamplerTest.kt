@@ -35,32 +35,40 @@ class ContinuousFaceSamplerTest {
         cellColors: List<Triple<Int, Int, Int>>,
         centerLogo: Boolean = false,
         glareOnCell: Int? = null,
+        localizedGlare: Boolean = false,
+        colorAt: (cellIndex: Int, xFromCenter: Int, yFromCenter: Int, color: Triple<Int, Int, Int>) -> Triple<Int, Int, Int> =
+            { _, _, _, color -> color },
     ): ByteArray {
         val rgb = ByteArray(width * height * 3) { 20 }
         val cell = size / 3
         for (r in 0 until 3) {
             for (c in 0 until 3) {
                 val idx = r * 3 + c
-                val (cr, cg, cb) = cellColors[idx]
                 val x0 = left + c * cell + 2
                 val y0 = top + r * cell + 2
                 val x1 = left + (c + 1) * cell - 2
                 val y1 = top + (r + 1) * cell - 2
+                val centerX = (x0 + x1) / 2
+                val centerY = (y0 + y1) / 2
+                // On the logo-tolerant center, put the spot inside one corner without covering its median.
+                val highlightX = centerX + if (idx == 4) cell / 4 - 1 else 0
+                val highlightY = centerY + if (idx == 4) cell / 4 else 0
+                val highlightHalfWidth = if (idx == 4) cell / 16 else cell / 12
                 for (y in y0 until y1) {
                     for (x in x0 until x1) {
-                        var pr = cr
-                        var pg = cg
-                        var pb = cb
+                        var (pr, pg, pb) = colorAt(idx, x - centerX, y - centerY, cellColors[idx])
                         if (centerLogo && idx == 4) {
-                            val cx = (x0 + x1) / 2
-                            val cy = (y0 + y1) / 2
+                            // The off-center logo covers one of the center sampler's corner patches.
+                            val cx = centerX - cell / 6
+                            val cy = centerY - cell / 6
                             if (abs(x - cx) < cell / 5 && abs(y - cy) < cell / 5) {
                                 pr = 15
                                 pg = 15
                                 pb = 15
                             }
                         }
-                        if (glareOnCell == idx) {
+                        val inHighlight = abs(x - highlightX) < highlightHalfWidth && abs(y - highlightY) < cell / 12
+                        if (glareOnCell == idx && (!localizedGlare || inHighlight)) {
                             pr = 254
                             pg = 254
                             pb = 254
@@ -109,6 +117,27 @@ class ContinuousFaceSamplerTest {
         )
     }
 
+    private fun sampleRgbAndYuv(
+        rgb: ByteArray,
+        width: Int,
+        height: Int,
+        face: FittedFace,
+    ): Map<String, QuadObservation> =
+        mapOf(
+            "RGB" to checkNotNull(sampler.sampleRgb(rgb, width, height, face)),
+            "YUV" to checkNotNull(sampler.sample(rgbToYuv(rgb, width, height), rotationDegrees = 0, face = face)),
+        )
+
+    private fun assertColorNear(
+        expected: Triple<Int, Int, Int>,
+        actual: RgbColor,
+        sample: String,
+    ) {
+        assertEquals(expected.first.toDouble(), actual.r, 5.0, "$sample red")
+        assertEquals(expected.second.toDouble(), actual.g, 5.0, "$sample green")
+        assertEquals(expected.third.toDouble(), actual.b, 5.0, "$sample blue")
+    }
+
     private fun faceFor(
         left: Double,
         top: Double,
@@ -138,7 +167,7 @@ class ContinuousFaceSamplerTest {
                 Triple(40, 175, 75), // G
                 Triple(30, 95, 210), // B
                 Triple(230, 210, 35), // Y
-                Triple(230, 230, 230), // W center (with dark logo!)
+                Triple(245, 245, 245), // Bright white center with a dark logo
                 Triple(235, 120, 32), // O
                 Triple(30, 95, 210), // B
                 Triple(210, 40, 42), // R
@@ -150,9 +179,8 @@ class ContinuousFaceSamplerTest {
         val rgbObs = checkNotNull(sampler.sampleRgb(rgb, 240, 240, face))
         assertFalse(rgbObs.hasGlare)
         assertTrue(rgbObs.sharpness in 0.2..1.0)
-        // Center cell must read white despite dark logo in its middle.
-        assertTrue(rgbObs.cellRgbs[4].r > 220 && rgbObs.cellRgbs[4].g > 220 && rgbObs.cellRgbs[4].b > 220, rgbObs.cellRgbs[4].toString())
-        // Non-center cells match their painted RGBs closely.
+        assertTrue(rgbObs.cellQualities[4] >= 0.5)
+        // All cells, including the center with a logo, match their painted RGBs.
         for (i in 0 until 9) {
             assertEquals(colors[i].first.toDouble(), rgbObs.cellRgbs[i].r, 8.0)
             assertEquals(colors[i].second.toDouble(), rgbObs.cellRgbs[i].g, 8.0)
@@ -163,6 +191,7 @@ class ContinuousFaceSamplerTest {
         val yuv = rgbToYuv(rgb, 240, 240)
         val yuvObs = checkNotNull(sampler.sample(yuv, rotationDegrees = 0, face = face))
         assertFalse(yuvObs.hasGlare)
+        assertTrue(yuvObs.cellQualities[4] >= 0.5)
         for (i in 0 until 9) {
             assertEquals(colors[i].first.toDouble(), yuvObs.cellRgbs[i].r, 12.0)
             assertEquals(colors[i].second.toDouble(), yuvObs.cellRgbs[i].g, 12.0)
@@ -171,17 +200,174 @@ class ContinuousFaceSamplerTest {
     }
 
     @Test
-    fun `glare highlight triggers glare penalty while saturated bright neon yellow does not`() {
-        val neonYellow = List(9) { Triple(252, 240, 30) }
-        val cleanRgb = renderGridRgb(240, 240, left = 48, top = 48, size = 144, cellColors = neonYellow)
+    fun `clean bright stickers stay readable without triggering glare in RGB and YUV`() {
+        val colors =
+            listOf(
+                Triple(245, 245, 245), // Neutral white
+                Triple(254, 246, 229), // Warm white
+                Triple(229, 246, 254), // Cool white
+                Triple(255, 250, 185), // Pastel yellow
+                Triple(248, 244, 242), // Bright white center
+                Triple(252, 240, 30), // Neon yellow
+                Triple(210, 40, 42),
+                Triple(40, 175, 75),
+                Triple(30, 95, 210),
+            )
+        val rgb =
+            renderGridRgb(240, 240, left = 48, top = 48, size = 144, cellColors = colors) { cellIndex, x, _, color ->
+                val offset = if (cellIndex == 1 || cellIndex == 2) x / 2 else 0
+                val (r, g, b) = color
+                Triple((r + offset).coerceAtMost(255), (g + offset).coerceAtMost(255), (b + offset).coerceAtMost(255))
+            }
         val face = faceFor(48.0, 48.0, 144.0)
-        val cleanObs = checkNotNull(sampler.sampleRgb(cleanRgb, 240, 240, face))
-        assertFalse(cleanObs.hasGlare, "Uniform bright neon yellow should not trigger glare")
+        for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
+            assertFalse(obs.hasGlare, source)
+            for ((index, quality) in obs.cellQualities.withIndex()) {
+                assertTrue(quality >= 0.5, "$source cell $index quality: $quality")
+                assertColorNear(colors[index], obs.cellRgbs[index], "$source cell $index")
+            }
+        }
+    }
 
-        val glareRgb = renderGridRgb(240, 240, left = 48, top = 48, size = 144, cellColors = neonYellow, glareOnCell = 2)
-        val glareObs = checkNotNull(sampler.sampleRgb(glareRgb, 240, 240, face))
-        assertTrue(glareObs.hasGlare, "Blown-out white specular cell should trigger glare")
-        assertTrue(glareObs.cellQualities[2] < cleanObs.cellQualities[2] * 0.5)
+    @Test
+    fun `pastel lighting variations and sparse contamination of white do not trigger glare in RGB and YUV`() {
+        val colors =
+            listOf(
+                Triple(255, 252, 215), // Median of the strong pastel-yellow ramp
+                Triple(245, 245, 245), // White with a small saturated artifact
+                Triple(255, 255, 220), // Pastel yellow with a faint clipped ramp
+                Triple(230, 210, 35),
+                Triple(255, 255, 220), // Pastel center with a bright band in its right corner patches
+                Triple(255, 255, 220), // Pastel yellow with a compact, low-contrast bright area
+                Triple(40, 175, 75),
+                Triple(30, 95, 210),
+                Triple(245, 245, 245),
+            )
+        // A 95-pixel quad maps directly to the sampler's 96 pixel centers, including both ends.
+        val face = faceFor(48.0, 48.0, 95.0)
+        val rgb =
+            renderGridRgb(240, 240, left = 48, top = 48, size = 96, cellColors = colors) { cell, x, y, color ->
+                when (cell) {
+                    0 -> {
+                        val b = (185 + 4 * (x + 8)).coerceIn(185, 245)
+                        Triple((1.2 * b).roundToInt().coerceAtMost(255), (1.17 * b).roundToInt().coerceAtMost(255), b)
+                    }
+
+                    1 -> {
+                        if (abs(x) < 2 && abs(y) < 2) Triple(190, 234, 70) else color
+                    }
+
+                    2 -> {
+                        Triple(255, 255, (220 + 4 * (x - 2).coerceAtLeast(0)).coerceAtMost(241))
+                    }
+
+                    4 -> {
+                        Triple(255, 255, (220 + 7 * (x - 6).coerceAtLeast(0)).coerceAtMost(241))
+                    }
+
+                    5 -> {
+                        val distance = maxOf(abs(x), abs(y))
+                        Triple(255, 255, (241 - 7 * (distance - 2).coerceAtLeast(0)).coerceAtLeast(220))
+                    }
+
+                    else -> {
+                        color
+                    }
+                }
+            }
+        for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
+            assertFalse(obs.hasGlare, source)
+            for (cell in listOf(0, 1, 2, 4, 5)) {
+                assertTrue(obs.cellQualities[cell] >= 0.5, "$source cell $cell quality: ${obs.cellQualities[cell]}")
+                assertColorNear(colors[cell], obs.cellRgbs[cell], "$source cell $cell")
+            }
+        }
+    }
+
+    @Test
+    fun `localized highlights and washed-out samples lower only the affected cell quality in RGB and YUV`() {
+        val colors = List(9) { Triple(252, 240, 30) }
+        val face = faceFor(48.0, 48.0, 144.0)
+        val cleanRgb = renderGridRgb(240, 240, left = 48, top = 48, size = 144, cellColors = colors)
+        val cleanObs = checkNotNull(sampler.sampleRgb(cleanRgb, 240, 240, face))
+        assertFalse(cleanObs.hasGlare)
+
+        for (cell in listOf(2, 4)) {
+            for (localized in listOf(true, false)) {
+                val rgb =
+                    renderGridRgb(
+                        240,
+                        240,
+                        left = 48,
+                        top = 48,
+                        size = 144,
+                        cellColors = colors,
+                        glareOnCell = cell,
+                        localizedGlare = localized,
+                    )
+                for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
+                    val evidence = "$source cell=$cell localized=$localized"
+                    assertTrue(obs.hasGlare, evidence)
+                    assertTrue(obs.cellQualities[cell] < cleanObs.cellQualities[cell] * 0.5, evidence)
+                    for ((index, quality) in obs.cellQualities.withIndex()) {
+                        if (index != cell) assertTrue(quality >= 0.5, "$evidence unaffected cell $index quality: $quality")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `compact near-neutral majority triggers glare even with low contrast in RGB and YUV`() {
+        val colors = List(9) { Triple(255, 250, 210) }
+        val face = faceFor(48.0, 48.0, 95.0)
+        for (level in listOf(238, 239, 249, 250)) {
+            val rgb =
+                renderGridRgb(240, 240, left = 48, top = 48, size = 96, cellColors = colors) { cell, x, y, color ->
+                    // The 12×12 patch covers a majority of the 16×16 sample and aligns with YUV chroma blocks.
+                    if (cell == 0 && x in -6 until 6 && y in -6 until 6) Triple(level, level, level) else color
+                }
+            val isHighlight = level >= 239
+            val expectedQuality = if (isHighlight) 0.0..0.12 else 0.5..1.0
+            for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
+                val evidence = "$source RGB level $level"
+                assertEquals(isHighlight, obs.hasGlare, evidence)
+                assertTrue(obs.cellQualities[0] in expectedQuality, "$evidence cell quality: ${obs.cellQualities[0]}")
+                assertTrue(obs.cellQualities.drop(1).all { it >= 0.5 }, evidence)
+            }
+        }
+    }
+
+    @Test
+    fun `uniform neutral stickers trigger glare at the washout boundary in RGB and YUV`() {
+        val face = faceFor(48.0, 48.0, 144.0)
+        for (level in listOf(249, 250)) {
+            val colors = List(9) { Triple(level, level, level) }
+            val rgb = renderGridRgb(240, 240, left = 48, top = 48, size = 144, cellColors = colors)
+            val isWashedOut = level == 250
+            for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
+                assertEquals(isWashedOut, obs.hasGlare, "$source RGB level $level")
+                for ((index, quality) in obs.cellQualities.withIndex()) {
+                    assertEquals(isWashedOut, quality < 0.5, "$source RGB level $level cell $index quality: $quality")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `mostly washed-out sticker still triggers glare with a few darker samples in RGB and YUV`() {
+        val colors = List(9) { cell -> if (cell == 0) Triple(254, 254, 254) else Triple(252, 240, 30) }
+        val face = faceFor(48.0, 48.0, 95.0)
+        val rgb =
+            renderGridRgb(240, 240, left = 48, top = 48, size = 96, cellColors = colors) { cell, x, _, color ->
+                // One of the 16 retained columns is darker, leaving 93.75% near the ceiling.
+                if (cell == 0 && x == 0) Triple(231, 231, 231) else color
+            }
+        for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
+            assertTrue(obs.hasGlare, source)
+            assertTrue(obs.cellQualities[0] < 0.5, "$source washed-out cell quality: ${obs.cellQualities[0]}")
+            assertTrue(obs.cellQualities.drop(1).all { it >= 0.5 }, source)
+        }
     }
 
     @Test

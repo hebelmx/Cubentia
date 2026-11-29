@@ -84,6 +84,9 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * - **I436** (GH #436 B6): zero-quality cells mark regions outside the camera frame. They retain the quad for
  *   geometry-based tracking and attachment but supply no centre colour evidence and no sticker history. On a
  *   clipped face with only three stable stickers, strong changes along one edge are withheld without counting a twist.
+ * - **I437**: shared-edge tolerance is scaled by the shorter of the two matched edges. The mapper selects the
+ *   lowest-error match and attaches only if every assigned geometric neighbor predicts the same face and rotation.
+ *   mapper.py scales by the quads' mean edge lengths and accepts the first eligible neighbor.
  * - **I1037** (Story 10.37 E9): when the built-in 3-5-centre anchor fails, a saved calibration passed to [processFrame]
  *   may anchor the orientation ([SavedCalibrationAnchor]); mapper.py has no saved calibration. Such an anchor is never
  *   latched: it is dropped before every colour solve and holds only while that frame's centres still pass. Once centre
@@ -792,6 +795,12 @@ class ContinuousFaceletMapper {
         return matched to unmatched
     }
 
+    private data class EdgeAttachment(
+        val face: Face,
+        val shift: Int,
+        val error: Double,
+    )
+
     private fun attachBySharedEdge(
         frag: CubeFragment,
         detections: List<QuadObservation>,
@@ -817,51 +826,48 @@ class ContinuousFaceletMapper {
         while (changed && remaining.isNotEmpty()) {
             changed = false
             val usedFaces = assigned.values.mapTo(HashSet()) { it.fragFace }
-            val remSnapshot = remaining.toList()
-            for (di in remSnapshot) {
+            for (i in remaining.indices) {
+                val di = remaining[i]
                 val detQ = detections[di].quad
-                var attached = false
-                val assignedSnapshot = assigned.values.toList()
-                for (af in assignedSnapshot) {
-                    val edge = ProjectiveGeometry.sharedEdge(af.alignedQuad, detQ) ?: continue
-                    val (ea, ebRaw) = edge
-                    val (fb, ebCanon) = ContinuousCubeGeometry.FACE_ADJACENCY.getValue(af.fragFace to ea)
-                    if (fb in usedFaces) continue
-                    val rotB = Math.floorMod(ebRaw - ebCanon, 4)
-                    val qb = ContinuousColorModel.rollQuad(detQ, rotB)
-                    val cLab = centerOf(di)
-
-                    // Duplicate quad guard on the same frame
-                    if (cLab != null && assignedCenters.any { cLab.dist(it) < 11.0 }) {
-                        continue
+                val predictions =
+                    assigned.values.mapNotNull { af ->
+                        val edge = ProjectiveGeometry.sharedEdgeMatch(af.alignedQuad, detQ) ?: return@mapNotNull null
+                        val (fb, ebCanon) = ContinuousCubeGeometry.FACE_ADJACENCY.getValue(af.fragFace to edge.edgeA)
+                        EdgeAttachment(fb, Math.floorMod(edge.edgeB - ebCanon, 4), edge.error)
                     }
-                    // Contradiction guard against already-confirmed center in this fragment (AWB-compensated: parity D4, GH #411;
-                    // mapper.py compares the raw centre Lab)
-                    // Kept (GH #411 D4): compensated centre against compensated history compares like with like under a strong cast.
-                    if (fb in confirmed && cLab != null) {
-                        val hist = frag.faceRobustLab(fb, 4)
-                        if (hist != null) {
-                            val cRgb = detections[di].cellRgbs[4]
-                            val awbRgb =
-                                RgbColor(
-                                    (cRgb.r * awbScaleR).coerceIn(0.0, 255.0),
-                                    (cRgb.g * awbScaleG).coerceIn(0.0, 255.0),
-                                    (cRgb.b * awbScaleB).coerceIn(0.0, 255.0),
-                                )
-                            val curAwbLab = LabVec.from(ContinuousColorModel.shadingInvariantLab(awbRgb))
-                            if (curAwbLab.dist(hist.lab) > 26.0) continue
-                        }
-                    }
+                val best = predictions.minByOrNull { it.error } ?: continue
+                val (fb, rotB) = best
+                if (fb in usedFaces || predictions.any { it.face != fb || it.shift != rotB }) continue
+                val cLab = centerOf(di)
 
-                    assigned[di] = AssignedFace(fb, qb, rotB)
-                    if (cLab != null) assignedCenters.add(cLab)
-                    usedFaces.add(fb)
-                    remaining.remove(di)
-                    changed = true
-                    attached = true
-                    break
+                // Duplicate quad guard on the same frame
+                if (cLab != null && assignedCenters.any { cLab.dist(it) < 11.0 }) {
+                    continue
                 }
-                if (attached) break
+                // Contradiction guard against already-confirmed center in this fragment (AWB-compensated: parity D4, GH #411;
+                // mapper.py compares the raw centre Lab)
+                // Kept (GH #411 D4): compensated centre against compensated history compares like with like under a strong cast.
+                if (fb in confirmed && cLab != null) {
+                    val hist = frag.faceRobustLab(fb, 4)
+                    if (hist != null) {
+                        val cRgb = detections[di].cellRgbs[4]
+                        val awbRgb =
+                            RgbColor(
+                                (cRgb.r * awbScaleR).coerceIn(0.0, 255.0),
+                                (cRgb.g * awbScaleG).coerceIn(0.0, 255.0),
+                                (cRgb.b * awbScaleB).coerceIn(0.0, 255.0),
+                            )
+                        val curAwbLab = LabVec.from(ContinuousColorModel.shadingInvariantLab(awbRgb))
+                        if (curAwbLab.dist(hist.lab) > 26.0) continue
+                    }
+                }
+
+                val qb = ContinuousColorModel.rollQuad(detQ, rotB)
+                assigned[di] = AssignedFace(fb, qb, rotB)
+                if (cLab != null) assignedCenters.add(cLab)
+                remaining.removeAt(i)
+                changed = true
+                break
             }
         }
     }

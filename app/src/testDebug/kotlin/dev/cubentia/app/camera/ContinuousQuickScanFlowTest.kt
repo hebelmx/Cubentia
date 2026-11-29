@@ -208,9 +208,14 @@ class ContinuousQuickScanFlowTest {
         snapshot: ContinuousScanSnapshot,
         overlays: List<ContinuousOverlayQuad>,
         analysed: Boolean = true,
-    ): ContinuousQuickScanFlow = (1..n).fold(this) { flow, _ -> flow.next(ContinuousFrame(snapshot, overlays, analysed = analysed), 250L) }
+        cubeSpacingPx: Double? = null,
+    ): ContinuousQuickScanFlow =
+        (1..n).fold(this) { flow, _ ->
+            flow.next(ContinuousFrame(snapshot, overlays, analysed = analysed, cubeSpacingPx = cubeSpacingPx), 250L)
+        }
 
     private val moveIntoFrame = Text("msg.quick-scan.continuous.move-into-frame")
+    private val moveCloser = Text("msg.quick-scan.continuous.move-closer")
 
     @Test fun aFaceWhollyOffThePreviewHasNoOutlineButItsStickersStay() {
         val snap = testSnapshot(testHandoff(listOf(Face.U)), ContinuousScanCue.TiltAdjacent)
@@ -312,6 +317,111 @@ class ContinuousQuickScanFlowTest {
         // A quad across a corner of the preview: a quarter of it in view.
         assertEquals(0.01, ViewClip.visibleArea(rect(-0.1, -0.1, 0.2, 0.2).viewCorners), 1e-12)
         assertEquals(0.0, ViewClip.visibleArea(rect(-0.5, 0.2, 0.3, 0.3).viewCorners), 0.0)
+    }
+
+    @Test fun moveCloserCueShowsClearsHoldsDeadbandAndRespectsBoundariesAndSkippedFrames() {
+        assertEquals(12.0, ContinuousQuickScanFlow.MOVE_CLOSER_SHOW_PX, 0.0)
+        assertEquals(14.0, ContinuousQuickScanFlow.MOVE_CLOSER_CLEAR_PX, 0.0)
+        assertTrue(Text(ContinuousQuickScanFlow.MOVE_CLOSER_KEY) in ContinuousQuickScanFlow.allCueTexts())
+
+        val snap = testSnapshot(testHandoff(listOf(Face.U)), ContinuousScanCue.TiltAdjacent)
+        val inView = listOf(rect(0.2, 0.2))
+
+        // Normal distance (> 14 px) never shows the cue.
+        assertEquals(
+            ContinuousScanCue.TiltAdjacent.toText(),
+            ContinuousQuickScanFlow().frames(5, snap, inView, cubeSpacingPx = 16.0).cueText,
+        )
+
+        // Exact show boundary (12.0 px) and invalid spacings (0.0, NaN, +Infinity) when hidden do not trigger.
+        assertFalse(ContinuousQuickScanFlow().frames(5, snap, inView, cubeSpacingPx = 12.0).moveCloserShown)
+        assertFalse(ContinuousQuickScanFlow().frames(5, snap, inView, cubeSpacingPx = 0.0).moveCloserShown)
+        assertFalse(ContinuousQuickScanFlow().frames(5, snap, inView, cubeSpacingPx = Double.NaN).moveCloserShown)
+        assertFalse(ContinuousQuickScanFlow().frames(5, snap, inView, cubeSpacingPx = Double.POSITIVE_INFINITY).moveCloserShown)
+
+        // Interrupted show run resets: 2 small -> 1 normal -> 2 small stays hidden.
+        val interruptedShow =
+            ContinuousQuickScanFlow()
+                .frames(2, snap, inView, cubeSpacingPx = 10.5)
+                .frames(1, snap, inView, cubeSpacingPx = 15.0)
+                .frames(2, snap, inView, cubeSpacingPx = 10.5)
+        assertFalse(interruptedShow.moveCloserShown)
+        assertEquals(ContinuousScanCue.TiltAdjacent.toText(), interruptedShow.cueText)
+
+        // Small cube (< 12.0 px) shows on frame 3, not frames 1-2.
+        val one = ContinuousQuickScanFlow().frames(1, snap, inView, cubeSpacingPx = 10.5)
+        val two = one.frames(1, snap, inView, cubeSpacingPx = 10.5)
+        assertEquals(ContinuousScanCue.TiltAdjacent.toText(), one.cueText)
+        assertEquals(ContinuousScanCue.TiltAdjacent.toText(), two.cueText)
+        // Skipped frames neither advance nor reset the show count.
+        val skippedWhileShowing = two.frames(3, snap, inView, analysed = false, cubeSpacingPx = 20.0)
+        assertEquals(ContinuousScanCue.TiltAdjacent.toText(), skippedWhileShowing.cueText)
+        val shown = skippedWhileShowing.frames(1, snap, inView, cubeSpacingPx = 10.5)
+        assertTrue(shown.moveCloserShown)
+        assertEquals(moveCloser, shown.cueText)
+
+        // Deadband [12.0, 14.0] and exact clear boundary (14.0) keep the cue shown and reset the clear count.
+        val inDeadband =
+            shown
+                .frames(2, snap, inView, cubeSpacingPx = 15.0)
+                .frames(1, snap, inView, cubeSpacingPx = 13.0)
+                .frames(2, snap, inView, cubeSpacingPx = 15.0)
+        assertTrue(inDeadband.moveCloserShown)
+        assertEquals(moveCloser, inDeadband.cueText)
+        assertTrue(shown.frames(5, snap, inView, cubeSpacingPx = 14.0).moveCloserShown)
+
+        // Clears on 3rd consecutive frame with spacing > 14.0 (skipping frames preserves progress).
+        val clearing =
+            shown
+                .frames(2, snap, inView, cubeSpacingPx = 14.5)
+                .frames(2, snap, inView, analysed = false, cubeSpacingPx = 8.0)
+        assertEquals(moveCloser, clearing.cueText)
+        val cleared = clearing.frames(1, snap, inView, cubeSpacingPx = 14.5)
+        assertFalse(cleared.moveCloserShown)
+        assertEquals(ContinuousScanCue.TiltAdjacent.toText(), cleared.cueText)
+
+        // Also clears after 3 consecutive frames with no fitted faces (null) or invalid spacing (0.0, NaN, +Infinity).
+        for (invalid in listOf(null, 0.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            val twoInvalid = shown.frames(2, snap, inView, cubeSpacingPx = invalid)
+            assertEquals(moveCloser, twoInvalid.cueText)
+            assertEquals(ContinuousScanCue.TiltAdjacent.toText(), twoInvalid.frames(1, snap, inView, cubeSpacingPx = invalid).cueText)
+        }
+    }
+
+    @Test fun moveCloserCueRespectsFullSixLevelCuePrecedence() {
+        val tilt = testSnapshot(testHandoff(listOf(Face.U)), ContinuousScanCue.TiltAdjacent)
+        val inView = listOf(rect(0.2, 0.2))
+        val bothShown =
+            ContinuousQuickScanFlow()
+                .frames(3, tilt, inView, cubeSpacingPx = 10.0)
+                .frames(3, tilt, listOf(rect(0.9, 0.2)), cubeSpacingPx = 10.0)
+        assertTrue(bothShown.framingShown)
+        assertTrue(bothShown.moveCloserShown)
+        // Level 4 ("Move the cube into the frame.") beats level 5 ("Move the cube closer.").
+        assertEquals(moveIntoFrame, bothShown.cueText)
+
+        val closerOnly = ContinuousQuickScanFlow().frames(3, tilt, inView, cubeSpacingPx = 10.0)
+        assertFalse(closerOnly.framingShown)
+        assertTrue(closerOnly.moveCloserShown)
+        // Levels 1-3 beat level 5 ("Move the cube closer.").
+        for (cue in listOf(ContinuousScanCue.LayerTwistDetected, ContinuousScanCue.AllVerified, ContinuousScanCue.BringIntoView)) {
+            val faces = if (cue == ContinuousScanCue.AllVerified) Face.entries else listOf(Face.U)
+            val flow = closerOnly.frames(1, testSnapshot(testHandoff(faces), cue), inView, cubeSpacingPx = 10.0)
+            assertTrue(flow.moveCloserShown)
+            assertEquals(cue.toText(), flow.cueText)
+        }
+        // Level 5 beats level 6 (all other mapper cues).
+        for (cue in listOf(
+            ContinuousScanCue.TurnRemaining(2),
+            ContinuousScanCue.TiltAdjacent,
+            ContinuousScanCue.KeepTurningRealign,
+            ContinuousScanCue.TiltAwayLight,
+            ContinuousScanCue.ResolveConflict(Face.R),
+            ContinuousScanCue.TiltRemainingStickers(50),
+        )) {
+            val flow = closerOnly.frames(1, testSnapshot(testHandoff(listOf(Face.U)), cue), inView, cubeSpacingPx = 10.0)
+            assertEquals(moveCloser, flow.cueText)
+        }
     }
 
     /** GH #409: each frame's debug overlay is carried as it came, and a frame without one clears it. */

@@ -358,10 +358,19 @@ internal class ContinuousFaceSampler {
                 continue
             }
             val (x0, x1, y0, y1) = region
-            val count = if (idx == 4) gatherLogoTolerantCenter(y0, y1, x0, x1) else gatherRect(y0, y1, x0, x1)
+            val isCenter = idx == 4
+            val patchHeight = if (isCenter) max(3, (y1 - y0) / 3) else y1 - y0
+            val patchWidth = if (isCenter) max(3, (x1 - x0) / 3) else x1 - x0
+            val count =
+                if (isCenter) {
+                    gatherLogoTolerantCenter(y0, y1, x0, x1, patchHeight, patchWidth)
+                } else {
+                    gatherRect(y0, y1, x0, x1)
+                }
 
-            var clippedMaxCount = 0
-            var clippedMinCount = 0
+            var highlightCount = 0
+            var saturatedCount = 0
+            var washedOutCount = 0
             var sumR = 0.0
             var sumG = 0.0
             var sumB = 0.0
@@ -372,8 +381,11 @@ internal class ContinuousFaceSampler {
                 sumR += rv
                 sumG += gv
                 sumB += bv
-                if (max(rv, max(gv, bv)) > 248.0) clippedMaxCount++
-                if (min(rv, min(gv, bv)) > 238.0) clippedMinCount++
+                val minChannel = min(rv, min(gv, bv))
+                val maxChannel = max(rv, max(gv, bv))
+                if (minChannel >= HIGHLIGHT_MIN_CHANNEL) highlightCount++
+                if (maxChannel - minChannel >= SATURATED_CHANNEL_SPREAD) saturatedCount++
+                if (minChannel >= WASHOUT_MIN_CHANNEL) washedOutCount++
                 lumaScratch[i] = (rv + gv + bv) / 3.0
             }
             val meanR = sumR / count
@@ -392,32 +404,33 @@ internal class ContinuousFaceSampler {
             }
             val stdRgb = (sqrt(varR / count) + sqrt(varG / count) + sqrt(varB / count)) / 3.0
 
-            val medR = medianInPlace(rScratch, count)
-            val medG = medianInPlace(gScratch, count)
-            val medB = medianInPlace(bScratch, count)
-            val minMed = min(medR, min(medG, medB))
-
-            lumaScratch.sort(0, count)
-            val brightP95 = sortedPercentile(lumaScratch, count, 95.0)
-            val brightP25 = sortedPercentile(lumaScratch, count, 25.0)
-            val grad = brightP95 - brightP25
-
-            val clippedMax = clippedMaxCount.toDouble() / count
-            val clippedMin = clippedMinCount.toDouble() / count
+            // A specular spot has bright, near-neutral pixels inside a saturated sticker.
+            // Check their positions before the median sorts reorder the samples.
+            val highlightShare = highlightCount.toDouble() / count
+            val hasHighlightCandidate =
+                highlightShare >= MIN_HIGHLIGHT_SHARE &&
+                    saturatedCount > 0 &&
+                    saturatedCount >= MIN_SATURATED_SURROUND_SHARE * (count - highlightCount) &&
+                    highlightFitsInPatches(count, patchWidth, patchHeight)
+            val isWashedOut = washedOutCount >= MIN_WASHOUT_SHARE * count
 
             var glarePen = 0.0
-            if (
-                clippedMin > 0.15 ||
-                (clippedMax > 0.12 && (minMed > 115.0 || grad > 22.0)) ||
-                (brightP95 > 244.0 && grad > 20.0)
-            ) {
-                glarePen = min(0.95, 0.60 + max(clippedMax, clippedMin) * 1.2 + max(0.0, grad - 18.0) / 80.0)
-                anyGlare = true
+            if (isWashedOut || hasHighlightCandidate) {
+                lumaScratch.sort(0, count)
+                val lumaSpread = sortedPercentile(lumaScratch, count, 95.0) - sortedPercentile(lumaScratch, count, 25.0)
+                // A compact highlight can also hide the sticker color when it controls the median.
+                val highlightCoversMedian = highlightCount > count / 2
+                if (isWashedOut || highlightCoversMedian || lumaSpread > 20.0 || stdRgb > 12.0) {
+                    glarePen = min(0.95, 0.60 + highlightShare * 1.2 + max(0.0, lumaSpread - 18.0) / 80.0)
+                    anyGlare = true
+                }
             }
 
             val occPen = ((stdRgb - 12.0) / 28.0).coerceIn(0.0, 0.85)
             val q = max(0.01, qAngle * qSharp * (1.0 - glarePen) * (1.0 - occPen))
-            cellRgbs.add(RgbColor(medR, medG, medB))
+            cellRgbs.add(
+                RgbColor(medianInPlace(rScratch, count), medianInPlace(gScratch, count), medianInPlace(bScratch, count)),
+            )
             cellQuals.add(q)
         }
 
@@ -437,6 +450,36 @@ internal class ContinuousFaceSampler {
             for (x in region.x0 until region.x1) {
                 if (!warpInside[row + x]) return false
             }
+        }
+        return true
+    }
+
+    /**
+     * A bright band spanning a patch can be a lighting ramp or the edge of a white sticker.
+     * The center's three retained corners are separate patches, each stored in row-major order.
+     */
+    private fun highlightFitsInPatches(
+        count: Int,
+        width: Int,
+        height: Int,
+    ): Boolean {
+        val patchSize = width * height
+        for (start in 0 until count step patchSize) {
+            var minX = width
+            var maxX = -1
+            var minY = height
+            var maxY = -1
+            for (offset in 0 until patchSize) {
+                val i = start + offset
+                if (min(rScratch[i], min(gScratch[i], bScratch[i])) < HIGHLIGHT_MIN_CHANNEL) continue
+                val x = offset % width
+                val y = offset / width
+                minX = min(minX, x)
+                maxX = max(maxX, x)
+                minY = min(minY, y)
+                maxY = max(maxY, y)
+            }
+            if (maxX - minX == width - 1 || maxY - minY == height - 1) return false
         }
         return true
     }
@@ -466,25 +509,23 @@ internal class ContinuousFaceSampler {
         y1: Int,
         x0: Int,
         x1: Int,
+        patchHeight: Int,
+        patchWidth: Int,
     ): Int {
-        val ph = y1 - y0
-        val pw = x1 - x0
-        val bh = max(3, ph / 3)
-        val bw = max(3, pw / 3)
         cornerY0[0] = y0
         cornerY0[1] = y0
-        cornerY0[2] = y1 - bh
-        cornerY0[3] = y1 - bh
+        cornerY0[2] = y1 - patchHeight
+        cornerY0[3] = y1 - patchHeight
         cornerX0[0] = x0
-        cornerX0[1] = x1 - bw
+        cornerX0[1] = x1 - patchWidth
         cornerX0[2] = x0
-        cornerX0[3] = x1 - bw
+        cornerX0[3] = x1 - patchWidth
 
         for (k in 0 until 4) {
             var n = 0
-            for (y in cornerY0[k] until cornerY0[k] + bh) {
+            for (y in cornerY0[k] until cornerY0[k] + patchHeight) {
                 val rowOff = y * SIDE * 3
-                for (x in cornerX0[k] until cornerX0[k] + bw) {
+                for (x in cornerX0[k] until cornerX0[k] + patchWidth) {
                     val idx = rowOff + x * 3
                     cornerR[n] = (warpRgb[idx].toInt() and 0xFF).toDouble()
                     cornerG[n] = (warpRgb[idx + 1].toInt() and 0xFF).toDouble()
@@ -518,9 +559,9 @@ internal class ContinuousFaceSampler {
         var n = 0
         for (k in 0 until 4) {
             if (k == worstIdx) continue
-            for (y in cornerY0[k] until cornerY0[k] + bh) {
+            for (y in cornerY0[k] until cornerY0[k] + patchHeight) {
                 val rowOff = y * SIDE * 3
-                for (x in cornerX0[k] until cornerX0[k] + bw) {
+                for (x in cornerX0[k] until cornerX0[k] + patchWidth) {
                     val idx = rowOff + x * 3
                     rScratch[n] = (warpRgb[idx].toInt() and 0xFF).toDouble()
                     gScratch[n] = (warpRgb[idx + 1].toInt() and 0xFF).toDouble()
@@ -548,6 +589,14 @@ internal class ContinuousFaceSampler {
 
         // Allow only floating-point roundoff when the projection lands exactly on a border pixel.
         const val EDGE_EPS = 1e-9
+
+        // With 8-bit RGB, a high minimum channel also bounds the channel spread.
+        const val HIGHLIGHT_MIN_CHANNEL = 239.0
+        const val SATURATED_CHANNEL_SPREAD = 35.0
+        const val MIN_HIGHLIGHT_SHARE = 0.05
+        const val MIN_SATURATED_SURROUND_SHARE = 0.60
+        const val WASHOUT_MIN_CHANNEL = 250.0
+        const val MIN_WASHOUT_SHARE = 0.90
         const val QUARTER_TURN = 90
         const val HALF_TURN = 180
         const val THREE_QUARTER_TURN = 270

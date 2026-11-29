@@ -27,6 +27,11 @@ internal data class ContinuousFrame(
      * frame neither advances nor resets the framing cue's count.
      */
     val analysed: Boolean = true,
+    /**
+     * GH #407: largest per-face median neighbouring-sticker spacing scaled to the full frame's 256-pixel model input,
+     * or null when no face was fitted on this frame.
+     */
+    val cubeSpacingPx: Double? = null,
 )
 
 /** GH #409: one detector peak in normalized `[0..1]` `PreviewView` coordinates, with its detector [score]. */
