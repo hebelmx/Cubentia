@@ -34,6 +34,8 @@ internal data class ContinuousPipelineFrame(
     val debug: ContinuousDebugOverlay? = null,
     /** GH #415: a frame the pipeline did not read ([ContinuousScanPipeline] skipped it); it neither advances nor resets the framing cue. */
     val skipped: Boolean = false,
+    /** GH #407: largest per-face median sticker spacing scaled to the full frame's 256-pixel input; null when no face was fitted. */
+    val cubeSpacingPx: Double? = null,
 )
 
 /**
@@ -52,6 +54,8 @@ internal class ContinuousScanPipeline(
     private val timings: ContinuousStageTimings? = ContinuousStageTimings.forBuild(),
     /** GH #409: whether to build the debug overlay of each frame; false in release by the const gate. */
     private val debugView: () -> Boolean = QuickScanDebugView::enabled,
+    /** GH #407: fall back to a full upright frame read every this many analysed frames (`<= 1` always reads full frame). */
+    private val fullFrameInterval: Int = FULL_FRAME_INTERVAL,
 ) {
     /** Story 10.34: the debug Quick Scan session recording's neutral frame tap; null unless a session records. */
     var tap: ContinuousFrameTap? = null
@@ -60,6 +64,16 @@ internal class ContinuousScanPipeline(
     val detectorUnavailable get() = detector.unavailable
 
     private var lastSnapshot: ContinuousScanSnapshot? = null
+
+    // GH #407: tracked-cube ROI state across analysed frames (cleared in reset(), untouched by skipped frames).
+    private var croppedSinceFullFrame = 0
+    private var lastFullFrameFittedCount = 0
+    private var forceFullFrameNext = false
+    private var lastRotation = Int.MIN_VALUE
+    private var lastCropLeft = Int.MIN_VALUE
+    private var lastCropTop = Int.MIN_VALUE
+    private var lastFullUprightW = 0
+    private var lastFullUprightH = 0
 
     // GH #414: the debug view's own copy of the model input, allocated on its first use (never with the view off).
     private var debugInput: ByteArray? = null
@@ -138,13 +152,39 @@ internal class ContinuousScanPipeline(
         if (detectorUnavailable || frame.left < 0 || frame.top < 0 || frame.width <= 0 || frame.height <= 0) {
             return skippedFrame(frameIndex)
         }
+        val (fullUprightW, fullUprightH) =
+            StickerCenterModelTransform.uprightDimensions(frame.width, frame.height, rotationDegrees)
+        val geometryChanged =
+            rotationDegrees != lastRotation ||
+                frame.left != lastCropLeft ||
+                frame.top != lastCropTop ||
+                fullUprightW != lastFullUprightW ||
+                fullUprightH != lastFullUprightH
+        val periodicFull = fullFrameInterval <= 1 || croppedSinceFullFrame >= fullFrameInterval - 1
+        val trackedQuads = lastSnapshot?.trackedQuads.orEmpty()
+        val roi =
+            if (geometryChanged || periodicFull || forceFullFrameNext || trackedQuads.isEmpty()) {
+                null
+            } else {
+                StickerCenterModelTransform.computeRoi(trackedQuads.map { it.quad }, fullUprightW, fullUprightH)
+            }
+        val subFrame = roi?.let { StickerCenterModelTransform.roiSubFrame(frame, rotationDegrees, it) }
+        val detectorFrame = subFrame ?: frame
+        val activeRoi = if (subFrame != null) roi else null
+
         val detectStart = now()
-        val detection = detector.detect(frame, rotationDegrees, viewWidth, viewHeight)
+        val rawDetection = detector.detect(detectorFrame, rotationDegrees, viewWidth, viewHeight)
         val detectEnd = now()
         // GH #390: the frame that latched the detector is not an empty view of the cube; the map stays as it was.
         if (detectorUnavailable) return skippedFrame(frameIndex)
         // GH #403: a frame the detector could not read is not "cube lost"; it already counted it, so no second count here.
-        if (detection.skipped) return skippedFrame(frameIndex)
+        if (rawDetection.skipped) return skippedFrame(frameIndex)
+        val detection =
+            if (activeRoi != null) {
+                StickerCenterModelTransform.mapRoiDetection(rawDetection, activeRoi)
+            } else {
+                rawDetection
+            }
         detectorNs = detectEnd - detectStart
         inferenceNs = (detection.inferenceMs * NANOS_PER_MS).toLong()
         val fitStart = now()
@@ -171,6 +211,20 @@ internal class ContinuousScanPipeline(
         fittedCount = fittedFaces.size
         observationCount = observations.size
         lastSnapshot = snapshot
+        lastRotation = rotationDegrees
+        lastCropLeft = frame.left
+        lastCropTop = frame.top
+        lastFullUprightW = fullUprightW
+        lastFullUprightH = fullUprightH
+        if (activeRoi == null) {
+            croppedSinceFullFrame = 0
+            lastFullFrameFittedCount = fittedFaces.size
+            forceFullFrameNext = false
+        } else {
+            croppedSinceFullFrame++
+            forceFullFrameNext = fittedFaces.size < lastFullFrameFittedCount
+        }
+        val cubeSpacingPx = StickerCenterModelTransform.maxFaceMedianSpacingPx(fittedFaces, fullUprightW, fullUprightH)
         tap?.let { t ->
             // One copy, straight into the tap's preallocated buffer; no allocation on the analyzer thread.
             val buffer = t.modelInputBuffer(frameIndex)
@@ -206,7 +260,17 @@ internal class ContinuousScanPipeline(
             }
         val debug =
             if (debugView()) {
-                debugOverlay(frame, rotationDegrees, viewWidth, viewHeight, detection, fittedFaces, observations.size, snapshot)
+                debugOverlay(
+                    frame = frame,
+                    detectorFrame = detectorFrame,
+                    rotationDegrees = rotationDegrees,
+                    viewWidth = viewWidth,
+                    viewHeight = viewHeight,
+                    detection = detection,
+                    fittedFaces = fittedFaces,
+                    sampled = observations.size,
+                    snapshot = snapshot,
+                )
             } else {
                 null
             }
@@ -216,6 +280,7 @@ internal class ContinuousScanPipeline(
             fittedFaces = fittedFaces,
             viewOverlays = overlays,
             debug = debug,
+            cubeSpacingPx = cubeSpacingPx,
         )
     }
 
@@ -225,6 +290,7 @@ internal class ContinuousScanPipeline(
      */
     private fun debugOverlay(
         frame: YuvFrame,
+        detectorFrame: YuvFrame,
         rotationDegrees: Int,
         viewWidth: Int,
         viewHeight: Int,
@@ -285,15 +351,16 @@ internal class ContinuousScanPipeline(
                     add("mapMs=${ms(mapNs)}")
                 }
             }.joinToString(" ")
-        return ContinuousDebugOverlay(peaks, lattices, counts, modelInputThumbnail(frame, detection))
+        return ContinuousDebugOverlay(peaks, lattices, counts, modelInputThumbnail(detectorFrame, detection))
     }
 
     /**
-     * GH #414: the detector's last model input (the exact interpreter bytes) as an ARGB thumbnail, with the peaks mapped
-     * upright → model input (`upright × inputScale + pad`) and the info line; null when the detector exposes no input.
+     * GH #414 / GH #407: the detector's last model input (the exact interpreter bytes) as an ARGB thumbnail, with the
+     * peaks mapped upright → model input (`(upright - origin) × inputScale + pad`) and the info line; null when the
+     * detector exposes no input.
      */
     private fun modelInputThumbnail(
-        frame: YuvFrame,
+        detectorFrame: YuvFrame,
         detection: StickerCenterDetection,
     ): ModelInputThumbnail? {
         val buffer = debugInput ?: ByteArray(StickerCenterModelContract.INPUT_BYTES).also { debugInput = it }
@@ -308,12 +375,18 @@ internal class ContinuousScanPipeline(
                     (buffer[o + 2].toInt() and BYTE_MASK)
             }
         val scale = detection.inputScale
-        val peaks = detection.peaks.map { Point2D(it.x * scale + detection.inputPadLeft, it.y * scale + detection.inputPadTop) }
+        val peaks =
+            detection.peaks.map {
+                Point2D(
+                    (it.x - detection.inputOriginX) * scale + detection.inputPadLeft,
+                    (it.y - detection.inputOriginY) * scale + detection.inputPadTop,
+                )
+            }
         val resized =
             StickerCenterModelTransform
                 .letterbox(detection.uprightWidth, detection.uprightHeight)
                 ?.let { "${it.resizedWidth}x${it.resizedHeight}" } ?: "-"
-        val info = "input=$resized crop=${frame.width}x${frame.height} spacing=${spacing(peaks)}"
+        val info = "input=$resized crop=${detectorFrame.width}x${detectorFrame.height} spacing=${spacing(peaks)}"
         return ModelInputThumbnail(size, pixels, peaks, info)
     }
 
@@ -372,6 +445,14 @@ internal class ContinuousScanPipeline(
 
     fun reset() {
         lastSnapshot = null
+        croppedSinceFullFrame = 0
+        lastFullFrameFittedCount = 0
+        forceFullFrameNext = false
+        lastRotation = Int.MIN_VALUE
+        lastCropLeft = Int.MIN_VALUE
+        lastCropTop = Int.MIN_VALUE
+        lastFullUprightW = 0
+        lastFullUprightH = 0
         mapper.reset()
     }
 
@@ -382,11 +463,13 @@ internal class ContinuousScanPipeline(
     /** GH #405 (debug diagnostics): why each unread non-centre slot is unread after the latest mapped frame. */
     fun unreadSlots(): List<UnreadSlot> = mapper.unreadSlots()
 
-    private companion object {
-        const val NANOS_PER_MS = 1_000_000.0
-        const val OPAQUE = -0x1000000
-        const val BYTE_MASK = 0xFF
-        const val RED_SHIFT = 16
-        const val GREEN_SHIFT = 8
+    companion object {
+        /** GH #407: read the full upright frame every this many analysed frames. */
+        const val FULL_FRAME_INTERVAL = 15
+        private const val NANOS_PER_MS = 1_000_000.0
+        private const val OPAQUE = -0x1000000
+        private const val BYTE_MASK = 0xFF
+        private const val RED_SHIFT = 16
+        private const val GREEN_SHIFT = 8
     }
 }

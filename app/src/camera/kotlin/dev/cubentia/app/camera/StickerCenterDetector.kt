@@ -18,13 +18,19 @@ internal data class StickerCenterPeak(
     fun toPoint2D(): Point2D = Point2D(x, y)
 }
 
-/** Per-frame sticker-center detection output crossing from the continuous model adapter to the camera pipeline. */
+/**
+ * Per-frame sticker-center detection output crossing from the continuous model adapter to the camera pipeline.
+ *
+ * GH #407: after ROI mapping (non-zero [inputOriginX]/[inputOriginY] or a cropped read), [peaks] are in full-frame
+ * upright coordinates while [uprightWidth]/[uprightHeight] and [inputScale]/[inputPadLeft]/[inputPadTop] describe the
+ * region the detector read.
+ */
 internal data class StickerCenterDetection(
     val peaks: List<StickerCenterPeak>,
     val uprightWidth: Int,
     val uprightHeight: Int,
     val inferenceMs: Double = 0.0,
-    /** Story 10.34: the letterbox into the square model input (model-input = upright × [inputScale] + pad); 0 when unknown. */
+    /** Story 10.34: the letterbox into the square model input (model-input = (upright - origin) × [inputScale] + pad); 0 when unknown. */
     val inputScale: Double = 0.0,
     val inputPadLeft: Int = 0,
     val inputPadTop: Int = 0,
@@ -34,6 +40,9 @@ internal data class StickerCenterDetection(
      * crop or an unavailable detector returns [EMPTY] instead.
      */
     val skipped: Boolean = false,
+    /** GH #407: upright origin of the cropped ROI the detector read (0 when reading the full upright frame). */
+    val inputOriginX: Int = 0,
+    val inputOriginY: Int = 0,
 ) {
     val centers: List<Point2D> get() = peaks.map(StickerCenterPeak::toPoint2D)
 

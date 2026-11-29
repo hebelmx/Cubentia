@@ -69,9 +69,12 @@ class ContinuousScanPipelineShortFrameTest {
             viewHeight: Int,
         ): StickerCenterDetection =
             StickerCenterDetection(
-                peaks = face.gridCenters.map { p -> StickerCenterPeak(p.x, p.y, 0.95f, p.x / WIDTH, p.y / HEIGHT) },
-                uprightWidth = WIDTH,
-                uprightHeight = HEIGHT,
+                peaks =
+                    face.gridCenters.map { p ->
+                        StickerCenterPeak(p.x - frame.left, p.y - frame.top, 0.95f, p.x / WIDTH, p.y / HEIGHT)
+                    },
+                uprightWidth = frame.width,
+                uprightHeight = frame.height,
             )
 
         override fun countFailedFrame() {

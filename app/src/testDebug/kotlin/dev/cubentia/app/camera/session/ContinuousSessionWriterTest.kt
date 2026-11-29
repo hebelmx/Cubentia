@@ -184,6 +184,40 @@ class ContinuousSessionWriterTest {
     }
 
     @Test
+    fun `cropped ROI detections subtract inputOrigin for session peaks and do not append spurious geometryChanges`() {
+        val w = writer(imageEvery = 0)
+        // Frame 0: full-frame detection (480x640 upright at rot=90, scale 0.4, padLeft 32).
+        w.frame(0, detected = detection)
+        // Frame 1: cropped square 200x200 ROI at origin (120, 140), scale 256/200 = 1.28, pad (0, 0).
+        val roiDetection =
+            StickerCenterDetection(
+                peaks = listOf(StickerCenterPeak(170.0, 240.0, 0.92f, 0.4, 0.5)),
+                uprightWidth = 200,
+                uprightHeight = 200,
+                inferenceMs = 6.0,
+                inputScale = 1.28,
+                inputPadLeft = 0,
+                inputPadTop = 0,
+                inputOriginX = 120,
+                inputOriginY = 140,
+            )
+        w.frame(1, detected = roiDetection)
+        val saved = w.save(partial, tags, null)
+        val dir = File(saved.path)
+        val m = ContinuousSessionJson.readManifest(dir)
+        assertEquals(480, m.geometry?.uprightWidth)
+        assertEquals(640, m.geometry?.uprightHeight)
+        assertEquals(0.4, m.geometry?.letterboxScale)
+        assertTrue(m.geometryChanges.isEmpty(), "ROI crop must not record spurious geometryChanges: ${m.geometryChanges}")
+
+        val frames = ContinuousSessionJson.readFrames(dir)
+        assertEquals(2, frames.size)
+        val roiPeak = frames[1].peaks.single()
+        assertEquals((170.0 - 120) * 1.28, roiPeak.x, 1e-9)
+        assertEquals((240.0 - 140) * 1.28, roiPeak.y, 1e-9)
+    }
+
+    @Test
     fun `the analyzer side allocates its 8 slots once, for 600 frames, and every frame is written or skipped`() {
         val w = writer(imageEvery = 0)
         repeat(600) {

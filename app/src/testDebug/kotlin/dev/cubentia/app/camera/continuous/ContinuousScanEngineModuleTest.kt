@@ -176,4 +176,52 @@ class ContinuousScanEngineModuleTest {
         assertTrue(exported.handoff.faces.isEmpty())
         assertFalse(exported.handoff.globalAnchored)
     }
+
+    @Test
+    fun `PipelineEngine forwards cubeSpacingPx when a face is fitted and null when none is fitted`() {
+        val w = 640
+        val h = 480
+        val bigFrame =
+            YuvFrame(
+                y = YuvPlane(ByteBuffer.wrap(ByteArray(w * h) { 180.toByte() }), w, 1),
+                u = YuvPlane(ByteBuffer.wrap(ByteArray((w / 2) * (h / 2)) { 100.toByte() }), w / 2, 1),
+                v = YuvPlane(ByteBuffer.wrap(ByteArray((w / 2) * (h / 2)) { 150.toByte() }), w / 2, 1),
+                left = 0,
+                top = 0,
+                right = w,
+                bottom = h,
+            )
+        var emitFace = true
+        val detector =
+            object : StickerCenterDetector {
+                override val unavailable = false
+
+                override fun detect(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                ): StickerCenterDetection {
+                    if (!emitFace) return StickerCenterDetection.EMPTY
+                    val peaks =
+                        buildList {
+                            for (r in 0..2) {
+                                for (c in 0..2) {
+                                    val x = 200.0 + (c + 0.5) * 40.0 - frame.left
+                                    val y = 140.0 + (r + 0.5) * 40.0 - frame.top
+                                    add(StickerCenterPeak(x, y, 0.95f, x / w, y / h))
+                                }
+                            }
+                        }
+                    return StickerCenterDetection(peaks, frame.width, frame.height)
+                }
+            }
+        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val withFace = engine.processFrame(bigFrame, 0, w, h)
+        assertEquals(16.0, checkNotNull(withFace.cubeSpacingPx), 0.25)
+
+        emitFace = false
+        val withoutFace = engine.processFrame(bigFrame, 0, w, h)
+        assertNull(withoutFace.cubeSpacingPx)
+    }
 }

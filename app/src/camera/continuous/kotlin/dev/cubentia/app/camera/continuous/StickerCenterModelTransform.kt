@@ -1,10 +1,15 @@
 package dev.cubentia.app.camera.continuous
 
+import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.ViewfinderGrid
 import dev.cubentia.app.camera.YuvFrame
+import dev.cubentia.domain.recognition.continuous.FittedFace
+import dev.cubentia.domain.recognition.continuous.Quad2D
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -39,6 +44,201 @@ internal object StickerCenterModelTransform {
     private const val THREE_QUARTER_TURN = 270
     private const val FULL_TURN = 360
     private const val PEAK_EPS = 1e-6f
+
+    /** GH #407: margin added around the tracked faces' bounding box when forming the square detector ROI. */
+    const val ROI_MARGIN_FRACTION = 0.35
+
+    private val NEIGHBOR_PAIRS =
+        arrayOf(
+            0 to 1,
+            1 to 2,
+            3 to 4,
+            4 to 5,
+            6 to 7,
+            7 to 8,
+            0 to 3,
+            3 to 6,
+            1 to 4,
+            4 to 7,
+            2 to 5,
+            5 to 8,
+        )
+
+    /** GH #407: integer rectangle in full-frame upright coordinates `[left, left + width) × [top, top + height)`. */
+    internal data class UprightRoi(
+        val left: Int,
+        val top: Int,
+        val width: Int,
+        val height: Int,
+    ) {
+        val right: Int get() = left + width
+        val bottom: Int get() = top + height
+    }
+
+    /**
+     * GH #407: computes the square upright ROI around [quads], expanded by [marginFraction] and shifted/clamped to
+     * `[0, fullUprightWidth] × [0, fullUprightHeight]`; returns `null` when [quads] have no valid area or bounds are invalid.
+     */
+    fun computeRoi(
+        quads: List<Quad2D>,
+        fullUprightWidth: Int,
+        fullUprightHeight: Int,
+        marginFraction: Double = ROI_MARGIN_FRACTION,
+    ): UprightRoi? {
+        if (quads.isEmpty() || fullUprightWidth <= 0 || fullUprightHeight <= 0 || !marginFraction.isFinite() || marginFraction < 0.0) {
+            return null
+        }
+        var minX = Double.POSITIVE_INFINITY
+        var minY = Double.POSITIVE_INFINITY
+        var maxX = Double.NEGATIVE_INFINITY
+        var maxY = Double.NEGATIVE_INFINITY
+        for (quad in quads) {
+            for (p in quad.corners) {
+                if (!p.isFinite()) continue
+                if (p.x < minX) minX = p.x
+                if (p.y < minY) minY = p.y
+                if (p.x > maxX) maxX = p.x
+                if (p.y > maxY) maxY = p.y
+            }
+        }
+        if (!minX.isFinite() || !maxX.isFinite() || !minY.isFinite() || !maxY.isFinite()) return null
+        val boxW = maxX - minX
+        val boxH = maxY - minY
+        if (boxW <= 0.0 && boxH <= 0.0) return null
+        val minSide = min(fullUprightWidth, fullUprightHeight)
+        if (boxW > minSide || boxH > minSide) return null
+        val cx = (minX + maxX) / 2.0
+        val cy = (minY + maxY) / 2.0
+        val desiredSide = ceil(max(boxW, boxH) * (1.0 + marginFraction)).toInt()
+        val side = desiredSide.coerceIn(1, minSide)
+        val left = (cx - side / 2.0).roundToInt().coerceIn(0, fullUprightWidth - side)
+        val top = (cy - side / 2.0).roundToInt().coerceIn(0, fullUprightHeight - side)
+        return UprightRoi(left, top, side, side)
+    }
+
+    /**
+     * GH #407: converts a full-frame upright [roi] to a sub-[YuvFrame] sharing [frame]'s planes and visible preview
+     * region (`viewLeft..viewBottom`) for any sensor [rotationDegrees] (`0, 90, 180, 270`) and non-zero crop rect.
+     * Returns `null` when [frame] or [roi] bounds are invalid.
+     */
+    fun roiSubFrame(
+        frame: YuvFrame,
+        rotationDegrees: Int,
+        roi: UprightRoi,
+    ): YuvFrame? {
+        if (frame.left < 0 || frame.top < 0 || frame.width <= 0 || frame.height <= 0) return null
+        val (fullW, fullH) = uprightDimensions(frame.width, frame.height, rotationDegrees)
+        if (roi.width <= 0 || roi.height <= 0 || roi.left < 0 || roi.top < 0 || roi.right > fullW || roi.bottom > fullH) {
+            return null
+        }
+        val subLeft: Int
+        val subTop: Int
+        val subRight: Int
+        val subBottom: Int
+        when (Math.floorMod(rotationDegrees, FULL_TURN)) {
+            QUARTER_TURN -> {
+                subLeft = frame.left + roi.top
+                subRight = frame.left + roi.bottom
+                subTop = frame.bottom - roi.right
+                subBottom = frame.bottom - roi.left
+            }
+
+            HALF_TURN -> {
+                subLeft = frame.right - roi.right
+                subRight = frame.right - roi.left
+                subTop = frame.bottom - roi.bottom
+                subBottom = frame.bottom - roi.top
+            }
+
+            THREE_QUARTER_TURN -> {
+                subLeft = frame.right - roi.bottom
+                subRight = frame.right - roi.top
+                subTop = frame.top + roi.left
+                subBottom = frame.top + roi.right
+            }
+
+            else -> {
+                subLeft = frame.left + roi.left
+                subRight = frame.left + roi.right
+                subTop = frame.top + roi.top
+                subBottom = frame.top + roi.bottom
+            }
+        }
+        if (
+            subLeft < frame.left ||
+            subTop < frame.top ||
+            subRight > frame.right ||
+            subBottom > frame.bottom ||
+            subRight <= subLeft ||
+            subBottom <= subTop
+        ) {
+            return null
+        }
+        return YuvFrame(
+            y = frame.y,
+            u = frame.u,
+            v = frame.v,
+            left = subLeft,
+            top = subTop,
+            right = subRight,
+            bottom = subBottom,
+            viewLeft = frame.viewLeft,
+            viewTop = frame.viewTop,
+            viewRight = frame.viewRight,
+            viewBottom = frame.viewBottom,
+        )
+    }
+
+    /**
+     * GH #407: shifts peaks decoded from a cropped [roi] sub-frame back into full-frame upright coordinates while
+     * preserving `viewX`/`viewY` and the detector's ROI letterbox parameters (`uprightWidth`/`uprightHeight`,
+     * `inputScale`, `inputPadLeft`, `inputPadTop`) and recording `inputOriginX`/`inputOriginY`.
+     */
+    fun mapRoiDetection(
+        detection: StickerCenterDetection,
+        roi: UprightRoi,
+    ): StickerCenterDetection =
+        detection.copy(
+            peaks = detection.peaks.map { it.copy(x = it.x + roi.left, y = it.y + roi.top) },
+            inputOriginX = roi.left,
+            inputOriginY = roi.top,
+        )
+
+    /**
+     * GH #407: largest per-face median Euclidean distance across the 12 neighbouring sticker-centre pairs in each fitted
+     * face's 3×3 `gridCenters`, scaled to the full frame's 256-pixel model input (`maxMedianPx * 256.0 / max(W, H)`).
+     * Returns `null` when no fitted face yields a finite spacing or frame dimensions are invalid.
+     */
+    fun maxFaceMedianSpacingPx(
+        fittedFaces: List<FittedFace>,
+        fullUprightWidth: Int,
+        fullUprightHeight: Int,
+    ): Double? {
+        if (fittedFaces.isEmpty() || fullUprightWidth <= 0 || fullUprightHeight <= 0) return null
+        val longSide = max(fullUprightWidth, fullUprightHeight).toDouble()
+        var bestMedian = Double.NEGATIVE_INFINITY
+        val distances = DoubleArray(NEIGHBOR_PAIRS.size)
+        for (face in fittedFaces) {
+            val centers = face.gridCenters
+            if (centers.size < 9) continue
+            var count = 0
+            for ((aIdx, bIdx) in NEIGHBOR_PAIRS) {
+                val a = centers[aIdx]
+                val b = centers[bIdx]
+                if (!a.isFinite() || !b.isFinite()) continue
+                val d = hypot(b.x - a.x, b.y - a.y)
+                if (d.isFinite()) {
+                    distances[count++] = d
+                }
+            }
+            if (count == 0) continue
+            distances.sort(0, count)
+            val median = if (count % 2 == 1) distances[count / 2] else (distances[count / 2 - 1] + distances[count / 2]) / 2.0
+            if (median > bestMedian) bestMedian = median
+        }
+        if (!bestMedian.isFinite() || !(bestMedian > 0.0)) return null
+        return bestMedian * StickerCenterModelContract.INPUT_SIZE.toDouble() / longSide
+    }
 
     /** Compute upright dimensions after applying clockwise sensor [rotationDegrees] to crop `[width × height]`. */
     fun uprightDimensions(

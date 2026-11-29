@@ -90,8 +90,11 @@ jobs:
       - name: release011 fixture-writer guard
         run: ./gradlew -Pcubentia.release011=true :app:checkRelease011FixtureWriter
 
+      # Free the main Gradle daemon's memory before running the separate build-logic build so the 7 GB runner does not OOM.
       - name: build-logic policy tests
-        run: ./gradlew -p build-logic test
+        run: |
+          ./gradlew --stop
+          ./gradlew -p build-logic --no-daemon test
 
       - name: Release installed-size estimate
         run: ./gradlew :app:checkReleaseSize
