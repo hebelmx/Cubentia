@@ -33,6 +33,30 @@ class FaceLatticeFitterTest {
     )
 
     @Test
+    fun `lattice fitting prefers a foreshortened shared-edge face over a distant grid`() {
+        fun centers(
+            left: Double,
+            top: Double,
+            width: Double,
+            jitter: Double = 0.0,
+        ): List<Point2D> =
+            List(9) { index ->
+                val row = index / 3
+                val column = index % 3
+                val xOffset = if ((row + column) % 2 == 0) jitter else -jitter
+                Point2D(left + (column + 0.5) * width / 3 + xOffset, top + (row + 0.5) * 40)
+            }
+
+        val front = centers(200.0, 200.0, 120.0)
+        val side = centers(337.0, 200.0, 54.0).filterIndexed { index, _ -> index != 4 }
+        val distractor = centers(600.0, 600.0, 120.0, jitter = 2.0)
+
+        val fitted = FaceLatticeFitter.fit(front + side + distractor, maxFaces = 2, minInliers = 6)
+
+        assertEquals(listOf((0..8).toList(), (9..16).toList()), fitted.map { it.inlierIndices.sorted() })
+    }
+
+    @Test
     fun `corner peaks parity fixture recovers 90 of 90 faces and 90 of 90 shared edges`() {
         val raw =
             requireNotNull(javaClass.classLoader.getResource("fixtures/continuous/corner-peaks-parity.json")) {
