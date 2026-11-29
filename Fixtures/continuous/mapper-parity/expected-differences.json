@@ -155,6 +155,32 @@
       "deliberate": true,
       "summary": "Story 10.37 E9: when the built-in 3-5-centre anchor fails, a saved calibration passed to processFrame may anchor the orientation (SavedCalibrationAnchor: best of 24 orientations with average standard-Lab dE < 20 and margin >= 8, every observed centre CONFIDENT as its colour and within MAX_CENTRE_DELTA_E, torch tag equal to the torch lit). The anchor is never latched, a torch change after centre evidence turns the calibration off until reset, any ambiguous six-centre solve bars it from the fragment, and the #401 twist guard and both pending-to-master promotion rules of tryMergePending treat a calibration-made anchor as unanchored. mapper.py has no saved calibration. Deliberate, with no verdict: no parity session can carry a saved calibration.",
       "note": "No compared difference: no parity or replay session carries a saved calibration or a torch state, so every session runs the calibration-less path (recorded sessions store neither; see deferred-work.md). Covered by ContinuousSavedCalibrationTest."
+    },
+    {
+      "id": "I432",
+      "deliberate": true,
+      "summary": "Issue #432: ContinuousColorModel.whiteReferencedHueDistance blends linearly from weighted Euclidean Lab distance at min(cx, cp) <= 6.0 to hue-weighted distance at min(cx, cp) >= 20.0 instead of hard-branching at cx < 6.0 || cp < 6.0, eliminating the ~42-unit discontinuity for slightly tinted white stickers aligned in hue with a saturated prototype; mapper.py hard-branches at 6.0.",
+      "verdict": "keep",
+      "reason": "blending across [6.0, 20.0] removes the ~42-unit discontinuity at chroma 6.0 so slightly tinted white stickers keep healthy margins; on pyspike-d4-pastel-strong-cast-v1 frame 107 Kotlin commits two extra true stickers (U0=Y, L6=W) with no regression",
+      "evidence": [
+        {
+          "session": "pyspike-d4-pastel-strong-cast-v1",
+          "trueOutcome": "COMPLETE"
+        }
+      ],
+      "note": "Part (a) sessions: no compared difference. pyspike-d4-pastel-strong-cast-v1 frame 107: Kotlin commits the true labels U0=Y and L6=W (2 fewer conflicts: [U2, U8, D0, D3, D7] vs mapper.py [U0, U2, U8, D0, D3, D7, L6]); Truth: Kotlin wrong 3 / PARTIAL, mapper.py wrong 3 / PARTIAL (tie, keep). Covered by ContinuousColorModelTest."
+    },
+    {
+      "id": "I433",
+      "deliberate": true,
+      "summary": "Issue #433: master.tracked survives up to MASTER_UNMATCHED_GRACE_FRAMES - 1 (2) consecutive unmatched non-empty frames while a tentative pending fragment tracks in parallel, cancelling pending if master re-matches within the grace window and clearing master.tracked on the 3rd consecutive unmatched non-empty frame (matching emptyStreak >= 3); mapper.py clears master.tracked immediately on the 1st unmatched non-empty frame.",
+      "note": "No compared difference: no existing parity session changes any compared field. Deliberate fix for 1-2 frame spurious-quad or motion-jump disturbances forcing unnecessary 24-SO(3) regrip merges. Covered by ContinuousFaceletMapperTest."
+    },
+    {
+      "id": "I434",
+      "deliberate": true,
+      "summary": "Issue #434 (B4): filterPlausibleQuads lowers the relative-area cutoff from 0.28 * maxA to 0.18 * maxA (keeping the 2800.0 px^2 absolute floor and quadQuality > 0.0 check) so steeply foreshortened/skewed side faces fitted by FaceLatticeFitter are not silently discarded; mapper.py uses 0.28 * maxA.",
+      "note": "Part (a) sessions: no compared difference. Part (b): pyspike-d3-regrip-cast-drift-v1 frame 84 admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment one frame earlier, changing cue TiltAdjacent -> KeepTurningRealign; final outcome and net are unchanged (0 wrong / COMPLETE)."
     }
   ],
   "differences": [
@@ -395,6 +421,18 @@
       "reason": "mapper.py counts observed faces, Kotlin confirmed faces: fewer remaining sides on the first frame and while a newly observed face is not yet confirmed, or the sticker cue instead of a side count once all six are observed."
     },
     {
+      "session": "pyspike-d3-regrip-cast-drift-v1",
+      "field": "cue",
+      "frames": [
+        [
+          84,
+          84
+        ]
+      ],
+      "deviation": "I434",
+      "reason": "filterPlausibleQuads admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment on frame 84, cueing KeepTurningRealign instead of TiltAdjacent."
+    },
+    {
       "session": "pyspike-d4-pastel-strong-cast-v1",
       "field": "cue",
       "frames": [
@@ -445,6 +483,30 @@
       ],
       "deviation": "E8",
       "reason": "conflict cue: mapper.py names the first conflicted slot in face-letter order (D), Kotlin in URFDLB order (U)."
+    },
+    {
+      "session": "pyspike-d4-pastel-strong-cast-v1",
+      "field": "net",
+      "frames": [
+        [
+          107,
+          107
+        ]
+      ],
+      "deviation": "I432",
+      "reason": "smooth low-chroma blend commits the true labels U0=Y and L6=W on frame 107 where mapper.py's hard 6.0 cutoff leaves them uncommitted."
+    },
+    {
+      "session": "pyspike-d4-pastel-strong-cast-v1",
+      "field": "conflictedSlots",
+      "frames": [
+        [
+          107,
+          107
+        ]
+      ],
+      "deviation": "I432",
+      "reason": "smooth low-chroma blend resolves U0 and L6 on frame 107 ([U2, U8, D0, D3, D7] vs mapper.py [U0, U2, U8, D0, D3, D7, L6])."
     },
     {
       "session": "pyspike-i401-skin-occluder-v1",

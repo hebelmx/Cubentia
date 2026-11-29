@@ -15,6 +15,7 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.CalibrationCenters
+import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -59,9 +60,17 @@ internal class PipelineEngine(
         // The clock is read only for an anchored six-side frame, the only kind the log considers.
         val snapshot = result.snapshot
         if (snapshot.globalAnchored && snapshot.mappedFacesCount == Face.entries.size) {
-            ScanDiagnostics.onQuickScanUnread(SystemClock.elapsedRealtime(), snapshot) { pipeline.unreadSlots() }
+            // AD-13, GH #415: only numbers cross into the diagnostics, never the snapshot or its net.
+            ScanDiagnostics.onQuickScanUnread(
+                SystemClock.elapsedRealtime(),
+                snapshot.frameIndex,
+                snapshot.committedCount,
+                scanning = snapshot is ContinuousScanSnapshot.Scanning,
+                globalAnchored = snapshot.globalAnchored,
+                mappedFacesCount = snapshot.mappedFacesCount,
+            ) { pipeline.unreadSlots() }
         }
-        return ContinuousFrame(result.snapshot, result.viewOverlays, result.debug)
+        return ContinuousFrame(result.snapshot, result.viewOverlays, result.debug, analysed = !result.skipped)
     }
 
     override fun reset() = record(null)

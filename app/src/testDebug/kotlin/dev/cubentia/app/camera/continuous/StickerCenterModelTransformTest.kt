@@ -513,6 +513,236 @@ class StickerCenterModelTransformTest {
         assertEquals(1, peaks.size)
     }
 
+    /**
+     * GH #415: a full-frame read maps upright → raw through the read bounds and raw → view through the view region (the
+     * viewport crop): at every rotation the crop's raw corners land on the view's corners, a raw point outside the crop
+     * lands outside `[0, 1]`, and with the view region left out the mapping is today's (view region = read bounds).
+     */
+    @Test
+    fun `a full-frame read maps points to the visible crop at all four rotations`() {
+        val w = 640
+        val h = 480
+        val crop = intArrayOf(100, 60, 500, 420)
+
+        // The inverse of uprightToFrame over the full frame (0, 0, w, h).
+        fun upright(
+            x: Double,
+            y: Double,
+            rot: Int,
+        ): Pair<Double, Double> =
+            when (rot) {
+                90 -> (h - y) to x
+                180 -> (w - x) to (h - y)
+                270 -> y to (w - x)
+                else -> x to y
+            }
+        for (rot in listOf(0, 90, 180, 270)) {
+            fun view(
+                x: Double,
+                y: Double,
+                viewW: Int = 0,
+                viewH: Int = 0,
+            ): Pair<Double, Double> {
+                val (ux, uy) = upright(x, y, rot)
+                val raw = StickerCenterModelTransform.uprightToFrame(ux, uy, 0, 0, w, h, rot)
+                assertEquals(x, raw.first, 1e-9, "rot=$rot raw x")
+                assertEquals(y, raw.second, 1e-9, "rot=$rot raw y")
+                val mapped =
+                    StickerCenterModelTransform.uprightToViewFraction(
+                        ux,
+                        uy,
+                        viewW,
+                        viewH,
+                        0,
+                        0,
+                        w,
+                        h,
+                        rot,
+                        viewLeft = crop[0],
+                        viewTop = crop[1],
+                        viewRight = crop[2],
+                        viewBottom = crop[3],
+                    )
+                // The golden composition of the spec's design notes.
+                val golden =
+                    ViewfinderGrid.frameToViewFraction(x, y, viewW.toDouble(), viewH.toDouble(), crop[0], crop[1], crop[2], crop[3], rot)
+                assertEquals(golden.first, mapped.first, 1e-12, "rot=$rot golden x")
+                assertEquals(golden.second, mapped.second, 1e-12, "rot=$rot golden y")
+                return mapped
+            }
+            val corners =
+                listOf(crop[0] to crop[1], crop[2] to crop[1], crop[2] to crop[3], crop[0] to crop[3]).map { (x, y) ->
+                    view(x.toDouble(), y.toDouble()).let { (vx, vy) -> Math.round(vx * 1e9) / 1e9 to Math.round(vy * 1e9) / 1e9 }
+                }
+            assertEquals(setOf(0.0 to 0.0, 1.0 to 0.0, 0.0 to 1.0, 1.0 to 1.0), corners.toSet(), "rot=$rot corners")
+            val (cx, cy) = view(300.0, 240.0)
+            assertEquals(0.5, cx, 1e-9, "rot=$rot centre x")
+            assertEquals(0.5, cy, 1e-9, "rot=$rot centre y")
+            // Raw points left of and below the crop: outside the visible preview.
+            val (lx, ly) = view(20.0, 240.0)
+            assertTrue(lx !in 0.0..1.0 || ly !in 0.0..1.0, "rot=$rot left of crop: $lx, $ly")
+            val (bx, by) = view(300.0, 470.0, viewW = 300, viewH = 500)
+            assertTrue(bx !in 0.0..1.0 || by !in 0.0..1.0, "rot=$rot below crop: $bx, $by")
+            // Without a view region the read bounds are the view region: today's mapping.
+            val (ux, uy) = upright(150.0, 90.0, rot)
+            assertEquals(
+                ViewfinderGrid.frameToViewFraction(150.0, 90.0, 0.0, 0.0, 0, 0, w, h, rot),
+                StickerCenterModelTransform.uprightToViewFraction(ux, uy, 0, 0, 0, 0, w, h, rot),
+            )
+        }
+    }
+
+    @Test
+    fun `decodePeaks maps a full-frame peak through the view region`() {
+        val params = checkNotNull(StickerCenterModelTransform.letterbox(640, 480))
+        val heatmap = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+        heatmap[(32 * 64 + 32) * 3] = 0.9f
+        // Read the whole 640x480 frame; the preview shows only its left 320 columns.
+        val peak =
+            StickerCenterModelTransform
+                .decodePeaks(heatmap, params, 0, 0, 640, 480, 0, viewLeft = 0, viewTop = 0, viewRight = 320, viewBottom = 480)
+                .single()
+        assertEquals(325.0, peak.x, 1e-9)
+        assertEquals(245.0, peak.y, 1e-9)
+        assertEquals(325.0 / 320.0, peak.viewX, 1e-9)
+        assertEquals(245.0 / 480.0, peak.viewY, 1e-9)
+        // Left out, the view region is the region read.
+        val today = StickerCenterModelTransform.decodePeaks(heatmap, params, 0, 0, 640, 480, 0).single()
+        assertEquals(325.0 / 640.0, today.viewX, 1e-9)
+    }
+
+    @Test
+    fun `decodePeaks collapses equal-score 8-connected plateaus to a single earliest row-major peak`() {
+        val params = checkNotNull(StickerCenterModelTransform.letterbox(640, 480))
+
+        val plateauCases =
+            listOf(
+                "1x2 horizontal" to (listOf(20 to 25, 21 to 25) to (20 to 25)),
+                "2x1 vertical" to (listOf(20 to 25, 20 to 26) to (20 to 25)),
+                "2x2 square" to (listOf(20 to 25, 21 to 25, 20 to 26, 21 to 26) to (20 to 25)),
+                "diagonal" to (listOf(20 to 25, 21 to 26) to (20 to 25)),
+                "anti-diagonal" to (listOf(21 to 25, 20 to 26) to (21 to 25)),
+                "L-shape TL" to (listOf(20 to 25, 21 to 25, 20 to 26) to (20 to 25)),
+                "L-shape TR" to (listOf(20 to 25, 21 to 25, 21 to 26) to (20 to 25)),
+                "L-shape BL" to (listOf(20 to 25, 20 to 26, 21 to 26) to (20 to 25)),
+                "L-shape BR" to (listOf(21 to 25, 20 to 26, 21 to 26) to (21 to 25)),
+            )
+
+        for ((label, spec) in plateauCases) {
+            val (cells, winner) = spec
+            val heatmap = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+            for ((gx, gy) in cells) {
+                heatmap[(gy * StickerCenterModelContract.HEATMAP_SIZE + gx) * 3] = 0.88f
+            }
+            val peaks = StickerCenterModelTransform.decodePeaks(heatmap, params, 0, 0, 640, 480, 0)
+            assertEquals(1, peaks.size, "$label should emit exactly 1 peak")
+            val (expX, expY) = expectedCell(params, winner.first, winner.second)
+            assertEquals(expX, peaks.single().x, 1e-9, "$label winner x")
+            assertEquals(expY, peaks.single().y, 1e-9, "$label winner y")
+        }
+
+        // Heatmap-border plateaus (gx = 0, gy = 0 and gx = 63, gy = 63) with padLeft = 0, padTop = 0.
+        val squareParams = checkNotNull(StickerCenterModelTransform.letterbox(256, 256))
+        val hmSize = StickerCenterModelContract.HEATMAP_SIZE
+        val borderHeatmap = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+        for ((gx, gy) in listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1, hmSize - 1 to hmSize - 2, hmSize - 1 to hmSize - 1)) {
+            borderHeatmap[(gy * hmSize + gx) * 3] = 0.90f
+        }
+        val borderPeaks = StickerCenterModelTransform.decodePeaks(borderHeatmap, squareParams, 0, 0, 256, 256, 0)
+        assertEquals(2, borderPeaks.size, "border plateaus should emit 1 peak each")
+        assertEquals(
+            setOf(expectedCell(squareParams, 0, 0), expectedCell(squareParams, hmSize - 1, hmSize - 2)),
+            borderPeaks.map { it.x to it.y }.toSet(),
+        )
+    }
+
+    @Test
+    fun `decodePeaks handles within-eps plateaus, slopes, threshold boundary, distant equal peaks, and non-finite neighbors`() {
+        val params = checkNotNull(StickerCenterModelTransform.letterbox(640, 480))
+        val hmSize = StickerCenterModelContract.HEATMAP_SIZE
+
+        // Within-PEAK_EPS (< 1e-6f): earlier cell wins in both horizontal and vertical directions.
+        for ((label, first, second) in listOf(
+            Triple("horizontal", 20 to 25, 21 to 25),
+            Triple("vertical", 20 to 25, 20 to 26),
+        )) {
+            for ((dir, delta) in listOf("earlier higher" to -5e-7f, "later higher" to 5e-7f)) {
+                val hm = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+                hm[(first.second * hmSize + first.first) * 3] = 0.85f
+                hm[(second.second * hmSize + second.first) * 3] = 0.85f + delta
+                val peaks = StickerCenterModelTransform.decodePeaks(hm, params, 0, 0, 640, 480, 0)
+                assertEquals(1, peaks.size, "within-PEAK_EPS $label $dir")
+                val (expX, expY) = expectedCell(params, first.first, first.second)
+                assertEquals(expX, peaks.single().x, 1e-9, "within-PEAK_EPS $label $dir x")
+                assertEquals(expY, peaks.single().y, 1e-9, "within-PEAK_EPS $label $dir y")
+            }
+
+            // Above-PEAK_EPS (> 1e-6f): strictly higher-scoring cell wins in both directions.
+            for ((dir, scores, winner) in listOf(
+                Triple("earlier higher", (0.85f + 1e-5f) to 0.85f, first),
+                Triple("later higher", 0.85f to (0.85f + 1e-5f), second),
+            )) {
+                val hm = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+                hm[(first.second * hmSize + first.first) * 3] = scores.first
+                hm[(second.second * hmSize + second.first) * 3] = scores.second
+                val peaks = StickerCenterModelTransform.decodePeaks(hm, params, 0, 0, 640, 480, 0)
+                assertEquals(1, peaks.size, "above-PEAK_EPS $label $dir")
+                val (expX, expY) = expectedCell(params, winner.first, winner.second)
+                assertEquals(expX, peaks.single().x, 1e-9, "above-PEAK_EPS $label $dir x")
+                assertEquals(expY, peaks.single().y, 1e-9, "above-PEAK_EPS $label $dir y")
+            }
+        }
+
+        // Threshold boundary: sub-threshold earlier neighbor within PEAK_EPS must not suppress valid peak at threshold.
+        run {
+            val threshold = StickerCenterModelContract.DEFAULT_THRESHOLD
+            val hm = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+            hm[(25 * hmSize + 19) * 3] = threshold - 5e-7f
+            hm[(24 * hmSize + 20) * 3] = threshold - 5e-7f
+            hm[(25 * hmSize + 20) * 3] = threshold
+            val peaks = StickerCenterModelTransform.decodePeaks(hm, params, 0, 0, 640, 480, 0, threshold = threshold)
+            assertEquals(1, peaks.size, "sub-threshold earlier neighbor must not suppress peak at threshold")
+            val (expX, expY) = expectedCell(params, 20, 25)
+            assertEquals(expX, peaks.single().x, 1e-9)
+            assertEquals(expY, peaks.single().y, 1e-9)
+        }
+
+        // Non-adjacent equal peaks (Chebyshev distance >= 2): both preserved.
+        run {
+            val hm = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+            hm[(20 * hmSize + 10) * 3] = 0.88f
+            hm[(20 * hmSize + 12) * 3] = 0.88f
+            val peaks = StickerCenterModelTransform.decodePeaks(hm, params, 0, 0, 640, 480, 0)
+            assertEquals(2, peaks.size, "non-adjacent equal peaks")
+            val coords = peaks.map { it.x to it.y }.toSet()
+            assertEquals(setOf(expectedCell(params, 10, 20), expectedCell(params, 12, 20)), coords)
+        }
+
+        // Valid peak adjacent to NaN / ±Infinity neighbors (including visitedBefore positions): valid peak still emitted.
+        run {
+            val hm = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+            hm[(25 * hmSize + 20) * 3] = 0.90f
+            hm[(25 * hmSize + 19) * 3] = Float.NaN
+            hm[(24 * hmSize + 20) * 3] = Float.POSITIVE_INFINITY
+            hm[(25 * hmSize + 21) * 3] = Float.NEGATIVE_INFINITY
+            val peaks = StickerCenterModelTransform.decodePeaks(hm, params, 0, 0, 640, 480, 0)
+            assertEquals(1, peaks.size, "valid peak adjacent to non-finite neighbors")
+            val (expX, expY) = expectedCell(params, 20, 25)
+            assertEquals(expX, peaks.single().x, 1e-9)
+            assertEquals(expY, peaks.single().y, 1e-9)
+        }
+    }
+
+    private fun expectedCell(
+        params: StickerCenterModelTransform.LetterboxParams,
+        gx: Int,
+        gy: Int,
+    ): Pair<Double, Double> {
+        val ox = ((gx + 0.5) * StickerCenterModelContract.HEATMAP_STRIDE - params.padLeft) / params.scale
+        val oy = ((gy + 0.5) * StickerCenterModelContract.HEATMAP_STRIDE - params.padTop) / params.scale
+        return ox to oy
+    }
+
     private fun <T> assertNotNullAndReturn(value: T?): T {
         assertNotNull(value)
         return value!!
