@@ -29,7 +29,7 @@ internal class ContinuousFaceSampler {
     private val cellInside = BooleanArray(CELL_REGIONS.size)
     private var warpClipped = false
 
-    // Max cell pixel count: center cell uses 3 of 4 corners of ~7x7 = 147 px; non-center uses ~16x16 = 256 px.
+    // Max cell pixel count: center cell uses 3 of 4 corners of 6x6 = 108 px; non-center uses ~16x16 = 256 px.
     private val rScratch = DoubleArray(MAX_CELL_PIXELS)
     private val gScratch = DoubleArray(MAX_CELL_PIXELS)
     private val bScratch = DoubleArray(MAX_CELL_PIXELS)
@@ -57,16 +57,21 @@ internal class ContinuousFaceSampler {
         }
         val lastX = (frame.right - 1).toDouble()
         val lastY = (frame.bottom - 1).toDouble()
-        // Pixel-index convention, as in warpFromRgb and StickerCenterModelTransform.fillYuvInput: a reversed
-        // axis mirrors about the last crop pixel, so every rotation reads the same pixels as the upright image.
+        // GH #438: face.quad is in continuous upright edge-coordinates (pixel (ix, iy) has center (ix + 0.5, iy + 0.5));
+        // convert via uprightToFrame and subtract 0.5 to match warpFromYuv's 0-based pixel-index convention.
         val rawCorners =
             face.quad.corners.map { c ->
-                when (Math.floorMod(rotationDegrees, FULL_TURN)) {
-                    QUARTER_TURN -> Point2D(frame.left + c.y, lastY - c.x)
-                    HALF_TURN -> Point2D(lastX - c.x, lastY - c.y)
-                    THREE_QUARTER_TURN -> Point2D(lastX - c.y, frame.top + c.x)
-                    else -> Point2D(frame.left + c.x, frame.top + c.y)
-                }
+                val (fx, fy) =
+                    StickerCenterModelTransform.uprightToFrame(
+                        ux = c.x,
+                        uy = c.y,
+                        cropLeft = frame.left,
+                        cropTop = frame.top,
+                        cropRight = frame.right,
+                        cropBottom = frame.bottom,
+                        rotationDegrees = rotationDegrees,
+                    )
+                Point2D(fx - 0.5, fy - 0.5)
             }
         val hRaw = ProjectiveGeometry.findHomography(DST_CORNERS, rawCorners) ?: return null
         if (!validProjection(hRaw) || !findUsableCells(hRaw, frame.left.toDouble(), frame.top.toDouble(), lastX, lastY)) return null
@@ -85,7 +90,10 @@ internal class ContinuousFaceSampler {
         face: FittedFace,
     ): QuadObservation? {
         if (width <= 0 || height <= 0 || rgb.size / 3 / width < height || !ProjectiveGeometry.isConvexQuad(face.quad)) return null
-        val h = ProjectiveGeometry.findHomography(DST_CORNERS, face.quad.corners) ?: return null
+        // GH #438: face.quad is in continuous edge-coordinates (pixel (ix, iy) has center (ix + 0.5, iy + 0.5));
+        // warpFromRgb indexes 0-based pixel centers, so shift by -0.5 to align with sample().
+        val srcCorners = face.quad.corners.map { c -> Point2D(c.x - 0.5, c.y - 0.5) }
+        val h = ProjectiveGeometry.findHomography(DST_CORNERS, srcCorners) ?: return null
         if (!validProjection(h) || !findUsableCells(h, 0.0, 0.0, (width - 1).toDouble(), (height - 1).toDouble())) return null
         warpFromRgb(rgb, width, height, h)
         return summarizeWarp(face.quad, face.score)
@@ -597,10 +605,6 @@ internal class ContinuousFaceSampler {
         const val MIN_SATURATED_SURROUND_SHARE = 0.60
         const val WASHOUT_MIN_CHANNEL = 250.0
         const val MIN_WASHOUT_SHARE = 0.90
-        const val QUARTER_TURN = 90
-        const val HALF_TURN = 180
-        const val THREE_QUARTER_TURN = 270
-        const val FULL_TURN = 360
 
         val UNAVAILABLE_RGB = RgbColor(0.0, 0.0, 0.0)
 
@@ -609,7 +613,9 @@ internal class ContinuousFaceSampler {
                 val cellSz = SIDE / 3.0
                 val row = idx / 3
                 val col = idx % 3
-                val inset = if (idx == 4) 0.16 else 0.26
+                // GH #438: [0.20..0.80] clears black plastic sticker borders at 2-3 px homography offset
+                // while keeping the four 6x6 corner patches outside a centered logo.
+                val inset = if (idx == 4) 0.20 else 0.26
                 val end = 1.0 - inset
                 CellRegion(
                     x0 = ((col + inset) * cellSz).roundToInt(),

@@ -109,4 +109,6 @@ internal class PipelineEngine(
     override fun analyzerStart() = pipeline.analyzerStart()
 
     override fun analyzerEnd() = pipeline.analyzerEnd()
+
+    override fun countFailedFrame() = pipeline.countFailedFrame()
 }

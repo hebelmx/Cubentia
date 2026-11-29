@@ -224,4 +224,27 @@ class ContinuousScanEngineModuleTest {
         val withoutFace = engine.processFrame(bigFrame, 0, w, h)
         assertNull(withoutFace.cubeSpacingPx)
     }
+
+    @Test
+    fun `PipelineEngine forwards countFailedFrame to the detector`() {
+        var failedCount = 0
+        val detector =
+            object : StickerCenterDetector {
+                override val unavailable = false
+
+                override fun detect(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                ): StickerCenterDetection = StickerCenterDetection.EMPTY
+
+                override fun countFailedFrame() {
+                    failedCount++
+                }
+            }
+        val engine = ContinuousScanEngineModule.factory(detector).create()
+        engine.countFailedFrame()
+        assertEquals(1, failedCount)
+    }
 }
