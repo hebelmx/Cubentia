@@ -28,6 +28,11 @@ Primary validation before push:
 
 This is the main CI gate and includes compile, Android lint, JVM tests, Kover coverage checks, module-boundary checks, merged-manifest checks, SDK-denylist checks, and debug/release APK builds. `build` is intentionally not allowed to depend on `detekt`.
 
+CI (`.github/workflows/ci.yml`) runs in 3 path-filtered tiers with an unconditional `Build and gates` Gatekeeper:
+- **Tier 1 (all PRs/pushes):** wrapper validation, `check-sh-eol.sh`, and `.github/scripts/classify-changes.sh` (pure docs under `docs/**/*.md`, `_bmad-output/**`, `.agents/**`, `AGENTS.md`, `README.md` finish here).
+- **Tier 2 (`docs/privacy-facts.json` only):** `:app:checkPrivacyFacts`.
+- **Tier 3 (code, build-config, resources, workflows, `Fixtures/**`, `docs/evidence/quick-scan-2026-11-22/bursts/**`, or any unrecognized path):** parallel `core-checks`, `app-checks`, `r8-and-release011`, `build-logic`, and `spikes` jobs.
+
 Additional required validation for build-logic changes:
 
 ```bash

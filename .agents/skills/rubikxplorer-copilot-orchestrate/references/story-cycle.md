@@ -38,7 +38,7 @@ The gate always runs; it has no disable switch. Dispatch a fresh, context-free C
 
 ## F. CI
 
-Watch `gh pr checks <pr> --watch --interval 30` until checks resolve or `{workflow.ci_timeout_minutes}` expires. If no checks appear while `.github/workflows/` contains workflows, wait one more interval, then stop and ask. If there are no workflows or no checks are reported, stop without merging. For red checks, inspect failed job summaries with `gh run view <run-id> --log-failed`, keep only the log tail, dispatch one fix worker, push, and watch again. Stop if checks remain red or pending.
+Watch `gh pr checks <pr> --watch --interval 30` until checks resolve or `{workflow.ci_timeout_minutes}` expires. On pure-doc or sprint-status-only commits, Tier 2/3 jobs legitimately report `skipped`; `Build and gates` is the unconditional Gatekeeper check that must pass. If no checks appear while `.github/workflows/` contains workflows, wait one more interval, then stop and ask. If there are no workflows or no checks are reported, stop without merging. For red checks, inspect failed job summaries with `gh run view <run-id> --log-failed`, keep only the log tail, dispatch one fix worker, push, and watch again. Stop if checks remain red or pending.
 
 ## G. Merge and cleanup
 

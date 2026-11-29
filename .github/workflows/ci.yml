@@ -20,12 +20,20 @@ env:
   GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2"
 
 jobs:
-  build:
-    name: Build and gates
+  # ---------------------------------------------------------------------------
+  # Tier 1: Fast static checks & safe-by-default change classification (all PRs)
+  # ---------------------------------------------------------------------------
+  static-checks:
+    name: Tier 1 — Static checks
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
+    outputs:
+      tier2: ${{ steps.classify.outputs.tier2 }}
+      tier3: ${{ steps.classify.outputs.tier3 }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
@@ -34,14 +42,57 @@ jobs:
       - name: Shell scripts keep LF
         run: bash .github/scripts/check-sh-eol.sh
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
+      - name: Classify changed files
+        id: classify
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            # actions/checkout checks out the synthetic merge commit; HEAD^1..HEAD is the exact PR diff.
+            bash .github/scripts/classify-changes.sh HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+          else
+            before="${{ github.event.before }}"
+            if [[ -n "$before" && ! "$before" =~ ^0+$ ]] && ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth=1 origin "$before" || true
+            fi
+            bash .github/scripts/classify-changes.sh "$before" "${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # Tier 2: Contract / compliance doc checks (only when docs/privacy-facts.json
+  # changes without code changes; Tier 3 already runs :app:checkPrivacyFacts)
+  # ---------------------------------------------------------------------------
+  privacy-and-compliance:
+    name: Tier 2 — Privacy and compliance
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier2 == 'true' && needs.static-checks.outputs.tier3 == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Check privacy facts against release manifest and SDK policy
+        run: ./gradlew :app:checkPrivacyFacts
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+  # ---------------------------------------------------------------------------
+  # Tier 3: Full Android build, lint, tests, Kover, R8 & policy gates (parallel)
+  # ---------------------------------------------------------------------------
+  core-checks:
+    name: Tier 3 — Core JVM tests and Kover
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier3 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
 
       # Guard: `build` must keep running every gate, never depend on detekt and never run a benchmark.
       - name: Verify build wires the gates
@@ -79,23 +130,13 @@ jobs:
           fi
           exit $status
 
-      # build = compile + Android lint + JVM tests + Kover >= 80% on :core:*
-      # + AD-1 module boundaries + AD-13 merged-manifest and SDK-denylist checks.
-      # androidTest sources compile on every PR (#119): a KeyFlowHarness break must not wait for a release run.
-      # CI scope only; `build` itself never depends on compileDebugAndroidTestKotlin.
-      - name: Spotless and build
-        run: ./gradlew spotlessCheck build :app:compileDebugAndroidTestKotlin
+      - name: Spotless, core JVM builds, Kover, and fixture size
+        run: ./gradlew spotlessCheck :core:domain:build :core:solver:build :core:application:build :checkFixtureSize
 
-      - name: Release installed-size estimate
-        run: ./gradlew :app:checkReleaseSize
-
-      # AD-14: advisory until detekt has a stable release for Kotlin 2.4.
-      - name: detekt (non-blocking)
-        continue-on-error: true
-        run: ./gradlew detekt
-
-  r8-and-release011:
-    name: R8 and release011 guards
+  app-checks:
+    name: Tier 3 — App build, lint, and unit tests
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier3 == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -106,7 +147,31 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
 
-      # Story 10.18: assemble the opt-in R8 cornerR8 build type and its androidTest APK on every PR, so an R8 /
+      # androidTest sources compile on every code PR (#119): a KeyFlowHarness break must not wait for a release run.
+      # CI scope only; `build` itself never depends on compileDebugAndroidTestKotlin.
+      - name: App build, tests, lint, macrobenchmark, and release size
+        run: ./gradlew :app:build :app:compileDebugAndroidTestKotlin :app:checkReleaseSize :macrobenchmark:build
+
+      # AD-14: advisory until detekt has a stable release for Kotlin 2.4.
+      - name: detekt (non-blocking)
+        continue-on-error: true
+        run: ./gradlew detekt
+
+  r8-and-release011:
+    name: Tier 3 — R8 and release011 guards
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier3 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Story 10.18: assemble the opt-in R8 cornerR8 build type and its androidTest APK on every code PR, so an R8 /
       # keep-rule break in LiteRT fails here instead of on a device run. Assemble only; no connected task.
       - name: Assemble cornerR8 (R8 + LiteRT keep rules)
         run: ./gradlew -Pcubentia.cornerR8=true :app:assembleCornerR8 :app:assembleCornerR8AndroidTest :app:checkCornerR8ShadowReader :app:checkCornerR8FixtureWriter
@@ -116,7 +181,9 @@ jobs:
         run: ./gradlew -Pcubentia.release011=true :app:checkRelease011FixtureWriter
 
   build-logic:
-    name: build-logic policy tests
+    name: Tier 3 — build-logic policy tests
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier3 == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -130,7 +197,9 @@ jobs:
         run: ./gradlew -p build-logic --no-daemon test
 
   spikes:
-    name: Compile retained spikes
+    name: Tier 3 — Compile retained spikes
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier3 == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -141,3 +210,43 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew -Pcubentia.spike3d=true :app:testDebugUnitTest --tests 'dev.cubentia.app.spike3d.*'
+
+  # ---------------------------------------------------------------------------
+  # Gatekeeper: single unconditional check for branch protection & PR merges
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build and gates
+    needs:
+      - static-checks
+      - privacy-and-compliance
+      - core-checks
+      - app-checks
+      - r8-and-release011
+      - build-logic
+      - spikes
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required CI tiers succeeded
+        run: |
+          status=0
+          if [[ "${{ needs.static-checks.result }}" != "success" ]]; then
+            echo "::error::static-checks result was '${{ needs.static-checks.result }}' (expected success)"
+            status=1
+          fi
+          for pair in \
+            "privacy-and-compliance:${{ needs.privacy-and-compliance.result }}" \
+            "core-checks:${{ needs.core-checks.result }}" \
+            "app-checks:${{ needs.app-checks.result }}" \
+            "r8-and-release011:${{ needs.r8-and-release011.result }}" \
+            "build-logic:${{ needs.build-logic.result }}" \
+            "spikes:${{ needs.spikes.result }}"; do
+            job="${pair%%:*}"
+            res="${pair#*:}"
+            if [[ "$res" != "success" && "$res" != "skipped" ]]; then
+              echo "::error::Job '$job' ended with '$res'"
+              status=1
+            fi
+          done
+          exit $status
