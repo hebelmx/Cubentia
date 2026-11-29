@@ -181,6 +181,49 @@ class ContinuousScanPipelineTimingTest {
         assertEquals("1", field(checkNotNull(pipeline.timingRunLine()), "frames"))
     }
 
+    @Test
+    fun `analyzerStart clears prior stage timings when a frame fails before processFrame`() {
+        val clock = StepClock()
+        val face = faceFor(FACE_LEFT.toDouble(), FACE_TOP.toDouble(), FACE_SIZE.toDouble())
+        var failedCount = 0
+        val detector =
+            object : StickerCenterDetector {
+                private val delegate = ScriptedDetector(face, emptySet())
+                override val unavailable get() = delegate.unavailable
+
+                override fun detect(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                ) = delegate.detect(frame, rotationDegrees, viewWidth, viewHeight)
+
+                override fun countFailedFrame() {
+                    failedCount++
+                }
+            }
+        val pipeline = ContinuousScanPipeline(detector, timings = ContinuousStageTimings(clock, {}))
+
+        // Frame 0 succeeds and populates detector/fit/sample/map stage timings.
+        pipeline.analyse(0, goodFrame(), rotationDegrees = 0)
+        // Frame 1 fails conversion before processFrame(): analyzerStart -> countFailedFrame -> analyzerEnd.
+        pipeline.analyzerStart()
+        pipeline.countFailedFrame()
+        pipeline.analyzerEnd()
+
+        assertEquals(1, failedCount)
+        val line = checkNotNull(pipeline.timingRunLine())
+        assertEquals("2", field(line, "frames"))
+        assertEquals("1", field(line, "read"))
+        assertEquals("1", field(line, "fitted"))
+        assertEquals("1", field(line, "observations"))
+        assertEquals("1.0/1.0/1.0", field(line, "detectorMs"))
+        assertEquals("4.3/4.3/4.3", field(line, "inferenceMs"))
+        assertEquals("1.0/1.0/1.0", field(line, "fitMs"))
+        assertEquals("1.0/1.0/1.0", field(line, "sampleMs"))
+        assertEquals("1.0/1.0/1.0", field(line, "mapMs"))
+    }
+
     private companion object {
         const val WIDTH = 1280
         const val HEIGHT = 960

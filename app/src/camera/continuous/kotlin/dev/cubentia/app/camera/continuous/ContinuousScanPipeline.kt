@@ -107,14 +107,7 @@ internal class ContinuousScanPipeline(
         savedCalibration: CalibrationCenters? = null,
         torchLit: Boolean = false,
     ): ContinuousPipelineFrame {
-        if (timings == null) return analyse(frameIndex, frame, rotationDegrees, viewWidth, viewHeight, savedCalibration, torchLit)
-        detectorNs = -1L
-        inferenceNs = -1L
-        fitNs = -1L
-        sampleNs = -1L
-        mapNs = -1L
-        fittedCount = 0
-        observationCount = 0
+        if (timings != null) resetStageTimings()
         return analyse(frameIndex, frame, rotationDegrees, viewWidth, viewHeight, savedCalibration, torchLit)
     }
 
@@ -125,6 +118,7 @@ internal class ContinuousScanPipeline(
      */
     fun analyzerStart() {
         val t = timings ?: return
+        resetStageTimings()
         analyzerStartNs = t.clock.nanoTime()
     }
 
@@ -135,6 +129,19 @@ internal class ContinuousScanPipeline(
         if (start < 0L) return
         analyzerStartNs = -1L
         t.record(start, t.clock.nanoTime(), detectorNs, inferenceNs, fitNs, sampleNs, mapNs, fittedCount, observationCount)
+    }
+
+    /** GH #438: counts a frame that failed conversion or processing before or outside [StickerCenterDetector.detect]. */
+    fun countFailedFrame() = detector.countFailedFrame()
+
+    private fun resetStageTimings() {
+        detectorNs = -1L
+        inferenceNs = -1L
+        fitNs = -1L
+        sampleNs = -1L
+        mapNs = -1L
+        fittedCount = 0
+        observationCount = 0
     }
 
     /** GH #406 (debug diagnostics): the body of the `quickScan timing run` line for this pipeline's life; null without timings or frames. */

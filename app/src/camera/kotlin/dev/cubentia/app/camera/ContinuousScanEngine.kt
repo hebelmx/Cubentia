@@ -116,6 +116,12 @@ internal interface ContinuousScanEngine {
     fun analyzerEnd() = Unit
 
     /**
+     * GH #438: a frame the analyzer could not convert or process (e.g. a recycled/malformed `ImageProxy` or unexpected
+     * pipeline exception). Counted with the detector's failed frames; never throws.
+     */
+    fun countFailedFrame() = Unit
+
+    /**
      * Story 10.34: a new scan (as [reset]: empty map, frame index 0) whose every frame [tap] sees; null records nothing.
      * Only the debug Quick Scan session recording passes a tap.
      */

@@ -115,6 +115,149 @@ class CameraXFrameSourceTest {
         }
     }
 
+    @Test fun continuousReadGuardsThrowingImageProxyAndKeepsAnalyzerAlive() {
+        val source = CameraXFrameSource()
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val executor = Executors.newSingleThreadExecutor()
+        val delivered = mutableListOf<ScanFrame>()
+        val calls = mutableListOf<String>()
+        val snap = testSnapshot(testHandoff(emptyList()))
+        val engine =
+            object : ContinuousScanEngine {
+                override val detectorUnavailable = false
+
+                override fun processFrame(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                    savedCalibration: CalibrationCenters?,
+                    torchLit: Boolean,
+                ): ContinuousFrame {
+                    calls += "process"
+                    return ContinuousFrame(snap, emptyList())
+                }
+
+                override fun reset() = error("unexpected reset")
+
+                override fun export() = error("unexpected export")
+
+                override fun analyzerStart() {
+                    calls += "start"
+                }
+
+                override fun analyzerEnd() {
+                    calls += "end"
+                }
+
+                override fun countFailedFrame() {
+                    calls += "failed"
+                }
+            }
+        val recycledImage =
+            object : ImageProxy by dimFace() {
+                override fun getPlanes(): Array<ImageProxy.PlaneProxy> = throw IllegalStateException("Image is already closed")
+            }
+        val brokenInfoImage =
+            object : ImageProxy by dimFace() {
+                override fun getImageInfo(): ImageInfo = throw IllegalStateException("ImageInfo unavailable")
+            }
+        try {
+            source.start(activity.get(), executor, { delivered.add(it) }, {})
+            source.continuousMode(engine) { true }
+            executor.submit { source.read(recycledImage) }.get()
+            executor.submit { source.read(brokenInfoImage) }.get()
+            assertTrue(delivered.isEmpty())
+            assertEquals(listOf("start", "failed", "end", "start", "failed", "end"), calls)
+
+            // Next valid frame still processes and delivers normally on the same analyzer thread.
+            executor.submit { source.read(dimFace()) }.get()
+            assertEquals(1, delivered.size)
+            assertEquals(snap, delivered.single().continuous?.snapshot)
+            assertEquals(listOf("start", "failed", "end", "start", "failed", "end", "start", "process", "end"), calls)
+        } finally {
+            source.stop()
+            executor.shutdownNow()
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test fun continuousReadGuardsThrowingProcessFrameAndPropagatesErrors() {
+        val source = CameraXFrameSource()
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val executor = Executors.newSingleThreadExecutor()
+        val delivered = mutableListOf<ScanFrame>()
+        val calls = mutableListOf<String>()
+        val snap = testSnapshot(testHandoff(emptyList()))
+        var mode = "throwException"
+        val engine =
+            object : ContinuousScanEngine {
+                override val detectorUnavailable = false
+
+                override fun processFrame(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                    savedCalibration: CalibrationCenters?,
+                    torchLit: Boolean,
+                ): ContinuousFrame {
+                    calls += "process"
+                    return when (mode) {
+                        "throwException" -> throw RuntimeException("unexpected mapper failure")
+                        "throwError" -> throw AssertionError("fatal jvm error")
+                        else -> ContinuousFrame(snap, emptyList())
+                    }
+                }
+
+                override fun reset() = error("unexpected reset")
+
+                override fun export() = error("unexpected export")
+
+                override fun analyzerStart() {
+                    calls += "start"
+                }
+
+                override fun analyzerEnd() {
+                    calls += "end"
+                }
+
+                override fun countFailedFrame() {
+                    calls += "failed"
+                }
+            }
+        try {
+            source.start(activity.get(), executor, { delivered.add(it) }, {})
+            source.continuousMode(engine) { true }
+
+            executor.submit { source.read(dimFace()) }.get()
+            assertTrue(delivered.isEmpty())
+            assertEquals(listOf("start", "process", "failed", "end"), calls)
+
+            mode = "ok"
+            executor.submit { source.read(dimFace()) }.get()
+            assertEquals(1, delivered.size)
+            assertEquals(listOf("start", "process", "failed", "end", "start", "process", "end"), calls)
+
+            mode = "throwError"
+            var caughtError: Throwable? = null
+            try {
+                source.read(dimFace())
+            } catch (e: AssertionError) {
+                caughtError = e
+            }
+            assertTrue(caughtError is AssertionError)
+            assertEquals(
+                listOf("start", "process", "failed", "end", "start", "process", "end", "start", "process", "end"),
+                calls,
+            )
+        } finally {
+            source.stop()
+            executor.shutdownNow()
+            activity.pause().stop().destroy()
+        }
+    }
+
     @Test fun continuousFramesCarryTheCurrentSavedCalibrationAndTheAppliedTorch() {
         // Story 10.37 E9: read per frame on the analyzer thread, so a late load, a mid-screen save and a torch change reach
         // the next frame.

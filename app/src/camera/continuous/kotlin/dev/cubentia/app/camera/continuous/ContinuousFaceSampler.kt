@@ -26,7 +26,7 @@ internal class ContinuousFaceSampler {
     private val warpRgb = ByteArray(SIDE * SIDE * 3)
     private val warpGray = FloatArray(SIDE * SIDE)
 
-    // Max cell pixel count: center cell uses 3 of 4 corners of ~7x7 = 147 px; non-center uses ~16x16 = 256 px.
+    // Max cell pixel count: center cell uses 3 of 4 corners of 6x6 = 108 px; non-center uses ~16x16 = 256 px.
     private val rScratch = DoubleArray(MAX_CELL_PIXELS)
     private val gScratch = DoubleArray(MAX_CELL_PIXELS)
     private val bScratch = DoubleArray(MAX_CELL_PIXELS)
@@ -50,16 +50,21 @@ internal class ContinuousFaceSampler {
         if (frame.left < 0 || frame.top < 0 || frame.width <= 0 || frame.height <= 0 || !face.quad.isFinite()) return null
         val lastX = (frame.right - 1).toDouble()
         val lastY = (frame.bottom - 1).toDouble()
-        // Pixel-index convention, as in warpFromRgb and StickerCenterModelTransform.fillYuvInput: a reversed
-        // axis mirrors about the last crop pixel, so every rotation reads the same pixels as the upright image.
+        // GH #438: face.quad is in continuous upright edge-coordinates (pixel (ix, iy) has center (ix + 0.5, iy + 0.5));
+        // convert via uprightToFrame and subtract 0.5 to match warpFromYuv's 0-based pixel-index convention.
         val rawCorners =
             face.quad.corners.map { c ->
-                when (Math.floorMod(rotationDegrees, FULL_TURN)) {
-                    QUARTER_TURN -> Point2D(frame.left + c.y, lastY - c.x)
-                    HALF_TURN -> Point2D(lastX - c.x, lastY - c.y)
-                    THREE_QUARTER_TURN -> Point2D(lastX - c.y, frame.top + c.x)
-                    else -> Point2D(frame.left + c.x, frame.top + c.y)
-                }
+                val (fx, fy) =
+                    StickerCenterModelTransform.uprightToFrame(
+                        ux = c.x,
+                        uy = c.y,
+                        cropLeft = frame.left,
+                        cropTop = frame.top,
+                        cropRight = frame.right,
+                        cropBottom = frame.bottom,
+                        rotationDegrees = rotationDegrees,
+                    )
+                Point2D(fx - 0.5, fy - 0.5)
             }
         val hRaw = ProjectiveGeometry.findHomography(DST_CORNERS, rawCorners) ?: return null
         if (!sampledCellsInside(hRaw, frame.left.toDouble(), frame.top.toDouble(), lastX, lastY)) return null
@@ -78,7 +83,10 @@ internal class ContinuousFaceSampler {
         face: FittedFace,
     ): QuadObservation? {
         if (width <= 0 || height <= 0 || rgb.size / 3 / width < height || !face.quad.isFinite()) return null
-        val h = ProjectiveGeometry.findHomography(DST_CORNERS, face.quad.corners) ?: return null
+        // GH #438: face.quad is in continuous edge-coordinates (pixel (ix, iy) has center (ix + 0.5, iy + 0.5));
+        // warpFromRgb indexes 0-based pixel centers, so shift by -0.5 to align with sample().
+        val srcCorners = face.quad.corners.map { c -> Point2D(c.x - 0.5, c.y - 0.5) }
+        val h = ProjectiveGeometry.findHomography(DST_CORNERS, srcCorners) ?: return null
         if (!sampledCellsInside(h, 0.0, 0.0, (width - 1).toDouble(), (height - 1).toDouble())) return null
         warpFromRgb(rgb, width, height, h)
         return summarizeWarp(face.quad, face.score)
@@ -324,10 +332,10 @@ internal class ContinuousFaceSampler {
             val count =
                 if (idx == 4) {
                     gatherLogoTolerantCenter(
-                        y0 = ((r + 0.16) * cellSz).roundToInt(),
-                        y1 = ((r + 0.84) * cellSz).roundToInt(),
-                        x0 = ((c + 0.16) * cellSz).roundToInt(),
-                        x1 = ((c + 0.84) * cellSz).roundToInt(),
+                        y0 = ((r + 0.20) * cellSz).roundToInt(),
+                        y1 = ((r + 0.80) * cellSz).roundToInt(),
+                        x0 = ((c + 0.20) * cellSz).roundToInt(),
+                        x1 = ((c + 0.80) * cellSz).roundToInt(),
                     )
                 } else {
                     gatherRect(
@@ -509,10 +517,6 @@ internal class ContinuousFaceSampler {
         const val ROI_MIN = 8.0
         const val ROI_MAX = 87.0
         const val EDGE_TOLERANCE = 0.5
-        const val QUARTER_TURN = 90
-        const val HALF_TURN = 180
-        const val THREE_QUARTER_TURN = 270
-        const val FULL_TURN = 360
 
         val DST_CORNERS =
             listOf(

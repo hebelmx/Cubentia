@@ -403,47 +403,58 @@ internal class CameraXFrameSource
 
         @VisibleForTesting
         internal fun read(image: ImageProxy) {
-            val rotation = image.imageInfo.rotationDegrees
-            val crop = image.cropRect
             val (width, height) = viewSize
             continuous?.let { engine ->
                 applyTorch(force = false)
                 if (analyzing()) {
                     // GH #406: the timed analyzer interval spans conversion, processing, frameDone and delivery.
                     engine.analyzerStart()
-                    // Story 10.34: the analyzer time of the frame and its geometry go to a recording tap as primitives.
-                    val start = System.nanoTime()
-                    // GH #415: the detector, fitter and sampler read the whole frame; the crop only maps points to the preview.
-                    val frame = with(FrameReader) { image.asFullYuvFrame() }
-                    // Story 10.37 E9: the persisted calibration and the torch state the camera last reported applied, when
-                    // the frame is processed, go with the frame.
-                    val result =
-                        engine.processFrame(
-                            frame,
+                    try {
+                        // Story 10.34: the analyzer time of the frame and its geometry go to a recording tap as primitives.
+                        val start = System.nanoTime()
+                        val info = image.imageInfo
+                        val rotation = info.rotationDegrees
+                        val timestamp = info.timestamp
+                        val imageWidth = image.width
+                        val imageHeight = image.height
+                        // GH #415: the detector, fitter and sampler read the whole frame; the crop only maps points to the preview.
+                        val frame = with(FrameReader) { image.asFullYuvFrame() }
+                        // Story 10.37 E9: the persisted calibration and the torch state the camera last reported applied, when
+                        // the frame is processed, go with the frame.
+                        val result =
+                            engine.processFrame(
+                                frame,
+                                rotation,
+                                width,
+                                height,
+                                savedCalibration(),
+                                appliedTorch == true,
+                            )
+                        val analyzerNs = System.nanoTime() - start
+                        // The recorded geometry is the region the detector read.
+                        engine.frameDone(
+                            timestamp,
+                            analyzerNs,
                             rotation,
-                            width,
-                            height,
-                            savedCalibration(),
-                            appliedTorch == true,
+                            imageWidth,
+                            imageHeight,
+                            frame.left,
+                            frame.top,
+                            frame.right,
+                            frame.bottom,
                         )
-                    val analyzerNs = System.nanoTime() - start
-                    // The recorded geometry is the region the detector read.
-                    engine.frameDone(
-                        image.imageInfo.timestamp,
-                        analyzerNs,
-                        rotation,
-                        image.width,
-                        image.height,
-                        frame.left,
-                        frame.top,
-                        frame.right,
-                        frame.bottom,
-                    )
-                    deliver(ScanFrame(EMPTY_STATS, rotation, continuous = result))
-                    engine.analyzerEnd()
+                        deliver(ScanFrame(EMPTY_STATS, rotation, continuous = result))
+                    } catch (_: Exception) {
+                        // GH #438: a malformed/recycled ImageProxy or unexpected pipeline exception drops only this frame.
+                        engine.countFailedFrame()
+                    } finally {
+                        engine.analyzerEnd()
+                    }
                 }
                 return
             }
+            val rotation = image.imageInfo.rotationDegrees
+            val crop = image.cropRect
             val grid = ViewfinderGrid.inFrame(width.toDouble(), height.toDouble(), crop.left, crop.top, crop.right, crop.bottom, rotation)
             if (corner) {
                 meteringGrid = MeteringGrid(image.width, image.height, grid)
