@@ -146,6 +146,155 @@ class ContinuousFaceletMapperTest {
     }
 
     @Test
+    fun `one foreshortened neighbor attaches with the predicted rotation`() {
+        val front = observedFace(Face.F, quadAt(200, 200, 320, 320))
+        val rightQuad = quadAt(333, 200, 370, 320)
+        val right = observedFace(Face.R, ContinuousColorModel.rollQuad(rightQuad, -1))
+
+        val snapshot = ContinuousFaceletMapper().processFrame(0, listOf(front, right))
+
+        assertEquals(mapOf(Face.F to front.quad, Face.R to rightQuad), snapshot.trackedQuads.associate { it.localFace to it.quad })
+    }
+
+    @Test
+    fun `two tracked faces agree on the third face and its rotation`() {
+        val front = observedFace(Face.F, quadAt(200, 200, 320, 320))
+        val right =
+            observedFace(
+                Face.R,
+                Quad2D(listOf(Point2D(320.0, 200.0), Point2D(380.0, 150.0), Point2D(380.0, 270.0), Point2D(320.0, 320.0))),
+            )
+        val upperQuad =
+            Quad2D(listOf(Point2D(260.0, 150.0), Point2D(380.0, 150.0), Point2D(320.0, 200.0), Point2D(200.0, 200.0)))
+        val upper = observedFace(Face.U, ContinuousColorModel.rollQuad(upperQuad, -1))
+        val mapper = ContinuousFaceletMapper()
+        mapper.processFrame(0, listOf(front, right))
+
+        val snapshot = mapper.processFrame(1, listOf(front, right, upper))
+
+        assertEquals(
+            mapOf(Face.F to front.quad, Face.R to right.quad, Face.U to upperQuad),
+            snapshot.trackedQuads.associate { it.localFace to it.quad },
+        )
+    }
+
+    @Test
+    fun `contradictory corner rotations prevent attachment in either tracked neighbor order`() {
+        for (firstNeighbor in listOf(Face.F, Face.R)) {
+            val mapper = ContinuousFaceletMapper()
+            val front = observedFace(Face.F, quadAt(200, 200, 320, 320))
+            // Move a misdetected right face until its top edge nearly coincides with the front face's top edge.
+            // Both then predict U from the same raw edge of the new quad, which implies different U rotations.
+            for (frame in 0..4) {
+                val rightX = 320 - 30 * frame
+                val right = observedFace(Face.R, quadAt(rightX, 197, rightX + 120, 317))
+                val snapshot = mapper.processFrame(frame, listOf(front, right))
+                assertEquals(setOf(Face.F, Face.R), snapshot.trackedQuads.map { it.localFace }.toSet())
+            }
+            // The tracking order follows displacement from the previous frame.
+            val frontTop = if (firstNeighbor == Face.F) 200 else 201
+            val newFront = front.copy(quad = quadAt(200, frontTop, 320, frontTop + 120))
+            val rightTop = if (firstNeighbor == Face.R) 197 else 198
+            val right = observedFace(Face.R, quadAt(200, rightTop, 320, rightTop + 120))
+            val upper = observedFace(Face.U, quadAt(200, 80, 320, 200))
+
+            val snapshot = mapper.processFrame(5, listOf(newFront, right, upper))
+
+            assertEquals(listOf(firstNeighbor, if (firstNeighbor == Face.F) Face.R else Face.F), snapshot.trackedQuads.map { it.localFace })
+        }
+    }
+
+    @Test
+    fun `contradictory face predictions prevent attachment`() {
+        val mapper = ContinuousFaceletMapper()
+        val front = observedFace(Face.F, quadAt(200, 200, 320, 320))
+        // Carry the right track across the front until its right edge borders the new quad's left edge.
+        for (frame in 0..8) {
+            val rightX = 320 - 30 * frame
+            val rightY = 200 - 15 * frame
+            val right = observedFace(Face.R, quadAt(rightX, rightY, rightX + 120, rightY + 120))
+            val snapshot = mapper.processFrame(frame, listOf(front, right))
+            assertEquals(setOf(Face.F, Face.R), snapshot.trackedQuads.map { it.localFace }.toSet())
+        }
+        val right = observedFace(Face.R, quadAt(80, 80, 200, 200))
+        val upper = observedFace(Face.U, quadAt(200, 80, 320, 200))
+
+        val snapshot = mapper.processFrame(9, listOf(front, right, upper))
+
+        // The front predicts U and the right predicts B.
+        assertEquals(setOf(Face.F, Face.R), snapshot.trackedQuads.map { it.localFace }.toSet())
+    }
+
+    @Test
+    fun `an occupied face prediction still contradicts a free face prediction`() {
+        val mapper = ContinuousFaceletMapper()
+        val front = observedFace(Face.F, quadAt(200, 200, 320, 320))
+        for (frame in 0..4) {
+            val rightY = 200 - 30 * frame
+            val right = observedFace(Face.R, quadAt(320, rightY, 440, rightY + 120))
+            val snapshot = mapper.processFrame(frame, listOf(front, right))
+            assertEquals(setOf(Face.F, Face.R), snapshot.trackedQuads.map { it.localFace }.toSet())
+        }
+        val right = observedFace(Face.R, quadAt(320, 80, 440, 200))
+        val upper = observedFace(Face.U, quadAt(200, 80, 320, 200))
+
+        val snapshot = mapper.processFrame(5, listOf(front, right, upper))
+
+        // The front predicts U and the right predicts the occupied F.
+        assertEquals(setOf(Face.F, Face.R), snapshot.trackedQuads.map { it.localFace }.toSet())
+    }
+
+    @Test
+    fun `a single shared edge still honors duplicate and confirmed center guards`() {
+        val mapper = ContinuousFaceletMapper()
+        val front = observedFace(Face.F, quadAt(200, 200, 320, 320))
+        val rightQuad = quadAt(320, 200, 440, 320)
+        val duplicate = observedFace(Face.F, rightQuad)
+        val right = observedFace(Face.R, rightQuad)
+        val contradictory = observedFace(Face.U, rightQuad)
+
+        val duplicateSnapshot = mapper.processFrame(0, listOf(front, duplicate))
+        assertEquals(listOf(Face.F), duplicateSnapshot.trackedQuads.map { it.localFace })
+        mapper.processFrame(1, listOf(front, right))
+        val confirmedSnapshot = mapper.processFrame(2, listOf(front, right))
+        assertEquals(setOf(Face.F, Face.R), confirmedSnapshot.trackedQuads.map { it.localFace }.toSet())
+        mapper.processFrame(3, listOf(front))
+
+        val contradictorySnapshot = mapper.processFrame(4, listOf(front, contradictory))
+
+        assertEquals(listOf(Face.F), contradictorySnapshot.trackedQuads.map { it.localFace })
+    }
+
+    private fun quadAt(
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+    ): Quad2D =
+        Quad2D(
+            listOf(
+                Point2D(left.toDouble(), top.toDouble()),
+                Point2D(right.toDouble(), top.toDouble()),
+                Point2D(right.toDouble(), bottom.toDouble()),
+                Point2D(left.toDouble(), bottom.toDouble()),
+            ),
+        )
+
+    private fun observedFace(
+        face: Face,
+        quad: Quad2D,
+    ): QuadObservation {
+        val rgb =
+            when (face) {
+                Face.F -> RgbColor(34.0, 168.0, 72.0)
+                Face.R -> RgbColor(210.0, 40.0, 45.0)
+                Face.U -> RgbColor(245.0, 245.0, 245.0)
+                else -> error("No synthetic observation for $face")
+            }
+        return QuadObservation(quad, List(9) { rgb }, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
+    }
+
+    @Test
     fun `glare washout on outer row does not falsely trigger mid-scan twist`() {
         val mapper = ContinuousFaceletMapper()
         val quad = Quad2D(listOf(Point2D(200.0, 150.0), Point2D(320.0, 150.0), Point2D(320.0, 270.0), Point2D(200.0, 270.0)))
