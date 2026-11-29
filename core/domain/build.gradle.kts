@@ -8,25 +8,80 @@ dependencies {
     testImplementation(libs.kotest.property)
 }
 
-// ShippedContentTest scans every Text(...) call in :app and :core:* main sources, and the :app strings.xml files,
-// by file path, so those sources must be test inputs; otherwise a change outside this module leaves the test
-// UP-TO-DATE / FROM-CACHE.
-// (en.json is a main resource of this module and is already on the test runtime classpath.)
+// MethodSolveCorpusTest (30,903 solves) and ShippedContentTest (cross-module :app source scan) run in their own
+// Test tasks below so :app-only PRs hit the Gradle build cache for :core:domain:test and Kover does not
+// instrument the 30,903-solve corpus.
 tasks.test {
-    val repo = rootProject.layout.projectDirectory
-    inputs
-        .files(
-            repo.dir("app/src/main/kotlin").asFileTree.matching { include("**/*.kt") },
-            repo.dir("core").asFileTree.matching { include("*/src/main/kotlin/**/*.kt") },
-            repo.dir("app/src/main/res").asFileTree.matching { include("values*/strings.xml") },
-        ).withPathSensitivity(PathSensitivity.RELATIVE)
-        .withPropertyName("textScanSources")
+    filter {
+        excludeTestsMatching("dev.cubentia.domain.method.MethodSolveCorpusTest")
+        excludeTestsMatching("dev.cubentia.domain.content.ShippedContentTest")
+    }
+    // Run independent test classes concurrently (methods within a class stay sequential).
+    systemProperty("junit.jupiter.execution.parallel.enabled", "true")
+    systemProperty("junit.jupiter.execution.parallel.mode.default", "same_thread")
+    systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
     // Story 10.34: the golden state-replay test reads the checked-in continuous sessions.
     inputs
-        .dir(repo.dir("Fixtures/continuous"))
+        .dir(rootProject.layout.projectDirectory.dir("Fixtures/continuous"))
         .optional()
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("continuousSessions")
+}
+
+// ShippedContentTest scans every Text(...) call in :app and :core:* main sources, and the :app strings.xml files,
+// by file path, so those sources must be test inputs; isolating it keeps :app edits from invalidating :core:domain:test.
+val shippedContentTest =
+    tasks.register<Test>("shippedContentTest") {
+        group = "verification"
+        description = "Verifies shipped content bundles and Text(...) keys across :app and :core:*."
+        testClassesDirs =
+            sourceSets.test
+                .get()
+                .output.classesDirs
+        classpath = sourceSets.test.get().runtimeClasspath
+        useJUnitPlatform()
+        filter {
+            includeTestsMatching("dev.cubentia.domain.content.ShippedContentTest")
+        }
+        val repo = rootProject.layout.projectDirectory
+        inputs
+            .files(
+                repo.dir("app/src/main/kotlin").asFileTree.matching { include("**/*.kt") },
+                repo.dir("core").asFileTree.matching { include("*/src/main/kotlin/**/*.kt") },
+                repo.dir("app/src/main/res").asFileTree.matching { include("values*/strings.xml") },
+            ).withPathSensitivity(PathSensitivity.RELATIVE)
+            .withPropertyName("textScanSources")
+    }
+
+// Story 15.1/15.2 FR-15 corpus: runs without Kover instrumentation, with the 3 methods in parallel, and without
+// cross-module :app inputs so :app-only PRs hit the Gradle build cache.
+val methodSolveCorpusTest =
+    tasks.register<Test>("methodSolveCorpusTest") {
+        group = "verification"
+        description = "Runs the FR-15 method-solve corpus without Kover instrumentation."
+        testClassesDirs =
+            sourceSets.test
+                .get()
+                .output.classesDirs
+        classpath = sourceSets.test.get().runtimeClasspath
+        useJUnitPlatform()
+        filter {
+            includeTestsMatching("dev.cubentia.domain.method.MethodSolveCorpusTest")
+        }
+        systemProperty("junit.jupiter.execution.parallel.enabled", "true")
+        systemProperty("junit.jupiter.execution.parallel.mode.default", "concurrent")
+        shouldRunAfter(tasks.test)
+    }
+kover {
+    currentProject {
+        instrumentation {
+            disabledForTestTasks.add(methodSolveCorpusTest.name)
+            disabledForTestTasks.add(shippedContentTest.name)
+        }
+    }
+}
+tasks.named("check") {
+    dependsOn(shippedContentTest, methodSolveCorpusTest)
 }
 
 // Offline evaluation tooling never enters the shipped main jar or Kover denominator.

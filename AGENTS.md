@@ -69,6 +69,15 @@ Offline Android tutor that teaches beginners to solve a 3×3 cube on a virtual o
 
 - A story built in another repository (for example `hebelmx/cubentia-site`) routes its spec deferrals and its post-merge human checks to `action_items` in `sprint-status.yaml` when the story closes; deferrals left only in a spec's frontmatter get lost (Epic 13 retro item 111).
 
+## 3-Tier CI Pipeline
+
+`.github/workflows/ci.yml` uses `.github/scripts/classify-changes.sh` (safe-by-default: unrecognized paths or missing git ranges always fall back to Tier 3) and a single unconditional Gatekeeper job (`Build and gates`) that passes when skipped tiers are legitimately bypassed and fails on any failed or cancelled job:
+
+- **Tier 1 (`Tier 1 — Static checks`, all PRs and pushes):** Gradle wrapper validation, `.github/scripts/check-sh-eol.sh` (LF line endings for `*.sh`), and change classification. Pure documentation edits (`README.md`, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `_bmad-output/**`, `.agents/**`, `.claude/**`, `.codex/**`, `docs/**/*.md`, `docs/**/*.odg`, and `docs/evidence/**` *except* `docs/evidence/quick-scan-2026-11-22/bursts/**`) stop after Tier 1.
+- **Tier 2 (`Tier 2 — Privacy and compliance`):** Runs `./gradlew :app:checkPrivacyFacts` when `docs/privacy-facts.json` changes without code changes (skipped on Tier 3 because `:app:build` already runs it).
+- **Tier 3 (parallel jobs on code, build-config, resource, workflow, `Fixtures/**`, or `docs/evidence/quick-scan-2026-11-22/bursts/**` changes):** Runs `core-checks` (gate dry-run, `spotlessCheck`, `:core:*:build`, Kover, `:checkFixtureSize`), `app-debug-checks` (`:app:testDebugUnitTest`, `:app:lintDebug`, `:app:compileDebugAndroidTestKotlin`, debug policy gates), `app-release-checks` (`:app:assembleRelease`, `:app:assembleBenchmark`, `:app:checkReleaseSize`, release/benchmark policy gates, `:macrobenchmark:build`, advisory `detekt`), `r8-and-release011`, `build-logic`, and `spikes` in parallel, capped to `-Xmx2560m` and `--max-workers=2` for private 2-vCPU / 7 GB runners.
+- Local pre-push rule is unchanged for code/build/fixture changes (`./gradlew spotlessCheck build`, plus `./gradlew -p build-logic test` after touching `build-logic`); pure-doc PRs only need `bash .github/scripts/check-sh-eol.sh` if any `.sh` file was touched.
+
 ## Emulators
 
 - Reference-device AVDs (Galaxy S24 FE on Android 15/16/17, Galaxy Tab S7 FE 5G on Android 14), KVM checks, launch/install commands and how to recreate them: `docs/emulators.md`. Emulators give indicative numbers only; performance and camera acceptance stay on the physical devices.

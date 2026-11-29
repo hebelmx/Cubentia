@@ -33,6 +33,8 @@ class AndroidAppConventionPlugin : Plugin<Project> {
                 }
                 lint {
                     abortOnError = true
+                    // Lint production sources only; analyzing 1,600+ unit/androidTest sources adds ~3 min on CI.
+                    ignoreTestSources = true
                     error += AccessibilityLint.ERROR_ISSUES
                 }
                 testOptions {
