@@ -1,8 +1,12 @@
 package dev.cubentia.app.camera.continuous
 
+import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.ViewfinderGrid
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
+import dev.cubentia.domain.recognition.continuous.FittedFace
+import dev.cubentia.domain.recognition.continuous.Point2D
+import dev.cubentia.domain.recognition.continuous.Quad2D
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -731,6 +735,273 @@ class StickerCenterModelTransformTest {
             assertEquals(expX, peaks.single().x, 1e-9)
             assertEquals(expY, peaks.single().y, 1e-9)
         }
+    }
+
+    @Test
+    fun `ROI crop round-trip maps peaks within 0_5 px and exact view fractions across all 4 rotations with non-zero cropRect`() {
+        val rawW = 700
+        val rawH = 520
+        // Odd crop origin to catch chroma/luma alignment off-by-one bugs.
+        val cropL = 21
+        val cropT = 15
+        val cropR = 661 // 640
+        val cropB = 495 // 480
+        // Narrower visible preview crop inside the full read crop.
+        val viewL = 100
+        val viewT = 60
+        val viewR = 540
+        val viewB = 450
+        val viewW = 1080
+        val viewH = 1920
+        val out = ByteArray(StickerCenterModelContract.INPUT_BYTES)
+
+        for (rot in listOf(0, 90, 180, 270)) {
+            val (fullW, fullH) = StickerCenterModelTransform.uprightDimensions(cropR - cropL, cropB - cropT, rot)
+            val quad =
+                Quad2D(
+                    listOf(
+                        Point2D(fullW * 0.35, fullH * 0.30),
+                        Point2D(fullW * 0.65, fullH * 0.30),
+                        Point2D(fullW * 0.65, fullH * 0.60),
+                        Point2D(fullW * 0.35, fullH * 0.60),
+                    ),
+                )
+            val roi = assertNotNullAndReturn(StickerCenterModelTransform.computeRoi(listOf(quad), fullW, fullH))
+            assertEquals(roi.width, roi.height, "rot=$rot ROI must be square")
+            assertTrue(roi.left >= 0 && roi.top >= 0 && roi.right <= fullW && roi.bottom <= fullH, "rot=$rot ROI clamped")
+
+            // Target upright point inside the ROI; plant a bright symmetric disk centered on its raw pixel center.
+            val rawCenterX =
+                StickerCenterModelTransform
+                    .uprightToFrame(roi.left + roi.width * 0.37, roi.top + roi.height * 0.63, cropL, cropT, cropR, cropB, rot)
+                    .first
+                    .toInt()
+            val rawCenterY =
+                StickerCenterModelTransform
+                    .uprightToFrame(roi.left + roi.width * 0.37, roi.top + roi.height * 0.63, cropL, cropT, cropR, cropB, rot)
+                    .second
+                    .toInt()
+            // Exact full-frame upright center of the planted pixel (rawCenterX + 0.5, rawCenterY + 0.5).
+            val targetUx =
+                when (rot) {
+                    90 -> cropB - (rawCenterY + 0.5)
+                    180 -> cropR - (rawCenterX + 0.5)
+                    270 -> (rawCenterY + 0.5) - cropT
+                    else -> (rawCenterX + 0.5) - cropL
+                }
+            val targetUy =
+                when (rot) {
+                    90 -> (rawCenterX + 0.5) - cropL
+                    180 -> cropB - (rawCenterY + 0.5)
+                    270 -> cropR - (rawCenterX + 0.5)
+                    else -> (rawCenterY + 0.5) - cropT
+                }
+            val yBytes = ByteArray(rawW * rawH) { 16 }
+            val chroma = ByteArray((rawW / 2) * (rawH / 2)) { 128.toByte() }
+            for (dy in -3..3) {
+                for (dx in -3..3) {
+                    val px = (rawCenterX + dx).coerceIn(0, rawW - 1)
+                    val py = (rawCenterY + dy).coerceIn(0, rawH - 1)
+                    yBytes[py * rawW + px] = 240.toByte()
+                }
+            }
+            val fullFrame =
+                YuvFrame(
+                    y = YuvPlane(ByteBuffer.wrap(yBytes), rawW, 1),
+                    u = YuvPlane(ByteBuffer.wrap(chroma), rawW / 2, 1),
+                    v = YuvPlane(ByteBuffer.wrap(chroma), rawW / 2, 1),
+                    left = cropL,
+                    top = cropT,
+                    right = cropR,
+                    bottom = cropB,
+                    viewLeft = viewL,
+                    viewTop = viewT,
+                    viewRight = viewR,
+                    viewBottom = viewB,
+                )
+
+            val subFrame = assertNotNullAndReturn(StickerCenterModelTransform.roiSubFrame(fullFrame, rot, roi))
+            val params = assertNotNullAndReturn(StickerCenterModelTransform.fillYuvInput(subFrame, rot, out))
+            assertEquals(roi.width, params.uprightWidth, "rot=$rot roi uprightW")
+            assertEquals(roi.height, params.uprightHeight, "rot=$rot roi uprightH")
+            assertEquals(0, params.padLeft, "rot=$rot square ROI has no horizontal pad")
+            assertEquals(0, params.padTop, "rot=$rot square ROI has no vertical pad")
+
+            // Measure the actual bright-pixel centroid in fillYuvInput's 256x256 output.
+            var sumX = 0.0
+            var sumY = 0.0
+            var sumW = 0.0
+            for (py in 0 until StickerCenterModelContract.INPUT_SIZE) {
+                for (px in 0 until StickerCenterModelContract.INPUT_SIZE) {
+                    val luma = out[(py * StickerCenterModelContract.INPUT_SIZE + px) * 3].toInt() and 0xFF
+                    if (luma > 100) {
+                        val w = (luma - 100).toDouble()
+                        sumX += (px + 0.5) * w
+                        sumY += (py + 0.5) * w
+                        sumW += w
+                    }
+                }
+            }
+            assertTrue(sumW > 0.0, "rot=$rot expected bright pixels in fillYuvInput output")
+            val centroidInX = sumX / sumW
+            val centroidInY = sumY / sumW
+            val centroidFullUx = roi.left + (centroidInX - params.padLeft) / params.scale
+            val centroidFullUy = roi.top + (centroidInY - params.padTop) / params.scale
+            assertEquals(targetUx, centroidFullUx, 0.5, "rot=$rot fillYuvInput centroid ux")
+            assertEquals(targetUy, centroidFullUy, 0.5, "rot=$rot fillYuvInput centroid uy")
+
+            // Plant a heatmap peak at the measured centroid and decode through the ROI sub-frame.
+            val gx = (centroidInX / StickerCenterModelContract.HEATMAP_STRIDE).toInt().coerceIn(0, 63)
+            val gy = (centroidInY / StickerCenterModelContract.HEATMAP_STRIDE).toInt().coerceIn(0, 63)
+            val dx = (centroidInX / StickerCenterModelContract.HEATMAP_STRIDE - gx - 0.5).toFloat()
+            val dy = (centroidInY / StickerCenterModelContract.HEATMAP_STRIDE - gy - 0.5).toFloat()
+            val heatmap = FloatArray(StickerCenterModelContract.OUTPUT_FLOATS)
+            val base = (gy * StickerCenterModelContract.HEATMAP_SIZE + gx) * 3
+            heatmap[base] = 0.95f
+            heatmap[base + 1] = dx
+            heatmap[base + 2] = dy
+
+            val subPeaks =
+                StickerCenterModelTransform.decodePeaks(
+                    output = heatmap,
+                    params = params,
+                    cropLeft = subFrame.left,
+                    cropTop = subFrame.top,
+                    cropRight = subFrame.right,
+                    cropBottom = subFrame.bottom,
+                    rotationDegrees = rot,
+                    viewWidth = viewW,
+                    viewHeight = viewH,
+                    viewLeft = subFrame.viewLeft,
+                    viewTop = subFrame.viewTop,
+                    viewRight = subFrame.viewRight,
+                    viewBottom = subFrame.viewBottom,
+                )
+            val mapped =
+                StickerCenterModelTransform.mapRoiDetection(
+                    StickerCenterDetection(
+                        peaks = subPeaks,
+                        uprightWidth = params.uprightWidth,
+                        uprightHeight = params.uprightHeight,
+                        inputScale = params.scale,
+                        inputPadLeft = params.padLeft,
+                        inputPadTop = params.padTop,
+                    ),
+                    roi,
+                )
+            assertEquals(roi.left, mapped.inputOriginX)
+            assertEquals(roi.top, mapped.inputOriginY)
+            val peak = mapped.peaks.single()
+            assertEquals(targetUx, peak.x, 0.5, "rot=$rot full-frame ux")
+            assertEquals(targetUy, peak.y, 0.5, "rot=$rot full-frame uy")
+
+            val (expectedVx, expectedVy) =
+                StickerCenterModelTransform.uprightToViewFraction(
+                    ux = peak.x,
+                    uy = peak.y,
+                    viewWidth = viewW,
+                    viewHeight = viewH,
+                    cropLeft = cropL,
+                    cropTop = cropT,
+                    cropRight = cropR,
+                    cropBottom = cropB,
+                    rotationDegrees = rot,
+                    viewLeft = viewL,
+                    viewTop = viewT,
+                    viewRight = viewR,
+                    viewBottom = viewB,
+                )
+            assertEquals(expectedVx, peak.viewX, 1e-9, "rot=$rot viewX parity")
+            assertEquals(expectedVy, peak.viewY, 1e-9, "rot=$rot viewY parity")
+        }
+    }
+
+    @Test
+    fun `computeRoi clamps to frame bounds and rejects invalid inputs`() {
+        assertEquals(0.35, StickerCenterModelTransform.ROI_MARGIN_FRACTION, 0.0)
+        assertNull(StickerCenterModelTransform.computeRoi(emptyList(), 640, 480))
+        assertNull(
+            StickerCenterModelTransform.computeRoi(
+                listOf(Quad2D(List(4) { Point2D(100.0, 100.0) })),
+                640,
+                480,
+            ),
+        )
+        // Near bottom-right corner: shifted cleanly inside [0, 640] x [0, 480] while staying square.
+        val cornerQuad = Quad2D(listOf(Point2D(560.0, 400.0), Point2D(630.0, 400.0), Point2D(630.0, 470.0), Point2D(560.0, 470.0)))
+        val cornerRoi = assertNotNullAndReturn(StickerCenterModelTransform.computeRoi(listOf(cornerQuad), 640, 480))
+        assertEquals(cornerRoi.width, cornerRoi.height)
+        assertEquals(640, cornerRoi.right)
+        assertEquals(480, cornerRoi.bottom)
+        assertTrue(cornerRoi.left >= 0 && cornerRoi.top >= 0)
+
+        // Box larger than short side (590 > 480): returns null so pipeline reads the full frame without clipping faces.
+        val hugeQuad = Quad2D(listOf(Point2D(10.0, 10.0), Point2D(600.0, 10.0), Point2D(600.0, 470.0), Point2D(10.0, 470.0)))
+        assertNull(StickerCenterModelTransform.computeRoi(listOf(hugeQuad), 640, 480))
+
+        // Box <= minSide (420 <= 480) whose 35%-expanded side exceeds 480: clamps to 480x480 without clipping the quad.
+        val largeQuad = Quad2D(listOf(Point2D(110.0, 30.0), Point2D(530.0, 30.0), Point2D(530.0, 450.0), Point2D(110.0, 450.0)))
+        val clampedRoi = assertNotNullAndReturn(StickerCenterModelTransform.computeRoi(listOf(largeQuad), 640, 480))
+        assertEquals(480, clampedRoi.width)
+        assertEquals(480, clampedRoi.height)
+        assertTrue(clampedRoi.left <= 110 && clampedRoi.right >= 530 && clampedRoi.top <= 30 && clampedRoi.bottom >= 450)
+
+        // Invalid/empty ROI in roiSubFrame returns null.
+        val dummy =
+            YuvFrame(
+                y = YuvPlane(ByteBuffer.allocate(64 * 48), 64, 1),
+                u = YuvPlane(ByteBuffer.allocate(32 * 24), 32, 1),
+                v = YuvPlane(ByteBuffer.allocate(32 * 24), 32, 1),
+                left = 0,
+                top = 0,
+                right = 64,
+                bottom = 48,
+            )
+        assertNull(StickerCenterModelTransform.roiSubFrame(dummy, 0, StickerCenterModelTransform.UprightRoi(0, 0, 0, 20)))
+        assertNull(StickerCenterModelTransform.roiSubFrame(dummy, 0, StickerCenterModelTransform.UprightRoi(50, 0, 20, 20)))
+    }
+
+    @Test
+    fun `maxFaceMedianSpacingPx takes largest per-face median scaled to 256 px and ignores non-finite points`() {
+        fun gridFace(
+            pitchX: Double,
+            pitchY: Double = pitchX,
+            corruptIndex: Int? = null,
+        ): FittedFace {
+            val centers =
+                List(9) { idx ->
+                    if (idx == corruptIndex) {
+                        Point2D(Double.NaN, 0.0)
+                    } else {
+                        Point2D(100.0 + (idx % 3) * pitchX, 100.0 + (idx / 3) * pitchY)
+                    }
+                }
+            val quad = Quad2D(listOf(Point2D(0.0, 0.0), Point2D(1.0, 0.0), Point2D(1.0, 1.0), Point2D(0.0, 1.0)))
+            return FittedFace(quad, 1.0, (0..8).toList(), centers, 0.0)
+        }
+
+        // On 640x480 (long side 640): pitch 20 px -> 20 * 256 / 640 = 8.0 px; pitch 40 px -> 16.0 px.
+        val foreshortened = gridFace(pitchX = 20.0, pitchY = 20.0)
+        val front = gridFace(pitchX = 40.0, pitchY = 40.0)
+        val spacing = assertNotNullAndReturn(StickerCenterModelTransform.maxFaceMedianSpacingPx(listOf(foreshortened, front), 640, 480))
+        assertEquals(16.0, spacing, 1e-9)
+
+        // Resolution independence: doubling both pitch and frame dimensions gives the exact same scaled spacing.
+        val scaledUp =
+            assertNotNullAndReturn(StickerCenterModelTransform.maxFaceMedianSpacingPx(listOf(gridFace(pitchX = 80.0)), 1280, 960))
+        assertEquals(16.0, scaledUp, 1e-9)
+
+        // Non-finite point ignored cleanly.
+        val withNan =
+            assertNotNullAndReturn(
+                StickerCenterModelTransform.maxFaceMedianSpacingPx(listOf(gridFace(pitchX = 40.0, corruptIndex = 0)), 640, 480),
+            )
+        assertEquals(16.0, withNan, 1e-9)
+
+        // Degenerate zero-distance centers, empty faces, or invalid dimensions return null.
+        assertNull(StickerCenterModelTransform.maxFaceMedianSpacingPx(listOf(gridFace(pitchX = 0.0)), 640, 480))
+        assertNull(StickerCenterModelTransform.maxFaceMedianSpacingPx(emptyList(), 640, 480))
+        assertNull(StickerCenterModelTransform.maxFaceMedianSpacingPx(listOf(front), 0, 480))
     }
 
     private fun expectedCell(
