@@ -14,11 +14,16 @@ concurrency:
   # Never cancel an in-flight push-to-main run; superseded PR runs may go.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Private GitHub ubuntu-latest runners have 2 vCPUs and 7 GB RAM; override gradle.properties (-Xmx4g)
+  # so the Gradle daemon + Kotlin compiler + forked 1.5 GB test JVM fit without swap thrashing or OOM.
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2560m -Dorg.gradle.workers.max=2"
+
 jobs:
   build:
     name: Build and gates
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
 
@@ -45,7 +50,7 @@ jobs:
           status=0
           for task in :app:checkModuleBoundaries :app:checkLearnerText \
                       :core:domain:checkModuleBoundaries :core:domain:koverVerify :core:domain:koverVerifyCube \
-                      :core:domain:checkLearnerText \
+                      :core:domain:methodSolveCorpusTest :core:domain:shippedContentTest :core:domain:checkLearnerText \
                       :core:solver:checkModuleBoundaries :core:solver:koverVerify :core:solver:checkLearnerText \
                       :core:application:checkModuleBoundaries :core:application:koverVerify \
                       :core:application:checkLearnerText \
@@ -81,6 +86,26 @@ jobs:
       - name: Spotless and build
         run: ./gradlew spotlessCheck build :app:compileDebugAndroidTestKotlin
 
+      - name: Release installed-size estimate
+        run: ./gradlew :app:checkReleaseSize
+
+      # AD-14: advisory until detekt has a stable release for Kotlin 2.4.
+      - name: detekt (non-blocking)
+        continue-on-error: true
+        run: ./gradlew detekt
+
+  r8-and-release011:
+    name: R8 and release011 guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+
       # Story 10.18: assemble the opt-in R8 cornerR8 build type and its androidTest APK on every PR, so an R8 /
       # keep-rule break in LiteRT fails here instead of on a device run. Assemble only; no connected task.
       - name: Assemble cornerR8 (R8 + LiteRT keep rules)
@@ -90,24 +115,24 @@ jobs:
       - name: release011 fixture-writer guard
         run: ./gradlew -Pcubentia.release011=true :app:checkRelease011FixtureWriter
 
-      # Free the main Gradle daemon's memory before running the separate build-logic build so the 7 GB runner does not OOM.
-      - name: build-logic policy tests
-        run: |
-          ./gradlew --stop
-          ./gradlew -p build-logic --no-daemon test
-
-      - name: Release installed-size estimate
-        run: ./gradlew :app:checkReleaseSize
-
-      # AD-14: advisory until detekt has a stable release for Kotlin 2.4.
-      - name: detekt (non-blocking)
-        continue-on-error: true
-        run: ./gradlew detekt
+  build-logic:
+    name: build-logic policy tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Run build-logic policy tests
+        run: ./gradlew -p build-logic --no-daemon test
 
   spikes:
     name: Compile retained spikes
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

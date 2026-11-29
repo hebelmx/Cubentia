@@ -10,13 +10,18 @@ class CiWorkflowTest {
 
     private val onBlock = workflow.substringAfter("\non:\n").substringBefore("\n\n")
 
-    /** The `build` job: from its key to the next two-space-indented job key. */
-    private val buildJob =
-        Regex("""(?ms)^  build:\n(.*?)(?=^  \S|\z)""").find(workflow)?.groupValues?.get(1)
-            ?: error("ci.yml has no build job")
+    /** Every required CI job (all jobs under `jobs:` except the retained `spikes` job). */
+    private val gateJobs =
+        Regex("""(?ms)^  ([a-zA-Z0-9_-]+):\n(.*?)(?=^  \S|\z)""")
+            .findAll(workflow.substringAfter("\njobs:\n"))
+            .filter { it.groupValues[1] != "spikes" }
+            .map { it.groupValues[1] to it.groupValues[2] }
+            .toList()
 
     private val runs =
-        Regex("""(?m)^\s*(?:-\s+)?run:\s*(.+)$""").findAll(buildJob).map { it.groupValues[1] }.toList()
+        gateJobs.flatMap { (_, body) ->
+            Regex("""(?m)^\s*(?:-\s+)?run:\s*(.+)$""").findAll(body).map { it.groupValues[1] }.toList()
+        }
 
     @Test
     fun `ci triggers on pull requests`() {
@@ -34,7 +39,7 @@ class CiWorkflowTest {
     }
 
     @Test
-    fun `build job assembles the cornerR8 build type and its androidTest APK`() {
+    fun `ci assembles the cornerR8 build type and its androidTest APK`() {
         assertTrue(
             runs.any {
                 it.contains("-Pcubentia.cornerR8=true") && it.contains(":app:assembleCornerR8 ") &&
@@ -46,7 +51,7 @@ class CiWorkflowTest {
 
     /** Story 10.34: the fixture-writer guards and the fixture size gate run on every PR. */
     @Test
-    fun `build job runs the fixture-writer guards and the fixture size gate`() {
+    fun `ci runs the fixture-writer guards and the fixture size gate`() {
         val gate = steps.single { it.contains("Verify build wires the gates") }
         listOf(":app:checkReleaseFixtureWriter", ":app:checkBenchmarkFixtureWriter", ":checkFixtureSize").forEach { task ->
             assertTrue(gate.contains(task), "dry-run gate list lacks $task")
@@ -61,11 +66,19 @@ class CiWorkflowTest {
         )
     }
 
-    /** Each step of the build job, from its `- ` line to the next one. */
-    private val steps = buildJob.split(Regex("""(?m)^(?=      - )""")).filter { it.startsWith("      - ") }
+    /** Each step across the required CI jobs, from its `- ` line to the next one. */
+    private val steps =
+        gateJobs.flatMap { (_, body) ->
+            body.split(Regex("""(?m)^(?=      - )""")).filter { it.startsWith("      - ") }
+        }
 
     @Test
     fun `the new gates can neither be skipped nor ignored`() {
+        gateJobs.forEach { (name, body) ->
+            val header = body.substringBefore("\n    steps:")
+            assertTrue(!Regex("""(?m)^\s+if:""").containsMatchIn(header), "job $name has a conditional if:\n$header")
+            assertTrue(!header.contains("continue-on-error"), "job $name has continue-on-error:\n$header")
+        }
         listOf(
             ":app:compileDebugAndroidTestKotlin",
             "check-sh-eol.sh",
@@ -73,7 +86,7 @@ class CiWorkflowTest {
             ":app:checkCornerR8FixtureWriter",
             ":app:checkRelease011FixtureWriter",
         ).forEach { marker ->
-            val step = steps.singleOrNull { it.contains(marker) } ?: error("no single build step runs $marker")
+            val step = steps.singleOrNull { it.contains(marker) } ?: error("no single CI step runs $marker")
             assertTrue(!step.contains("continue-on-error"), step)
             assertTrue(!Regex("""(?m)^\s+if:""").containsMatchIn(step), step)
         }
