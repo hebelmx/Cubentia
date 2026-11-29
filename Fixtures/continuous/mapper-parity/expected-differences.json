@@ -151,6 +151,12 @@
       "note": "No conflict cue in the part (a) sessions. pyspike-d4-pastel-strong-cast-v1 frames 107-112: mapper.py names D first (face letter order), Kotlin U (URFDLB order); reverting it removes those 6 cue entries."
     },
     {
+      "id": "I436",
+      "deliberate": true,
+      "summary": "Issue #436 (B6): when at least six sticker sampling regions fit in the frame, the sampler preserves the quad and sets unavailable cells to zero quality. The mapper omits those cells from sticker history and uses geometry without colour evidence when the centre is unavailable. When clipping leaves only three stable stickers and at least two strong changes along one edge, only the changed cells are withheld, without counting a twist.",
+      "note": "No compared difference in the existing mapper parity corpus. Separate sampler and mapper tests cover masked cells and continued tracking and attachment."
+    },
+    {
       "id": "I437",
       "deliberate": true,
       "summary": "Issue #437: shared-edge tolerance scales by the shorter matched edge (14% in the mapper, 16% in the lattice). The mapper selects the lowest-error match and requires all assigned geometric neighbors to agree on face and rotation. mapper.py and lattice_fit.py scale by the quads' mean edge lengths, and mapper.py accepts the first eligible neighbor.",

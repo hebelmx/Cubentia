@@ -87,24 +87,29 @@ class ContinuousImageReplayDeviceTest {
         } ?: 0.0
     }
 
-    /** Per fitted face (ordered by quad centre), each cell's index of the nearest centre-cell colour in this frame. */
+    /** Per fitted face (ordered by quad centre), the nearest available centre's face index for each sampled cell. */
     private fun colourClasses(
         faces: List<FittedFace>,
         rgb: ByteArray,
         size: Int,
-    ): List<List<Int>> {
+    ): List<List<Int?>> {
         val sampler = ContinuousFaceSampler()
         val observations =
             faces
                 .sortedWith(compareBy({ it.quad.corners.sumOf { c -> c.x } }, { it.quad.corners.sumOf { c -> c.y } }))
-                .mapNotNull { sampler.sampleRgb(rgb, size, size, it) }
-        val centres = observations.map { it.cellRgbs[4] }
+                .map { sampler.sampleRgb(rgb, size, size, it) }
+        val centres =
+            observations.mapIndexedNotNull { i, observation ->
+                observation?.takeIf { it.cellQualities[4] > 0.0 }?.let { i to it.cellRgbs[4] }
+            }
         return observations.map { observation ->
-            observation.cellRgbs.map { cell ->
-                centres.indices.minBy { i ->
-                    val c = centres[i]
-                    (c.r - cell.r) * (c.r - cell.r) + (c.g - cell.g) * (c.g - cell.g) + (c.b - cell.b) * (c.b - cell.b)
-                }
+            List(9) { ci ->
+                if (observation == null || observation.cellQualities[ci] <= 0.0) return@List null
+                val cell = observation.cellRgbs[ci]
+                centres
+                    .minByOrNull { (_, c) ->
+                        (c.r - cell.r) * (c.r - cell.r) + (c.g - cell.g) * (c.g - cell.g) + (c.b - cell.b) * (c.b - cell.b)
+                    }?.first
             }
         }
     }

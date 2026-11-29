@@ -877,6 +877,150 @@ class ContinuousFaceletMapperTest {
     }
 
     @Test
+    fun `geometry keeps a tracked face with absent cells and only visible rotated cells enter history`() {
+        val mapper = ContinuousFaceletMapper()
+        val complete = stillGreenFace(0.9)
+        repeat(3) { mapper.processFrame(it, listOf(complete)) }
+
+        val absent = setOf(0, 4)
+        val clipped =
+            complete.copy(
+                quad = ContinuousColorModel.rollQuad(complete.quad, 1),
+                cellRgbs = List(9) { if (it in absent) RgbColor(210.0, 40.0, 45.0) else complete.cellRgbs[it] },
+                cellQualities =
+                    List(9) {
+                        when (it) {
+                            0 -> -0.1
+                            4 -> 0.0
+                            else -> complete.cellQualities[it]
+                        }
+                    },
+            )
+        val absentAligned = setOf(2, 4)
+        val clippedSnapshot = mapper.processFrame(3, listOf(clipped))
+        assertEquals(1, clippedSnapshot.trackedQuads.size)
+        assertEquals(0, clippedSnapshot.pendingFragmentFaces)
+        for (ci in 0 until 9) {
+            val expectedFrames = if (ci in absentAligned) listOf(1, 2) else listOf(1, 2, 3)
+            assertEquals(expectedFrames, mapper.masterCellObservations(Face.F, ci).map { it.first }, "cell=$ci")
+        }
+        val completeSnapshot = mapper.processFrame(4, listOf(complete))
+        assertEquals(1, completeSnapshot.trackedQuads.size)
+        assertEquals(0, completeSnapshot.pendingFragmentFaces)
+        assertEquals(listOf(1, 2, 4), mapper.masterCellObservations(Face.F, 4).map { it.first })
+    }
+
+    @Test
+    fun `two contradictory cells in a clipped edge are withheld without latching a layer twist`() {
+        val mapper = ContinuousFaceletMapper()
+        val complete = stillGreenFace(0.9)
+        repeat(7) { mapper.processFrame(it, listOf(complete)) }
+
+        val masked = setOf(0, 3, 6)
+        val changed = setOf(1, 2)
+        val clipped =
+            complete.copy(
+                cellRgbs = List(9) { if (it in changed) RgbColor(204.0, 38.0, 42.0) else complete.cellRgbs[it] },
+                cellQualities = List(9) { if (it in masked) 0.0 else 0.9 },
+            )
+        for (frame in 7..13) {
+            val snapshot = mapper.processFrame(frame, listOf(clipped))
+            assertFalse(snapshot.twistDetected, "three stable cells do not meet the twist threshold")
+            assertEquals(1, snapshot.trackedQuads.size)
+        }
+        for (ci in 0 until 9) {
+            val expectedFrames = if (ci in masked || ci in changed) 1..6 else 1..13
+            assertEquals(expectedFrames.toList(), mapper.masterCellObservations(Face.F, ci).map { it.first }, "cell=$ci")
+        }
+    }
+
+    @Test
+    fun `withheld clipped edge colors cannot shift white balance before or after recovery`() {
+        val mapper = ContinuousFaceletMapper()
+        val complete = stillGreenFace(0.9)
+        repeat(7) { mapper.processFrame(it, listOf(complete)) }
+
+        val lowQuality = complete.copy(cellQualities = List(9) { if (it == 3 || it == 5) 0.45 else 0.9 })
+        mapper.processFrame(7, listOf(lowQuality))
+        val awbBeforeClipping = mapper.masterLogAwb.toList()
+        val clipped =
+            complete.copy(
+                cellRgbs = List(9) { if (it in 0..2) RgbColor(204.0, 38.0, 42.0) else complete.cellRgbs[it] },
+                cellQualities = List(9) { if (it >= 7) 0.0 else 0.9 },
+            )
+        // Only 0, 1, 2, 4 and 6 have enough quality in both frames for AWB. A contaminated median follows the three changed cells.
+        val clippedSnapshot = mapper.processFrame(8, listOf(clipped))
+        assertFalse(clippedSnapshot.twistDetected)
+        assertEquals(1, clippedSnapshot.trackedQuads.size)
+        assertEquals(awbBeforeClipping, mapper.masterLogAwb.toList(), "withheld current colors cannot alter AWB")
+        for (ci in 0..2) {
+            assertEquals((1..7).toList(), mapper.masterCellObservations(Face.F, ci).map { it.first })
+        }
+        assertEquals((1..8).toList(), mapper.masterCellObservations(Face.F, 4).map { it.first })
+        assertEquals(complete.cellRgbs[4], mapper.masterLatestCellRgb(Face.F, 4))
+
+        // The recovery frame creates the same five overlapping pairs unless the clipped tracker excludes the withheld cells.
+        val recoveredSnapshot = mapper.processFrame(9, listOf(lowQuality))
+        assertEquals(1, recoveredSnapshot.trackedQuads.size)
+        assertEquals(awbBeforeClipping, mapper.masterLogAwb.toList(), "withheld previous colors cannot alter AWB")
+        for (ci in 0..2) {
+            assertEquals((1..7).toList() + 9, mapper.masterCellObservations(Face.F, ci).map { it.first })
+            assertEquals(complete.cellRgbs[ci], mapper.masterLatestCellRgb(Face.F, ci))
+        }
+    }
+
+    @Test
+    fun `unavailable placeholders cannot make dim chroma loss look like glare on a clipped edge`() {
+        val masked = setOf(0, 3, 6)
+        val changed = setOf(1, 2)
+        val dimGreen = RgbColor(20.0, 100.0, 43.0)
+        val green = stillGreenFace(0.9)
+        val complete = green.copy(cellRgbs = green.cellRgbs.mapIndexed { ci, rgb -> if (ci in 4..5) dimGreen else rgb })
+        for (placeholder in listOf(RgbColor(0.0, 0.0, 0.0), RgbColor(255.0, 255.0, 255.0))) {
+            val mapper = ContinuousFaceletMapper()
+            repeat(7) { mapper.processFrame(it, listOf(complete)) }
+            val clipped =
+                complete.copy(
+                    cellRgbs =
+                        complete.cellRgbs.mapIndexed { ci, rgb ->
+                            when (ci) {
+                                in masked -> placeholder
+                                in changed -> RgbColor(100.0, 100.0, 100.0)
+                                else -> rgb
+                            }
+                        },
+                    cellQualities = List(9) { if (it in masked) 0.0 else 0.9 },
+                )
+            val snapshot = mapper.processFrame(7, listOf(clipped))
+            assertFalse(snapshot.twistDetected)
+            // Visible median brightness is above 90, so the 100-level neutral patches are not bright glare.
+            for (ci in changed) {
+                assertEquals((1..6).toList(), mapper.masterCellObservations(Face.F, ci).map { it.first })
+            }
+            assertEquals((1..7).toList(), mapper.masterCellObservations(Face.F, 4).map { it.first })
+        }
+    }
+
+    @Test
+    fun `a shared edge attaches a face with unavailable center without duplicate color evidence`() {
+        val mapper = ContinuousFaceletMapper()
+        val front = stillGreenFace(0.9)
+        val adjoining =
+            front.copy(
+                quad = Quad2D(listOf(Point2D(320.0, 150.0), Point2D(410.0, 125.0), Point2D(410.0, 245.0), Point2D(320.0, 270.0))),
+                // The placeholder duplicates the trusted front centre's RGB; it carries no colour evidence.
+                cellQualities = List(9) { if (it == 4) 0.0 else 0.9 },
+            )
+        repeat(3) { mapper.processFrame(it, listOf(front)) }
+        val snapshot = mapper.processFrame(3, listOf(front, adjoining))
+        assertEquals(2, snapshot.trackedQuads.size)
+        assertTrue(mapper.masterCellObservations(Face.R, 4).isEmpty())
+        for (ci in (0 until 9).filter { it != 4 }) {
+            assertEquals(listOf(3 to 0.9), mapper.masterCellObservations(Face.R, ci), "cell=$ci")
+        }
+    }
+
+    @Test
     fun `long still scans keep every per-cell list bounded and per-frame robust recomputations flat`() {
         val cfg = SyntheticCubeStream.buildScenarios()[0]
         val frames = SyntheticCubeStream.generateSequence(cfg)

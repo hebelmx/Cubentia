@@ -25,6 +25,9 @@ import kotlin.math.sqrt
 internal class ContinuousFaceSampler {
     private val warpRgb = ByteArray(SIDE * SIDE * 3)
     private val warpGray = FloatArray(SIDE * SIDE)
+    private val warpInside = BooleanArray(SIDE * SIDE)
+    private val cellInside = BooleanArray(CELL_REGIONS.size)
+    private var warpClipped = false
 
     // Max cell pixel count: center cell uses 3 of 4 corners of 6x6 = 108 px; non-center uses ~16x16 = 256 px.
     private val rScratch = DoubleArray(MAX_CELL_PIXELS)
@@ -47,7 +50,11 @@ internal class ContinuousFaceSampler {
         rotationDegrees: Int,
         face: FittedFace,
     ): QuadObservation? {
-        if (frame.left < 0 || frame.top < 0 || frame.width <= 0 || frame.height <= 0 || !face.quad.isFinite()) return null
+        if (frame.left < 0 || frame.top < 0 || frame.width <= 0 || frame.height <= 0 ||
+            !ProjectiveGeometry.isConvexQuad(face.quad)
+        ) {
+            return null
+        }
         val lastX = (frame.right - 1).toDouble()
         val lastY = (frame.bottom - 1).toDouble()
         // GH #438: face.quad is in continuous upright edge-coordinates (pixel (ix, iy) has center (ix + 0.5, iy + 0.5));
@@ -67,7 +74,7 @@ internal class ContinuousFaceSampler {
                 Point2D(fx - 0.5, fy - 0.5)
             }
         val hRaw = ProjectiveGeometry.findHomography(DST_CORNERS, rawCorners) ?: return null
-        if (!sampledCellsInside(hRaw, frame.left.toDouble(), frame.top.toDouble(), lastX, lastY)) return null
+        if (!validProjection(hRaw) || !findUsableCells(hRaw, frame.left.toDouble(), frame.top.toDouble(), lastX, lastY)) return null
         warpFromYuv(frame, hRaw)
         return summarizeWarp(face.quad, face.score)
     }
@@ -82,41 +89,52 @@ internal class ContinuousFaceSampler {
         height: Int,
         face: FittedFace,
     ): QuadObservation? {
-        if (width <= 0 || height <= 0 || rgb.size / 3 / width < height || !face.quad.isFinite()) return null
+        if (width <= 0 || height <= 0 || rgb.size / 3 / width < height || !ProjectiveGeometry.isConvexQuad(face.quad)) return null
         // GH #438: face.quad is in continuous edge-coordinates (pixel (ix, iy) has center (ix + 0.5, iy + 0.5));
         // warpFromRgb indexes 0-based pixel centers, so shift by -0.5 to align with sample().
         val srcCorners = face.quad.corners.map { c -> Point2D(c.x - 0.5, c.y - 0.5) }
         val h = ProjectiveGeometry.findHomography(DST_CORNERS, srcCorners) ?: return null
-        if (!sampledCellsInside(h, 0.0, 0.0, (width - 1).toDouble(), (height - 1).toDouble())) return null
+        if (!validProjection(h) || !findUsableCells(h, 0.0, 0.0, (width - 1).toDouble(), (height - 1).toDouble())) return null
         warpFromRgb(rgb, width, height, h)
         return summarizeWarp(face.quad, face.score)
     }
 
-    /**
-     * True when every sampled cell ROI of the warp maps inside the given image bounds. A face whose
-     * outer cells leave the image would otherwise read clamped border pixels as sticker colour evidence.
-     */
-    private fun sampledCellsInside(
+    // A homography's denominator is linear, so checking the corner signs rules out a pole anywhere in the warp.
+    private fun validProjection(h: DoubleArray): Boolean =
+        DST_CORNERS.all { (x, y) ->
+            val den = h[6] * x + h[7] * y + h[8]
+            den.isFinite() && abs(den) > 1e-9 && den * h[8] > 0.0 &&
+                ((h[0] * x + h[1] * y + h[2]) / den).isFinite() &&
+                ((h[3] * x + h[4] * y + h[5]) / den).isFinite()
+        }
+
+    private fun findUsableCells(
         h: DoubleArray,
         minX: Double,
         minY: Double,
         maxX: Double,
         maxY: Double,
     ): Boolean {
-        var sign = 0.0
-        for (corner in 0 until 4) {
-            val wx = if (corner == 1 || corner == 2) ROI_MAX else ROI_MIN
-            val wy = if (corner >= 2) ROI_MAX else ROI_MIN
-            val den = h[6] * wx + h[7] * wy + h[8]
-            if (abs(den) <= 1e-9 || den * sign < 0.0) return false
-            sign = den
-            val x = (h[0] * wx + h[1] * wy + h[2]) / den
-            val y = (h[3] * wx + h[4] * wy + h[5]) / den
-            if (x < minX - EDGE_TOLERANCE || x > maxX + EDGE_TOLERANCE || y < minY - EDGE_TOLERANCE || y > maxY + EDGE_TOLERANCE) {
-                return false
-            }
+        fun inside(
+            x: Int,
+            y: Int,
+        ): Boolean {
+            val invW = 1.0 / (h[6] * x + h[7] * y + h[8])
+            val px = (h[0] * x + h[1] * y + h[2]) * invW
+            val py = (h[3] * x + h[4] * y + h[5]) * invW
+            return px >= minX - EDGE_EPS && px <= maxX + EDGE_EPS && py >= minY - EDGE_EPS && py <= maxY + EDGE_EPS
         }
-        return true
+
+        var usable = 0
+        for ((idx, region) in CELL_REGIONS.withIndex()) {
+            val (x0, x1, y0, y1) = region
+            // A projective rectangle with no pole is bounded by its mapped corners. For the logo-tolerant
+            // center, the four corner patches collectively read these same extreme pixels.
+            val fits = inside(x0, y0) && inside(x1 - 1, y0) && inside(x0, y1 - 1) && inside(x1 - 1, y1 - 1)
+            cellInside[idx] = fits
+            if (fits) usable++
+        }
+        return usable >= MIN_AVAILABLE_CELLS
     }
 
     private fun warpFromYuv(
@@ -151,33 +169,36 @@ internal class ContinuousFaceSampler {
         val h21 = h[7]
         val h22 = h[8]
 
-        var rgbIdx = 0
-        var grayIdx = 0
+        warpClipped = false
         for (y in 0 until SIDE) {
+            val row = y * SIDE
             var xNum = h01 * y + h02
             var yNum = h11 * y + h12
             var wDen = h21 * y + h22
             for (x in 0 until SIDE) {
-                val invW = if (abs(wDen) > 1e-9) 1.0 / wDen else 0.0
-                var rawX = xNum * invW
-                var rawY = yNum * invW
-                if (rawX < cropLeftD) {
-                    rawX = cropLeftD
-                } else if (rawX > maxRawXD) {
-                    rawX = maxRawXD
+                val invW = 1.0 / wDen
+                val rawX = xNum * invW
+                val rawY = yNum * invW
+                xNum += h00
+                yNum += h10
+                wDen += h20
+                val grayIdx = row + x
+                val inside =
+                    rawX >= cropLeftD - EDGE_EPS && rawX <= maxRawXD + EDGE_EPS &&
+                        rawY >= cropTopD - EDGE_EPS && rawY <= maxRawYD + EDGE_EPS
+                warpInside[grayIdx] = inside
+                if (!inside) {
+                    warpClipped = true
+                    continue
                 }
-                if (rawY < cropTopD) {
-                    rawY = cropTopD
-                } else if (rawY > maxRawYD) {
-                    rawY = maxRawYD
-                }
-
-                val x0 = rawX.toInt()
-                val y0 = rawY.toInt()
+                val sx = rawX.coerceIn(cropLeftD, maxRawXD)
+                val sy = rawY.coerceIn(cropTopD, maxRawYD)
+                val x0 = sx.toInt()
+                val y0 = sy.toInt()
                 val x1 = if (x0 < maxRawX) x0 + 1 else maxRawX
                 val y1 = if (y0 < maxRawY) y0 + 1 else maxRawY
-                val wx1 = ((rawX - x0) * 256.0 + 0.5).toInt()
-                val wy1 = ((rawY - y0) * 256.0 + 0.5).toInt()
+                val wx1 = ((sx - x0) * 256.0 + 0.5).toInt()
+                val wy1 = ((sy - y0) * 256.0 + 0.5).toInt()
                 val wx0 = 256 - wx1
                 val wy0 = 256 - wy1
 
@@ -191,8 +212,8 @@ internal class ContinuousFaceSampler {
                 val y11 = yBuf.get(row1 + col1).toInt() and 0xFF
                 val yv = ((y00 * wx0 + y01 * wx1) * wy0 + (y10 * wx0 + y11 * wx1) * wy1 + 32768) shr 16
 
-                var rpx = (rawX + 0.5).toInt()
-                var rpy = (rawY + 0.5).toInt()
+                var rpx = (sx + 0.5).toInt()
+                var rpy = (sy + 0.5).toInt()
                 if (rpx > maxRawX) rpx = maxRawX
                 if (rpy > maxRawY) rpy = maxRawY
                 val cx = rpx shr 1
@@ -219,16 +240,11 @@ internal class ContinuousFaceSampler {
                     b = 255
                 }
 
+                val rgbIdx = grayIdx * 3
                 warpRgb[rgbIdx] = r.toByte()
                 warpRgb[rgbIdx + 1] = g.toByte()
                 warpRgb[rgbIdx + 2] = b.toByte()
                 warpGray[grayIdx] = yv.toFloat()
-
-                rgbIdx += 3
-                grayIdx++
-                xNum += h00
-                yNum += h10
-                wDen += h20
             }
         }
     }
@@ -251,16 +267,28 @@ internal class ContinuousFaceSampler {
         val h21 = h[7]
         val h22 = h[8]
 
-        var rgbIdx = 0
-        var grayIdx = 0
+        warpClipped = false
         for (y in 0 until SIDE) {
+            val row = y * SIDE
             var xNum = h01 * y + h02
             var yNum = h11 * y + h12
             var wDen = h21 * y + h22
             for (x in 0 until SIDE) {
-                val invW = if (abs(wDen) > 1e-9) 1.0 / wDen else 0.0
-                val sx = (xNum * invW).coerceIn(0.0, maxX)
-                val sy = (yNum * invW).coerceIn(0.0, maxY)
+                val invW = 1.0 / wDen
+                val rawX = xNum * invW
+                val rawY = yNum * invW
+                xNum += h00
+                yNum += h10
+                wDen += h20
+                val grayIdx = row + x
+                val inside = rawX >= -EDGE_EPS && rawX <= maxX + EDGE_EPS && rawY >= -EDGE_EPS && rawY <= maxY + EDGE_EPS
+                warpInside[grayIdx] = inside
+                if (!inside) {
+                    warpClipped = true
+                    continue
+                }
+                val sx = rawX.coerceIn(0.0, maxX)
+                val sy = rawY.coerceIn(0.0, maxY)
                 val x0 = floor(sx).toInt().coerceIn(0, width - 1)
                 val y0 = floor(sy).toInt().coerceIn(0, height - 1)
                 val x1 = min(x0 + 1, width - 1)
@@ -299,16 +327,11 @@ internal class ContinuousFaceSampler {
                             w11 * (rgb[i11 + 2].toInt() and 0xFF) + 0.5f
                     ).toInt().coerceIn(0, 255)
 
+                val rgbIdx = grayIdx * 3
                 warpRgb[rgbIdx] = r.toByte()
                 warpRgb[rgbIdx + 1] = g.toByte()
                 warpRgb[rgbIdx + 2] = b.toByte()
                 warpGray[grayIdx] = 0.299f * r + 0.587f * g + 0.114f * b
-
-                rgbIdx += 3
-                grayIdx++
-                xNum += h00
-                yNum += h10
-                wDen += h20
             }
         }
     }
@@ -316,38 +339,46 @@ internal class ContinuousFaceSampler {
     private fun summarizeWarp(
         quad: Quad2D,
         score: Double,
-    ): QuadObservation {
-        val lapVar = laplacianVariance(warpGray)
+    ): QuadObservation? {
+        // The incremental warp can differ from the direct corner projection by roundoff at the frame edge.
+        // Confirm the preflight mask against the pixels this warp actually wrote before reading its scratch buffers.
+        if (warpClipped) {
+            var usable = 0
+            for ((idx, region) in CELL_REGIONS.withIndex()) {
+                if (!cellInside[idx]) continue
+                cellInside[idx] = isRegionWritten(region)
+                if (cellInside[idx]) usable++
+            }
+            if (usable < MIN_AVAILABLE_CELLS) return null
+        }
+        val lapVar = laplacianVariance(warpGray, warpInside)
         val qSharp = ((lapVar - 25.0) / 140.0).coerceIn(0.20, 1.0)
         val qAngle = ProjectiveGeometry.quadQuality(quad).first
-        val cellSz = SIDE / 3.0
 
         val cellRgbs = ArrayList<RgbColor>(9)
         val cellQuals = ArrayList<Double>(9)
         var anyGlare = false
 
-        for (idx in 0 until 9) {
-            val r = idx / 3
-            val c = idx % 3
+        for ((idx, region) in CELL_REGIONS.withIndex()) {
+            if (!cellInside[idx]) {
+                cellRgbs.add(UNAVAILABLE_RGB)
+                cellQuals.add(0.0)
+                continue
+            }
+            val (x0, x1, y0, y1) = region
+            val isCenter = idx == 4
+            val patchHeight = if (isCenter) max(3, (y1 - y0) / 3) else y1 - y0
+            val patchWidth = if (isCenter) max(3, (x1 - x0) / 3) else x1 - x0
             val count =
-                if (idx == 4) {
-                    gatherLogoTolerantCenter(
-                        y0 = ((r + 0.20) * cellSz).roundToInt(),
-                        y1 = ((r + 0.80) * cellSz).roundToInt(),
-                        x0 = ((c + 0.20) * cellSz).roundToInt(),
-                        x1 = ((c + 0.80) * cellSz).roundToInt(),
-                    )
+                if (isCenter) {
+                    gatherLogoTolerantCenter(y0, y1, x0, x1, patchHeight, patchWidth)
                 } else {
-                    gatherRect(
-                        y0 = ((r + 0.26) * cellSz).roundToInt(),
-                        y1 = ((r + 0.74) * cellSz).roundToInt(),
-                        x0 = ((c + 0.26) * cellSz).roundToInt(),
-                        x1 = ((c + 0.74) * cellSz).roundToInt(),
-                    )
+                    gatherRect(y0, y1, x0, x1)
                 }
 
-            var clippedMaxCount = 0
-            var clippedMinCount = 0
+            var highlightCount = 0
+            var saturatedCount = 0
+            var washedOutCount = 0
             var sumR = 0.0
             var sumG = 0.0
             var sumB = 0.0
@@ -358,8 +389,11 @@ internal class ContinuousFaceSampler {
                 sumR += rv
                 sumG += gv
                 sumB += bv
-                if (max(rv, max(gv, bv)) > 248.0) clippedMaxCount++
-                if (min(rv, min(gv, bv)) > 238.0) clippedMinCount++
+                val minChannel = min(rv, min(gv, bv))
+                val maxChannel = max(rv, max(gv, bv))
+                if (minChannel >= HIGHLIGHT_MIN_CHANNEL) highlightCount++
+                if (maxChannel - minChannel >= SATURATED_CHANNEL_SPREAD) saturatedCount++
+                if (minChannel >= WASHOUT_MIN_CHANNEL) washedOutCount++
                 lumaScratch[i] = (rv + gv + bv) / 3.0
             }
             val meanR = sumR / count
@@ -378,32 +412,33 @@ internal class ContinuousFaceSampler {
             }
             val stdRgb = (sqrt(varR / count) + sqrt(varG / count) + sqrt(varB / count)) / 3.0
 
-            val medR = medianInPlace(rScratch, count)
-            val medG = medianInPlace(gScratch, count)
-            val medB = medianInPlace(bScratch, count)
-            val minMed = min(medR, min(medG, medB))
-
-            lumaScratch.sort(0, count)
-            val brightP95 = sortedPercentile(lumaScratch, count, 95.0)
-            val brightP25 = sortedPercentile(lumaScratch, count, 25.0)
-            val grad = brightP95 - brightP25
-
-            val clippedMax = clippedMaxCount.toDouble() / count
-            val clippedMin = clippedMinCount.toDouble() / count
+            // A specular spot has bright, near-neutral pixels inside a saturated sticker.
+            // Check their positions before the median sorts reorder the samples.
+            val highlightShare = highlightCount.toDouble() / count
+            val hasHighlightCandidate =
+                highlightShare >= MIN_HIGHLIGHT_SHARE &&
+                    saturatedCount > 0 &&
+                    saturatedCount >= MIN_SATURATED_SURROUND_SHARE * (count - highlightCount) &&
+                    highlightFitsInPatches(count, patchWidth, patchHeight)
+            val isWashedOut = washedOutCount >= MIN_WASHOUT_SHARE * count
 
             var glarePen = 0.0
-            if (
-                clippedMin > 0.15 ||
-                (clippedMax > 0.12 && (minMed > 115.0 || grad > 22.0)) ||
-                (brightP95 > 244.0 && grad > 20.0)
-            ) {
-                glarePen = min(0.95, 0.60 + max(clippedMax, clippedMin) * 1.2 + max(0.0, grad - 18.0) / 80.0)
-                anyGlare = true
+            if (isWashedOut || hasHighlightCandidate) {
+                lumaScratch.sort(0, count)
+                val lumaSpread = sortedPercentile(lumaScratch, count, 95.0) - sortedPercentile(lumaScratch, count, 25.0)
+                // A compact highlight can also hide the sticker color when it controls the median.
+                val highlightCoversMedian = highlightCount > count / 2
+                if (isWashedOut || highlightCoversMedian || lumaSpread > 20.0 || stdRgb > 12.0) {
+                    glarePen = min(0.95, 0.60 + highlightShare * 1.2 + max(0.0, lumaSpread - 18.0) / 80.0)
+                    anyGlare = true
+                }
             }
 
             val occPen = ((stdRgb - 12.0) / 28.0).coerceIn(0.0, 0.85)
             val q = max(0.01, qAngle * qSharp * (1.0 - glarePen) * (1.0 - occPen))
-            cellRgbs.add(RgbColor(medR, medG, medB))
+            cellRgbs.add(
+                RgbColor(medianInPlace(rScratch, count), medianInPlace(gScratch, count), medianInPlace(bScratch, count)),
+            )
             cellQuals.add(q)
         }
 
@@ -415,6 +450,46 @@ internal class ContinuousFaceSampler {
             hasGlare = anyGlare,
             score = score,
         )
+    }
+
+    private fun isRegionWritten(region: CellRegion): Boolean {
+        for (y in region.y0 until region.y1) {
+            val row = y * SIDE
+            for (x in region.x0 until region.x1) {
+                if (!warpInside[row + x]) return false
+            }
+        }
+        return true
+    }
+
+    /**
+     * A bright band spanning a patch can be a lighting ramp or the edge of a white sticker.
+     * The center's three retained corners are separate patches, each stored in row-major order.
+     */
+    private fun highlightFitsInPatches(
+        count: Int,
+        width: Int,
+        height: Int,
+    ): Boolean {
+        val patchSize = width * height
+        for (start in 0 until count step patchSize) {
+            var minX = width
+            var maxX = -1
+            var minY = height
+            var maxY = -1
+            for (offset in 0 until patchSize) {
+                val i = start + offset
+                if (min(rScratch[i], min(gScratch[i], bScratch[i])) < HIGHLIGHT_MIN_CHANNEL) continue
+                val x = offset % width
+                val y = offset / width
+                minX = min(minX, x)
+                maxX = max(maxX, x)
+                minY = min(minY, y)
+                maxY = max(maxY, y)
+            }
+            if (maxX - minX == width - 1 || maxY - minY == height - 1) return false
+        }
+        return true
     }
 
     private fun gatherRect(
@@ -442,25 +517,23 @@ internal class ContinuousFaceSampler {
         y1: Int,
         x0: Int,
         x1: Int,
+        patchHeight: Int,
+        patchWidth: Int,
     ): Int {
-        val ph = y1 - y0
-        val pw = x1 - x0
-        val bh = max(3, ph / 3)
-        val bw = max(3, pw / 3)
         cornerY0[0] = y0
         cornerY0[1] = y0
-        cornerY0[2] = y1 - bh
-        cornerY0[3] = y1 - bh
+        cornerY0[2] = y1 - patchHeight
+        cornerY0[3] = y1 - patchHeight
         cornerX0[0] = x0
-        cornerX0[1] = x1 - bw
+        cornerX0[1] = x1 - patchWidth
         cornerX0[2] = x0
-        cornerX0[3] = x1 - bw
+        cornerX0[3] = x1 - patchWidth
 
         for (k in 0 until 4) {
             var n = 0
-            for (y in cornerY0[k] until cornerY0[k] + bh) {
+            for (y in cornerY0[k] until cornerY0[k] + patchHeight) {
                 val rowOff = y * SIDE * 3
-                for (x in cornerX0[k] until cornerX0[k] + bw) {
+                for (x in cornerX0[k] until cornerX0[k] + patchWidth) {
                     val idx = rowOff + x * 3
                     cornerR[n] = (warpRgb[idx].toInt() and 0xFF).toDouble()
                     cornerG[n] = (warpRgb[idx + 1].toInt() and 0xFF).toDouble()
@@ -494,9 +567,9 @@ internal class ContinuousFaceSampler {
         var n = 0
         for (k in 0 until 4) {
             if (k == worstIdx) continue
-            for (y in cornerY0[k] until cornerY0[k] + bh) {
+            for (y in cornerY0[k] until cornerY0[k] + patchHeight) {
                 val rowOff = y * SIDE * 3
-                for (x in cornerX0[k] until cornerX0[k] + bw) {
+                for (x in cornerX0[k] until cornerX0[k] + patchWidth) {
                     val idx = rowOff + x * 3
                     rScratch[n] = (warpRgb[idx].toInt() and 0xFF).toDouble()
                     gScratch[n] = (warpRgb[idx + 1].toInt() and 0xFF).toDouble()
@@ -508,15 +581,49 @@ internal class ContinuousFaceSampler {
         return n
     }
 
+    private data class CellRegion(
+        val x0: Int,
+        val x1: Int,
+        val y0: Int,
+        val y1: Int,
+    )
+
     private companion object {
         const val SIDE = 96
         const val MAX_CELL_PIXELS = SIDE * SIDE
         const val MAX_CORNER_PIXELS = (SIDE / 3) * (SIDE / 3)
 
-        // Outermost warp pixels any cell ROI reads: the inner-48% ROI of the outer cells spans [0.26, 2.74) cells.
-        const val ROI_MIN = 8.0
-        const val ROI_MAX = 87.0
-        const val EDGE_TOLERANCE = 0.5
+        const val MIN_AVAILABLE_CELLS = 6
+
+        // Allow only floating-point roundoff when the projection lands exactly on a border pixel.
+        const val EDGE_EPS = 1e-9
+
+        // With 8-bit RGB, a high minimum channel also bounds the channel spread.
+        const val HIGHLIGHT_MIN_CHANNEL = 239.0
+        const val SATURATED_CHANNEL_SPREAD = 35.0
+        const val MIN_HIGHLIGHT_SHARE = 0.05
+        const val MIN_SATURATED_SURROUND_SHARE = 0.60
+        const val WASHOUT_MIN_CHANNEL = 250.0
+        const val MIN_WASHOUT_SHARE = 0.90
+
+        val UNAVAILABLE_RGB = RgbColor(0.0, 0.0, 0.0)
+
+        val CELL_REGIONS =
+            List(9) { idx ->
+                val cellSz = SIDE / 3.0
+                val row = idx / 3
+                val col = idx % 3
+                // GH #438: [0.20..0.80] clears black plastic sticker borders at 2-3 px homography offset
+                // while keeping the four 6x6 corner patches outside a centered logo.
+                val inset = if (idx == 4) 0.20 else 0.26
+                val end = 1.0 - inset
+                CellRegion(
+                    x0 = ((col + inset) * cellSz).roundToInt(),
+                    x1 = ((col + end) * cellSz).roundToInt(),
+                    y0 = ((row + inset) * cellSz).roundToInt(),
+                    y1 = ((row + end) * cellSz).roundToInt(),
+                )
+            }
 
         val DST_CORNERS =
             listOf(
@@ -526,10 +633,13 @@ internal class ContinuousFaceSampler {
                 Point2D(0.0, (SIDE - 1).toDouble()),
             )
 
-        fun laplacianVariance(gray: FloatArray): Double {
+        fun laplacianVariance(
+            gray: FloatArray,
+            inside: BooleanArray,
+        ): Double {
             var sum = 0.0
             var sumSq = 0.0
-            val total = SIDE * SIDE
+            var total = 0
             for (y in 0 until SIDE) {
                 val yUp = if (y == 0) 1 else y - 1
                 val yDn = if (y == SIDE - 1) SIDE - 2 else y + 1
@@ -539,6 +649,10 @@ internal class ContinuousFaceSampler {
                 for (x in 0 until SIDE) {
                     val xLt = if (x == 0) 1 else x - 1
                     val xRt = if (x == SIDE - 1) SIDE - 2 else x + 1
+                    // Every source pixel in the stencil must come from the image, including its centre.
+                    if (!inside[row + x] || !inside[rowUp + x] || !inside[rowDn + x] || !inside[row + xLt] || !inside[row + xRt]) {
+                        continue
+                    }
                     val lap =
                         (
                             gray[rowUp + x] +
@@ -549,8 +663,10 @@ internal class ContinuousFaceSampler {
                         ).toDouble()
                     sum += lap
                     sumSq += lap * lap
+                    total++
                 }
             }
+            if (total == 0) return 0.0
             val mean = sum / total
             return max(0.0, sumSq / total - mean * mean)
         }
