@@ -57,7 +57,8 @@ data class RgbColor(
  * [quad]'s raw corner order (index 0 near corner 0, index 2 near corner 1, index 8 near corner 2,
  * index 6 near corner 3, index 4 center). When [ContinuousFaceletMapper] aligns [quad] by rolling
  * corners left by `shift`, it rotates [cellRgbs] and [cellQualities] counter-clockwise by `shift`
- * quarter turns.
+ * quarter turns. A nonpositive [cellQualities] value marks an unavailable patch; its RGB is a
+ * placeholder and carries no colour evidence.
  */
 data class QuadObservation(
     val quad: Quad2D,

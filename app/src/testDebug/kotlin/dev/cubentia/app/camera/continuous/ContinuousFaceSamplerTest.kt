@@ -1,10 +1,12 @@
 package dev.cubentia.app.camera.continuous
 
+import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
+import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
@@ -480,26 +482,160 @@ class ContinuousFaceSamplerTest {
     }
 
     @Test
-    fun `a face whose sampled cells leave the frame is rejected instead of reading border pixels`() {
-        val colors = List(9) { Triple(210, 40, 42) }
-        val rgb = renderGridRgb(240, 240, left = 48, top = 48, size = 144, cellColors = colors)
-        val yuv = rgbToYuv(rgb, 240, 240)
-
-        // Only the outer margin of the quad is off-frame: every cell ROI is still inside, so it samples.
+    fun `retains RGB faces with six to nine valid sample regions`() {
+        val rgb = ByteArray(240 * 240 * 3) { 96 }
+        // The quad's outer margin can leave the image without any sticker sampling region leaving it.
         val marginOut = faceFor(-5.0, 48.0, 144.0)
-        assertNotNull(sampler.sampleRgb(rgb, 240, 240, marginOut))
-        for (rot in listOf(0, 90, 180, 270)) assertNotNull(sampler.sample(yuv, rot, faceFor(-5.0, -5.0, 144.0)), "rot=$rot")
 
-        // A third of the face is off-frame on one side: its outer cells were never seen.
-        for (cut in listOf(
-            faceFor(-48.0, 48.0, 144.0),
-            faceFor(48.0, -48.0, 144.0),
-            faceFor(144.0, 48.0, 144.0),
-            faceFor(48.0, 144.0, 144.0),
+        fun slantedFace(top: Double): FittedFace =
+            marginOut.copy(
+                quad =
+                    Quad2D(
+                        listOf(
+                            Point2D(48.0, top),
+                            Point2D(192.0, top + 60.0),
+                            Point2D(192.0, top + 204.0),
+                            Point2D(48.0, top + 144.0),
+                        ),
+                    ),
+            )
+
+        for ((face, masked) in listOf(
+            marginOut to emptySet(),
+            slantedFace(-30.0) to setOf(0),
+            slantedFace(-45.0) to setOf(0, 1),
+            faceFor(-48.0, 48.0, 144.0) to setOf(0, 3, 6),
+            faceFor(48.0, -48.0, 144.0) to setOf(0, 1, 2),
+            faceFor(144.0, 48.0, 144.0) to setOf(2, 5, 8),
+            faceFor(48.0, 144.0, 144.0) to setOf(6, 7, 8),
         )) {
-            assertNull(sampler.sampleRgb(rgb, 240, 240, cut))
-            for (rot in listOf(0, 90, 180, 270)) assertNull(sampler.sample(yuv, rot, cut), "rot=$rot")
+            val obs = checkNotNull(sampler.sampleRgb(rgb, 240, 240, face))
+            assertEquals(face.quad, obs.quad)
+            assertEquals(
+                masked,
+                obs.cellQualities.indices
+                    .filter { obs.cellQualities[it] == 0.0 }
+                    .toSet(),
+            )
+            for (i in obs.cellRgbs.indices) {
+                val expected = if (i in masked) RgbColor(0.0, 0.0, 0.0) else RgbColor(96.0, 96.0, 96.0)
+                assertEquals(expected, obs.cellRgbs[i], "cell=$i")
+            }
         }
+        assertNull(sampler.sampleRgb(rgb, 240, 240, faceFor(-48.0, -48.0, 144.0)))
+        assertNull(sampler.sampleRgb(rgb, 240, 240, faceFor(48.0, 48.0, 0.0)))
+        val (tl, tr, br, bl) = marginOut.quad.corners
+        val crossed = marginOut.copy(quad = Quad2D(listOf(tl, br, tr, bl)))
+        assertNull(sampler.sampleRgb(rgb, 240, 240, crossed))
+    }
+
+    @Test
+    fun `perspective projection masks only the clipped region and rejects five usable cells before reading planes`() {
+        val rgb = ByteArray(240 * 240 * 3) { 96 }
+        val base = faceFor(48.0, 48.0, 144.0)
+        val perspective =
+            base.copy(
+                quad = Quad2D(listOf(Point2D(48.0, -42.0), Point2D(192.0, 18.0), Point2D(170.0, 158.0), Point2D(62.0, 119.0))),
+            )
+        val obs = checkNotNull(sampler.sampleRgb(rgb, 240, 240, perspective))
+        assertEquals(listOf(0), obs.cellQualities.indices.filter { obs.cellQualities[it] == 0.0 })
+
+        // The left column and the first two cells of the top row overlap at cell 0, leaving five usable cells.
+        val fiveUsable =
+            base.copy(
+                quad = Quad2D(listOf(Point2D(-48.0, -45.0), Point2D(96.0, 15.0), Point2D(96.0, 159.0), Point2D(-48.0, 99.0))),
+            )
+        assertNull(sampler.sampleRgb(rgb, 240, 240, fiveUsable))
+        val shortPlane = YuvPlane(ByteBuffer.allocate(1), 240, 1)
+        val unreadable = YuvFrame(shortPlane, shortPlane, shortPlane, 0, 0, 240, 240)
+        assertNull(sampler.sample(unreadable, 0, fiveUsable))
+    }
+
+    @Test
+    fun `pipeline tracks a face while the crop edge clips stickers and samples them again when restored`() {
+        val colors = List(9) { idx -> Triple(200 - idx * 12, 80 + idx * 12, 120) }
+        val yuv = rgbToYuv(renderGridRgb(240, 240, 48, 48, 144, colors), 240, 240)
+        val face = faceFor(48.0, 48.0, 144.0)
+        val detector =
+            object : StickerCenterDetector {
+                override val unavailable = false
+
+                override fun detect(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                ): StickerCenterDetection =
+                    StickerCenterDetection(
+                        peaks =
+                            face.gridCenters.map { p ->
+                                val x = p.x - frame.left
+                                StickerCenterPeak(x, p.y, 0.95f, x / frame.width, p.y / frame.height)
+                            },
+                        uprightWidth = frame.width,
+                        uprightHeight = frame.height,
+                    )
+            }
+        val qualities = mutableListOf<List<Double>>()
+        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false })
+        pipeline.tap =
+            object : ContinuousFrameTap {
+                override fun modelInputBuffer(frameIndex: Int): ByteArray? = null
+
+                override fun onFrame(
+                    frameIndex: Int,
+                    observations: List<QuadObservation>,
+                    snapshot: ContinuousScanSnapshot,
+                    detection: StickerCenterDetection,
+                    modelInputFilled: Boolean,
+                ) {
+                    qualities.add(observations.single().cellQualities)
+                }
+
+                override fun onSkippedFrame(frameIndex: Int) = error("Frame $frameIndex was skipped")
+
+                override fun frameDone(
+                    sensorTimestampNs: Long,
+                    analyzerNs: Long,
+                    rotation: Int,
+                    imageWidth: Int,
+                    imageHeight: Int,
+                    cropLeft: Int,
+                    cropTop: Int,
+                    cropRight: Int,
+                    cropBottom: Int,
+                ) = Unit
+            }
+
+        val snapshots =
+            listOf(44, 44, 66, 44).mapIndexed { index, cropLeft ->
+                val crop = YuvFrame(yuv.y, yuv.u, yuv.v, cropLeft, 0, 240, 240)
+                pipeline.processFrame(index, crop, rotationDegrees = 0).snapshot
+            }
+        val trackedFace = snapshots[1].trackedQuads.single().localFace
+        for (snapshot in snapshots.drop(2)) {
+            assertEquals(trackedFace, snapshot.trackedQuads.single().localFace)
+            assertEquals(0, snapshot.pendingFragmentFaces)
+        }
+        assertTrue(qualities[1].all { it > 0.0 })
+        assertEquals(listOf(0, 3, 6), qualities[2].indices.filter { qualities[2][it] == 0.0 })
+        assertTrue(qualities[3].all { it > 0.0 })
+        assertEquals(qualities[1], qualities[3])
+    }
+
+    @Test
+    fun `sharpness excludes any Laplacian stencil touching the clipped part of the warp`() {
+        val rgb = ByteArray(240 * 240 * 3) { if ((it / 3) % 240 == 0) 0 else 90 }
+        // A 1:1 warp reads source x = -32..63. A complete stencil can be placed at x = 1..63,
+        // and the only nonzero Laplacian is -90 at x = 1 on each row.
+        val face = faceFor(-32.0, 64.0, 95.0)
+        val mean = -90.0 / 63.0
+        val variance = 90.0 * 90.0 / 63.0 - mean * mean
+        val expected = (variance - 25.0) / 140.0
+        val rgbObs = checkNotNull(sampler.sampleRgb(rgb, 240, 240, face))
+        val yuvObs = checkNotNull(sampler.sample(rgbToYuv(rgb, 240, 240), 0, face))
+        assertEquals(expected, rgbObs.sharpness, 1e-6)
+        assertEquals(expected, yuvObs.sharpness, 1e-6)
     }
 
     @Test
@@ -572,6 +708,22 @@ class ContinuousFaceSamplerTest {
                 assertEquals(colors[i].second.toDouble(), obs.cellRgbs[i].g, 14.0, "rot=$rot cell=$i G")
                 assertEquals(colors[i].third.toDouble(), obs.cellRgbs[i].b, 14.0, "rot=$rot cell=$i B")
             }
+            val clippedFace = faceFor(-48.0, 28.0, 144.0)
+            val clippedRgb = checkNotNull(sampler.sampleRgb(uprightRgb, uprightW, uprightH, clippedFace))
+            val clippedYuv = checkNotNull(sampler.sample(frame, rotationDegrees = rot, face = clippedFace))
+            assertEquals(
+                setOf(0, 3, 6),
+                clippedYuv.cellQualities.indices
+                    .filter { clippedYuv.cellQualities[it] == 0.0 }
+                    .toSet(),
+                "rot=$rot",
+            )
+            for (i in clippedRgb.cellRgbs.indices) {
+                assertEquals(clippedRgb.cellRgbs[i].r, clippedYuv.cellRgbs[i].r, 14.0, "rot=$rot cell=$i R")
+                assertEquals(clippedRgb.cellRgbs[i].g, clippedYuv.cellRgbs[i].g, 14.0, "rot=$rot cell=$i G")
+                assertEquals(clippedRgb.cellRgbs[i].b, clippedYuv.cellRgbs[i].b, 14.0, "rot=$rot cell=$i B")
+            }
+            assertNull(sampler.sample(frame, rotationDegrees = rot, face = faceFor(-48.0, -48.0, 144.0)), "rot=$rot")
         }
     }
 
