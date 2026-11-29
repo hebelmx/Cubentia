@@ -491,9 +491,9 @@ The Learner can capture all six faces in a live viewfinder, with face prompts an
 
 **Consequences (testable):**
 - Turning the cube steadily through all six sides yields a verified 54-sticker Scan Result without requiring two fixed opposite-corner poses or a drawn perspective guide.
-- The scanner self-calibrates shading-invariant colors across all six observed centers (working on stickered, stickerless, and pastel cubes, with or without saved Color Calibration), recovers across regrips only when orientation is unambiguous (never locking a symmetric single face), and detects mid-scan layer twists by pausing and asking the Learner to hold layers fixed and rescan.
+- The scanner self-calibrates shading-invariant colors across all six observed centers (working on stickered, stickerless, and pastel cubes, with or without saved Color Calibration), recovers across regrips only when orientation is unambiguous (never locking a symmetric single face), and pauses and asks the Learner to hold layers fixed and rescan when observations confirm a mid-scan layer turn. Before combining observations whose consistency cannot be established, it keeps uncertain stickers unconfirmed. It asks the Learner to show the affected face when it can identify one and offers a way to recheck faces or reset when it cannot.
 - Immediate physical cube invariants (piece legality, color counts, corner chirality) reopen low-evidence conflicting stickers and coach the Learner to show the affected face clearly; it never produces a guessed or invalid state.
-- The Learner can reset the scan or switch to *Scan face by face* (Guided 6-face Scan) at any time: every already-confirmed face is kept, the Guided Scan asks only for the missing faces, and all six faces are assembled together. *(SCP 2026-11-20, #198; preserved)*
+- The Learner can reset the scan or switch to *Scan face by face* (Guided 6-face Scan) at any time: each fully confirmed face is kept, the Guided Scan asks for the remaining faces, and all six faces are assembled together. *(SCP 2026-11-20, #198; preserved)*
 - Quick Scan is labeled "beta" unless it meets its own targets (§4.8 NFRs).
 
 #### FR-23: Validate and correct a Scan Result
