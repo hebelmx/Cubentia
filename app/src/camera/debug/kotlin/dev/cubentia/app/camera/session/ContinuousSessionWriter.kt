@@ -435,9 +435,13 @@ internal class ContinuousSessionWriter(
             observations = slot.observations.map(SessionObservation::of),
             peaks =
                 detection.peaks.map { peak ->
-                    // Peaks in model-input pixels: upright × scale + pad (upright pixels when the letterbox is unknown).
+                    // Peaks in model-input pixels: (upright - origin) × scale + pad (upright pixels when the letterbox is unknown).
                     if (scale > 0.0) {
-                        SessionPeak(peak.x * scale + detection.inputPadLeft, peak.y * scale + detection.inputPadTop, peak.score)
+                        SessionPeak(
+                            (peak.x - detection.inputOriginX) * scale + detection.inputPadLeft,
+                            (peak.y - detection.inputOriginY) * scale + detection.inputPadTop,
+                            peak.score,
+                        )
                     } else {
                         SessionPeak(peak.x, peak.y, peak.score)
                     }
@@ -458,6 +462,14 @@ internal class ContinuousSessionWriter(
         val quarter = Math.floorMod(slot.rotation, QUARTER_TURN * 2) == QUARTER_TURN
         val cropWidth = slot.cropRight - slot.cropLeft
         val cropHeight = slot.cropBottom - slot.cropTop
+        val fullUprightW = if (quarter) cropHeight else cropWidth
+        val fullUprightH = if (quarter) cropWidth else cropHeight
+        // GH #407: skip ROI-cropped detections so full-frame SessionGeometry does not record spurious geometryChanges.
+        val croppedRoi =
+            detection.inputOriginX != 0 ||
+                detection.inputOriginY != 0 ||
+                (detection.uprightWidth > 0 && (detection.uprightWidth != fullUprightW || detection.uprightHeight != fullUprightH))
+        if (croppedRoi) return
         val frame =
             SessionGeometry(
                 rotationDegrees = slot.rotation,
@@ -467,8 +479,8 @@ internal class ContinuousSessionWriter(
                 cropTop = slot.cropTop,
                 cropRight = slot.cropRight,
                 cropBottom = slot.cropBottom,
-                uprightWidth = detection.uprightWidth.takeIf { it > 0 } ?: if (quarter) cropHeight else cropWidth,
-                uprightHeight = detection.uprightHeight.takeIf { it > 0 } ?: if (quarter) cropWidth else cropHeight,
+                uprightWidth = detection.uprightWidth.takeIf { it > 0 } ?: fullUprightW,
+                uprightHeight = detection.uprightHeight.takeIf { it > 0 } ?: fullUprightH,
                 inputSize = inputSize,
                 letterboxScale = detection.inputScale,
                 padLeft = detection.inputPadLeft,

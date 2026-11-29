@@ -127,8 +127,23 @@ class ContinuousFullFrameReadTest {
             source.continuousMode(engine) { true }
             repeat(FRAMES) { executor.submit { source.read(FaceImage()) }.get() }
 
-            // The detector read the whole image; the narrow crop is only the view region.
-            assertEquals(List(FRAMES) { listOf(0, 0, W, H, CROP.left, CROP.top, CROP.right, CROP.bottom) }, handed)
+            // Frames 0-1 read the full image (the mapper starts tracking on frame 1); subsequent tracked frames read
+            // the clamped square ROI around the off-screen face while keeping the narrow viewport crop as the view
+            // region (GH #415 + GH #407).
+            val full = listOf(0, 0, W, H, CROP.left, CROP.top, CROP.right, CROP.bottom)
+            assertEquals(FRAMES, handed.size)
+            assertEquals(full, handed[0])
+            assertEquals(full, handed[1])
+            for (bounds in handed.drop(2)) {
+                val (l, t, r, b) = bounds
+                assertEquals("ROI is square: $bounds", r - l, b - t)
+                assertTrue("ROI is smaller than full frame: $bounds", r - l < W && b - t < H)
+                assertTrue(
+                    "ROI covers the off-screen face: $bounds",
+                    l <= FACE_LEFT && t <= FACE_TOP && r >= FACE_LEFT + CELL * 3 && b >= FACE_TOP + CELL * 3,
+                )
+                assertEquals(listOf(CROP.left, CROP.top, CROP.right, CROP.bottom), bounds.subList(4, 8))
+            }
             val debug = checkNotNull(delivered.last().debug)
             assertEquals(9, debug.peaks.size)
             assertTrue("peaks right of the visible preview: " + debug.peaks, debug.peaks.all { it.viewX > 1.0 })
