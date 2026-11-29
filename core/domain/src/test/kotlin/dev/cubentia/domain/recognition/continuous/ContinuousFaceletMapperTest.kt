@@ -1047,6 +1047,233 @@ class ContinuousFaceletMapperTest {
         assertEquals(once.export(), twice.export())
     }
 
+    private fun spuriousRedFace(
+        dx: Double = 300.0,
+        dy: Double = 250.0,
+    ): QuadObservation =
+        QuadObservation(
+            quad =
+                Quad2D(
+                    listOf(
+                        Point2D(200.0 + dx, 150.0 + dy),
+                        Point2D(320.0 + dx, 150.0 + dy),
+                        Point2D(320.0 + dx, 270.0 + dy),
+                        Point2D(200.0 + dx, 270.0 + dy),
+                    ),
+                ),
+            cellRgbs = List(9) { RgbColor(204.0, 38.0, 42.0) },
+            cellQualities = List(9) { 0.9 },
+            sharpness = 0.9,
+            hasGlare = false,
+        )
+
+    @Test
+    fun `one-frame spurious quad keeps master tracked alive and resumes directly without regrip merge`() {
+        val mapper = ContinuousFaceletMapper()
+        val masterObs = stillGreenFace(0.9)
+        repeat(3) { f -> mapper.processFrame(f, listOf(masterObs)) }
+
+        val sDisturb = mapper.processFrame(3, listOf(spuriousRedFace()))
+        assertTrue(sDisturb.pendingFragmentFaces >= 1, "Tentative pending fragment should start immediately")
+
+        val sReturn = mapper.processFrame(4, listOf(masterObs))
+        assertEquals(0, sReturn.pendingFragmentFaces, "Re-matching master within grace must cancel pending")
+        assertEquals(0, mapper.reappearanceMergeCount, "Direct master resume must not trigger a regrip merge")
+        assertEquals(1, sReturn.trackedQuads.size)
+        assertNotEquals(ContinuousScanCue.TiltAdjacent, sReturn.cue)
+        assertNotEquals(ContinuousScanCue.KeepTurningRealign, sReturn.cue)
+    }
+
+    private fun stillAsymmetricGreenFace(quality: Double = 0.9): QuadObservation {
+        val green = RgbColor(34.0, 168.0, 72.0)
+        val red = RgbColor(204.0, 38.0, 42.0)
+        val blue = RgbColor(28.0, 86.0, 206.0)
+        val yellow = RgbColor(235.0, 212.0, 32.0)
+        val orange = RgbColor(238.0, 118.0, 28.0)
+        val white = RgbColor(236.0, 238.0, 240.0)
+        return QuadObservation(
+            quad = Quad2D(listOf(Point2D(200.0, 150.0), Point2D(320.0, 150.0), Point2D(320.0, 270.0), Point2D(200.0, 270.0))),
+            cellRgbs = listOf(red, blue, yellow, orange, green, white, green, red, blue),
+            cellQualities = List(9) { quality },
+            sharpness = 0.9,
+            hasGlare = false,
+        )
+    }
+
+    @Test
+    fun `two-frame motion jump disturbance keeps master tracked alive and resumes directly without regrip merge`() {
+        val mapper = ContinuousFaceletMapper()
+        // Asymmetric face avoids 4-fold rotational symmetry so a premature frame-2 tryMergePending would merge.
+        val masterObs = stillAsymmetricGreenFace()
+        repeat(3) { f -> mapper.processFrame(f, listOf(masterObs)) }
+
+        // edgeLen = 120 px -> 0.42 * edgeLen = 50.4 px; a 90 px jump exceeds the matching threshold.
+        val jumpedQuad =
+            Quad2D(listOf(Point2D(290.0, 150.0), Point2D(410.0, 150.0), Point2D(410.0, 270.0), Point2D(290.0, 270.0)))
+        val jumpedObs = masterObs.copy(quad = jumpedQuad)
+
+        val sJump1 = mapper.processFrame(3, listOf(jumpedObs))
+        assertTrue(sJump1.pendingFragmentFaces >= 1)
+        val sJump2 = mapper.processFrame(4, listOf(jumpedObs))
+        assertTrue(sJump2.pendingFragmentFaces >= 1, "Pending must not merge prematurely during the 2-frame grace window")
+        assertEquals(0, mapper.reappearanceMergeCount)
+
+        val sReturn = mapper.processFrame(5, listOf(masterObs))
+        assertEquals(0, sReturn.pendingFragmentFaces, "Re-matching master after 2 unmatched frames must cancel pending")
+        assertEquals(0, mapper.reappearanceMergeCount)
+        assertEquals(1, sReturn.trackedQuads.size)
+        assertNotEquals(ContinuousScanCue.TiltAdjacent, sReturn.cue)
+        assertNotEquals(ContinuousScanCue.KeepTurningRealign, sReturn.cue)
+    }
+
+    @Test
+    fun `master rematch resets grace streak across separated disturbances`() {
+        val mapper = ContinuousFaceletMapper()
+        val masterObs = stillAsymmetricGreenFace()
+        repeat(3) { f -> mapper.processFrame(f, listOf(masterObs)) }
+
+        // First disturbance (1 frame) followed by direct master re-match must reset masterMissStreak to 0.
+        mapper.processFrame(3, listOf(spuriousRedFace()))
+        val sMidReturn = mapper.processFrame(4, listOf(masterObs))
+        assertEquals(0, sMidReturn.pendingFragmentFaces)
+        assertEquals(0, mapper.reappearanceMergeCount)
+
+        // Second disturbance (2 frames) would exhaust grace if masterMissStreak had not been reset.
+        mapper.processFrame(5, listOf(spuriousRedFace()))
+        mapper.processFrame(6, listOf(spuriousRedFace()))
+        val sFinalReturn = mapper.processFrame(7, listOf(masterObs))
+        assertEquals(0, sFinalReturn.pendingFragmentFaces, "Second 2-frame disturbance must still resume master directly")
+        assertEquals(0, mapper.reappearanceMergeCount)
+    }
+
+    @Test
+    fun `one- and two-frame in-place center color flash resumes master directly without regrip merge`() {
+        val mapper = ContinuousFaceletMapper()
+        val masterObs = stillAsymmetricGreenFace()
+        repeat(3) { f -> mapper.processFrame(f, listOf(masterObs)) }
+
+        val inPlaceRedFlash = masterObs.copy(cellRgbs = List(9) { RgbColor(204.0, 38.0, 42.0) })
+
+        // 1-frame in-place center-color flash
+        val sFlash1 = mapper.processFrame(3, listOf(inPlaceRedFlash))
+        assertTrue(sFlash1.pendingFragmentFaces >= 1)
+        val sReturn1 = mapper.processFrame(4, listOf(masterObs))
+        assertEquals(0, sReturn1.pendingFragmentFaces)
+        assertEquals(0, mapper.reappearanceMergeCount)
+
+        // 2-frame in-place center-color flash
+        mapper.processFrame(5, listOf(inPlaceRedFlash))
+        val sFlash2 = mapper.processFrame(6, listOf(inPlaceRedFlash))
+        assertTrue(sFlash2.pendingFragmentFaces >= 1)
+        val sReturn2 = mapper.processFrame(7, listOf(masterObs))
+        assertEquals(0, sReturn2.pendingFragmentFaces)
+        assertEquals(0, mapper.reappearanceMergeCount)
+    }
+
+    @Test
+    fun `three consecutive unmatched non-empty frames exhaust grace and route returning frame through pending`() {
+        val mapper = ContinuousFaceletMapper()
+        val masterObs = stillGreenFace(0.9)
+        repeat(3) { f -> mapper.processFrame(f, listOf(masterObs)) }
+
+        val spurious = spuriousRedFace()
+        repeat(MASTER_UNMATCHED_GRACE_FRAMES) { i ->
+            val s = mapper.processFrame(3 + i, listOf(spurious))
+            assertTrue(s.pendingFragmentFaces >= 1)
+        }
+
+        // On the 4th frame master.tracked is already cleared, so returning to the old position goes through pending.
+        val sAfterGrace = mapper.processFrame(3 + MASTER_UNMATCHED_GRACE_FRAMES, listOf(masterObs))
+        assertTrue(
+            sAfterGrace.pendingFragmentFaces >= 1,
+            "After 3 unmatched frames master.tracked must be cleared so returning frames stay on the pending path",
+        )
+    }
+
+    @Test
+    fun `unmatched frame interleaved with empty frames preserves grace under three empties and clears at three`() {
+        // 1 unmatched + 2 empty + master return -> master.tracked still alive, cancels pending
+        val mapperKeep = ContinuousFaceletMapper()
+        val masterObs = stillGreenFace(0.9)
+        repeat(3) { f -> mapperKeep.processFrame(f, listOf(masterObs)) }
+        mapperKeep.processFrame(3, listOf(spuriousRedFace()))
+        mapperKeep.processFrame(4, emptyList())
+        mapperKeep.processFrame(5, emptyList())
+        val sResume = mapperKeep.processFrame(6, listOf(masterObs))
+        assertEquals(0, sResume.pendingFragmentFaces, "1 unmatched + 2 empty frames must keep master.tracked alive")
+        assertEquals(0, mapperKeep.reappearanceMergeCount)
+
+        // 1 unmatched + 3 empty + master return -> 3rd empty frame clears master.tracked and pending.tracked
+        val mapperClear = ContinuousFaceletMapper()
+        repeat(3) { f -> mapperClear.processFrame(f, listOf(masterObs)) }
+        mapperClear.processFrame(3, listOf(spuriousRedFace()))
+        repeat(3) { i -> mapperClear.processFrame(4 + i, emptyList()) }
+        val sCleared = mapperClear.processFrame(7, listOf(masterObs))
+        assertTrue(
+            sCleared.pendingFragmentFaces >= 1,
+            "3 consecutive empty frames must clear master.tracked so returning frames go through pending",
+        )
+    }
+
+    @Test
+    fun `reset clears master unmatched grace streak`() {
+        val mapper = ContinuousFaceletMapper()
+        val masterObs = stillGreenFace(0.9)
+        repeat(3) { f -> mapper.processFrame(f, listOf(masterObs)) }
+        // Advance masterMissStreak to 2, then reset.
+        mapper.processFrame(3, listOf(spuriousRedFace()))
+        mapper.processFrame(4, listOf(spuriousRedFace()))
+
+        mapper.reset()
+
+        // After reset, a new master must still get the full 2-frame grace window.
+        repeat(3) { f -> mapper.processFrame(f, listOf(masterObs)) }
+        mapper.processFrame(3, listOf(spuriousRedFace()))
+        mapper.processFrame(4, listOf(spuriousRedFace()))
+        val sReturn = mapper.processFrame(5, listOf(masterObs))
+        assertEquals(0, sReturn.pendingFragmentFaces)
+        assertEquals(0, mapper.reappearanceMergeCount)
+    }
+
+    @Test
+    fun `real regrip without empty frames starts pending on frame one and merges cleanly`() {
+        val cfg =
+            SyntheticCubeStream.ScenarioConfig(
+                name = "regrip_no_empties",
+                state = SyntheticCubeStream.scramble("R U R' F' L2 D B' U2 R' F L D'"),
+                regripRange = 52..65,
+                jitterPx = 0.0,
+                nFrames = 140,
+            )
+        val frames = SyntheticCubeStream.generateSequence(cfg)
+        val mapper = ContinuousFaceletMapper()
+        var idx = 0
+        // Establish master on U/R/F (frames 0..40).
+        for (k in 0..40) {
+            mapper.processFrame(idx++, frames[k].detections)
+        }
+        // Jump straight to B-only pose (frame 80) with zero empty frames in between.
+        val firstRegrip = mapper.processFrame(idx++, frames[80].detections)
+        assertTrue(firstRegrip.pendingFragmentFaces >= 1, "Real regrip must start pending on the first unmatched frame")
+
+        // Confirm B in pending, then play 79 downTo 66 so shared face R reappears next to B and merges into master.
+        mapper.processFrame(idx++, frames[80].detections)
+        for (k in 79 downTo 66) {
+            mapper.processFrame(idx++, frames[k].detections)
+        }
+        val mergesAfterRegrip = mapper.reappearanceMergeCount
+        assertTrue(mergesAfterRegrip >= 1, "Real regrip must still merge into master")
+
+        // A 2-frame disturbance after merge resumes master directly without another regrip merge.
+        val postMergePose = frames[66].detections
+        mapper.processFrame(idx++, postMergePose)
+        mapper.processFrame(idx++, listOf(spuriousRedFace()))
+        mapper.processFrame(idx++, listOf(spuriousRedFace()))
+        val sAfterPostMergeGrace = mapper.processFrame(idx++, postMergePose)
+        assertEquals(0, sAfterPostMergeGrace.pendingFragmentFaces)
+        assertEquals(mergesAfterRegrip, mapper.reappearanceMergeCount)
+    }
+
     @Test
     fun `filterPlausibleQuads keeps steeply foreshortened side face in 0_18 to 0_28 maxA while rejecting smaller clutter`() {
         // GH #434 (B4 / I434): front face 150x150 (area 22,500) + skewed foreshortened side face sharing its right edge
