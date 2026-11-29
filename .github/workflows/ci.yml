@@ -133,8 +133,8 @@ jobs:
       - name: Spotless, core JVM builds, Kover, and fixture size
         run: ./gradlew spotlessCheck :core:domain:build :core:solver:build :core:application:build :checkFixtureSize
 
-  app-checks:
-    name: Tier 3 — App build, lint, and unit tests
+  app-debug-checks:
+    name: Tier 3 — App debug tests, lint, and androidTest
     needs: [static-checks]
     if: needs.static-checks.outputs.tier3 == 'true'
     runs-on: ubuntu-latest
@@ -149,8 +149,25 @@ jobs:
 
       # androidTest sources compile on every code PR (#119): a KeyFlowHarness break must not wait for a release run.
       # CI scope only; `build` itself never depends on compileDebugAndroidTestKotlin.
-      - name: App build, tests, lint, macrobenchmark, and release size
-        run: ./gradlew :app:build :app:compileDebugAndroidTestKotlin :app:checkReleaseSize :macrobenchmark:build
+      - name: Debug unit tests, Android lint, debug policy gates, and androidTest compile
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin :app:checkModuleBoundaries :app:checkLearnerText :app:checkDebugCameraClasspath :app:checkDebugMergedManifest :app:checkDebugSdkDenylist
+
+  app-release-checks:
+    name: Tier 3 — App release, benchmark, and size
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier3 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Release and benchmark builds, policy gates, macrobenchmark, and release size
+        run: ./gradlew :app:assembleRelease :app:assembleBenchmark :app:checkReleaseSize :app:checkPrivacyFacts :app:checkReleaseCameraClasspath :app:checkBenchmarkCameraClasspath :app:checkReleaseMergedManifest :app:checkBenchmarkMergedManifest :app:checkReleaseSdkDenylist :app:checkBenchmarkSdkDenylist :app:checkReleaseShadowReader :app:checkBenchmarkShadowReader :app:checkReleaseFixtureWriter :app:checkBenchmarkFixtureWriter :macrobenchmark:build
 
       # AD-14: advisory until detekt has a stable release for Kotlin 2.4.
       - name: detekt (non-blocking)
@@ -220,7 +237,8 @@ jobs:
       - static-checks
       - privacy-and-compliance
       - core-checks
-      - app-checks
+      - app-debug-checks
+      - app-release-checks
       - r8-and-release011
       - build-logic
       - spikes
@@ -238,7 +256,8 @@ jobs:
           for pair in \
             "privacy-and-compliance:${{ needs.privacy-and-compliance.result }}" \
             "core-checks:${{ needs.core-checks.result }}" \
-            "app-checks:${{ needs.app-checks.result }}" \
+            "app-debug-checks:${{ needs.app-debug-checks.result }}" \
+            "app-release-checks:${{ needs.app-release-checks.result }}" \
             "r8-and-release011:${{ needs.r8-and-release011.result }}" \
             "build-logic:${{ needs.build-logic.result }}" \
             "spikes:${{ needs.spikes.result }}"; do

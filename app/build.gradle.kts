@@ -128,7 +128,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.offline", "true")
     // 1,600+ Robolectric + Compose UI tests exhaust Gradle's 512m default heap and enter GC/looper hangs on CI.
     maxHeapSize = "1536m"
-    forkEvery = 50
+    forkEvery = 100
     systemProperty("junit.jupiter.execution.timeout.default", "2m")
     timeout.set(Duration.ofMinutes(15))
     val dependencyDir = robolectricDependencyDir.get().asFile.absolutePath
