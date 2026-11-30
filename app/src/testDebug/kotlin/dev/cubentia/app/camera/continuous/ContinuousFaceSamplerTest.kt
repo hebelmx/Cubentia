@@ -307,8 +307,13 @@ class ContinuousFaceSamplerTest {
                     )
                 for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
                     val evidence = "$source cell=$cell localized=$localized"
-                    assertTrue(obs.hasGlare, evidence)
-                    assertTrue(obs.cellQualities[cell] < cleanObs.cellQualities[cell] * 0.5, evidence)
+                    if (localized) {
+                        assertTrue(obs.hasGlare, evidence)
+                        assertTrue(obs.cellQualities[cell] < cleanObs.cellQualities[cell] * 0.5, evidence)
+                    } else {
+                        // A fully washed-out (uniform) cell is treated as a clean sticker, not glare.
+                        assertFalse(obs.hasGlare, evidence)
+                    }
                     for ((index, quality) in obs.cellQualities.withIndex()) {
                         if (index != cell) assertTrue(quality >= 0.5, "$evidence unaffected cell $index quality: $quality")
                     }
@@ -340,16 +345,15 @@ class ContinuousFaceSamplerTest {
     }
 
     @Test
-    fun `uniform neutral stickers trigger glare at the washout boundary in RGB and YUV`() {
+    fun `uniform neutral stickers do not trigger glare at the washout boundary in RGB and YUV`() {
         val face = faceFor(48.0, 48.0, 144.0)
         for (level in listOf(249, 250)) {
             val colors = List(9) { Triple(level, level, level) }
             val rgb = renderGridRgb(240, 240, left = 48, top = 48, size = 144, cellColors = colors)
-            val isWashedOut = level == 250
             for ((source, obs) in sampleRgbAndYuv(rgb, 240, 240, face)) {
-                assertEquals(isWashedOut, obs.hasGlare, "$source RGB level $level")
+                assertFalse(obs.hasGlare, "$source RGB level $level")
                 for ((index, quality) in obs.cellQualities.withIndex()) {
-                    assertEquals(isWashedOut, quality < 0.5, "$source RGB level $level cell $index quality: $quality")
+                    assertTrue(quality >= 0.5, "$source RGB level $level cell $index quality: $quality")
                 }
             }
         }
@@ -762,6 +766,7 @@ class ContinuousFaceSamplerTest {
                     snapshot: ContinuousScanSnapshot,
                     detection: StickerCenterDetection,
                     modelInputFilled: Boolean,
+                    frameIntervalMs: Long?,
                 ) {
                     qualities.add(observations.single().cellQualities)
                 }

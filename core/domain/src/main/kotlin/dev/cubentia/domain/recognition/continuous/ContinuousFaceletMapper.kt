@@ -51,7 +51,7 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * compared field; the part (b) sessions also show E3 cue differences in every session and E8 differences in
  * `pyspike-d4-pastel-strong-cast-v1`. D1-D4, I401, I402 and I432 are deliberate and each carries a verdict decided by truth labels: Kotlin is kept
  * where it is not worse than mapper.py on its evidence session (no more wrong stickers, the true outcome whenever mapper.py
- * reaches it). E1-E8 are differences found by #411 and not yet reviewed. I1037, I433 and I436 are deliberate and
+ * reaches it). E1-E8 are differences found by #411 and not yet reviewed. I1037, I412, I433 and I436 are deliberate and
  * change no compared field in the existing parity sessions.
  * - **D1** (verdict: keep; Kotlin detects an early twist mapper.py misses): a face whose outer line looks twisted adds no
  *   observations on that frame, and the frame's AWB step is withheld when any face is line-twisted; mapper.py records them
@@ -106,6 +106,13 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * - **I434** (GH #434 B4): [filterPlausibleQuads] lowers the relative-area cutoff from `0.28 * maxA` to `0.18 * maxA`
  *   (keeping the `2800.0` px² absolute floor and `quadQuality > 0.0` check) so steeply foreshortened/skewed side faces
  *   fitted by [FaceLatticeFitter] are not silently discarded downstream; mapper.py uses `0.28 * maxA`.
+ * - **I412** (GH #412): [processFrame] accepts an optional `frameIntervalMs: Long? = null`. When provided,
+ *   [matchToTracked] scales its displacement tolerance by the elapsed interval since the fragment's last tracked update
+ *   (clamped to `[0.42, 0.90] * edgeLen`, with centre-colour evidence for matches beyond the nominal distance).
+ *   Empty-frame, master-miss, confirmed-pending-miss, and twist streak limits
+ *   are evaluated against elapsed time (`99 ms` / `165 ms`) with minimum frame floors (`>= 2` frames; single-frame loss
+ *   only on gaps `>= 250 ms`). Sessions without timing keep the original frame-count rules;
+ *   mapper.py uses fixed 30 fps per-frame constants.
  */
 class ContinuousFaceletMapper {
     private data class LabVec(
@@ -176,6 +183,17 @@ class ContinuousFaceletMapper {
         var tracked: MutableMap<Face, TrackedFace> = LinkedHashMap()
         val logAwb: DoubleArray = DoubleArray(3)
         val twistStreak: IntArray = IntArray(Face.entries.size)
+        val twistStreakMs: LongArray = LongArray(Face.entries.size)
+
+        fun clearTimedTwistStreaks(keep: Set<Face> = emptySet()) {
+            for (face in Face.entries) {
+                if (face in keep) continue
+                twistStreak[face.ordinal] = 0
+                twistStreakMs[face.ordinal] = 0L
+            }
+        }
+
+        var msSinceTrackedUpdate: Long = 0L
         var frameCount: Int = 0
 
         /** Read-only view of one cell's observations; every mutation goes through [addObs]. */
@@ -322,8 +340,13 @@ class ContinuousFaceletMapper {
     private var twistDetected: Boolean = false
     private var twistFrame: Int? = null
     private var emptyStreak: Int = 0
+    private var emptyStreakMs: Long = 0L
     private var masterMissStreak: Int = 0
+    private var masterMissStreakMs: Long = 0L
     private var pendingMissStreak: Int = 0
+    private var pendingMissStreakMs: Long = 0L
+    private var lastFrameIntervalMs: Long? = null
+    private var timedSession = false
     private var lastCue: ContinuousScanCue = ContinuousScanCue.BringIntoView
 
     // Story 10.37 E9 (I1037): whether [globalRotIdx] was made by the saved calibration (never latched); whether the
@@ -365,6 +388,12 @@ class ContinuousFaceletMapper {
     /** Test hook: cumulative number of uncached per-cell robust-Lab computations since construction. */
     internal val robustRecomputeCount: Long get() = robustRecomputeCounter.count
 
+    /** Whether the master still has a tracked geometry to match on the next frame. */
+    internal val hasTrackedMaster: Boolean get() = master?.tracked?.isNotEmpty() == true
+
+    /** Number of pending fragments created since reset, including replacements before a merge. */
+    internal val pendingFragmentsStarted: Int get() = (nextFragId - 1).coerceAtLeast(0)
+
     /** Number of regrip reappearance merges/promotions recorded during this session. */
     val reappearanceMergeCount: Int get() = reappearanceMergeCountInternal.size
 
@@ -398,8 +427,13 @@ class ContinuousFaceletMapper {
         twistDetected = false
         twistFrame = null
         emptyStreak = 0
+        emptyStreakMs = 0L
         masterMissStreak = 0
+        masterMissStreakMs = 0L
         pendingMissStreak = 0
+        pendingMissStreakMs = 0L
+        lastFrameIntervalMs = null
+        timedSession = false
         lastCue = ContinuousScanCue.BringIntoView
         reappearanceMergeCountInternal.clear()
         calibrationAnchored = false
@@ -415,6 +449,9 @@ class ContinuousFaceletMapper {
     /** Story 10.37 E9 (debug and wiring tests): the torch state the last processed frame was given; null after [reset]. */
     val frameTorchLit: Boolean? get() = lastTorchLit
 
+    /** GH #412 (wiring tests): the analysed frame interval in ms the last processed frame was given; null when omitted or after [reset]. */
+    val frameIntervalMs: Long? get() = lastFrameIntervalMs
+
     /** Story 10.37 E9 (test hook): whether the current global anchor was made by the saved calibration. */
     internal val anchoredByCalibration: Boolean get() = calibrationAnchored
 
@@ -427,13 +464,18 @@ class ContinuousFaceletMapper {
      *
      * Story 10.37 E9 (I1037): [savedCalibration] is the Learner's persisted calibration as of this frame (null: none) and
      * [torchLit] the torch applied to it; with the defaults the mapper behaves exactly as before.
+     *
+     * GH #412 (I412): [frameIntervalMs] is the elapsed milliseconds since the previous analysed frame. A missing
+     * interval uses the original frame-count rules until the first measured interval, then a nominal 33 ms fallback.
      */
     fun processFrame(
         frameIndex: Int,
         detections: List<QuadObservation>,
         savedCalibration: CalibrationCenters? = null,
         torchLit: Boolean = false,
+        frameIntervalMs: Long? = null,
     ): ContinuousScanSnapshot {
+        lastFrameIntervalMs = frameIntervalMs
         if (twistDetected) {
             plausibleCount = 0
             val cue = ContinuousScanCue.LayerTwistDetected
@@ -441,6 +483,9 @@ class ContinuousFaceletMapper {
             return buildSnapshot(frameIndex, emptyList(), cue)
         }
         lastFrameCalibration = savedCalibration
+        if (frameIntervalMs != null) timedSession = true
+        val dtMs = if (timedSession) (frameIntervalMs ?: FALLBACK_FRAME_INTERVAL_MS).coerceIn(1L, MAX_FRAME_INTERVAL_MS) else null
+        if (dtMs != null && dtMs >= SINGLE_FRAME_LOSS_MS) master?.clearTimedTwistStreaks()
         trackTorch(torchLit)
         val plausible = filterPlausibleQuads(detections)
         plausibleCount = plausible.size
@@ -448,10 +493,28 @@ class ContinuousFaceletMapper {
             // Parity E4 (GH #411): mapper.py keeps _prev_unattached across empty frames.
             hasPrevUnattached = false
             emptyStreak++
-            if (emptyStreak >= 3) {
+            if (dtMs != null) {
+                emptyStreakMs += dtMs
+                master?.clearTimedTwistStreaks()
+            }
+            if (lossStreakExceeded(emptyStreak, emptyStreakMs, dtMs, nominalFrames = 3)) {
                 master?.tracked?.clear()
+                master?.msSinceTrackedUpdate = 0L
                 pending?.tracked?.clear()
+                pending?.msSinceTrackedUpdate = 0L
                 masterMissStreak = 0
+                masterMissStreakMs = 0L
+            } else if (dtMs != null) {
+                master?.let {
+                    if (it.tracked.isNotEmpty()) {
+                        it.msSinceTrackedUpdate = (it.msSinceTrackedUpdate + dtMs).coerceAtMost(MAX_FRAME_INTERVAL_MS)
+                    }
+                }
+                pending?.let {
+                    if (it.tracked.isNotEmpty()) {
+                        it.msSinceTrackedUpdate = (it.msSinceTrackedUpdate + dtMs).coerceAtMost(MAX_FRAME_INTERVAL_MS)
+                    }
+                }
             }
             val cue = computeCue(anyGlare = false, trackedNow = emptyList())
             lastCue = cue
@@ -459,6 +522,7 @@ class ContinuousFaceletMapper {
         }
 
         emptyStreak = 0
+        emptyStreakMs = 0L
         var anyGlare = false
 
         val currentMaster = master
@@ -470,7 +534,7 @@ class ContinuousFaceletMapper {
                 val assigned = LinkedHashMap<Int, AssignedFace>()
                 assigned[order[0]] = AssignedFace(Face.F, plausible[order[0]].quad, shift = 0)
                 attachBySharedEdge(created, plausible, assigned, order.drop(1))
-                anyGlare = updateFragmentObservations(created, frameIndex, plausible, assigned)
+                anyGlare = updateFragmentObservations(created, frameIndex, plausible, assigned, dtMs)
                 hasPrevUnattached = false
             } else {
                 hasPrevUnattached = true
@@ -478,21 +542,32 @@ class ContinuousFaceletMapper {
         } else {
             var masterMatched = false
             if (currentMaster.tracked.isNotEmpty()) {
-                val (assigned, unmatched) = matchToTracked(currentMaster, plausible)
+                val (assigned, unmatched) = matchToTracked(currentMaster, plausible, dtMs)
                 if (assigned.isNotEmpty()) {
                     masterMatched = true
                     masterMissStreak = 0
+                    masterMissStreakMs = 0L
                     pending = null
                     pendingMissStreak = 0
+                    pendingMissStreakMs = 0L
                     attachBySharedEdge(currentMaster, plausible, assigned, unmatched)
-                    anyGlare = updateFragmentObservations(currentMaster, frameIndex, plausible, assigned)
+                    anyGlare = updateFragmentObservations(currentMaster, frameIndex, plausible, assigned, dtMs)
                 } else {
                     // GH #433 (I433): keep master.tracked alive across transient 1-2 frame disturbances while
                     // tracking a tentative pending fragment in parallel so real regrips incur zero latency.
                     masterMissStreak++
-                    if (masterMissStreak >= MASTER_UNMATCHED_GRACE_FRAMES) {
+                    if (dtMs != null) {
+                        masterMissStreakMs += dtMs
+                        currentMaster.clearTimedTwistStreaks()
+                    }
+                    if (lossStreakExceeded(masterMissStreak, masterMissStreakMs, dtMs, nominalFrames = MASTER_UNMATCHED_GRACE_FRAMES)) {
                         currentMaster.tracked.clear()
+                        currentMaster.msSinceTrackedUpdate = 0L
                         masterMissStreak = 0
+                        masterMissStreakMs = 0L
+                    } else if (dtMs != null) {
+                        currentMaster.msSinceTrackedUpdate =
+                            (currentMaster.msSinceTrackedUpdate + dtMs).coerceAtMost(MAX_FRAME_INTERVAL_MS)
                     }
                 }
             }
@@ -503,21 +578,31 @@ class ContinuousFaceletMapper {
                     val created = newFragment()
                     pending = created
                     pendingMissStreak = 0
+                    pendingMissStreakMs = 0L
                     val order = plausible.indices.sortedByDescending { ProjectiveGeometry.quadArea(plausible[it].quad) }
                     val assigned = LinkedHashMap<Int, AssignedFace>()
                     assigned[order[0]] = AssignedFace(Face.F, plausible[order[0]].quad, shift = 0)
                     attachBySharedEdge(created, plausible, assigned, order.drop(1))
-                    anyGlare = updateFragmentObservations(created, frameIndex, plausible, assigned)
+                    anyGlare = updateFragmentObservations(created, frameIndex, plausible, assigned, dtMs)
                 } else {
-                    val (assigned, unmatched) = matchToTracked(curPending, plausible)
+                    val (assigned, unmatched) = matchToTracked(curPending, plausible, dtMs)
                     if (assigned.isEmpty()) {
                         pendingMissStreak++
-                        val maxMiss = if (curPending.confirmedFaces().isNotEmpty()) 3 else 1
+                        if (dtMs != null) {
+                            pendingMissStreakMs += dtMs
+                        }
+                        val pendingTimedOut =
+                            if (curPending.confirmedFaces().isNotEmpty()) {
+                                lossStreakExceeded(pendingMissStreak, pendingMissStreakMs, dtMs, nominalFrames = 3)
+                            } else {
+                                dtMs == null || pendingMissStreakMs >= FALLBACK_FRAME_INTERVAL_MS
+                            }
                         // Parity E5 (GH #411): the tracked.isEmpty() reset is not in mapper.py.
-                        if (curPending.tracked.isEmpty() || pendingMissStreak >= maxMiss) {
+                        if (curPending.tracked.isEmpty() || pendingTimedOut) {
                             val resetFrag = newFragment()
                             pending = resetFrag
                             pendingMissStreak = 0
+                            pendingMissStreakMs = 0L
                             val order =
                                 plausible.indices.sortedByDescending {
                                     ProjectiveGeometry.quadArea(plausible[it].quad)
@@ -525,12 +610,16 @@ class ContinuousFaceletMapper {
                             val freshAssigned = LinkedHashMap<Int, AssignedFace>()
                             freshAssigned[order[0]] = AssignedFace(Face.F, plausible[order[0]].quad, shift = 0)
                             attachBySharedEdge(resetFrag, plausible, freshAssigned, order.drop(1))
-                            anyGlare = updateFragmentObservations(resetFrag, frameIndex, plausible, freshAssigned)
+                            anyGlare = updateFragmentObservations(resetFrag, frameIndex, plausible, freshAssigned, dtMs)
+                        } else if (dtMs != null) {
+                            curPending.msSinceTrackedUpdate =
+                                (curPending.msSinceTrackedUpdate + dtMs).coerceAtMost(MAX_FRAME_INTERVAL_MS)
                         }
                     } else {
                         pendingMissStreak = 0
+                        pendingMissStreakMs = 0L
                         attachBySharedEdge(curPending, plausible, assigned, unmatched)
-                        anyGlare = updateFragmentObservations(curPending, frameIndex, plausible, assigned)
+                        anyGlare = updateFragmentObservations(curPending, frameIndex, plausible, assigned, dtMs)
                     }
                 }
                 if (currentMaster.tracked.isEmpty()) {
@@ -729,6 +818,7 @@ class ContinuousFaceletMapper {
     private fun matchToTracked(
         frag: CubeFragment,
         detections: List<QuadObservation>,
+        dtMs: Long?,
     ): Pair<MutableMap<Int, AssignedFace>, MutableList<Int>> {
         val matched = LinkedHashMap<Int, AssignedFace>()
         val usedFaces = HashSet<Face>()
@@ -738,12 +828,21 @@ class ContinuousFaceletMapper {
         val awbScaleR = exp(-frag.logAwb[0])
         val awbScaleG = exp(-frag.logAwb[1])
         val awbScaleB = exp(-frag.logAwb[2])
+        // GH #412 (I412): scale corner displacement tolerance with elapsed interval since frag.tracked was updated.
+        val dispFrac =
+            if (dtMs == null) {
+                BASE_TRACK_DISP_FRAC
+            } else {
+                val elapsedMs = (frag.msSinceTrackedUpdate + dtMs).coerceAtMost(MAX_FRAME_INTERVAL_MS)
+                val rateScale = (elapsedMs / NOMINAL_FRAME_INTERVAL_MS).coerceAtLeast(1.0)
+                min(MAX_TRACK_DISP_FRAC, BASE_TRACK_DISP_FRAC * rateScale)
+            }
 
         for (di in detections.indices) {
             val det = detections[di]
             for ((fname, tf) in frag.tracked) {
                 val edgeLen = ProjectiveGeometry.quadQuality(tf.alignedQuad).second
-                val maxDisp = 0.42 * edgeLen
+                val maxDisp = dispFrac * edgeLen
                 var bestShift = 0
                 var bestD = 1e9
                 for (shift in 0 until 4) {
@@ -769,7 +868,12 @@ class ContinuousFaceletMapper {
                     }
 
                     val histC = if (curQ > 0.20) frag.faceRobustLab(fname, 4) else null
-                    if (histC != null && histC.count >= 2 && histC.qualitySum >= 0.40) {
+                    val confirmedCenter = histC?.takeIf { it.count >= 2 && it.qualitySum >= 0.40 }
+                    // Wider searches can pull a plausible clutter quad into tracking when neither colour check runs.
+                    if (bestD >= BASE_TRACK_DISP_FRAC * edgeLen && (curQ <= 0.20 || (tf.quals[4] <= 0.20 && confirmedCenter == null))) {
+                        continue
+                    }
+                    if (confirmedCenter != null) {
                         val cRgb = det.cellRgbs[4]
                         val awbRgb =
                             RgbColor(
@@ -778,7 +882,7 @@ class ContinuousFaceletMapper {
                                 (cRgb.b * awbScaleB).coerceIn(0.0, 255.0),
                             )
                         val curAwbLab = LabVec.from(ContinuousColorModel.shadingInvariantLab(awbRgb))
-                        if (curAwbLab.dist(histC.lab) > 26.0) continue
+                        if (curAwbLab.dist(confirmedCenter.lab) > 26.0) continue
                     }
                     candidates.add(TrackCandidate(bestD, di, fname, aligned, bestShift))
                 }
@@ -883,6 +987,7 @@ class ContinuousFaceletMapper {
         frameIndex: Int,
         detections: List<QuadObservation>,
         assigned: Map<Int, AssignedFace>,
+        dtMs: Long?,
     ): Boolean {
         var anyGlare = false
         val sampled = LinkedHashMap<Face, SampledFace>()
@@ -1100,16 +1205,30 @@ class ContinuousFaceletMapper {
                     if (lineTwist) {
                         lineTwistedFaces.add(fname)
                         frag.twistStreak[fname.ordinal]++
-                        if (frag.twistStreak[fname.ordinal] >= 5) {
+                        if (dtMs != null) {
+                            frag.twistStreakMs[fname.ordinal] +=
+                                if (dtMs >= SINGLE_FRAME_LOSS_MS) FALLBACK_FRAME_INTERVAL_MS else dtMs
+                        }
+                        val twistReached =
+                            if (dtMs == null) {
+                                frag.twistStreak[fname.ordinal] >= 5
+                            } else {
+                                frag.twistStreak[fname.ordinal] >= MIN_TWIST_STREAK_FRAMES &&
+                                    frag.twistStreakMs[fname.ordinal] >= TWIST_STREAK_MS
+                            }
+                        if (twistReached) {
                             twistDetected = true
                             if (twistFrame == null) twistFrame = frameIndex
                         }
                     } else {
                         frag.twistStreak[fname.ordinal] = 0
+                        frag.twistStreakMs[fname.ordinal] = 0L
                     }
                 }
             }
         }
+
+        if (dtMs != null && frag === master) frag.clearTimedTwistStreaks(lineTwistedFaces)
 
         // Parity D1 / E1 (GH #411): mapper.py applies the AWB step, records line-twisted faces and updates the trackers here
         // whatever the twist state.
@@ -1146,6 +1265,7 @@ class ContinuousFaceletMapper {
                 newTracked[fname] = TrackedFace(fname, sf.alignedQuad, sf.rgbs, quals)
             }
             frag.tracked = newTracked
+            frag.msSinceTrackedUpdate = 0L
             frag.frameCount++
         }
         return anyGlare
@@ -1343,9 +1463,12 @@ class ContinuousFaceletMapper {
                 )
         }
         m.tracked = newTracked
+        m.msSinceTrackedUpdate = p.msSinceTrackedUpdate
         pending = null
         pendingMissStreak = 0
+        pendingMissStreakMs = 0L
         masterMissStreak = 0
+        masterMissStreakMs = 0L
         reappearanceMergeCountInternal.add(frameIndex)
     }
 
@@ -1360,7 +1483,9 @@ class ContinuousFaceletMapper {
         slotSupport.clear()
         conflictedSlots.clear()
         pendingMissStreak = 0
+        pendingMissStreakMs = 0L
         masterMissStreak = 0
+        masterMissStreakMs = 0L
         // Story 10.37 E9 (I1037): a new master fragment; the calibration may anchor it (unless turned off by the torch).
         calibrationAnchored = false
         calibrationBarred = false
@@ -1533,9 +1658,9 @@ class ContinuousFaceletMapper {
                 }
             }
 
-            if (readyCells.size == 48) {
+            if (readyCells.size >= 40) {
                 val costMat =
-                    Array(48) { i ->
+                    Array(readyCells.size) { i ->
                         val d = readyCells[i].dists
                         DoubleArray(6) { k -> d[k] * d[k] }
                     }
@@ -1766,6 +1891,31 @@ class ContinuousFaceletMapper {
     }
 
     private companion object {
+        // GH #412 (I412): nominal 30 fps frame interval and time-scaled tracking/streak constants.
+        const val NOMINAL_FRAME_INTERVAL_MS = 1000.0 / 30.0
+        const val FALLBACK_FRAME_INTERVAL_MS = 33L
+        const val MAX_FRAME_INTERVAL_MS = 500L
+        const val BASE_TRACK_DISP_FRAC = 0.42
+        const val MAX_TRACK_DISP_FRAC = 0.90
+        const val STREAK_LOSS_MS = 99L
+        const val MIN_LOSS_FRAMES = 2
+        const val SINGLE_FRAME_LOSS_MS = 250L
+        const val TWIST_STREAK_MS = 165L
+        const val MIN_TWIST_STREAK_FRAMES = 2
+
+        fun lossStreakExceeded(
+            streakFrames: Int,
+            streakMs: Long,
+            dtMs: Long?,
+            nominalFrames: Int,
+        ): Boolean =
+            if (dtMs == null) {
+                streakFrames >= nominalFrames
+            } else {
+                (streakFrames >= MIN_LOSS_FRAMES && streakMs >= STREAK_LOSS_MS) ||
+                    streakMs >= SINGLE_FRAME_LOSS_MS
+            }
+
         const val UNREAD_NOT_OBSERVED: Byte = 0
         const val UNREAD_NOT_READY: Byte = 1
         const val UNREAD_BELOW_MARGIN: Byte = 2

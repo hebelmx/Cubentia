@@ -1,9 +1,14 @@
 package dev.cubentia.domain.recognition.evaluation.continuous
 
+import dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper
+import dev.cubentia.domain.recognition.continuous.SyntheticCubeStream
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
+import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
+import dev.cubentia.domain.recognition.continuous.session.SessionObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
+import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.SyntheticSessionGenerator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -39,6 +44,49 @@ class ContinuousSessionReplayTest {
             assertEquals(emptyList<ContinuousSessionReplay.FrameDiff>(), report.diffs, dir.name)
             assertEquals(ContinuousSessionReplay.STARTING_STAGE, report.startingStage)
         }
+    }
+
+    @Test
+    fun `a timed recording reproduces the mapper snapshots using the saved frame intervals`() {
+        val dir = File(temp, "timed").apply { mkdirs() }
+        val mapper = ContinuousFaceletMapper()
+        val scenario = SyntheticCubeStream.buildScenarios()[3]
+        val frames =
+            SyntheticCubeStream.generateSequence(scenario).filterIndexed { index, _ -> index % 2 == 0 }.mapIndexed { index, frame ->
+                ContinuousSessionFrame(
+                    frameIndex = index,
+                    timestampMs = index * 72L,
+                    analyzerMs = 0.0,
+                    observations = frame.detections.map(SessionObservation::of),
+                    frameIntervalMs = 72L.takeIf { index > 0 },
+                )
+            }
+        val snapshots =
+            frames.map { frame ->
+                SessionSnapshot.of(
+                    mapper.processFrame(
+                        frame.frameIndex,
+                        frame.observations.map { it.toDomain() },
+                        frameIntervalMs = frame.frameIntervalMs,
+                    ),
+                )
+            }
+        val manifest =
+            ContinuousSessionJson.readManifest(session(SyntheticSessionGenerator.COMPLETE_ID)).copy(frameCount = frames.size)
+        File(dir, ContinuousSessionFormat.MANIFEST).writeText(ContinuousSessionJson.encodeManifest(manifest))
+        File(
+            dir,
+            ContinuousSessionFormat.SNAPSHOTS,
+        ).writeText(snapshots.joinToString("\n", transform = ContinuousSessionJson::encodeSnapshot))
+        val framesFile = File(dir, ContinuousSessionFormat.FRAMES)
+        framesFile.writeText(frames.joinToString("\n", transform = ContinuousSessionJson::encodeFrame))
+        val timed = ContinuousSessionReplay.replay(dir)
+        assertTrue(timed.exactlyReplayable)
+        assertEquals(emptyList<ContinuousSessionReplay.FrameDiff>(), timed.diffs)
+        assertEquals(SessionOutcome.COMPLETE, timed.outcome)
+
+        framesFile.writeText(frames.joinToString("\n") { ContinuousSessionJson.encodeFrame(it.copy(frameIntervalMs = null)) })
+        assertTrue(ContinuousSessionReplay.replay(dir).diffs.isNotEmpty(), "Removing the intervals must change this replay")
     }
 
     @Test

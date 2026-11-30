@@ -87,6 +87,7 @@ internal class ContinuousSessionWriter(
         val image = ByteArray(inputBytes)
         var frameIndex = 0
         var skipped = false
+        var frameIntervalMs: Long? = null
         var hasImage = false
         var observations: List<QuadObservation> = emptyList()
         var snapshot: ContinuousScanSnapshot? = null
@@ -210,12 +211,14 @@ internal class ContinuousSessionWriter(
         snapshot: ContinuousScanSnapshot,
         detection: StickerCenterDetection,
         modelInputFilled: Boolean,
+        frameIntervalMs: Long?,
     ) {
         if (!capturing) return
         lastSnapshot = snapshot
         val slot = stage() ?: return
         slot.frameIndex = frameIndex
         slot.skipped = false
+        slot.frameIntervalMs = frameIntervalMs
         slot.hasImage = modelInputFilled && imageFrame(frameIndex)
         slot.observations = observations
         slot.snapshot = snapshot
@@ -227,6 +230,7 @@ internal class ContinuousSessionWriter(
         val slot = stage() ?: return
         slot.frameIndex = frameIndex
         slot.skipped = true
+        slot.frameIntervalMs = null
         slot.hasImage = false
         slot.observations = emptyList()
         slot.snapshot = null
@@ -450,6 +454,7 @@ internal class ContinuousSessionWriter(
                 },
             image = imageName,
             skipped = slot.skipped,
+            frameIntervalMs = slot.frameIntervalMs,
         )
     }
 

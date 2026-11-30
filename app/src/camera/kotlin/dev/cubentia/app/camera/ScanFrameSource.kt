@@ -429,6 +429,7 @@ internal class CameraXFrameSource
                                 height,
                                 savedCalibration(),
                                 appliedTorch == true,
+                                timestamp,
                             )
                         val analyzerNs = System.nanoTime() - start
                         // The recorded geometry is the region the detector read.

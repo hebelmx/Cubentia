@@ -88,6 +88,7 @@ internal interface ContinuousScanEngine {
     /**
      * Story 10.37 E9: [savedCalibration] is the Learner's persisted calibration as of this frame (null: none) and [torchLit]
      * the torch state the camera last reported applied when the frame is processed; both reach the mapper with the frame.
+     * GH #412: [sensorTimestampNs] is the monotonic CameraX `ImageInfo.timestamp` in nanoseconds (`<= 0L` if unavailable).
      */
     fun processFrame(
         frame: YuvFrame,
@@ -96,6 +97,7 @@ internal interface ContinuousScanEngine {
         viewHeight: Int,
         savedCalibration: CalibrationCenters? = null,
         torchLit: Boolean = false,
+        sensorTimestampNs: Long = -1L,
     ): ContinuousFrame
 
     /** A new scan with an empty map; it ends any recording ([record]). */
@@ -167,6 +169,7 @@ internal interface ContinuousFrameTap {
         snapshot: ContinuousScanSnapshot,
         detection: StickerCenterDetection,
         modelInputFilled: Boolean,
+        frameIntervalMs: Long? = null,
     )
 
     /** A frame the pipeline did not read: no observation, and the mapper was not called. */

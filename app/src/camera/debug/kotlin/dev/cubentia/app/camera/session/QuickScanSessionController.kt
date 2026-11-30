@@ -110,6 +110,7 @@ internal class BaselineTimingTap(
         snapshot: ContinuousScanSnapshot,
         detection: StickerCenterDetection,
         modelInputFilled: Boolean,
+        frameIntervalMs: Long?,
     ) = Unit
 
     override fun onSkippedFrame(frameIndex: Int) = Unit

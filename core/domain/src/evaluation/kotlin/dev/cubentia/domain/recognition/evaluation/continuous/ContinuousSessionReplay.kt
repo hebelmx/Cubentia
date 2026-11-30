@@ -88,7 +88,13 @@ object ContinuousSessionReplay {
         // A skipped frame (the pipeline did not read it) never reached the mapper live, so it does not here either.
         val replayed =
             frames.filterNot { it.skipped }.map { frame ->
-                SessionSnapshot.of(mapper.processFrame(frame.frameIndex, frame.observations.map { it.toDomain() }))
+                SessionSnapshot.of(
+                    mapper.processFrame(
+                        frame.frameIndex,
+                        frame.observations.map { it.toDomain() },
+                        frameIntervalMs = frame.frameIntervalMs,
+                    ),
+                )
             }
         val last = replayed.lastOrNull()
         val export = mapper.export()
