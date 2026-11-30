@@ -26,7 +26,7 @@ Internal testing doesn't go through Google's full review, so it's the quickest w
 
 Closed testing goes through Google's review, and the review requires every App content declaration. Go to **Policy and programs → App content**.
 
-The facts behind the answers: the release manifest has no `INTERNET` permission, no backup and no runtime permissions, and CI enforces this (`ManifestPolicy`). The app has no account, no ads, no analytics and no crash SDK. Progress stays on the device.
+The facts behind the answers: the release manifest has no `INTERNET` permission and no backup, and CI enforces this (`ManifestPolicy`). Up to 0.10.x it declares no runtime permission. From 0.11.0 its only runtime permission is `CAMERA`, asked for only when the Learner chooses to scan; camera frames are read on the device and never stored, logged or sent (`docs/privacy-facts.json`, `"cameraFramesLeaveDevice": false`). The app has no account, no ads, no analytics and no crash SDK. Progress stays on the device.
 
 **Do the privacy policy first.** The Data safety form can't be saved without its URL.
 
@@ -40,7 +40,7 @@ The facts behind the answers: the release manifest has no `INTERNET` permission,
 | Ads | No, the app has no ads. |
 | Content rating | Category: **Reference, News, or Educational**. Email: the developer contact address. Answer **No** to every content question (violence, sexuality, language, controlled substances, gambling, user interaction, shared location, digital purchases, unrestricted internet). |
 | Target audience | **Your decision:** 13 and over (recommended for the pilot), or include under 13, which adds Families policy compliance and a longer review. If you choose 13 and over, answer the "appeals to children" question honestly, and keep the store listing aimed at teens and adults. |
-| Data safety | "Does your app collect or share any of the required user data types?" **No**. Progress kept only on the device isn't collection. |
+| Data safety | "Does your app collect or share any of the required user data types?" **No**. Progress kept only on the device isn't collection, and neither are camera frames that are processed on the device and never leave it. |
 | Advertising ID | The app doesn't use an advertising ID. |
 | Government apps | No. |
 | Financial features | The app doesn't provide any financial features. |
@@ -106,3 +106,15 @@ The "Cubentia" trademark search (Story 12.5) isn't done yet. That's acceptable f
    The next tag's upload step must then commit. If it fails with "Changes cannot be sent for review automatically", either send the changes for review by hand in **Publishing overview**, or add `changesNotSentForReview: true` to the upload step in `.github/workflows/release.yml` (a code change through a PR). Promotion to closed testing always stays manual.
 
 **Done when:** #127 records the pilot installs and the completed sessions, and it's closed.
+
+## 6. Promote 0.11.0 to open testing
+
+0.11.0 is the first build with camera features: Guided Scan (GA), Quick Scan and Placement (BETA). Its tag uploads to the internal track like every other tag; open testing is a manual PO promotion, never done by CI.
+
+1. **Check the privacy page first.** The site must state the camera sentences and `APP_REF` must name a ref whose facts declare `CAMERA` (order in the [release runbook](release.md#point-the-website-at-the-release)). Open the policy URL and confirm the camera section is shown.
+2. **Check the build.** Install 0.11.0 from the internal track on a reference device and scan a cube with *Scan face by face* (Guided Scan), Placement and Quick Scan. The release Guided Scan uses the pure-Kotlin corner locator, which debug device sessions may not have exercised, so this check is required.
+3. **Update the listing.** Paste the full description from [docs/store/listing-0.11.0.md](store/listing-0.11.0.md) into **Main store listing**; it names each camera feature, with "(beta)" for Quick Scan and Placement.
+4. **Re-confirm Data safety.** It stays "No data collected" (section 2).
+5. **Promote.** Go to **Test and release → Testing → Open testing**, set the countries, then **Promote release** from internal (or closed) testing, review and send for review.
+
+**Check:** the open-testing track shows 0.11.0 approved; record the version, `versionCode` and date in #127.

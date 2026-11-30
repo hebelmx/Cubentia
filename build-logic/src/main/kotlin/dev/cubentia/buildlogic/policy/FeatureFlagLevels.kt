@@ -38,11 +38,17 @@ object FeatureFlagLevels {
 
     val levels: Set<String> = setOf("OFF", "BETA", "GA")
 
-    /** Story 7.8 pilot: the shipped teaching features ship in release; camera flags stay OFF here until Story 10.11 raises them for a release. */
-    private val releaseGa: Set<String> = setOf("ADAPTIVE_ASSISTANCE")
+    /**
+     * Story 7.8 pilot: the shipped teaching features ship in release. Story 10.11 run 1 (0.11.0, PO decision
+     * 2026-11-30): the Guided Scan (`CAMERA_SCAN`) ships at GA. `CASE_RECOGNITION` stays OFF.
+     */
+    private val releaseGa: Set<String> = setOf("ADAPTIVE_ASSISTANCE", "CAMERA_SCAN")
 
-    /** Issue #137 (PO decision): *Test me* ships in release as BETA, shown with its beta note. */
-    private val releaseBeta: Set<String> = setOf("TEST_ME")
+    /**
+     * Issue #137 (PO decision): *Test me* ships in release as BETA, shown with its beta note. Story 10.11 run 1
+     * (0.11.0, PO decision 2026-11-30): continuous Quick Scan and Placement ship as BETA.
+     */
+    private val releaseBeta: Set<String> = setOf("TEST_ME", "QUICK_SCAN", "PLACEMENT")
 
     private val releaseLevels: Map<String, String> =
         flags.associateWith {
@@ -54,8 +60,8 @@ object FeatureFlagLevels {
         }
 
     /**
-     * debug levels follow wiring (AD-18); release raises each flag in its own feature story.
-     * benchmark measures what ships, so it always carries the release levels.
+     * debug levels follow wiring (AD-18); release raises each flag in its own feature story (camera flags
+     * through Story 10.11). benchmark measures what ships, so it always carries the release levels.
      */
     val byBuildType: Map<String, Map<String, String>> =
         mapOf(
@@ -71,7 +77,8 @@ object FeatureFlagLevels {
             "benchmark" to releaseLevels,
             // Opt-in R8 test build type (-Pcubentia.cornerR8=true, Story 10.18 / 10.31); composes both LiteRT models, never shipped.
             "cornerR8" to releaseLevels + liteRtFlags.plus("CAMERA_SCAN").associateWith { "BETA" },
-            // Opt-in 0.11.0-profile minified size/gate verification build type (-Pcubentia.release011=true, Story 10.31); never shipped.
+            // Opt-in 0.11.0-profile minified size/gate verification build type (-Pcubentia.release011=true, Story 10.31); never
+            // shipped. Since 0.11.0 (Story 10.11 run 1) its levels equal release.
             "release011" to releaseLevels + mapOf("CAMERA_SCAN" to "GA", "PLACEMENT" to "BETA", "QUICK_SCAN" to "BETA"),
         )
 

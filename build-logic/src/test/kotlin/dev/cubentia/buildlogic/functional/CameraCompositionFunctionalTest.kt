@@ -33,9 +33,28 @@ class CameraCompositionFunctionalTest {
         fixture.projectDir.resolve("build.gradle.kts").readText() + "\n" + script,
     )
 
+    /**
+     * The all-OFF fixture: release and benchmark with every camera flag OFF (the pre-0.11.0 levels), plus [raised]
+     * release-only levels (a Kotlin expression such as `+ ("CAMERA_SCAN" to "GA")`). Keeps OFF coverage now that the
+     * real release raises camera flags (Story 10.11 run 1).
+     */
+    private fun cameraOffRelease(
+        fixture: AndroidFixture,
+        raised: String = "",
+    ) = append(
+        fixture,
+        """
+        cubentiaFeatureFlags {
+            val cameraOff = byBuildType.getValue("release") + dev.cubentia.buildlogic.policy.FeatureFlagLevels.cameraFlags.associateWith { "OFF" }
+            byBuildType = byBuildType + ("release" to (cameraOff $raised)) + ("benchmark" to cameraOff)
+        }
+        """.trimIndent(),
+    )
+
     @Test
-    fun `today composes debug only`() {
+    fun `all-OFF release composes debug only`() {
         val f = fixture("today")
+        cameraOffRelease(f)
         f.build(
             "checkDebugMergedManifest",
             "checkDebugCameraClasspath",
@@ -68,13 +87,30 @@ class CameraCompositionFunctionalTest {
     }
 
     @Test
+    fun `the real 0_11_0 release composes Guided camera and continuous Quick Scan without corner_keypoints`() {
+        val f = fixture("release-0-11-0")
+        f.build("mergeReleaseAssets", "checkReleaseMergedManifest", "checkReleaseCameraClasspath", "writePrivacyFacts")
+        val manifest =
+            f.projectDir
+                .resolve("build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml")
+                .readText()
+        assertTrue("android.permission.CAMERA" in manifest && "android.permission.INTERNET" !in manifest, manifest)
+        assertTrue("DEBUG_CAMERA_MARKER" !in manifest && "FOREGROUND_SERVICE" !in manifest, manifest)
+        val assets = mergedAssets(f, "release")
+        assertTrue("sticker_centers_v2_int8.tflite" in assets, assets.toString())
+        assertFalse("corner_keypoints.tflite" in assets, assets.toString())
+        val facts = f.projectDir.resolve("docs/privacy-facts.json").readText()
+        assertTrue("\"schemaVersion\": 2," in facts && "\"cameraFramesLeaveDevice\": false," in facts, facts)
+    }
+
+    @Test
     fun `debuggable camera OFF has no debug camera tools`() {
         val f = fixture("debug-off")
         append(
             f,
             """
             cubentiaFeatureFlags {
-                byBuildType = byBuildType + ("debug" to byBuildType.getValue("release"))
+                byBuildType = byBuildType + ("debug" to (byBuildType.getValue("release") + dev.cubentia.buildlogic.policy.FeatureFlagLevels.cameraFlags.associateWith { "OFF" }))
             }
             """.trimIndent(),
         )
@@ -90,6 +126,7 @@ class CameraCompositionFunctionalTest {
     @Test
     fun `OFF rejects stray permission and camera dependency`() {
         val f = fixture("stray")
+        cameraOffRelease(f)
         f.write(
             "src/release/AndroidManifest.xml",
             """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -104,14 +141,7 @@ class CameraCompositionFunctionalTest {
     @Test
     fun `raised guided-only release composes camera without either tflite or LiteRT`() {
         val f = fixture("raised")
-        append(
-            f,
-            """
-            cubentiaFeatureFlags {
-                byBuildType = byBuildType + ("release" to (byBuildType.getValue("release") + ("CAMERA_SCAN" to "GA")))
-            }
-            """.trimIndent(),
-        )
+        cameraOffRelease(f, raised = """+ ("CAMERA_SCAN" to "GA")""")
         f.build("mergeReleaseAssets", "checkReleaseMergedManifest", "checkReleaseCameraClasspath", "writePrivacyFacts")
         val manifest =
             f.projectDir
@@ -180,14 +210,7 @@ class CameraCompositionFunctionalTest {
     @Test
     fun `CASE_RECOGNITION alone ships corner_keypoints without sticker_centers`() {
         val f = fixture("case-only")
-        append(
-            f,
-            """
-            cubentiaFeatureFlags {
-                byBuildType = byBuildType + ("release" to (byBuildType.getValue("release") + ("CAMERA_SCAN" to "BETA") + ("CASE_RECOGNITION" to "BETA")))
-            }
-            """.trimIndent(),
-        )
+        cameraOffRelease(f, raised = """+ ("CAMERA_SCAN" to "BETA") + ("CASE_RECOGNITION" to "BETA")""")
         f.build("mergeReleaseAssets", "checkReleaseMergedManifest", "checkReleaseCameraClasspath", "checkReleaseShadowReader")
         val deps = f.build("dependencies", "--configuration", "releaseRuntimeClasspath").output
         assertTrue("com.google.ai.edge.litert:litert:1.0" in deps, deps)
@@ -239,6 +262,7 @@ class CameraCompositionFunctionalTest {
             }
             """.trimIndent(),
         )
+        cameraOffRelease(f)
         val offOut = f.build("inspectCameraSize").output
         assertTrue("CAMERA_SIZE_ASSETS=shared.bin,sticker_centers_v2_int8.tflite" in offOut, offOut)
         assertTrue("CAMERA_SIZE_CLASSES=ContDet.class,SharedCam.class" in offOut, offOut)
@@ -283,14 +307,7 @@ class CameraCompositionFunctionalTest {
     fun `dependent flags without CAMERA_SCAN fail configuration`() {
         listOf("PLACEMENT", "QUICK_SCAN", "CASE_RECOGNITION").forEach { flag ->
             val f = fixture("invalid-$flag")
-            append(
-                f,
-                """
-                cubentiaFeatureFlags {
-                    byBuildType = byBuildType + ("release" to (byBuildType.getValue("release") + ("$flag" to "BETA")))
-                }
-                """.trimIndent(),
-            )
+            cameraOffRelease(f, raised = """+ ("$flag" to "BETA")""")
             val output = f.buildAndFail("help").output
             assertTrue(flag in output && "CAMERA_SCAN" in output, output)
         }
