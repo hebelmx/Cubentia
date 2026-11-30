@@ -28,3 +28,13 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md`
   summary: No test or measurement shows that a calibration saved by the calibration screen passes the continuous scan's match, whose Lab comes from a different sampling path.
   evidence: Unverified (medium if it never passes). The tests build calibrations from the mapper's own Lab. Settle with a calibration saved on the Lenovo and a recording of the same cube under the same light.
+
+- source_spec: `{project-root}/_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md`
+  summary: AGENTS.md summary and policy still say release camera flags stay OFF; refresh through bmad-project-context after 0.11.0 merges.
+  evidence: An agent following the stale rule could revert the release levels.
+- source_spec: `{project-root}/_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md`
+  summary: PR CI runs no release/benchmark ELF alignment check, release unit tests or release lint although release now ships native camera and LiteRT libraries.
+  evidence: ci.yml app-release-checks; both ELF alignment tasks passed locally 2026-11-30.
+- source_spec: `{project-root}/_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md`
+  summary: No automated test runs LiteRT sticker-center inference against R8 output on the release path.
+  evidence: Release smoke only launches the app; PR CI only assembles cornerR8.
