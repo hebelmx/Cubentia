@@ -94,6 +94,7 @@ class ContinuousScanPipelineShortFrameTest {
             snapshot: ContinuousScanSnapshot,
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
+            frameIntervalMs: Long?,
         ) {
             events += "frame $frameIndex"
             observationCounts += observations.size
@@ -135,15 +136,16 @@ class ContinuousScanPipelineShortFrameTest {
     fun `a frame the sampler cannot read is skipped and counted once, and the next valid frame is processed`() {
         val detector = CountingDetector(face)
         val tap = RecordingTap()
-        val pipeline = ContinuousScanPipeline(detector).apply { this.tap = tap }
+        val mapper = ContinuousFaceletMapper()
+        val pipeline = ContinuousScanPipeline(detector, mapper = mapper).apply { this.tap = tap }
 
-        val frame0 = pipeline.processFrame(0, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
-        val frame1 = pipeline.processFrame(1, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
+        val frame0 = pipeline.processFrame(0, goodFrame(), rotationDegrees = 0, sensorTimestampNs = 1_000_000_000L)
+        val frame1 = pipeline.processFrame(1, goodFrame(), rotationDegrees = 0, sensorTimestampNs = 1_070_000_000L)
         assertEquals(1, frame0.fittedFaces.size)
         assertTrue(frame1.snapshot.trackedQuads.isNotEmpty())
         assertEquals(0, detector.failedFrames)
 
-        val skipped = pipeline.processFrame(2, shortFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
+        val skipped = pipeline.processFrame(2, shortFrame(), rotationDegrees = 0, sensorTimestampNs = 1_140_000_000L)
         assertSame(frame1.snapshot, skipped.snapshot)
         assertEquals(StickerCenterDetection.EMPTY, skipped.detection)
         assertTrue(skipped.fittedFaces.isEmpty())
@@ -151,7 +153,8 @@ class ContinuousScanPipelineShortFrameTest {
         assertFalse(pipeline.detectorUnavailable)
         assertEquals(1, detector.failedFrames)
 
-        val frame3 = pipeline.processFrame(3, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
+        val frame3 = pipeline.processFrame(3, goodFrame(), rotationDegrees = 0, sensorTimestampNs = 1_210_000_000L)
+        assertEquals(140L, mapper.frameIntervalMs)
         assertNotSame(frame1.snapshot, frame3.snapshot)
         assertEquals(3, frame3.snapshot.frameIndex)
         assertEquals(1, frame3.fittedFaces.size)
