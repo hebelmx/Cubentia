@@ -431,8 +431,9 @@ internal class ContinuousFaceSampler {
                 // A uniformly bright, low-spread cell is a clean white sticker, not specular glare
                 // (Guided Scan fix 2026-11-16): only treat washed-out cells as glare when the bright
                 // pixels form a non-uniform spot (high spread / std) rather than a flat white sticker.
-                val washedOutIsSpecular = isWashedOut && (lumaSpread > 20.0 || stdRgb > 12.0 || highlightCoversMedian && highlightShare < 0.95)
-                if (washedOutIsSpecular || hasHighlightCandidate && (highlightCoversMedian || lumaSpread > 20.0 || stdRgb > 12.0)) {
+                val washedOutIsSpecular =
+                    isWashedOut && (lumaSpread > 20.0 || stdRgb > 12.0 || (highlightCoversMedian && highlightShare < 0.95))
+                if (washedOutIsSpecular || (hasHighlightCandidate && (highlightCoversMedian || lumaSpread > 20.0 || stdRgb > 12.0))) {
                     glarePen = min(0.95, 0.60 + highlightShare * 1.2 + max(0.0, lumaSpread - 18.0) / 80.0)
                     anyGlare = true
                 }
