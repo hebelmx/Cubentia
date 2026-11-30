@@ -1533,9 +1533,9 @@ class ContinuousFaceletMapper {
                 }
             }
 
-            if (readyCells.size == 48) {
+            if (readyCells.size >= 40) {
                 val costMat =
-                    Array(48) { i ->
+                    Array(readyCells.size) { i ->
                         val d = readyCells[i].dists
                         DoubleArray(6) { k -> d[k] * d[k] }
                     }
