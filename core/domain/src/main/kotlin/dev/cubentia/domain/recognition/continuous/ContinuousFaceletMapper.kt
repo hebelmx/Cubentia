@@ -707,12 +707,20 @@ class ContinuousFaceletMapper {
         if (finite.isEmpty()) return emptyList()
         val areas = DoubleArray(finite.size) { ProjectiveGeometry.quadArea(finite[it].quad) }
         var maxA = 0.0
-        for (a in areas) if (a.isFinite() && a > maxA) maxA = a
+        var maxColorArea = 0.0
+        for (i in areas.indices) {
+            val area = areas[i]
+            if (!area.isFinite()) continue
+            maxA = max(maxA, area)
+            if (!finite[i].trackingOnly) maxColorArea = max(maxColorArea, area)
+        }
         val out = ArrayList<QuadObservation>(finite.size)
         for (i in finite.indices) {
             val a = areas[i]
             // Deliberate deviation I434 (GH #434 B4): 0.18 * maxA (vs mapper.py's 0.28 * maxA) keeps steeply foreshortened side faces.
-            if (!a.isFinite() || a < 2800.0 || a < 0.18 * maxA) continue
+            // Geometry-only detections cannot raise the minimum size for faces supplying color.
+            val referenceArea = if (finite[i].trackingOnly) maxA else maxColorArea
+            if (!a.isFinite() || a < 2800.0 || a < 0.18 * referenceArea) continue
             val (qAng, _) = ProjectiveGeometry.quadQuality(finite[i].quad)
             if (!qAng.isFinite() || qAng <= 0.0) continue
             out.add(finite[i])

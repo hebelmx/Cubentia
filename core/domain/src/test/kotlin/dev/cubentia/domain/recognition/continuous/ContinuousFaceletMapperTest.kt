@@ -1432,6 +1432,9 @@ class ContinuousFaceletMapperTest {
         val belowAbsoluteFloorQuad =
             Quad2D(listOf(Point2D(350.0, 200.0), Point2D(390.0, 200.0), Point2D(390.0, 240.0), Point2D(350.0, 240.0)))
 
+        val trackingQuad =
+            Quad2D(listOf(Point2D(500.0, 100.0), Point2D(800.0, 100.0), Point2D(800.0, 400.0), Point2D(500.0, 400.0)))
+
         fun obs(
             q: Quad2D,
             rgb: RgbColor,
@@ -1453,9 +1456,10 @@ class ContinuousFaceletMapperTest {
                         obs(foreshortenedSideQuad, RgbColor(210.0, 40.0, 45.0)),
                         obs(belowRelativeFloorQuad, RgbColor(235.0, 212.0, 32.0)),
                         obs(belowAbsoluteFloorQuad, RgbColor(30.0, 80.0, 210.0)),
+                        obs(trackingQuad, RgbColor(0.0, 0.0, 0.0)).copy(trackingOnly = true),
                     ),
             )
-        assertEquals(2, mapper.lastPlausibleQuadCount, "Expected front + foreshortened side face only")
+        assertEquals(3, mapper.lastPlausibleQuadCount, "Expected two color faces and the tracking-only quad")
         assertEquals(2, snap.trackedQuads.size, "Expected foreshortened side face to attach via shared edge")
     }
 

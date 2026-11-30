@@ -63,3 +63,7 @@ The candidate completed eight clips, up from seven, and preserved every previous
 | `s24fe/20261130_104533` | 519 | 22 → 40 | 32 → 34 | — → — | 4 → 47 |
 
 Two already-partial Lenovo landscape clips committed fewer stickers at their peak. The second dropped from 21 to zero. Two Galaxy completions took 1 and 10 additional frames, respectively. Three Lenovo portrait clips completed earlier or reached completion for the first time.
+
+### Live Lenovo follow-up
+
+On 2026-11-30, the operator ran **Solve → Quick Scan** on the Lenovo TB128XU with debug revision `7219fbdd5330e2204ce444ebf95896f3fc751fe5`. From 16:44:03 through 16:44:11 CST, five two-second windows covered 114 analyzed frames and 126 face observations. The analyzer medians were 116.5, 91.4, 79.3, 70.4, and 72.2 ms. Every window exceeded 50 ms. Once the cube left view, zero-face windows returned to about 49 ms. The screen showed 0/6 sides mapped when checked afterward. The live acceptance gate remains open.

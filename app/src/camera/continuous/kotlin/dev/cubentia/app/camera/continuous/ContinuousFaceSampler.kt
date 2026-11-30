@@ -75,8 +75,9 @@ internal class ContinuousFaceSampler {
             }
         val hRaw = ProjectiveGeometry.findHomography(DST_CORNERS, rawCorners) ?: return null
         if (!validProjection(hRaw) || !findUsableCells(hRaw, frame.left.toDouble(), frame.top.toDouble(), lastX, lastY)) return null
+        if (face.trackingOnly) return geometryObservation(face)
         warpFromYuv(frame, hRaw)
-        return summarizeWarp(face.quad, face.score, face.trackingOnly)
+        return summarizeWarp(face.quad, face.score)
     }
 
     /**
@@ -95,9 +96,21 @@ internal class ContinuousFaceSampler {
         val srcCorners = face.quad.corners.map { c -> Point2D(c.x - 0.5, c.y - 0.5) }
         val h = ProjectiveGeometry.findHomography(DST_CORNERS, srcCorners) ?: return null
         if (!validProjection(h) || !findUsableCells(h, 0.0, 0.0, (width - 1).toDouble(), (height - 1).toDouble())) return null
+        if (face.trackingOnly) return geometryObservation(face)
         warpFromRgb(rgb, width, height, h)
-        return summarizeWarp(face.quad, face.score, face.trackingOnly)
+        return summarizeWarp(face.quad, face.score)
     }
+
+    private fun geometryObservation(face: FittedFace) =
+        QuadObservation(
+            quad = face.quad,
+            cellRgbs = NO_CELL_COLORS,
+            cellQualities = NO_CELL_QUALITIES,
+            sharpness = 0.0,
+            hasGlare = false,
+            score = face.score,
+            trackingOnly = true,
+        )
 
     // A homography's denominator is linear, so checking the corner signs rules out a pole anywhere in the warp.
     private fun validProjection(h: DoubleArray): Boolean =
@@ -339,7 +352,6 @@ internal class ContinuousFaceSampler {
     private fun summarizeWarp(
         quad: Quad2D,
         score: Double,
-        trackingOnly: Boolean = false,
     ): QuadObservation? {
         // The incremental warp can differ from the direct corner projection by roundoff at the frame edge.
         // Confirm the preflight mask against the pixels this warp actually wrote before reading its scratch buffers.
@@ -450,7 +462,6 @@ internal class ContinuousFaceSampler {
             sharpness = qSharp,
             hasGlare = anyGlare,
             score = score,
-            trackingOnly = trackingOnly,
         )
     }
 
@@ -591,6 +602,9 @@ internal class ContinuousFaceSampler {
     )
 
     private companion object {
+        val NO_CELL_COLORS = List(9) { RgbColor(0.0, 0.0, 0.0) }
+        val NO_CELL_QUALITIES = List(9) { 0.0 }
+
         const val SIDE = 96
         const val MAX_CELL_PIXELS = SIDE * SIDE
         const val MAX_CORNER_PIXELS = (SIDE / 3) * (SIDE / 3)
