@@ -13,7 +13,9 @@ import java.util.zip.ZipOutputStream
 class PrivacyFactsFunctionalTest {
     private val baseline get() = File("../docs/privacy-facts.json").readText()
 
-    private fun fixture(name: String) = AndroidFixture("privacy-$name", defaultConfig = """applicationId = "com.exxerpro.cubentia" """)
+    /** Like the 0.11.0 release, the fixture's release manifest declares CAMERA, so its facts match the committed schema 2 file. */
+    private fun fixture(name: String) =
+        AndroidFixture("privacy-$name", permissions = listOf(CAMERA), defaultConfig = """applicationId = "com.exxerpro.cubentia" """)
 
     private fun assertGuidance(fixture: AndroidFixture) {
         val result = fixture.buildAndFail("checkPrivacyFacts")
@@ -31,13 +33,14 @@ class PrivacyFactsFunctionalTest {
             "src/debug/AndroidManifest.xml",
             """
             <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
             </manifest>
             """.trimIndent(),
         )
         val result = fixture.build("writePrivacyFacts", "checkPrivacyFacts")
         assertEquals(TaskOutcome.SUCCESS, result.task(":checkPrivacyFacts")?.outcome, result.output)
         assertEquals(baseline, fixture.projectDir.resolve("docs/privacy-facts.json").readText())
+        assertFalse("RECORD_AUDIO" in baseline, baseline)
         val plan = fixture.build("build", "--dry-run").output
         assertTrue(":checkPrivacyFacts " in plan, plan)
         assertFalse(":writePrivacyFacts " in plan, plan)
@@ -46,9 +49,10 @@ class PrivacyFactsFunctionalTest {
     @Test
     fun `manifest changes fail stale check and produce different facts`() {
         listOf(
-            "internet" to ("""<uses-permission android:name="android.permission.INTERNET"/>""" to "false"),
-            "backup" to ("" to "true"),
-            "camera" to ("""<uses-permission android:name="android.permission.CAMERA"/>""" to "false"),
+            "internet" to
+                ("""<uses-permission android:name="$CAMERA"/><uses-permission android:name="android.permission.INTERNET"/>""" to "false"),
+            "backup" to ("""<uses-permission android:name="$CAMERA"/>""" to "true"),
+            "no-camera" to ("" to "false"),
         ).forEach { (name, input) ->
             val fixture = fixture(name)
             fixture.write(
@@ -127,5 +131,9 @@ class PrivacyFactsFunctionalTest {
         val fixture = fixture("missing")
         assertGuidance(fixture)
         assertTrue("File is missing." in fixture.buildAndFail("checkPrivacyFacts").output)
+    }
+
+    private companion object {
+        const val CAMERA = "android.permission.CAMERA"
     }
 }

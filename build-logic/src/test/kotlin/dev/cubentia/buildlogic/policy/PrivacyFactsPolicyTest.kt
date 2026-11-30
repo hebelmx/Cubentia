@@ -44,12 +44,11 @@ class PrivacyFactsPolicyTest {
             """.trimIndent() + "\n",
             facts.toJson(),
         )
-        assertEquals(File("../docs/privacy-facts.json").readText(), facts.toJson())
         assertFalse("cameraFramesLeaveDevice" in facts.toJson())
     }
 
     @Test
-    fun `camera release exports schema 2 with the on-device camera fact`() {
+    fun `camera release exports schema 2 with the on-device camera fact matching the committed 0_11_0 file`() {
         val facts = derive(manifest(permissions = """<uses-permission android:name="${ManifestPolicy.CAMERA}"/>"""))
         assertEquals(listOf(ManifestPolicy.CAMERA), facts.runtimePermissions)
         assertEquals(
@@ -74,6 +73,7 @@ class PrivacyFactsPolicyTest {
             """.trimIndent() + "\n",
             facts.toJson(),
         )
+        assertEquals(File("../docs/privacy-facts.json").readText(), facts.toJson())
     }
 
     @Test
