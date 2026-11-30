@@ -4,6 +4,9 @@
     <!-- AD-13 offline: media3-common (via CameraX camera-video) declares it; no camera code reads network state. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- CAMERA implies required camera and autofocus on Play; scanning is optional, so neither is required. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <application>
         <!-- Story 10.2 Guided 6-face Scan; started only through ScanFlowContract. -->
         <activity android:name="dev.cubentia.app.camera.GuidedScanActivity" android:exported="false" />

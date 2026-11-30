@@ -55,6 +55,20 @@ tasks.pluginUnderTestMetadata {
 
 tasks.test {
     useJUnitPlatform()
+    // Tests read these repository files through ../ paths; declare them so a change reruns the tests.
+    inputs
+        .files(
+            "../docs/privacy-facts.json",
+            "../app/src/camera/AndroidManifest.xml",
+            "../app/src/camera/continuous/AndroidManifest.xml",
+            "../app/learner-text-baseline.txt",
+            "../gradle/libs.versions.toml",
+            "../.github/workflows/ci.yml",
+            "../.github/scripts/classify-changes.sh",
+            "../.github/scripts/check-sh-eol.sh",
+            "../.github/scripts/validate-release-inputs.sh",
+        ).withPropertyName("repositoryFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty(
         "cubentia.compileSdk",
         libs.versions.compile.sdk

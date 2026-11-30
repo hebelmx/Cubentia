@@ -54,13 +54,36 @@ class CheckMergedManifestFunctionalTest {
     }
 
     @Test
-    fun `the real release and benchmark build types fail on CAMERA`() {
+    fun `the real 0_11_0 release and benchmark build types accept CAMERA`() {
         val fixture =
             AndroidFixture(
                 "release-plugin",
                 permissions = listOf(CAMERA),
                 plugins = listOf("cubentia.quality", "cubentia.release"),
             )
+        fixture.assertAcceptsCamera("checkReleaseMergedManifest")
+        fixture.assertAcceptsCamera("checkBenchmarkMergedManifest")
+    }
+
+    @Test
+    fun `release and benchmark with every camera flag OFF fail on CAMERA`() {
+        val fixture =
+            AndroidFixture(
+                "release-plugin-camera-off",
+                permissions = listOf(CAMERA),
+                plugins = listOf("cubentia.quality", "cubentia.release"),
+            )
+        fixture.write(
+            "build.gradle.kts",
+            fixture.projectDir.resolve("build.gradle.kts").readText() +
+                """
+
+                cubentiaFeatureFlags {
+                    val cameraOff = byBuildType.getValue("release") + dev.cubentia.buildlogic.policy.FeatureFlagLevels.cameraFlags.associateWith { "OFF" }
+                    byBuildType = byBuildType + ("release" to cameraOff) + ("benchmark" to cameraOff)
+                }
+                """.trimIndent(),
+        )
         fixture.assertRejectsCamera("checkReleaseMergedManifest")
         fixture.assertRejectsCamera("checkBenchmarkMergedManifest")
     }
