@@ -17,6 +17,17 @@ data class Point2D(
     fun isFinite(): Boolean = x.isFinite() && y.isFinite()
 }
 
+/** Neutral 2D detected peak with confidence score (Story 10.37 E4, AD-9). */
+data class ScoredPeak(
+    val point: Point2D,
+    val score: Double = 1.0,
+) {
+    val x: Double get() = point.x
+    val y: Double get() = point.y
+
+    fun isFinite(): Boolean = point.isFinite() && score.isFinite()
+}
+
 /** Four clockwise image-space corners `[TL, TR, BR, BL]` of a projected cube face. */
 data class Quad2D(
     val corners: List<Point2D>,
@@ -39,6 +50,7 @@ data class FittedFace(
     val inlierIndices: List<Int>,
     val gridCenters: List<Point2D>,
     val meanError: Double,
+    val trackingOnly: Boolean = false,
 )
 
 /** Neutral sRGB triplet with channel values in `[0.0, 255.0]`. */
@@ -67,6 +79,7 @@ data class QuadObservation(
     val sharpness: Double,
     val hasGlare: Boolean,
     val score: Double = 1.0,
+    val trackingOnly: Boolean = false,
 ) {
     init {
         require(cellRgbs.size == CELLS) { "QuadObservation requires $CELLS cellRgbs, got ${cellRgbs.size}" }

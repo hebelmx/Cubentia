@@ -367,4 +367,96 @@ class FaceLatticeFitterTest {
         assertEquals(1, fitted9.size, "Degenerate aspect 4.44 grid must be rejected at default minInliers = 6")
         assertEquals(14400.0, ProjectiveGeometry.quadArea(fitted9[0].quad), 50.0)
     }
+
+    @Test
+    fun `E4 score-aware fitting recovers foreshortened side face with 4 seed and 3 support peaks and ignores cube-free negative clutter`() {
+        // Front face: 9 high-confidence seed peaks
+        val peaks = mutableListOf<ScoredPeak>()
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                peaks.add(ScoredPeak(Point2D(100.0 + c * 40.0, 220.0 + r * 40.0), score = 0.9))
+            }
+        }
+        // Foreshortened side face: 4 seeds (score 0.9) + 3 support peaks (score 0.3) = 7 total inliers >= 6
+        // Seeds: (0,0), (0,1), (1,0), (2,0)
+        peaks.add(ScoredPeak(Point2D(208.0 + 0 * 16.0, 220.0 + 0 * 40.0), score = 0.9))
+        peaks.add(ScoredPeak(Point2D(208.0 + 1 * 16.0, 220.0 + 0 * 40.0), score = 0.9))
+        peaks.add(ScoredPeak(Point2D(208.0 + 0 * 16.0, 220.0 + 1 * 40.0), score = 0.9))
+        peaks.add(ScoredPeak(Point2D(208.0 + 0 * 16.0, 220.0 + 2 * 40.0), score = 0.9))
+        // Support peaks: (1,1), (2,1), (2,2)
+        peaks.add(ScoredPeak(Point2D(208.0 + 1 * 16.0, 220.0 + 1 * 40.0), score = 0.3))
+        peaks.add(ScoredPeak(Point2D(208.0 + 1 * 16.0, 220.0 + 2 * 40.0), score = 0.3))
+        peaks.add(ScoredPeak(Point2D(208.0 + 2 * 16.0, 220.0 + 2 * 40.0), score = 0.3))
+
+        val fitted = FaceLatticeFitter.fitScored(peaks, maxFaces = 2, minInliers = 6)
+        assertEquals(2, fitted.size, "Foreshortened face with 4 seeds + 3 support peaks must fit")
+        assertFalse(fitted[0].trackingOnly)
+        assertFalse(fitted[1].trackingOnly)
+
+        // Cube-free negative frame with 15 support peaks (score = 0.3) must emit 0 faces
+        val negativePeaks =
+            List(15) { i ->
+                ScoredPeak(Point2D(50.0 + (i % 4) * 40.0, 50.0 + (i / 4) * 40.0), score = 0.3)
+            }
+        val negativeFitted = FaceLatticeFitter.fitScored(negativePeaks, maxFaces = 2, minInliers = 6)
+        assertTrue(negativeFitted.isEmpty(), "Cube-free negative frame with no seed peaks must emit 0 faces")
+    }
+
+    @Test
+    fun `E5 shared-edge guided hypothesis fits adjacent side face`() {
+        val peaks = mutableListOf<ScoredPeak>()
+        // Front face: 9 seed peaks (centers at x = 100, 140, 180; y = 140, 180, 220; outer right edge at x = 200)
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                peaks.add(ScoredPeak(Point2D(100.0 + c * 40.0, 140.0 + r * 40.0), score = 0.95))
+            }
+        }
+        // Adjacent side face sharing right edge: 9 peaks with steep foreshortening (16 px) and shear (-10 px)
+        for (r in 0 until 3) {
+            for (c in 0 until 3) {
+                peaks.add(ScoredPeak(Point2D(208.0 + c * 16.0, 135.0 + r * 40.0 - c * 10.0), score = 0.85))
+            }
+        }
+        val fitted = FaceLatticeFitter.fitScored(peaks, maxFaces = 2, minInliers = 6)
+        assertEquals(2, fitted.size, "Adjacent face sharing right edge must fit")
+        val edge = ProjectiveGeometry.sharedEdge(fitted[0].quad, fitted[1].quad)
+        assertTrue(edge != null, "Faces must share an edge")
+    }
+
+    @Test
+    fun `E6 temporal prior preserves tracking as trackingOnly on motion blur with 4-5 peaks`() {
+        // Prior quad for a face
+        val priorQuad =
+            Quad2D(
+                listOf(
+                    Point2D(80.0, 200.0),
+                    Point2D(200.0, 200.0),
+                    Point2D(200.0, 320.0),
+                    Point2D(80.0, 320.0),
+                ),
+            )
+        // Frame with only 5 peaks surviving motion blur (spanning all 3 rows and columns)
+        val blurredPeaks =
+            listOf(
+                ScoredPeak(Point2D(100.0, 220.0), 0.7), // row 0, col 0
+                ScoredPeak(Point2D(180.0, 220.0), 0.7), // row 0, col 2
+                ScoredPeak(Point2D(140.0, 260.0), 0.7), // row 1, col 1
+                ScoredPeak(Point2D(100.0, 300.0), 0.7), // row 2, col 0
+                ScoredPeak(Point2D(180.0, 300.0), 0.7), // row 2, col 2
+            )
+        val fitted = FaceLatticeFitter.fitScored(blurredPeaks, maxFaces = 1, minInliers = 6, priorQuads = listOf(priorQuad))
+        assertEquals(1, fitted.size, "Temporal prior should recover face with 5 inliers")
+        assertTrue(fitted[0].trackingOnly, "Refined prior with 5 inliers must have trackingOnly = true")
+
+        // Subgrid shifted peaks failing displacement bound or span check should be rejected
+        val shiftedPeaks =
+            listOf(
+                ScoredPeak(Point2D(160.0, 220.0), 0.7),
+                ScoredPeak(Point2D(200.0, 220.0), 0.7),
+                ScoredPeak(Point2D(160.0, 260.0), 0.7),
+                ScoredPeak(Point2D(200.0, 260.0), 0.7),
+            ) // only 2 cols, fails FULL_SPAN_MASK = 7
+        val shiftedFitted = FaceLatticeFitter.fitScored(shiftedPeaks, maxFaces = 1, minInliers = 6, priorQuads = listOf(priorQuad))
+        assertTrue(shiftedFitted.isEmpty(), "Subgrid with incomplete row/col span must not fit")
+    }
 }

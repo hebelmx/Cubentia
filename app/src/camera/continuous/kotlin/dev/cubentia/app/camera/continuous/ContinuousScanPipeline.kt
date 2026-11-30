@@ -20,6 +20,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FaceLatticeFitter
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
+import dev.cubentia.domain.recognition.continuous.ScoredPeak
 import dev.cubentia.domain.recognition.continuous.UnreadSlot
 import java.util.Locale
 import kotlin.math.hypot
@@ -195,7 +196,9 @@ internal class ContinuousScanPipeline(
         detectorNs = detectEnd - detectStart
         inferenceNs = (detection.inferenceMs * NANOS_PER_MS).toLong()
         val fitStart = now()
-        val fittedFaces = FaceLatticeFitter.fit(detection.centers)
+        val scoredPeaks = detection.peaks.map { ScoredPeak(it.toPoint2D(), it.score.toDouble()) }
+        val priorQuads = lastSnapshot?.trackedQuads?.map { it.quad } ?: emptyList()
+        val fittedFaces = FaceLatticeFitter.fitScored(scoredPeaks, priorQuads = priorQuads)
         val sampleStart = now()
         val observations =
             if (fittedFaces.isEmpty()) {

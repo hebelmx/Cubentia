@@ -876,6 +876,7 @@ class ContinuousFaceletMapper {
         val alignedQuad: Quad2D,
         val rgbs: List<RgbColor>,
         val quals: List<Double>,
+        val trackingOnly: Boolean = false,
     )
 
     private fun updateFragmentObservations(
@@ -894,7 +895,7 @@ class ContinuousFaceletMapper {
                 ContinuousColorModel.rotateGridCcw(obs.cellQualities, af.shift).map {
                     if (it <= 0.0) 0.0 else it.coerceAtLeast(0.01)
                 }
-            sampled[af.fragFace] = SampledFace(af.alignedQuad, rgbs, quals)
+            sampled[af.fragFace] = SampledFace(af.alignedQuad, rgbs, quals, obs.trackingOnly)
         }
 
         // 1. Incremental zero-mean bounded log-RGB chromaticity AWB drift
@@ -966,6 +967,8 @@ class ContinuousFaceletMapper {
         // fall back to the sticker-colour check only when structural evidence is inconclusive.
         val stickerPrototypes by lazy(LazyThreadSafetyMode.NONE) { twistStickerPrototypes(frag) }
         for ((fname, sf) in sampled) {
+            // Story 10.37 E6: trackingOnly observations bypass layer-twist check
+            if (sf.trackingOnly) continue
             val labs = pendingObs.getValue(fname).second
 
             val centerHist = frag.faceRobustLab(fname, 4)
@@ -1121,6 +1124,8 @@ class ContinuousFaceletMapper {
             val recordedObs = if (withheldCells.isEmpty()) pendingObs else compensatedObservations(frag.logAwb)
             for ((fname, triple) in recordedObs) {
                 if (fname in lineTwistedFaces) continue
+                // Story 10.37 E6: trackingOnly observations do not write cell observation history (addObs)
+                if (sampled[fname]?.trackingOnly == true) continue
                 val (rgbsAwb, labs, quals) = triple
                 val withheld = withheldCells[fname]
                 for (ci in 0 until 9) {

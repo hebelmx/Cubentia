@@ -76,7 +76,7 @@ internal class ContinuousFaceSampler {
         val hRaw = ProjectiveGeometry.findHomography(DST_CORNERS, rawCorners) ?: return null
         if (!validProjection(hRaw) || !findUsableCells(hRaw, frame.left.toDouble(), frame.top.toDouble(), lastX, lastY)) return null
         warpFromYuv(frame, hRaw)
-        return summarizeWarp(face.quad, face.score)
+        return summarizeWarp(face.quad, face.score, face.trackingOnly)
     }
 
     /**
@@ -96,7 +96,7 @@ internal class ContinuousFaceSampler {
         val h = ProjectiveGeometry.findHomography(DST_CORNERS, srcCorners) ?: return null
         if (!validProjection(h) || !findUsableCells(h, 0.0, 0.0, (width - 1).toDouble(), (height - 1).toDouble())) return null
         warpFromRgb(rgb, width, height, h)
-        return summarizeWarp(face.quad, face.score)
+        return summarizeWarp(face.quad, face.score, face.trackingOnly)
     }
 
     // A homography's denominator is linear, so checking the corner signs rules out a pole anywhere in the warp.
@@ -339,6 +339,7 @@ internal class ContinuousFaceSampler {
     private fun summarizeWarp(
         quad: Quad2D,
         score: Double,
+        trackingOnly: Boolean = false,
     ): QuadObservation? {
         // The incremental warp can differ from the direct corner projection by roundoff at the frame edge.
         // Confirm the preflight mask against the pixels this warp actually wrote before reading its scratch buffers.
@@ -449,6 +450,7 @@ internal class ContinuousFaceSampler {
             sharpness = qSharp,
             hasGlare = anyGlare,
             score = score,
+            trackingOnly = trackingOnly,
         )
     }
 
