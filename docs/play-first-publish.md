@@ -26,7 +26,7 @@ Internal testing doesn't go through Google's full review, so it's the quickest w
 
 Closed testing goes through Google's review, and the review requires every App content declaration. Go to **Policy and programs → App content**.
 
-The facts behind the answers: the release manifest has no `INTERNET` permission, no backup and no runtime permissions, and CI enforces this (`ManifestPolicy`). The app has no account, no ads, no analytics and no crash SDK. Progress stays on the device.
+The facts behind the answers: the release manifest has no `INTERNET` permission and no backup, and CI enforces this (`ManifestPolicy`). Up to 0.10.x it declares no runtime permission. From 0.11.0 its only runtime permission is `CAMERA`, asked for only when the Learner chooses to scan; camera frames are read on the device and never stored, logged or sent (`docs/privacy-facts.json`, `"cameraFramesLeaveDevice": false`). The app has no account, no ads, no analytics and no crash SDK. Progress stays on the device.
 
 **Do the privacy policy first.** The Data safety form can't be saved without its URL.
 
@@ -40,7 +40,7 @@ The facts behind the answers: the release manifest has no `INTERNET` permission,
 | Ads | No, the app has no ads. |
 | Content rating | Category: **Reference, News, or Educational**. Email: the developer contact address. Answer **No** to every content question (violence, sexuality, language, controlled substances, gambling, user interaction, shared location, digital purchases, unrestricted internet). |
 | Target audience | **Your decision:** 13 and over (recommended for the pilot), or include under 13, which adds Families policy compliance and a longer review. If you choose 13 and over, answer the "appeals to children" question honestly, and keep the store listing aimed at teens and adults. |
-| Data safety | "Does your app collect or share any of the required user data types?" **No**. Progress kept only on the device isn't collection. |
+| Data safety | "Does your app collect or share any of the required user data types?" **No**. Progress kept only on the device isn't collection, and neither are camera frames that are processed on the device and never leave it. |
 | Advertising ID | The app doesn't use an advertising ID. |
 | Government apps | No. |
 | Financial features | The app doesn't provide any financial features. |
@@ -106,3 +106,23 @@ The "Cubentia" trademark search (Story 12.5) isn't done yet. That's acceptable f
    The next tag's upload step must then commit. If it fails with "Changes cannot be sent for review automatically", either send the changes for review by hand in **Publishing overview**, or add `changesNotSentForReview: true` to the upload step in `.github/workflows/release.yml` (a code change through a PR). Promotion to closed testing always stays manual.
 
 **Done when:** #127 records the pilot installs and the completed sessions, and it's closed.
+
+## 6. Promote 0.11.0 to open testing
+
+0.11.0 is the first build with camera features: Guided Scan (GA) with Quick Check, and Quick Scan and Placement (BETA). Its tag uploads to the internal track like every other tag; open testing is a manual PO promotion, never done by CI.
+
+1. **Check the privacy page first.** The site must state the camera sentences and `APP_REF` must name a ref whose facts declare `CAMERA` (order in the [release runbook](release.md#point-the-website-at-the-release)). Open the policy URL and confirm the camera section is shown.
+2. **Check the build.** Install 0.11.0 from the internal track on a reference device (Lenovo TB128XU or Galaxy S24 FE), with a scrambled cube, and check:
+   1. **Guided Scan:** Solve tab → *Scan my cube*; scan all six faces, accept Scan Review, and the solve starts from the scanned cube.
+   2. **Quick Scan (BETA):** Solve tab → *Quick Scan*; the BETA badge and note show, the net fills in; *Scan face by face* opens the Guided Scan keeping the captured faces.
+   3. **Placement (BETA):** Learn tab → *Find my place* → *Scan my cube*; a Stage is suggested (or "You've already reached …"), and *Choose another Stage* works.
+   4. **Quick Check:** in a Lesson in Physical-cube Mode (or Solution Playback on a real cube), make the shown turn and tap *Quick Check*; a matching cube reads VERIFIED; after a different turn it reports a mismatch and offers *Scan all 6 faces*.
+   5. **Manual fallbacks:** *Enter colors instead* from each scan opens the Manual Cube Editor; Placement can be skipped with *Choose my level*.
+   6. **Permission denial:** on a fresh install, deny the camera; the app says the colors can be entered by hand, and everything except scanning still works.
+
+   The release Guided Scan uses the pure-Kotlin corner locator, which debug device sessions may not have exercised, so this check is required. Record the device, versionCode, date and each item's result (pass, fail, or not run) in #127 and in `docs/evidence/10-11/README.md`; a failure on items 1, 5 or 6 blocks promotion.
+3. **Update the listing.** In **Main store listing**, paste the short description and the full description from [docs/store/listing-0.11.0.md](store/listing-0.11.0.md); they name each camera feature, with "(beta)" for Quick Scan and Placement.
+4. **Re-confirm Data safety.** It stays "No data collected" (section 2).
+5. **Promote.** Go to **Test and release → Testing → Open testing**, set the countries, then **Promote release** from internal (or closed) testing, review and send for review.
+
+**Check:** the open-testing track shows 0.11.0 approved; record the version, `versionCode` and date in #127.

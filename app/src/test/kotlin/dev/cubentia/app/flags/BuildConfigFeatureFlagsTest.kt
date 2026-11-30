@@ -8,33 +8,36 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class BuildConfigFeatureFlagsTest {
+    /**
+     * Only the debug branch runs: `:app` has no release unit-test task. The release string is checked by
+     * build-logic's CameraCompositionFunctionalTest (generateReleaseBuildConfig) and FeatureFlagLevelsTest.
+     */
     @Test
     fun `levels come from build-logic per build type`() {
-        val expected =
+        val expected: Map<FeatureFlag, FlagLevel> =
             when (BuildConfig.BUILD_TYPE) {
-                "debug" -> FlagLevel.GA
-                "release" -> FlagLevel.OFF
-                else -> error("No expectation for build type ${BuildConfig.BUILD_TYPE}")
+                "debug" -> {
+                    FeatureFlag.entries.associateWith { if (it == FeatureFlag.QUICK_SCAN) FlagLevel.BETA else FlagLevel.GA }
+                }
+
+                // Story 10.11 run 1 (0.11.0): Guided Scan GA, Quick Scan and Placement BETA, CASE_RECOGNITION OFF.
+                "release" -> {
+                    mapOf(
+                        FeatureFlag.QUICK_SCAN to FlagLevel.BETA,
+                        FeatureFlag.PLACEMENT to FlagLevel.BETA,
+                        FeatureFlag.CASE_RECOGNITION to FlagLevel.OFF,
+                        FeatureFlag.TEST_ME to FlagLevel.BETA,
+                        FeatureFlag.CAMERA_SCAN to FlagLevel.GA,
+                        FeatureFlag.ADAPTIVE_ASSISTANCE to FlagLevel.GA,
+                    )
+                }
+
+                else -> {
+                    error("No expectation for build type ${BuildConfig.BUILD_TYPE}")
+                }
             }
         val flags = BuildConfigFeatureFlags()
-        FeatureFlag.entries.forEach {
-            val wired =
-                it in
-                    setOf(
-                        FeatureFlag.CAMERA_SCAN,
-                        FeatureFlag.PLACEMENT,
-                        FeatureFlag.CASE_RECOGNITION,
-                        FeatureFlag.TEST_ME,
-                        FeatureFlag.ADAPTIVE_ASSISTANCE,
-                    )
-            val level =
-                when {
-                    BuildConfig.BUILD_TYPE == "debug" && it == FeatureFlag.QUICK_SCAN -> FlagLevel.BETA
-                    BuildConfig.BUILD_TYPE == "debug" && !wired -> FlagLevel.OFF
-                    else -> expected
-                }
-            assertEquals(level, flags.level(it), it.name)
-        }
+        FeatureFlag.entries.forEach { assertEquals(expected.getValue(it), flags.level(it), it.name) }
     }
 
     @Test
