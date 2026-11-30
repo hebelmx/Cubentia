@@ -28,7 +28,7 @@ deferred: []
 
 ## Boundaries & Constraints
 
-**Binding ADs:** AD-1 (pure-JVM `:core:*`, Android/LiteRT in `app/src/camera/continuous/` only), AD-9 (neutral types across camera → domain), AD-13 (no frame storage/export, numbers only in diagnostics), AD-15, AD-18 (release `QUICK_SCAN` stays OFF).
+**Binding ADs:** AD-1 (pure-JVM `:core:*`, Android/LiteRT in `app/src/camera/continuous/` only), AD-9 (neutral types across camera → domain), AD-13 (no frame storage/export, numbers only in diagnostics), AD-15 and AD-18 (preserve the release feature levels set by Story 10.11, the camera release enablement).
 
 **Prerequisites before execution starts:**
 - **Story 10.34** (`done`) — deterministic `frames.jsonl` replay (`:core:domain:replayContinuousSession`).
@@ -121,7 +121,7 @@ deferred: []
    - Story 10.34 `:core:domain:replayContinuousSession` on recorded `frames.jsonl` corpus (E5, E6, E9): zero regressions on passing sessions, measurable reduction in tracking breaks and/or time to 54/54.
    - `#413` full-resolution clip replay (E4): improved foreshortened side-face recall, 0 false positives on negative frames.
 4. **Device benchmark (E11):** `docs/evidence/10-37/benchmarks.md` confirms Lenovo TB128XU `p50 <= 50 ms`.
-5. **Full CI gate:** `./gradlew spotlessCheck build`, `:app:checkCameraSize`, and release build checks green with `QUICK_SCAN = OFF` in release.
+5. **Full CI gate:** `./gradlew spotlessCheck build`, `:app:checkCameraSize`, and release build checks green with the existing Quick Scan BETA level.
 
 ---
 
@@ -188,4 +188,5 @@ The initial run reported inference numbers without run logs and treated them as 
 - Tracking-only quads can update existing geometry. They are excluded from sticker history, white balance, glare cues, and layer-twist evidence, and cannot create or attach a new face. Recordings preserve this setting and their peak decoder configuration. Older session files use the original decoder configuration and default to regular observations.
 - The fitter completes its seed-only search before using weak peaks or temporal priors. The additional side-face search uses the fitted outer edge and refines up to two candidates per edge. Priors are discarded when the analysis coordinate frame changes.
 - The focused fitter, mapper, session JSON, and mapper parity tests passed. Both checked-in sessions replayed with zero snapshot or cue differences and zero label mismatches. The two older partial device recordings produced identical reports against the current main mapper and the candidate mapper, including pre-existing drift from their older recorded snapshots.
+- A failed recorder save now waits for the worker to exit before allowing a retry or discard. Immediate teardown could otherwise send a new command to the exiting worker and wait indefinitely.
 - Physical timing and full-resolution clip comparisons are recorded in [the benchmark evidence](../../docs/evidence/10-37/benchmarks.md). The story stays in progress until the device and replay requirements pass.
