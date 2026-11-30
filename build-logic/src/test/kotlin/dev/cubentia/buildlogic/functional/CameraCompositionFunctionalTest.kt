@@ -89,12 +89,38 @@ class CameraCompositionFunctionalTest {
     @Test
     fun `the real 0_11_0 release composes Guided camera and continuous Quick Scan without corner_keypoints`() {
         val f = fixture("release-0-11-0")
-        f.build("mergeReleaseAssets", "checkReleaseMergedManifest", "checkReleaseCameraClasspath", "writePrivacyFacts")
+        // The app's own camera manifest, so its uses-feature declarations are checked as merged.
+        f.write("src/camera/AndroidManifest.xml", File("../app/src/camera/AndroidManifest.xml").readText())
+        f.build(
+            "mergeReleaseAssets",
+            "checkReleaseMergedManifest",
+            "checkReleaseCameraClasspath",
+            "writePrivacyFacts",
+            "generateReleaseBuildConfig",
+        )
         val manifest =
             f.projectDir
                 .resolve("build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml")
                 .readText()
         assertTrue("android.permission.CAMERA" in manifest && "android.permission.INTERNET" !in manifest, manifest)
+        // CAMERA alone would make Play require a camera and autofocus; scanning is optional.
+        listOf("android.hardware.camera.any", "android.hardware.camera", "android.hardware.camera.autofocus").forEach { feature ->
+            assertTrue(
+                Regex("""<uses-feature\s+android:name="${Regex.escape(feature)}"\s+android:required="false"\s*/>""")
+                    .containsMatchIn(manifest),
+                "$feature not optional: $manifest",
+            )
+        }
+        val buildConfig =
+            f.projectDir
+                .resolve("build/generated/source/buildConfig/release")
+                .walkTopDown()
+                .single { it.name == "BuildConfig.java" }
+                .readText()
+        assertTrue(
+            "QUICK_SCAN=BETA,PLACEMENT=BETA,CASE_RECOGNITION=OFF,TEST_ME=BETA,CAMERA_SCAN=GA,ADAPTIVE_ASSISTANCE=GA" in buildConfig,
+            buildConfig,
+        )
         assertTrue("DEBUG_CAMERA_MARKER" !in manifest && "FOREGROUND_SERVICE" !in manifest, manifest)
         val assets = mergedAssets(f, "release")
         assertTrue("sticker_centers_v2_int8.tflite" in assets, assets.toString())

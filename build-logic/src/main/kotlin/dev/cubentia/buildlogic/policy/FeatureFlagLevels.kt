@@ -76,6 +76,7 @@ object FeatureFlagLevels {
             "release" to releaseLevels,
             "benchmark" to releaseLevels,
             // Opt-in R8 test build type (-Pcubentia.cornerR8=true, Story 10.18 / 10.31); composes both LiteRT models, never shipped.
+            // It runs CAMERA_SCAN at BETA, below release's GA since 0.11.0.
             "cornerR8" to releaseLevels + liteRtFlags.plus("CAMERA_SCAN").associateWith { "BETA" },
             // Opt-in 0.11.0-profile minified size/gate verification build type (-Pcubentia.release011=true, Story 10.31); never
             // shipped. Since 0.11.0 (Story 10.11 run 1) its levels equal release.

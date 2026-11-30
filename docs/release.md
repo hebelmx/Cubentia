@@ -22,23 +22,25 @@ For the first upload, keep status `draft`. The PO accepts Play App Signing and c
 
 The site repo `hebelmx/cubentia-site` checks the public privacy policy against `docs/privacy-facts.json` at the release tag named by its `APP_REF` repository variable. Keep `APP_REF` at `main` until the first tag that contains `docs/privacy-facts.json`; `v0.9.0` predates it.
 
-A release that declares `CAMERA` exports privacy facts schema 2 (`"schemaVersion": 2` and `"cameraFramesLeaveDevice": false`). The site check matches the facts exactly, so a policy page that states the camera fails against facts without it, and the other way round. It reads the facts from the public app repository at `APP_REF`.
+A release that declares `CAMERA` exports privacy facts schema 2 (`"schemaVersion": 2` and `"cameraFramesLeaveDevice": false`). The site check matches the facts exactly, so a policy page that states the camera fails against facts without it, and the other way round. It reads the facts from the app repository at `APP_REF` with a token-free sparse checkout, so the app repository must be public before the site check can pass.
 
-For a release that first declares `CAMERA` (0.11.0), keep this order:
+Before the first such release (0.11.0), the PO runs a pre-publication scan of the app repository (secrets, keystores, tester data and personal details across the whole history) and then makes the app repository public. Until both are done, the site check cannot read the facts and stays red.
 
-1. Merge the app PR that raises the camera flags and regenerates `docs/privacy-facts.json`.
+For any release whose privacy facts change (0.11.0 is the first), keep this order:
+
+1. Merge the app PR that changes the facts (for 0.11.0: raises the camera flags and regenerates `docs/privacy-facts.json`).
 2. Set `APP_REF` to `main`: `gh variable set APP_REF --body main -R hebelmx/cubentia-site`. The site's scheduled check fails from here until step 3 merges.
-3. Merge the site PR that states the camera sentences, with a new effective date. Its check now passes against `main`.
+3. Merge the site PR that states the new facts (for 0.11.0, the camera sentences) with a new effective date. Its check now passes against `main`.
 4. Push the signed `vX.Y.Z` tag (only after a green local Key Flow run on an emulator).
 5. Once the tag's release workflow run has passed, run `gh variable set APP_REF --body vX.Y.Z -R hebelmx/cubentia-site`, then re-run the site's Pages workflow so the check and the published page use that tag.
 
-For a release whose facts do not change, only step 5 applies.
+For a release whose facts do not change, only steps 4 and 5 apply.
 
 ## Closed-testing pilot
 
-Create a Google Group for the approximately eight consenting beginner testers and add it to the closed-testing track's tester list. Promote the verified internal release to closed testing in Play Console, review and roll it out, then share that track's opt-in link with the group. Testers must join the group and opt in with the same Google account used in Play. Allow Play processing time.
+Create a Google Group for the approximately eight consenting beginner testers and add it to the closed-testing track's tester list. Promote the verified internal release to closed testing in Play Console, review and roll it out, then share that track's opt-in link with the group. Testers must join the group and opt in with the same Google account used in Play. Allow Play processing time. Confirm that a pilot tester can install the expected version, and record the version and date in issue #127: real pilot access is a human check, not proved by a successful CI upload.
 
-**Open testing (0.11.0).** The PO may promote a verified build to open testing by hand in Play Console (**Test and release → Testing → Open testing**, then **Promote release** from internal or closed testing). Before promoting 0.11.0, install it from the internal track and check the Guided Scan (*Scan face by face*), Placement and Quick Scan (BETA) on a reference device. Open testing goes through Google's review and anyone with the link can install the build, so the store listing must name each camera feature, with "(beta)" for Quick Scan and Placement (draft: [docs/store/listing-0.11.0.md](store/listing-0.11.0.md)). Nothing in CI uploads to or promotes to open testing. Confirm that a pilot tester can install the expected version, and record the version and date in issue #127: real pilot access is a human check, not proved by a successful CI upload.
+**Open testing (0.11.0).** The PO may promote a verified build to open testing by hand in Play Console (**Test and release → Testing → Open testing**, then **Promote release** from internal or closed testing). Before promoting 0.11.0, install it from the internal track and check the Guided Scan (*Scan my cube* on the Solve tab), Placement, Quick Scan (BETA) and Quick Check on a reference device ([first-publish section 6](play-first-publish.md#6-promote-0110-to-open-testing)). Open testing goes through Google's review and anyone with the link can install the build, so the store listing must name each camera feature, with "(beta)" for Quick Scan and Placement (draft: [docs/store/listing-0.11.0.md](store/listing-0.11.0.md)). Nothing in CI uploads to or promotes to open testing.
 
 Use the [pilot session protocol](pilot-session-protocol.md). Keep observations outside the app. Record build/version, installation confirmation and issues; triage severity 1–2 issues for fixes before production. Android vitals review belongs to release readiness: see [Before production](#before-production).
 

@@ -109,11 +109,19 @@ The "Cubentia" trademark search (Story 12.5) isn't done yet. That's acceptable f
 
 ## 6. Promote 0.11.0 to open testing
 
-0.11.0 is the first build with camera features: Guided Scan (GA), Quick Scan and Placement (BETA). Its tag uploads to the internal track like every other tag; open testing is a manual PO promotion, never done by CI.
+0.11.0 is the first build with camera features: Guided Scan (GA) with Quick Check, and Quick Scan and Placement (BETA). Its tag uploads to the internal track like every other tag; open testing is a manual PO promotion, never done by CI.
 
 1. **Check the privacy page first.** The site must state the camera sentences and `APP_REF` must name a ref whose facts declare `CAMERA` (order in the [release runbook](release.md#point-the-website-at-the-release)). Open the policy URL and confirm the camera section is shown.
-2. **Check the build.** Install 0.11.0 from the internal track on a reference device and scan a cube with *Scan face by face* (Guided Scan), Placement and Quick Scan. The release Guided Scan uses the pure-Kotlin corner locator, which debug device sessions may not have exercised, so this check is required.
-3. **Update the listing.** Paste the full description from [docs/store/listing-0.11.0.md](store/listing-0.11.0.md) into **Main store listing**; it names each camera feature, with "(beta)" for Quick Scan and Placement.
+2. **Check the build.** Install 0.11.0 from the internal track on a reference device (Lenovo TB128XU or Galaxy S24 FE), with a scrambled cube, and check:
+   1. **Guided Scan:** Solve tab → *Scan my cube*; scan all six faces, accept Scan Review, and the solve starts from the scanned cube.
+   2. **Quick Scan (BETA):** Solve tab → *Quick Scan*; the BETA badge and note show, the net fills in; *Scan face by face* opens the Guided Scan keeping the captured faces.
+   3. **Placement (BETA):** Learn tab → *Find my place* → *Scan my cube*; a Stage is suggested (or "You've already reached …"), and *Choose another Stage* works.
+   4. **Quick Check:** in a Lesson in Physical-cube Mode (or Solution Playback on a real cube), make the shown turn and tap *Quick Check*; a matching cube reads VERIFIED; after a different turn it reports a mismatch and offers *Scan all 6 faces*.
+   5. **Manual fallbacks:** *Enter colors instead* from each scan opens the Manual Cube Editor; Placement can be skipped with *Choose my level*.
+   6. **Permission denial:** on a fresh install, deny the camera; the app says the colors can be entered by hand, and everything except scanning still works.
+
+   The release Guided Scan uses the pure-Kotlin corner locator, which debug device sessions may not have exercised, so this check is required. Record the device, versionCode, date and each item's result (pass, fail, or not run) in #127 and in `docs/evidence/10-11/README.md`; a failure on items 1, 5 or 6 blocks promotion.
+3. **Update the listing.** In **Main store listing**, paste the short description and the full description from [docs/store/listing-0.11.0.md](store/listing-0.11.0.md); they name each camera feature, with "(beta)" for Quick Scan and Placement.
 4. **Re-confirm Data safety.** It stays "No data collected" (section 2).
 5. **Promote.** Go to **Test and release → Testing → Open testing**, set the countries, then **Promote release** from internal (or closed) testing, review and send for review.
 

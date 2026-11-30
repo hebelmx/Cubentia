@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class BuildConfigFeatureFlagsTest {
+    /**
+     * Only the debug branch runs: `:app` has no release unit-test task. The release string is checked by
+     * build-logic's CameraCompositionFunctionalTest (generateReleaseBuildConfig) and FeatureFlagLevelsTest.
+     */
     @Test
     fun `levels come from build-logic per build type`() {
         val expected: Map<FeatureFlag, FlagLevel> =

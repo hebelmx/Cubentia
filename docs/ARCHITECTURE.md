@@ -111,7 +111,7 @@ stateDiagram-v2
 
 A restored physical session **always** returns to *AwaitingConfirm*. After the app was closed, it can't know what happened to the real cube.
 
-**Accepted v1.0 limitation: Independent practice in Physical mode is self-reported.** v1.0 ships without the camera, so the app can't see the real cube and a physical practice run rests on the Learner's word. Physical mode stays available there because practising on a real cube is the point. The skip-ahead check is different: it skips whole Stages without teaching them, so it hides the Physical mode switch and can be passed only on the virtual cube.
+**Accepted limitation: Independent practice in Physical mode is self-reported.** The camera-free builds (up to 0.10.x) can't see the real cube, and from 0.11.0 the camera only checks it when the Learner chooses a Quick Check or a scan, so a physical practice run still rests on the Learner's word. Physical mode stays available there because practising on a real cube is the point. The skip-ahead check is different: it skips whole Stages without teaching them, so it hides the Physical mode switch and can be passed only on the virtual cube.
 
 ## 5. Honesty, encoded in types
 
