@@ -108,7 +108,8 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  *   fitted by [FaceLatticeFitter] are not silently discarded downstream; mapper.py uses `0.28 * maxA`.
  * - **I412** (GH #412): [processFrame] accepts an optional `frameIntervalMs: Long? = null`. When provided,
  *   [matchToTracked] scales its displacement tolerance by the elapsed interval since the fragment's last tracked update
- *   (clamped to `[0.42, 0.90] * edgeLen`) and empty-frame, master-miss, confirmed-pending-miss, and twist streak limits
+ *   (clamped to `[0.42, 0.90] * edgeLen`, with centre-colour evidence for matches beyond the nominal distance).
+ *   Empty-frame, master-miss, confirmed-pending-miss, and twist streak limits
  *   are evaluated against elapsed time (`99 ms` / `165 ms`) with minimum frame floors (`>= 2` frames; single-frame loss
  *   only on gaps `>= 250 ms`). Sessions without timing keep the original frame-count rules;
  *   mapper.py uses fixed 30 fps per-frame constants.
@@ -867,7 +868,12 @@ class ContinuousFaceletMapper {
                     }
 
                     val histC = if (curQ > 0.20) frag.faceRobustLab(fname, 4) else null
-                    if (histC != null && histC.count >= 2 && histC.qualitySum >= 0.40) {
+                    val confirmedCenter = histC?.takeIf { it.count >= 2 && it.qualitySum >= 0.40 }
+                    // Wider searches can pull a plausible clutter quad into tracking when neither colour check runs.
+                    if (bestD >= BASE_TRACK_DISP_FRAC * edgeLen && (curQ <= 0.20 || (tf.quals[4] <= 0.20 && confirmedCenter == null))) {
+                        continue
+                    }
+                    if (confirmedCenter != null) {
                         val cRgb = det.cellRgbs[4]
                         val awbRgb =
                             RgbColor(
@@ -876,7 +882,7 @@ class ContinuousFaceletMapper {
                                 (cRgb.b * awbScaleB).coerceIn(0.0, 255.0),
                             )
                         val curAwbLab = LabVec.from(ContinuousColorModel.shadingInvariantLab(awbRgb))
-                        if (curAwbLab.dist(histC.lab) > 26.0) continue
+                        if (curAwbLab.dist(confirmedCenter.lab) > 26.0) continue
                     }
                     candidates.add(TrackCandidate(bestD, di, fname, aligned, bestShift))
                 }

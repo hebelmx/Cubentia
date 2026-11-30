@@ -151,6 +151,10 @@ class ContinuousFrameRateDecimationTest {
                     assertEquals(54, scaled.correct, label)
                     assertInstanceOf(ContinuousScanSnapshot.Complete::class.java, scaled.lastSnapshot, label)
                 }
+                if (idx == 4) {
+                    assertTrue(scaled.correct >= baseline.correct, "$label scaled tracking lost usable readings")
+                    assertTrue(scaled.trackingBreaks <= baseline.trackingBreaks, "$label scaled tracking broke more often")
+                }
                 if (stride == 2 && idx == 3) {
                     assertTrue(baseline.wrong > 0, "$label fixed thresholds should misread the regrip")
                     assertTrue(scaled.pendingFragments < baseline.pendingFragments, "$label scaled tracking should start fewer fragments")
@@ -193,6 +197,28 @@ class ContinuousFrameRateDecimationTest {
         assertFalse(matchesAfterShift(95.0, 100L))
         assertTrue(matchesAfterShift(88.0, 600L))
         assertFalse(matchesAfterShift(95.0, 600L))
+    }
+
+    @Test
+    fun `wider motion match requires usable centre colours while a nearby match can bridge occlusion`() {
+        val base = squareObs(x = 100.0, y = 100.0, size = 100.0)
+        val obscured = List(9) { cell -> if (cell == 4) 0.10 else 0.95 }
+
+        fun matchesAfterShift(
+            shiftPx: Double,
+            previous: QuadObservation,
+            currentQualities: List<Double>,
+        ): Boolean {
+            val mapper = ContinuousFaceletMapper()
+            seedTrackedMaster(mapper, previous)
+            val moved = squareObs(x = 100.0 + shiftPx, y = 100.0, size = 100.0).copy(cellQualities = currentQualities)
+            return mapper.processFrame(2, listOf(moved), frameIntervalMs = 100L).pendingFragmentFaces == 0
+        }
+
+        assertTrue(matchesAfterShift(30.0, base, obscured))
+        assertFalse(matchesAfterShift(70.0, base, obscured))
+        assertFalse(matchesAfterShift(70.0, base.copy(cellQualities = obscured), base.cellQualities))
+        assertTrue(matchesAfterShift(70.0, base, base.cellQualities))
     }
 
     @Test

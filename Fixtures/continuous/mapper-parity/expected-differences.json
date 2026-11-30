@@ -197,7 +197,7 @@
     {
       "id": "I412",
       "deliberate": true,
-      "summary": "Issue #412: ContinuousFaceletMapper.processFrame accepts an optional frameIntervalMs (default null). When provided, matchToTracked scales its displacement tolerance by the elapsed interval since the fragment's last tracked update (clamped to [0.42, 0.90] * edgeLen) and empty-frame, master-miss, pending-miss, and twist streaks are evaluated against elapsed milliseconds (33 ms for tentative pending misses, 99 ms for other tracking loss, 165 ms for twist evidence) with minimum frame floors for confirmed tracking (two observations, or one miss after >= 250 ms). mapper.py uses fixed 30 fps per-frame constants.",
+      "summary": "Issue #412: ContinuousFaceletMapper.processFrame accepts an optional frameIntervalMs (default null). When provided, matchToTracked scales its displacement tolerance by the elapsed interval since the fragment's last tracked update (clamped to [0.42, 0.90] * edgeLen, with centre-colour evidence beyond the nominal displacement) and empty-frame, master-miss, pending-miss, and twist streaks are evaluated against elapsed milliseconds (33 ms for tentative pending misses, 99 ms for other tracking loss, 165 ms for twist evidence) with minimum frame floors for confirmed tracking (two observations, or one miss after >= 250 ms). mapper.py uses fixed 30 fps per-frame constants.",
       "note": "No compared difference: all parity sessions omit frameIntervalMs (null), which runs the exact 30 fps baseline path. Covered by ContinuousFrameRateDecimationTest."
     }
   ],
