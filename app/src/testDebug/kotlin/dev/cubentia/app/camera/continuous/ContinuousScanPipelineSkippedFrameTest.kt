@@ -86,6 +86,7 @@ class ContinuousScanPipelineSkippedFrameTest {
             snapshot: ContinuousScanSnapshot,
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
+            frameIntervalMs: Long?,
         ) {
             events += "frame $frameIndex"
         }

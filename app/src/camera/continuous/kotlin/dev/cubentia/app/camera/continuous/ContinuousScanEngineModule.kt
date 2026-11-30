@@ -54,8 +54,19 @@ internal class PipelineEngine(
         viewHeight: Int,
         savedCalibration: CalibrationCenters?,
         torchLit: Boolean,
+        sensorTimestampNs: Long,
     ): ContinuousFrame {
-        val result = pipeline.processFrame(frameIndex++, frame, rotationDegrees, viewWidth, viewHeight, savedCalibration, torchLit)
+        val result =
+            pipeline.processFrame(
+                frameIndex++,
+                frame,
+                rotationDegrees,
+                viewWidth,
+                viewHeight,
+                savedCalibration,
+                torchLit,
+                sensorTimestampNs,
+            )
         // GH #405: debug builds log why stickers stay unread once all six sides are mapped; release never calls the supplier.
         // The clock is read only for an anchored six-side frame, the only kind the log considers.
         val snapshot = result.snapshot

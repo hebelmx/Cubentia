@@ -193,6 +193,12 @@
       "deliberate": true,
       "summary": "Issue #434 (B4): filterPlausibleQuads lowers the relative-area cutoff from 0.28 * maxA to 0.18 * maxA (keeping the 2800.0 px^2 absolute floor and quadQuality > 0.0 check) so steeply foreshortened/skewed side faces fitted by FaceLatticeFitter are not silently discarded; mapper.py uses 0.28 * maxA.",
       "note": "Part (a) sessions: no compared difference. Part (b): pyspike-d3-regrip-cast-drift-v1 frame 84 admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment one frame earlier, changing cue TiltAdjacent -> KeepTurningRealign; final outcome and net are unchanged (0 wrong / COMPLETE)."
+    },
+    {
+      "id": "I412",
+      "deliberate": true,
+      "summary": "Issue #412: ContinuousFaceletMapper.processFrame accepts an optional frameIntervalMs (default null). When provided, matchToTracked scales its displacement tolerance by the elapsed interval since the fragment's last tracked update (clamped to [0.42, 0.90] * edgeLen) and empty-frame, master-miss, pending-miss, and twist streaks are evaluated against elapsed milliseconds (33 ms for tentative pending misses, 99 ms for other tracking loss, 165 ms for twist evidence) with minimum frame floors for confirmed tracking (two observations, or one miss after >= 250 ms). mapper.py uses fixed 30 fps per-frame constants.",
+      "note": "No compared difference: all parity sessions omit frameIntervalMs (null), which runs the exact 30 fps baseline path. Covered by ContinuousFrameRateDecimationTest."
     }
   ],
   "differences": [

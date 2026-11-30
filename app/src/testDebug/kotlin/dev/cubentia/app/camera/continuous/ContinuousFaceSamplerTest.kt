@@ -762,6 +762,7 @@ class ContinuousFaceSamplerTest {
                     snapshot: ContinuousScanSnapshot,
                     detection: StickerCenterDetection,
                     modelInputFilled: Boolean,
+                    frameIntervalMs: Long?,
                 ) {
                     qualities.add(observations.single().cellQualities)
                 }
