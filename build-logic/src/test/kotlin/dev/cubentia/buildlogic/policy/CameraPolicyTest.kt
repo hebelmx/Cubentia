@@ -45,7 +45,7 @@ class CameraPolicyTest {
     @Test
     fun `camera dependency rule names every offending flag`() {
         FeatureFlagLevels.cameraDependentFlags.forEach { flag ->
-            val levels = FeatureFlagLevels.byBuildType.getValue("release") + (flag to "BETA")
+            val levels = FeatureFlagLevelsTest.cameraOffRelease + (flag to "BETA")
             val violations = FeatureFlagLevels.cameraViolations("release", levels)
             assertEquals(1, violations.size)
             assertTrue(flag in violations.single() && "CAMERA_SCAN" in violations.single())
