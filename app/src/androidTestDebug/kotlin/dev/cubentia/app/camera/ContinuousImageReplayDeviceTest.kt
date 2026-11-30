@@ -11,6 +11,7 @@ import dev.cubentia.app.camera.continuous.StickerCenterModelContract
 import dev.cubentia.domain.recognition.continuous.FaceLatticeFitter
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
+import dev.cubentia.domain.recognition.continuous.ScoredPeak
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
@@ -45,6 +46,8 @@ class ContinuousImageReplayDeviceTest {
         val frame: ContinuousSessionFrame,
         val rgb: ByteArray,
         val size: Int,
+        val peakThreshold: Float,
+        val maxPeaks: Int,
     )
 
     private fun imageFrames(): List<ImageFrame> {
@@ -66,7 +69,7 @@ class ContinuousImageReplayDeviceTest {
                     rgb[i * 3 + 1] = (px shr 8 and 0xFF).toByte()
                     rgb[i * 3 + 2] = (px and 0xFF).toByte()
                 }
-                ImageFrame(manifest.sessionId, frame, rgb, side)
+                ImageFrame(manifest.sessionId, frame, rgb, side, manifest.model.peakThreshold, manifest.model.maxPeaks)
             }
         }
     }
@@ -146,15 +149,17 @@ class ContinuousImageReplayDeviceTest {
                 .submit {
                     val recorded = LiteRtStickerCenterDetector(context)
                     frames.forEach { f ->
-                        val replay = recorded.detectRgb(f.rgb, f.size, f.size)
+                        val replay = recorded.detectRgb(f.rgb, f.size, f.size, f.peakThreshold, f.maxPeaks)
                         val replayed = replay.centers
                         val expected = f.frame.peaks.map { Point2D(it.x, it.y) }
                         val id = "${f.sessionId} frame ${f.frame.frameIndex}"
                         assertEquals("$id center count", expected.size, replayed.size)
                         val worst = maxNearest(expected, replayed)
                         assertTrue("$id peak moved $worst px (> $TOLERANCE_PX)", worst <= TOLERANCE_PX)
-                        val replayedClasses = colourClasses(FaceLatticeFitter.fit(replayed), f.rgb, f.size)
-                        val recordedClasses = colourClasses(FaceLatticeFitter.fit(expected), f.rgb, f.size)
+                        val replayedPeaks = replay.peaks.map { ScoredPeak(it.toPoint2D(), it.score.toDouble()) }
+                        val recordedPeaks = f.frame.peaks.map { ScoredPeak(Point2D(it.x, it.y), it.score.toDouble()) }
+                        val replayedClasses = colourClasses(FaceLatticeFitter.fitScored(replayedPeaks), f.rgb, f.size)
+                        val recordedClasses = colourClasses(FaceLatticeFitter.fitScored(recordedPeaks), f.rgb, f.size)
                         assertEquals("$id per-sticker colour", recordedClasses, replayedClasses)
                     }
                     recorded.close()
@@ -176,7 +181,7 @@ class ContinuousImageReplayDeviceTest {
                         })
                     var differing = 0
                     frames.forEach { f ->
-                        val got = candidate.detectRgb(f.rgb, f.size, f.size).centers
+                        val got = candidate.detectRgb(f.rgb, f.size, f.size, f.peakThreshold, f.maxPeaks).centers
                         val expected = f.frame.peaks.map { Point2D(it.x, it.y) }
                         val worst = maxNearest(expected, got)
                         if (got.size != expected.size || worst > TOLERANCE_PX) {

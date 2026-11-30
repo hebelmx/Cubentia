@@ -2,7 +2,7 @@
 title: 'Story 10.37: Continuous Quick Scan detection, lattice fitting, and tracking enhancements'
 type: 'feature'
 created: '2026-11-27'
-status: 'done'
+status: 'in-progress'
 baseline_revision: '316cd7ba'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -151,21 +151,20 @@ Implemented Story 10.37 enhancements:
 - E5: Shared-edge guided hypothesis generation for 2nd and 3rd faces.
 - E6: Guarded temporal quad priors refining previous tracked quads with `trackingOnly` mode for 4–5 inliers, bypassing cell history poisoning (`addObs`) and false layer-twist triggers.
 - E9: Preserved pre-existing merged saved-calibration anchor fallback.
-- E11: Completed and documented runtime thread-count and buffer-copy evaluation in `docs/evidence/10-37/benchmarks.md`.
+- E11: The thread-count and buffer-copy measurements remain open. See `docs/evidence/10-37/benchmarks.md`.
 
 ### Files Changed
-- `_bmad-output/implementation-artifacts/spec-10-37-continuous-quick-scan-detection-lattice-fitting-and-tracki.md`: Spec status updated to `done` with review triage and run results.
+- `_bmad-output/implementation-artifacts/spec-10-37-continuous-quick-scan-detection-lattice-fitting-and-tracki.md`: Spec records the prior review triage and verification.
 - `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/ContinuousFaceSampler.kt`: Propagated `trackingOnly` flag from `FittedFace` to `QuadObservation`.
 - `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/ContinuousScanPipeline.kt`: Mapped detector peaks to `ScoredPeak` and passed active `priorQuads` to `FaceLatticeFitter`.
 - `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/LiteRtStickerCenterDetector.kt`: Configured detector to decode peaks down to `SUPPORT_THRESHOLD = 0.25f` with `CONTINUOUS_MAX_PEAKS = 64`.
 - `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/StickerCenterModelContract.kt`: Added contract constants `SUPPORT_THRESHOLD = 0.25f` and `CONTINUOUS_MAX_PEAKS = 64`.
-- `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/StickerCenterModelTransform.kt`: Added `SUPPORT_THRESHOLD = 0.25f`.
 - `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt`: Updated `updateFragmentObservations` to handle `trackingOnly = true` by updating tracked quads while bypassing `addObs` and twist checks.
 - `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousTypes.kt`: Added `ScoredPeak` and `trackingOnly` flags to `FittedFace` and `QuadObservation`.
 - `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/FaceLatticeFitter.kt`: Added `fitScored` supporting E4, E5, and E6 temporal priors and finite validation.
 - `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapperTest.kt`: Added unit test verifying `trackingOnly` observation behavior.
 - `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/FaceLatticeFitterTest.kt`: Added unit tests for E4, E5, and E6.
-- `docs/evidence/10-37/benchmarks.md`: Documented E11 thread-count and buffer-copy benchmark analysis.
+- `docs/evidence/10-37/benchmarks.md`: Records the performance gate and measurements still required.
 
 ### Review Findings Breakdown
 - Patches applied: 4 (detector constants in contract, multi-face prior quad evaluation, prior quad finite validation, and mapper `trackingOnly` unit test).
@@ -173,7 +172,7 @@ Implemented Story 10.37 enhancements:
 - Rejected findings: 6 (E9 already on main; ranking scoreSum already guarded by span and mean error; E5 projection already refined by homography; resolution scaling already normalized; immutability clears trackingOnly per frame; and clip replay analytical notes).
 - Follow-up review recommendation: `false` (all patched findings were medium/low and verified green).
 
-### Verification Performed
+### Verification Reported by the Initial Run
 - `./gradlew :core:domain:test`: PASSED (all domain unit tests and S1–S7 stress scenarios green with 0 wrong stickers).
 - `./gradlew :core:domain:replayContinuousSession`: PASSED (0 snapshot/cue diffs, 0 label mismatches).
 - `./gradlew :app:checkCameraSize`: PASSED (29.47 MB < 30 MB budget).
@@ -181,4 +180,12 @@ Implemented Story 10.37 enhancements:
 - `./gradlew -p build-logic test`: PASSED.
 
 ### Residual Risks
-None. E10 model retraining was not performed (out of scope). Physical on-device benchmark hardware check on Lenovo TB128XU / Galaxy S24 FE is noted as a human gate before merge.
+The initial run reported inference numbers without run logs and treated them as an analyzer measurement. The physical gate stayed open.
+
+
+## Takeover Verification — 2026-11-30
+
+- Tracking-only quads can update existing geometry. They are excluded from sticker history, white balance, glare cues, and layer-twist evidence, and cannot create or attach a new face. Recordings preserve this setting and their peak decoder configuration. Older session files use the original decoder configuration and default to regular observations.
+- The fitter completes its seed-only search before using weak peaks or temporal priors. The additional side-face search uses the fitted outer edge and refines up to two candidates per edge. Priors are discarded when the analysis coordinate frame changes.
+- The focused fitter, mapper, session JSON, and mapper parity tests passed. Both checked-in sessions replayed with zero snapshot or cue differences and zero label mismatches. The two older partial device recordings produced identical reports against the current main mapper and the candidate mapper, including pre-existing drift from their older recorded snapshots.
+- Physical timing and full-resolution clip comparisons are recorded in [the benchmark evidence](../../docs/evidence/10-37/benchmarks.md). The story stays in progress until the device and replay requirements pass.

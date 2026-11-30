@@ -106,6 +106,7 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * - **I434** (GH #434 B4): [filterPlausibleQuads] lowers the relative-area cutoff from `0.28 * maxA` to `0.18 * maxA`
  *   (keeping the `2800.0` px² absolute floor and `quadQuality > 0.0` check) so steeply foreshortened/skewed side faces
  *   fitted by [FaceLatticeFitter] are not silently discarded downstream; mapper.py uses `0.28 * maxA`.
+ * - **I1037-E6** (Story 10.37): tracking-only quads update matched geometry without supplying color evidence.
  */
 class ContinuousFaceletMapper {
     private data class LabVec(
@@ -462,18 +463,19 @@ class ContinuousFaceletMapper {
         var anyGlare = false
 
         val currentMaster = master
+        val trusted = plausible.indices.filter { !plausible[it].trackingOnly }
         if (currentMaster == null) {
-            if (plausible.size >= 2 || hasPrevUnattached) {
+            if (trusted.size >= 2 || (trusted.isNotEmpty() && hasPrevUnattached)) {
                 val created = newFragment()
                 master = created
-                val order = plausible.indices.sortedByDescending { ProjectiveGeometry.quadArea(plausible[it].quad) }
+                val order = trusted.sortedByDescending { ProjectiveGeometry.quadArea(plausible[it].quad) }
                 val assigned = LinkedHashMap<Int, AssignedFace>()
                 assigned[order[0]] = AssignedFace(Face.F, plausible[order[0]].quad, shift = 0)
                 attachBySharedEdge(created, plausible, assigned, order.drop(1))
                 anyGlare = updateFragmentObservations(created, frameIndex, plausible, assigned)
                 hasPrevUnattached = false
             } else {
-                hasPrevUnattached = true
+                hasPrevUnattached = trusted.isNotEmpty()
             }
         } else {
             var masterMatched = false
@@ -499,27 +501,27 @@ class ContinuousFaceletMapper {
 
             if (!masterMatched) {
                 val curPending = pending
-                if (curPending == null) {
+                if (curPending == null && trusted.isNotEmpty()) {
                     val created = newFragment()
                     pending = created
                     pendingMissStreak = 0
-                    val order = plausible.indices.sortedByDescending { ProjectiveGeometry.quadArea(plausible[it].quad) }
+                    val order = trusted.sortedByDescending { ProjectiveGeometry.quadArea(plausible[it].quad) }
                     val assigned = LinkedHashMap<Int, AssignedFace>()
                     assigned[order[0]] = AssignedFace(Face.F, plausible[order[0]].quad, shift = 0)
                     attachBySharedEdge(created, plausible, assigned, order.drop(1))
                     anyGlare = updateFragmentObservations(created, frameIndex, plausible, assigned)
-                } else {
+                } else if (curPending != null) {
                     val (assigned, unmatched) = matchToTracked(curPending, plausible)
                     if (assigned.isEmpty()) {
                         pendingMissStreak++
                         val maxMiss = if (curPending.confirmedFaces().isNotEmpty()) 3 else 1
                         // Parity E5 (GH #411): the tracked.isEmpty() reset is not in mapper.py.
-                        if (curPending.tracked.isEmpty() || pendingMissStreak >= maxMiss) {
+                        if (trusted.isNotEmpty() && (curPending.tracked.isEmpty() || pendingMissStreak >= maxMiss)) {
                             val resetFrag = newFragment()
                             pending = resetFrag
                             pendingMissStreak = 0
                             val order =
-                                plausible.indices.sortedByDescending {
+                                trusted.sortedByDescending {
                                     ProjectiveGeometry.quadArea(plausible[it].quad)
                                 }
                             val freshAssigned = LinkedHashMap<Int, AssignedFace>()
@@ -760,7 +762,7 @@ class ContinuousFaceletMapper {
                 }
                 if (bestD < maxDisp) {
                     val aligned = ContinuousColorModel.rollQuad(det.quad, bestShift)
-                    val curQ = det.cellQualities[4]
+                    val curQ = if (det.trackingOnly) 0.0 else det.cellQualities[4]
                     if (curQ > 0.20 && tf.quals[4] > 0.20) {
                         val curLab =
                             centerCache.getOrPut(di) { LabVec.from(ContinuousColorModel.shadingInvariantLab(det.cellRgbs[4])) }
@@ -785,13 +787,13 @@ class ContinuousFaceletMapper {
             }
         }
 
-        candidates.sortBy { it.dist }
+        candidates.sortWith(compareBy({ detections[it.detIndex].trackingOnly }, { it.dist }))
         for (c in candidates) {
             if (c.detIndex in matched || c.face in usedFaces) continue
             matched[c.detIndex] = AssignedFace(c.face, c.alignedQuad, c.shift)
             usedFaces.add(c.face)
         }
-        val unmatched = detections.indices.filterTo(ArrayList()) { it !in matched }
+        val unmatched = detections.indices.filterTo(ArrayList()) { it !in matched && !detections[it].trackingOnly }
         return matched to unmatched
     }
 
@@ -889,7 +891,7 @@ class ContinuousFaceletMapper {
         val sampled = LinkedHashMap<Face, SampledFace>()
         for ((di, af) in assigned) {
             val obs = detections[di]
-            anyGlare = anyGlare || obs.hasGlare
+            anyGlare = anyGlare || (!obs.trackingOnly && obs.hasGlare)
             val rgbs = ContinuousColorModel.rotateGridCcw(obs.cellRgbs, af.shift)
             val quals =
                 ContinuousColorModel.rotateGridCcw(obs.cellQualities, af.shift).map {
@@ -902,7 +904,8 @@ class ContinuousFaceletMapper {
         val chromaR = ArrayList<Double>()
         val chromaG = ArrayList<Double>()
         val chromaB = ArrayList<Double>()
-        for ((fname, sf) in sampled) {
+        val colorSamples = sampled.filterValues { !it.trackingOnly }
+        for ((fname, sf) in colorSamples) {
             val prev = frag.tracked[fname] ?: continue
             val dR = ArrayList<Double>(9)
             val dG = ArrayList<Double>(9)
@@ -941,7 +944,7 @@ class ContinuousFaceletMapper {
             val awbScaleR = exp(-logAwb[0])
             val awbScaleG = exp(-logAwb[1])
             val awbScaleB = exp(-logAwb[2])
-            return sampled.mapValues { (_, sf) ->
+            return colorSamples.mapValues { (_, sf) ->
                 val rgbsAwb =
                     sf.rgbs.map { raw ->
                         RgbColor(
@@ -966,9 +969,7 @@ class ContinuousFaceletMapper {
         // edges are observed with no match or when a currently visible ring-neighbour's corresponding edge did not turn;
         // fall back to the sticker-colour check only when structural evidence is inconclusive.
         val stickerPrototypes by lazy(LazyThreadSafetyMode.NONE) { twistStickerPrototypes(frag) }
-        for ((fname, sf) in sampled) {
-            // Story 10.37 E6: trackingOnly observations bypass layer-twist check
-            if (sf.trackingOnly) continue
+        for ((fname, sf) in colorSamples) {
             val labs = pendingObs.getValue(fname).second
 
             val centerHist = frag.faceRobustLab(fname, 4)
@@ -1124,8 +1125,6 @@ class ContinuousFaceletMapper {
             val recordedObs = if (withheldCells.isEmpty()) pendingObs else compensatedObservations(frag.logAwb)
             for ((fname, triple) in recordedObs) {
                 if (fname in lineTwistedFaces) continue
-                // Story 10.37 E6: trackingOnly observations do not write cell observation history (addObs)
-                if (sampled[fname]?.trackingOnly == true) continue
                 val (rgbsAwb, labs, quals) = triple
                 val withheld = withheldCells[fname]
                 for (ci in 0 until 9) {
@@ -1145,6 +1144,11 @@ class ContinuousFaceletMapper {
             }
             val newTracked = LinkedHashMap<Face, TrackedFace>()
             for ((fname, sf) in sampled) {
+                if (sf.trackingOnly) {
+                    val previous = frag.tracked[fname]
+                    if (previous != null) newTracked[fname] = previous.copy(alignedQuad = sf.alignedQuad)
+                    continue
+                }
                 val withheld = withheldCells[fname]
                 // A withheld color cannot serve as the next frame's white-balance reference.
                 val quals = if (withheld == null) sf.quals else sf.quals.mapIndexed { ci, q -> if (ci in withheld) 0.0 else q }

@@ -197,7 +197,7 @@ internal class ContinuousScanPipeline(
         inferenceNs = (detection.inferenceMs * NANOS_PER_MS).toLong()
         val fitStart = now()
         val scoredPeaks = detection.peaks.map { ScoredPeak(it.toPoint2D(), it.score.toDouble()) }
-        val priorQuads = lastSnapshot?.trackedQuads?.map { it.quad } ?: emptyList()
+        val priorQuads = if (geometryChanged) emptyList() else trackedQuads.map { it.quad }
         val fittedFaces = FaceLatticeFitter.fitScored(scoredPeaks, priorQuads = priorQuads)
         val sampleStart = now()
         val observations =

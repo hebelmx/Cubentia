@@ -424,6 +424,17 @@ class FaceLatticeFitterTest {
     }
 
     @Test
+    fun `temporal fit with only support peaks remains tracking only`() {
+        val prior = Quad2D(listOf(Point2D(0.0, 0.0), Point2D(120.0, 0.0), Point2D(120.0, 120.0), Point2D(0.0, 120.0)))
+        val support = List(9) { i -> ScoredPeak(Point2D(20.0 + i % 3 * 40.0, 20.0 + i / 3 * 40.0), 0.3) }
+
+        val fit = FaceLatticeFitter.fitScored(support, priorQuads = listOf(prior)).single()
+
+        assertEquals(9, fit.inlierIndices.size)
+        assertTrue(fit.trackingOnly)
+    }
+
+    @Test
     fun `E6 temporal prior preserves tracking as trackingOnly on motion blur with 4-5 peaks`() {
         // Prior quad for a face
         val priorQuad =

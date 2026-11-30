@@ -12,6 +12,7 @@ import dev.cubentia.app.camera.ContinuousSessionSetup
 import dev.cubentia.app.camera.ContinuousSessionTags
 import dev.cubentia.app.camera.ContinuousSessionWriterFactory
 import dev.cubentia.app.camera.StickerCenterDetection
+import dev.cubentia.app.camera.continuous.StickerCenterModelContract
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
@@ -549,6 +550,8 @@ internal class ContinuousSessionWriter(
                         litertVersion = litertVersion,
                         delegate = model?.delegate ?: "unknown",
                         threads = model?.threads ?: 0,
+                        peakThreshold = StickerCenterModelContract.SUPPORT_THRESHOLD,
+                        maxPeaks = StickerCenterModelContract.CONTINUOUS_MAX_PEAKS,
                     ),
                 buildCommit = buildCommit,
                 frameCount = written,

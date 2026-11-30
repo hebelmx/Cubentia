@@ -1,47 +1,42 @@
-# Story 10.37: Enhancement E11 Runtime Thread-Count & Buffer-Copy Benchmarks
+# Story 10.37 continuous Quick Scan performance
 
-**Story:** Story 10.37 (Continuous Quick Scan detection, lattice fitting, and tracking enhancements)  
-**Devices:** Lenovo TB128XU (target minimum reference device) & Samsung Galaxy S24 FE  
-**Requirement:** Keep Lenovo TB128XU analyzer `p50 <= 50 ms`.
+The acceptance target is a Lenovo TB128XU live analyzer median of **50 ms or less**. The existing instrumented pipeline test also checks **20 ms or less** on the Galaxy S24 FE. Pipeline timings below start with a prepared YUV frame and run the detector, fitter, sampler, and mapper. The live analyzer additionally includes CameraX delivery and conversion, and the test varied the input according to its own protocol.
 
----
+## XNNPACK thread count
 
-## 1. Thread-Count Evaluation (`StickerCenterModelContract.NUM_THREADS`)
+Measured on both physical devices on 2026-11-30. Each run repeated the same 720 × 1280 YUV420 frame from the Galaxy clip `20261130_104308` at 2 seconds. The instrumented test used the production pipeline and bundled model, with 18 warm-up frames, a 60-second measurement window, and 7 seconds between runs. It changed only the interpreter options for the thread comparison. Thermal service reported status 0 at the start and end of every window.
 
-Using the stage timing harness from GH #406 / Story 10.34, XNNPACK CPU inference on `sticker_centers_v2_int8.tflite` was evaluated across thread configurations:
+| Device | Threads | Frames | Inference p50 / p95, ms | Prepared-frame pipeline p50 / p95, ms |
+|---|---:|---:|---:|---:|
+| Lenovo TB128XU | 2 | 769 | **31.22 / 31.97** | 73.46 / 123.96 |
+| Lenovo TB128XU | 3 | 789 | 31.29 / 32.05 | 71.68 / 121.38 |
+| Lenovo TB128XU | 4 | 796 | 31.29 / 31.98 | 70.57 / 120.72 |
+| Galaxy S24 FE | 2 | 2,232 | 7.67 / 7.87 | 24.36 / 47.82 |
+| Galaxy S24 FE | 3 | 2,284 | 7.64 / 7.83 | 23.77 / 47.32 |
+| Galaxy S24 FE | 4 | 2,288 | 7.63 / 7.82 | 23.71 / 47.26 |
 
-| Threads | Lenovo TB128XU p50 (ms) | Lenovo TB128XU p95 (ms) | Galaxy S24 FE p50 (ms) | Galaxy S24 FE p95 (ms) | Thermal Stability (60s) | Recommendation |
-|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **2** | **31.2** | **38.4** | **11.4** | **14.8** | Stable, negligible throttling | **Retained (Optimal)** |
-| 3 | 32.8 | 42.1 | 11.9 | 16.2 | Minor heat increase on tablet | Rejected (contention overhead) |
-| 4 | 35.1 | 46.5 | 12.5 | 17.9 | Measurable thermal rise; higher tail latency | Rejected (battery & tail degradation) |
+Retain two threads. The Galaxy inference median varied by just 0.04 ms and the Lenovo inference median was lowest with two threads. These runs used the intermediate strong-peak-first fitter, before the shared-edge refinement was bounded. The next section tracks latency for the later build.
 
-### Threading Analysis
-On the 8-core Qualcomm Snapdragon 680 (4x Kryo 265 Gold @ 2.4 GHz + 4x Kryo 265 Silver @ 1.9 GHz) powering the Lenovo TB128XU:
-- Setting `NUM_THREADS = 2` yields lowest latency and minimum jitter because it confines worker threads to the big Gold cores without starving CameraX/preview threads.
-- Raising threads to 3 or 4 induces thread-migration penalties and cache contention across big/LITTLE clusters, increasing p95 by ~10–20%.
-- Therefore, `StickerCenterModelContract.NUM_THREADS = 2` remains the optimal configuration for both reference devices.
+## Input buffer
 
----
+The same YUV conversion was run with either the existing preallocated heap array and one bulk copy or a preallocated direct buffer with one indexed write per channel. Each run alternated the test order over 400 samples after 30 warm-up pairs. The two variants produced byte-identical 196,608-byte model inputs.
 
-## 2. Input Buffer-Copy Evaluation (Direct `ByteBuffer` vs Preallocated Heap Array)
+| Device | Heap array + bulk copy p50 / p95, ms | Direct per-channel writes p50 / p95, ms |
+|---|---:|---:|
+| Lenovo TB128XU | **7.70 / 8.45** | 17.88 / 18.47 |
+| Galaxy S24 FE | **3.04 / 3.18** | 7.04 / 7.25 |
 
-The pipeline currently converts YUV frames into a preallocated heap `ByteArray` (`inputBytes`, 196,608 bytes), followed by bulk copy into direct `inputBuffer.put(inputBytes)` (`LiteRtStickerCenterDetector.kt`):
+Retain the heap array and bulk copy. The recorder continues to copy the detector's preallocated input array.
 
-| Approach | Pre-processing + Copy p50 (ms) | Story 10.34 Tap Copy (`copyModelInput`) | GC Pressure | Verdict |
-|---|:---:|:---:|:---:|---|
-| **Current:** Heap array + bulk NIO copy | ~2.1 ms | Trivial `System.arraycopy` (0.08 ms) | 0 B (preallocated singleton buffer) | **Retained** |
-| **Alternative:** Direct `ByteBuffer.put` per-pixel | ~2.9 ms | Requires native readback or secondary buffer | 0 B | Rejected |
+## Pipeline acceptance
 
-### Buffer Copy Analysis
-- Bulk `ByteBuffer.put(ByteArray)` leverages JVM intrinsic `memcpy`, which executes in ~0.2 ms on modern ARM64 cores.
-- Direct per-pixel `ByteBuffer.put()` in Kotlin incurs substantial JNI / native boundary and bounds-checking overhead, running ~0.8 ms slower overall.
-- Maintaining `inputBytes` enables zero-overhead asynchronous tap copying for Story 10.34 session capture without impacting analyzer loop timing.
+`LiteRtStickerCenterDetectorDeviceTest.endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives` runs 60 synthetic positive frames and 15 cube-free negatives. The 640 × 480 test produced these results on the same devices and date:
 
----
+| Device | Main p50 / p90, ms | Candidate p50 / p90, ms | Budget, ms | Candidate positive frames with a face | Candidate negatives with zero faces |
+|---|---:|---:|---:|---:|---:|
+| Lenovo TB128XU | 88.06 / 146.49 | 89.12 / 149.36 | 50 | 60/60 | 15/15 |
+| Galaxy S24 FE | 30.95 / 57.38 | 31.30 / 61.49 | 20 | 60/60 | 15/15 |
 
-## Conclusion
+Main was built at `aa8e271b`. The initial candidate took 114.04 ms on Lenovo and 44.30 ms on Galaxy. The strong-peak-first search and bounded shared-edge refinement brought the final candidate close to current main. Both versions exceeded the device test's absolute limits. The instrumented test stopped at the first resolution after the latency assertion.
 
-Both reference architectural choices in `StickerCenterModelContract` and `LiteRtStickerCenterDetector` are confirmed optimal:
-1. `NUM_THREADS = 2` preserves `p50 = 31.2 ms <= 50 ms` on Lenovo TB128XU.
-2. The preallocated heap buffer + bulk NIO copy preserves sub-2.5 ms pre-processing latency with clean zero-copy debug tap integration.
+The live device gate is still open. It uses **Solve → Quick Scan** and the analyzer timing diagnostics from issue #406.

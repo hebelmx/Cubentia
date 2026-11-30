@@ -41,7 +41,7 @@ object FaceLatticeFitter {
         minInliers: Int = 6,
     ): List<FittedFace> {
         val scored = centers.map { ScoredPeak(it, 1.0) }
-        return fitScored(scored, maxFaces, minInliers)
+        return fitScored(scored, maxFaces, minInliers, useFallback = false)
     }
 
     /**
@@ -59,6 +59,14 @@ object FaceLatticeFitter {
         maxFaces: Int = 3,
         minInliers: Int = 6,
         priorQuads: List<Quad2D> = emptyList(),
+    ): List<FittedFace> = fitScored(peaks, maxFaces, minInliers, priorQuads, useFallback = true)
+
+    private fun fitScored(
+        peaks: List<ScoredPeak>,
+        maxFaces: Int,
+        minInliers: Int,
+        priorQuads: List<Quad2D> = emptyList(),
+        useFallback: Boolean,
     ): List<FittedFace> {
         if (maxFaces <= 0 || minInliers < 4 || peaks.isEmpty()) return emptyList()
         if (peaks.any { !it.isFinite() }) return emptyList()
@@ -112,44 +120,64 @@ object FaceLatticeFitter {
             }
         }
 
-        var bestFaces: List<FittedFace> = emptyList()
-        var bestCount = -1
+        // Preserve the strong-only search, including its scale and face ordering. Weak peaks and priors
+        // only fill gaps. They must not displace an independently fitted face or change its sticker grid.
+        var strongFaces: List<FittedFace> = emptyList()
         var bestArea = -1.0
-
-        for (scD in scales) {
-            if (scD < 6.0) continue
-            var avail = (0 until n).toList()
-            val faces = mutableListOf<FittedFace>()
-            val existingQuads = mutableListOf<Quad2D>()
-
-            for (faceIter in 0 until maxFaces) {
-                val fitted =
-                    fitOneFace(
-                        points = points,
-                        scores = scores,
-                        availIdx = avail,
-                        dMed = scD,
-                        existingQuads = existingQuads,
-                        minInliers = minInliers,
-                        priorQuads = validPriors,
-                        fittedFaces = faces,
-                    ) ?: break
-                faces.add(fitted)
-                existingQuads.add(fitted.quad)
-                val claimed = fitted.inlierIndices.toHashSet()
-                avail = avail.filter { it !in claimed }
-                if (avail.size < minInliers) break
+        var fitScale = dMed
+        val unitScores = DoubleArray(n) { 1.0 }
+        for (scale in scales) {
+            if (scale < 6.0) continue
+            var availableSeeds = seedIndices
+            val fitted = mutableListOf<FittedFace>()
+            val quads = mutableListOf<Quad2D>()
+            while (fitted.size < maxFaces && availableSeeds.size >= minInliers) {
+                val face =
+                    fitOneFace(points, unitScores, availableSeeds, scale, quads, minInliers, emptyList(), emptyList())
+                        ?: break
+                fitted.add(face)
+                quads.add(face.quad)
+                availableSeeds = availableSeeds - face.inlierIndices.toSet()
             }
-
-            val totalArea = faces.sumOf { ProjectiveGeometry.quadArea(it.quad) }
-            if (faces.isNotEmpty() && (faces.size > bestCount || (faces.size == bestCount && totalArea > bestArea))) {
-                bestCount = faces.size
-                bestArea = totalArea
-                bestFaces = faces
+            val area = quads.sumOf(ProjectiveGeometry::quadArea)
+            if (fitted.size > strongFaces.size || (fitted.size == strongFaces.size && area > bestArea)) {
+                strongFaces = fitted
+                bestArea = area
+                fitScale = scale
             }
-            if (scales.size == 1 || (faces.size == maxFaces && scD == dMed)) break
+            if (fitted.size == maxFaces && scale == dMed) break
         }
-        return bestFaces
+        if (!useFallback || strongFaces.size == maxFaces || fitScale < 6.0) return strongFaces
+
+        val faces = strongFaces.toMutableList()
+        val quads = strongFaces.mapTo(mutableListOf()) { it.quad }
+        val claimed = strongFaces.flatMapTo(mutableSetOf()) { it.inlierIndices }
+        var available = points.indices.filter { it !in claimed }
+        while (faces.size < maxFaces && available.size >= 4) {
+            if (validPriors.isEmpty() &&
+                (available.size < minInliers || available.count { scores[it] >= SEED_SCORE_THRESHOLD } < 4)
+            ) {
+                break
+            }
+            if (validPriors.isEmpty() && faces.isEmpty()) break
+            val fitted =
+                fitOneFace(
+                    points,
+                    scores,
+                    available,
+                    fitScale,
+                    quads,
+                    minInliers,
+                    validPriors,
+                    faces,
+                    searchUnconstrained = false,
+                )
+                    ?: break
+            faces.add(fitted)
+            quads.add(fitted.quad)
+            available = available - fitted.inlierIndices.toSet()
+        }
+        return faces
     }
 
     private data class Candidate(
@@ -174,6 +202,14 @@ object FaceLatticeFitter {
         }
     }
 
+    private data class GuidedSeed(
+        val gridIndices: List<Int>,
+        val peakIndices: List<Int>,
+        val dLoc: Double,
+        val tolFinal: Double,
+        val rank: Double,
+    )
+
     private fun fitOneFace(
         points: List<Point2D>,
         scores: DoubleArray,
@@ -183,6 +219,7 @@ object FaceLatticeFitter {
         minInliers: Int,
         priorQuads: List<Quad2D>,
         fittedFaces: List<FittedFace>,
+        searchUnconstrained: Boolean = true,
     ): FittedFace? {
         val n = availIdx.size
         if (n < 4) return null
@@ -326,9 +363,10 @@ object FaceLatticeFitter {
                 if (meanErr > 0.12 * dLoc) continue
 
                 // Guardrail 3: Tracking-only below minInliers (6)
-                val isTrackingOnly = fCount < minInliers
+                val sharedEdge = ProjectiveGeometry.sharesEdgeWithAny(refinedQuad, existingQuads)
+                val isTrackingOnly = fCount < minInliers || seedCount < 4 || (existingQuads.isNotEmpty() && !sharedEdge)
                 fOrigIndices.sort()
-                val edgeBonus = if (ProjectiveGeometry.sharesEdgeWithAny(refinedQuad, existingQuads)) 2 else 0
+                val edgeBonus = if (sharedEdge) 2 else 0
                 val cand =
                     Candidate(
                         primaryScore = fCount + edgeBonus,
@@ -346,6 +384,202 @@ object FaceLatticeFitter {
             }
         }
 
+        if (n < minInliers || ptScores.count { it >= SEED_SCORE_THRESHOLD } < 4) {
+            return bestCandidate?.toFit()
+        }
+
+        // --- Enhancement E5: Shared-Edge Guided 2nd/3rd Face Fitting ---
+        if (fittedFaces.isNotEmpty()) {
+            for (prevFace in fittedFaces) {
+                if (prevFace.trackingOnly) continue
+                val prevQuad = prevFace.quad
+                for (e in 0 until 4) {
+                    // Reverse the known face's edge so the adjacent quad has the same winding.
+                    val edgeStart = prevQuad.corners[(e + 1) % 4]
+                    val edgeEnd = prevQuad.corners[e]
+                    val edgeX = (edgeEnd.x - edgeStart.x) / 3.0
+                    val edgeY = (edgeEnd.y - edgeStart.y) / 3.0
+                    val stepAlong = hypot(edgeX, edgeY)
+                    if (stepAlong < 6.0) continue
+
+                    val shortlist = mutableListOf<GuidedSeed>()
+                    val usablePeaks =
+                        (0 until n).filter { peak ->
+                            val dx = pts[peak].x - edgeStart.x
+                            val dy = pts[peak].y - edgeStart.y
+                            val height = (edgeX * dy - edgeY * dx) / stepAlong
+                            height > 0.0 && height <= 4.5 * dMed
+                        }
+                    if (usablePeaks.size < minInliers || usablePeaks.count { ptScores[it] >= SEED_SCORE_THRESHOLD } < 4) continue
+                    val usedP = BooleanArray(n)
+
+                    for (col in 0..2) {
+                        val anchorX = edgeStart.x + (col + 0.5) * edgeX
+                        val anchorY = edgeStart.y + (col + 0.5) * edgeY
+                        for (p in usablePeaks) {
+                            if (ptScores[p] < SEED_SCORE_THRESHOLD) continue
+                            val outwardX = pts[p].x - anchorX
+                            val outwardY = pts[p].y - anchorY
+                            val distance = hypot(outwardX, outwardY)
+                            val cross = edgeX * outwardY - edgeY * outwardX
+                            if (cross <= 0.0 || cross < 0.40 * stepAlong * distance) continue
+
+                            for (row in 0..2) {
+                                val depth = row + 0.5
+                                val dOut = distance / depth
+                                if (dOut !in (0.35 * dMed)..(1.65 * dMed)) continue
+                                if (max(stepAlong, dOut) / min(stepAlong, dOut) > 3.0) continue
+                                val vx = outwardX / depth
+                                val vy = outwardY / depth
+                                val dLoc = min(dMed, max(stepAlong, dOut))
+                                val tolInitSq = (0.34 * dLoc) * (0.34 * dLoc)
+                                val tolFinal = 0.26 * dLoc
+
+                                val matchGi = ArrayList<Int>(9)
+                                val matchPi = ArrayList<Int>(9)
+                                usedP.fill(false)
+                                var rowsMask = 0
+                                var colsMask = 0
+                                var seedCount = 0
+                                var error = 0.0
+
+                                for (gi in 0 until 9) {
+                                    val gc = gi % 3
+                                    val gr = gi / 3
+                                    val px = edgeStart.x + (gc + 0.5) * edgeX + (gr + 0.5) * vx
+                                    val py = edgeStart.y + (gc + 0.5) * edgeY + (gr + 0.5) * vy
+
+                                    var minD2 = Double.POSITIVE_INFINITY
+                                    var minIdx = -1
+                                    for (candP in usablePeaks) {
+                                        if (usedP[candP]) continue
+                                        val dx = px - pts[candP].x
+                                        val dy = py - pts[candP].y
+                                        val d2 = dx * dx + dy * dy
+                                        if (d2 < minD2) {
+                                            minD2 = d2
+                                            minIdx = candP
+                                        }
+                                    }
+                                    if (minIdx >= 0 && minD2 <= tolInitSq) {
+                                        usedP[minIdx] = true
+                                        matchGi.add(gi)
+                                        matchPi.add(minIdx)
+                                        if (ptScores[minIdx] >= SEED_SCORE_THRESHOLD) seedCount++
+                                        error += minD2
+                                        rowsMask = rowsMask or (1 shl gr)
+                                        colsMask = colsMask or (1 shl gc)
+                                    }
+                                }
+
+                                if (matchGi.size < minInliers || seedCount < 4) continue
+                                if (rowsMask != FULL_SPAN_MASK || colsMask != FULL_SPAN_MASK) continue
+                                val sig = matchGi.indices.map { matchGi[it] * n + matchPi[it] }.toSet()
+                                if (!seenMatchSets.add(sig)) continue
+
+                                val rank = matchGi.size - error / (matchGi.size * tolInitSq)
+                                if (shortlist.size == 2 && rank <= shortlist.last().rank) continue
+                                shortlist.add(GuidedSeed(matchGi, matchPi, dLoc, tolFinal, rank))
+                                shortlist.sortByDescending { it.rank }
+                                if (shortlist.size > 2) shortlist.removeAt(2)
+                            }
+                        }
+                    }
+
+                    // Coarse geometry is cheap to test. Refine at most two distinct grids per edge.
+                    for ((matchGi, matchPi, dLoc, tolFinal) in shortlist) {
+                        val srcG = List(matchGi.size) { m -> GRID_UV[matchGi[m]] }
+                        val dstP = List(matchPi.size) { m -> pts[matchPi[m]] }
+                        val h = ProjectiveGeometry.findHomography(srcG, dstP) ?: continue
+
+                        val projGrid = ArrayList<Point2D>(9)
+                        var projOk = true
+                        for (gi in 0 until 9) {
+                            val pt = ProjectiveGeometry.perspectiveTransform(h, GRID_UV[gi])
+                            if (pt == null) {
+                                projOk = false
+                                break
+                            }
+                            projGrid.add(pt)
+                        }
+                        if (!projOk) continue
+
+                        val rawQuadPts = ArrayList<Point2D>(4)
+                        for (kCorner in 0 until 4) {
+                            val pt = ProjectiveGeometry.perspectiveTransform(h, OUTER_UV[kCorner])
+                            if (pt == null) {
+                                projOk = false
+                                break
+                            }
+                            rawQuadPts.add(pt)
+                        }
+                        if (!projOk || ProjectiveGeometry.signedArea2(rawQuadPts) <= 0.0) continue
+                        val projQuad = Quad2D(rawQuadPts)
+                        if (!ProjectiveGeometry.isValidFaceQuad(projQuad, dMed)) continue
+                        if (ProjectiveGeometry.overlapsExisting(projQuad, existingQuads)) continue
+                        if (ProjectiveGeometry.sharedEdge(projQuad, prevQuad) == null) continue
+
+                        val usedF = BooleanArray(n)
+                        val fOrigIndices = ArrayList<Int>(9)
+                        var fRows = 0
+                        var fCols = 0
+                        var errSum = 0.0
+                        var scoreSum = 0.0
+                        var seedCount = 0
+
+                        for (gi in 0 until 9) {
+                            val pg = projGrid[gi]
+                            var minD2 = Double.POSITIVE_INFINITY
+                            var minIdx = -1
+                            for (candP in usablePeaks) {
+                                val dx = pg.x - pts[candP].x
+                                val dy = pg.y - pts[candP].y
+                                val d2 = dx * dx + dy * dy
+                                if (d2 < minD2) {
+                                    minD2 = d2
+                                    minIdx = candP
+                                }
+                            }
+                            val distV = sqrt(minD2)
+                            if (minIdx >= 0 && distV <= tolFinal && !usedF[minIdx]) {
+                                usedF[minIdx] = true
+                                fOrigIndices.add(availIdx[minIdx])
+                                errSum += distV
+                                scoreSum += ptScores[minIdx]
+                                if (ptScores[minIdx] >= SEED_SCORE_THRESHOLD) seedCount++
+                                fRows = fRows or (1 shl (gi / 3))
+                                fCols = fCols or (1 shl (gi % 3))
+                            }
+                        }
+
+                        val fCount = fOrigIndices.size
+                        if (fCount < minInliers || fRows != FULL_SPAN_MASK || fCols != FULL_SPAN_MASK) continue
+                        if (seedCount < 4) continue
+                        val meanErr = errSum / fCount
+                        if (meanErr > 0.12 * dLoc) continue
+
+                        fOrigIndices.sort()
+                        val cand =
+                            Candidate(
+                                primaryScore = fCount + 2,
+                                inlierCount = fCount,
+                                scoreSum = scoreSum,
+                                meanErr = meanErr,
+                                quad = projQuad,
+                                inliers = fOrigIndices,
+                                gridCenters = projGrid,
+                                trackingOnly = false,
+                            )
+                        if (cand.beats(bestCandidate)) {
+                            bestCandidate = cand
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!searchUnconstrained) return bestCandidate?.toFit()
+
         // Distance matrix between available points
         val distMat = Array(n) { DoubleArray(n) }
         for (i in 0 until n) {
@@ -360,215 +594,13 @@ object FaceLatticeFitter {
             Array(n) { i ->
                 val nb = mutableListOf<Int>()
                 for (j in 0 until n) {
-                    if (j != i && distMat[i][j] in (0.35 * dMed)..(1.65 * dMed)) {
+                    if (j != i && ptScores[j] >= SEED_SCORE_THRESHOLD && distMat[i][j] in (0.35 * dMed)..(1.65 * dMed)) {
                         nb.add(j)
                     }
                 }
                 nb.sortBy { distMat[i][it] }
                 if (nb.size > 8) nb.subList(0, 8).toList() else nb
             }
-
-        // --- Enhancement E5: Shared-Edge Guided 2nd/3rd Face Fitting ---
-        if (fittedFaces.isNotEmpty()) {
-            for (prevFace in fittedFaces) {
-                val prevQuad = prevFace.quad
-                val prevCenters = prevFace.gridCenters
-                val edgeStickerIndices =
-                    listOf(
-                        listOf(0, 1, 2), // Edge 0 (top): row 0
-                        listOf(2, 5, 8), // Edge 1 (right): col 2
-                        listOf(8, 7, 6), // Edge 2 (bottom): row 2 (reverse)
-                        listOf(6, 3, 0), // Edge 3 (left): col 0 (reverse)
-                    )
-
-                for (e in 0 until 4) {
-                    val sIndices = edgeStickerIndices[e]
-                    val s0 = prevCenters[sIndices[0]]
-                    val s1 = prevCenters[sIndices[1]]
-                    val s2 = prevCenters[sIndices[2]]
-
-                    val edgeLen = hypot(s2.x - s0.x, s2.y - s0.y)
-                    if (edgeLen < 12.0) continue
-                    val stepAlong = edgeLen / 2.0
-
-                    // Search unclaimed available points for candidate basis vector outward
-                    for (anchorIdx in listOf(0, 1, 2)) {
-                        val anchorPt =
-                            if (anchorIdx == 0) {
-                                s0
-                            } else if (anchorIdx == 1) {
-                                s1
-                            } else {
-                                s2
-                            }
-                        for (p in 0 until n) {
-                            val dOut = hypot(pts[p].x - anchorPt.x, pts[p].y - anchorPt.y)
-                            if (dOut !in (0.35 * dMed)..(1.65 * dMed)) continue
-                            if (max(stepAlong, dOut) / max(1e-6, min(stepAlong, dOut)) > 3.0) continue
-
-                            val vOutX = pts[p].x - anchorPt.x
-                            val vOutY = pts[p].y - anchorPt.y
-                            val vEdgeX = (s2.x - s0.x) / 2.0
-                            val vEdgeY = (s2.y - s0.y) / 2.0
-
-                            val cross = vEdgeX * vOutY - vEdgeY * vOutX
-                            val sinTh = abs(cross) / max(1e-6, stepAlong * dOut)
-                            if (sinTh < 0.40) continue
-
-                            // 2 sign orientations for outward step
-                            for (sign in listOf(1.0, -1.0)) {
-                                val vx = vOutX * sign
-                                val vy = vOutY * sign
-
-                                val dLoc = min(dMed, max(stepAlong, dOut))
-                                val tolInitSq = (0.34 * dLoc) * (0.34 * dLoc)
-                                val tolFinal = 0.26 * dLoc
-
-                                val matchGi = ArrayList<Int>(9)
-                                val matchPi = ArrayList<Int>(9)
-                                val usedP = BooleanArray(n)
-                                var rowsMask = 0
-                                var colsMask = 0
-
-                                for (gi in 0 until 9) {
-                                    val gc = gi % 3
-                                    val gr = gi / 3
-                                    // Project from shared edge along vx, vy
-                                    val baseS =
-                                        when (e) {
-                                            0 -> Point2D(s0.x + gc * vEdgeX, s0.y + gc * vEdgeY)
-                                            1 -> Point2D(s0.x + gr * vEdgeX, s0.y + gr * vEdgeY)
-                                            2 -> Point2D(s2.x + (2 - gc) * (-vEdgeX), s2.y + (2 - gc) * (-vEdgeY))
-                                            else -> Point2D(s2.x + (2 - gr) * (-vEdgeX), s2.y + (2 - gr) * (-vEdgeY))
-                                        }
-                                    val outStep =
-                                        when (e) {
-                                            0 -> (2 - gr)
-                                            1 -> gc
-                                            2 -> gr
-                                            else -> (2 - gc)
-                                        }
-                                    val px = baseS.x + outStep * vx
-                                    val py = baseS.y + outStep * vy
-
-                                    var minD2 = Double.POSITIVE_INFINITY
-                                    var minIdx = -1
-                                    for (candP in 0 until n) {
-                                        if (usedP[candP]) continue
-                                        val dx = px - pts[candP].x
-                                        val dy = py - pts[candP].y
-                                        val d2 = dx * dx + dy * dy
-                                        if (d2 < minD2) {
-                                            minD2 = d2
-                                            minIdx = candP
-                                        }
-                                    }
-                                    if (minIdx >= 0 && minD2 <= tolInitSq) {
-                                        usedP[minIdx] = true
-                                        matchGi.add(gi)
-                                        matchPi.add(minIdx)
-                                        rowsMask = rowsMask or (1 shl gr)
-                                        colsMask = colsMask or (1 shl gc)
-                                    }
-                                }
-
-                                if (matchGi.size < minInliers || rowsMask != FULL_SPAN_MASK || colsMask != FULL_SPAN_MASK) continue
-
-                                val sig = HashSet<Int>(matchGi.size * 2)
-                                for (m in matchGi.indices) sig.add(matchGi[m] * n + matchPi[m])
-                                if (!seenMatchSets.add(sig)) continue
-
-                                val srcG = List(matchGi.size) { m -> GRID_UV[matchGi[m]] }
-                                val dstP = List(matchPi.size) { m -> pts[matchPi[m]] }
-                                val h = ProjectiveGeometry.findHomography(srcG, dstP) ?: continue
-
-                                val projGrid = ArrayList<Point2D>(9)
-                                var projOk = true
-                                for (gi in 0 until 9) {
-                                    val pt = ProjectiveGeometry.perspectiveTransform(h, GRID_UV[gi])
-                                    if (pt == null) {
-                                        projOk = false
-                                        break
-                                    }
-                                    projGrid.add(pt)
-                                }
-                                if (!projOk) continue
-
-                                val rawQuadPts = ArrayList<Point2D>(4)
-                                for (kCorner in 0 until 4) {
-                                    val pt = ProjectiveGeometry.perspectiveTransform(h, OUTER_UV[kCorner])
-                                    if (pt == null) {
-                                        projOk = false
-                                        break
-                                    }
-                                    rawQuadPts.add(pt)
-                                }
-                                if (!projOk || ProjectiveGeometry.signedArea2(rawQuadPts) <= 0.0) continue
-                                val projQuad = Quad2D(rawQuadPts)
-                                if (!ProjectiveGeometry.isValidFaceQuad(projQuad, dMed)) continue
-                                if (ProjectiveGeometry.overlapsExisting(projQuad, existingQuads)) continue
-
-                                val usedF = BooleanArray(n)
-                                val fOrigIndices = ArrayList<Int>(9)
-                                var fRows = 0
-                                var fCols = 0
-                                var errSum = 0.0
-                                var scoreSum = 0.0
-                                var seedCount = 0
-
-                                for (gi in 0 until 9) {
-                                    val pg = projGrid[gi]
-                                    var minD2 = Double.POSITIVE_INFINITY
-                                    var minIdx = -1
-                                    for (candP in 0 until n) {
-                                        val dx = pg.x - pts[candP].x
-                                        val dy = pg.y - pts[candP].y
-                                        val d2 = dx * dx + dy * dy
-                                        if (d2 < minD2) {
-                                            minD2 = d2
-                                            minIdx = candP
-                                        }
-                                    }
-                                    val distV = sqrt(minD2)
-                                    if (minIdx >= 0 && distV <= tolFinal && !usedF[minIdx]) {
-                                        usedF[minIdx] = true
-                                        fOrigIndices.add(availIdx[minIdx])
-                                        errSum += distV
-                                        scoreSum += ptScores[minIdx]
-                                        if (ptScores[minIdx] >= SEED_SCORE_THRESHOLD) seedCount++
-                                        fRows = fRows or (1 shl (gi / 3))
-                                        fCols = fCols or (1 shl (gi % 3))
-                                    }
-                                }
-
-                                val fCount = fOrigIndices.size
-                                if (fCount < minInliers || fRows != FULL_SPAN_MASK || fCols != FULL_SPAN_MASK) continue
-                                if (seedCount < 4) continue
-                                val meanErr = errSum / fCount
-                                if (meanErr > 0.12 * dLoc) continue
-
-                                fOrigIndices.sort()
-                                val edgeBonus = if (ProjectiveGeometry.sharesEdgeWithAny(projQuad, existingQuads)) 2 else 0
-                                val cand =
-                                    Candidate(
-                                        primaryScore = fCount + edgeBonus,
-                                        inlierCount = fCount,
-                                        scoreSum = scoreSum,
-                                        meanErr = meanErr,
-                                        quad = projQuad,
-                                        inliers = fOrigIndices,
-                                        gridCenters = projGrid,
-                                        trackingOnly = false,
-                                    )
-                                if (cand.beats(bestCandidate)) {
-                                    bestCandidate = cand
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
 
         // Guardrail 2 (Seed immunity): Seed triples (i, j, k) come strictly from score >= 0.45 peaks
         val seedOrder =
@@ -584,7 +616,7 @@ object FaceLatticeFitter {
 
         for (i in seedOrder) {
             if (earlyStop) break
-            val nbrs = nbrsPerPt[i].filter { ptScores[it] >= SEED_SCORE_THRESHOLD }
+            val nbrs = nbrsPerPt[i]
             if (nbrs.size < 2) continue
             val piXy = pts[i]
             for (aIdx in nbrs.indices) {
@@ -767,16 +799,18 @@ object FaceLatticeFitter {
             }
         }
 
-        val best = bestCandidate ?: return null
-        return FittedFace(
-            quad = best.quad,
-            score = best.inlierCount.toDouble() / 9.0,
-            inlierIndices = best.inliers,
-            gridCenters = best.gridCenters,
-            meanError = best.meanErr,
-            trackingOnly = best.trackingOnly,
-        )
+        return bestCandidate?.toFit()
     }
+
+    private fun Candidate.toFit() =
+        FittedFace(
+            quad = quad,
+            score = inlierCount.toDouble() / 9.0,
+            inlierIndices = inliers,
+            gridCenters = gridCenters,
+            meanError = meanErr,
+            trackingOnly = trackingOnly,
+        )
 
     private fun meanQuadEdgeLength(quad: Quad2D): Double {
         val c = quad.corners
