@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-01-2026 12:00'
+last_updated: '12-01-2026 15:00'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -131,7 +131,7 @@ development_status:
   9-8-2-look-completion-and-mastery: done
   epic-9-retrospective: done
 
-  epic-10: in-progress
+  epic-10: done
   10-1-classify-stickers-and-assemble-a-scan-result: done
   10-2-guided-6-face-scan-viewfinder: done
   10-3-review-and-correct-a-scan-result: done
@@ -158,12 +158,11 @@ development_status:
   10-30-port-continuous-facelet-lattice-fitter-and-cube-mapper-to-pu: done
   10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous: done
   10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal: done
-  10-33-continuous-quick-scan-physical-device-matrix-and-po-beta-cal: backlog
+  10-33-continuous-quick-scan-physical-device-matrix-and-po-beta-cal: done
   10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev: done
   10-35-retire-the-quick-scan-only-two-corner-recorder-paths: done
-  10-36-record-new-scrambles-on-the-continuous-recorder-analyse-them: backlog
-  10-37-continuous-quick-scan-detection-lattice-fitting-and-tracki: in-progress
-  10-38-keep-continuous-quick-scan-consistent-after-an-early-layer-t: backlog
+  10-36-record-new-scrambles-on-the-continuous-recorder-analyse-them: done
+  10-37-continuous-quick-scan-detection-lattice-fitting-and-tracking: done
   10-22-quick-scan-captures-promptly-once-the-cube-is-in-view: done
   10-23-a-shadow-sticker-reader-runs-beside-the-kotlin-reads: done
   epic-10-retrospective: optional
@@ -2766,9 +2765,9 @@ action_items:
       matrix), confirm :app:checkCameraSize and minified 0.11.0-profile size < 30
       MB, and record Story 10.33's PO BETA call in PRD .memlog.md (spine/PRD/UX amendments
       already applied by SCP 2026-11-24 continuous-quick-scan; 3-device R8 benchmark
-      closed in PR #366) (high; SCP 2026-11-24 camera-release-timeline & continuous-quick-scan)"
+      closed in PR #366) (high; SCP 2026-11-24 camera-release-timeline & continuous-quick-scan) (done: PO waiver 2026-12-01, QUICK_SCAN stays on and is labelled BETA to collect field feedback; Stories 10.33, 10.36 and 10.37 closed under SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "PO (BMad)"
-    status: open
+    status: done
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-continuous-quick-scan.md"
   - id: "scp-2026-11-24-site-order-0-11-0"
     epic: 10
@@ -2778,7 +2777,9 @@ action_items:
       to v0.11.0 only after its release run passes (medium; SCP 2026-11-24 camera-release-timeline)"
     owner: "PO (BMad)"
     status: done
-    note: "2026-12-01: released in the order of the PRD memlog 2026-11-30 (app PR #470, site PR cubentia-site#11, signed tag v0.11.0, release run 46508199328 attempt 2, then APP_REF=v0.11.0 and Pages)."
+    note: "2026-12-01: released in the order of the PRD memlog 2026-11-30 (app PR
+      #470, site PR cubentia-site#11, signed tag v0.11.0, release run 46508199328
+      attempt 2, then APP_REF=v0.11.0 and Pages)."
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-camera-release-timeline.md"
   - id: "scp-2026-11-24-release-gates-on-camera-build"
     epic: 12
@@ -2991,10 +2992,12 @@ action_items:
     epic: 10
     action: "Check Quick Scan reads on dark and bright backgrounds with the torch
       on and off, and add focus and exposure metering on the cube if reads are poor
-      (medium, unverified; deferred from 10.32, ScanFrameSource.kt:401)"
+      (medium, unverified; deferred from 10.32, ScanFrameSource.kt:401) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
-    note: "2026-12-01: exposure metering on the cube added (PR #485, GitHub #477); focus metering stays off. The torch on/off reads on dark and bright backgrounds are still unchecked."
+    status: done
+    note: "2026-12-01: exposure metering on the cube added (PR #485, GitHub #477);
+      focus metering stays off. The torch on/off reads on dark and bright backgrounds
+      are still unchecked."
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-planning-lacks-review-and-correct"
     epic: 10
@@ -3032,9 +3035,9 @@ action_items:
     action: "Carry the 2026-11-25 hands-on findings into the Story 10.33 device matrix:
       slow start to map filling, stalls with unread stickers (Lenovo 6 to 8 unread
       at 6/6, Galaxy S24 FE 22 unread), one orange-for-red misread, and whether a
-      saved Color Calibration changes reads (medium; deferred from 10.32)"
+      saved Color Calibration changes reads (medium; deferred from 10.32) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "PO (BMad)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-tablet-net-too-small"
     epic: 10
@@ -3042,7 +3045,8 @@ action_items:
       on the Lenovo (low; deferred from 10.32, ContinuousQuickScanScreen.kt)"
     owner: "Dev (Amelia)"
     status: done
-    note: "2026-12-01: GitHub #392 closed completed 2026-11-30; the PO judged the net big enough on the Lenovo in portrait and landscape."
+    note: "2026-12-01: GitHub #392 closed completed 2026-11-30; the PO judged the
+      net big enough on the Lenovo in portrait and landscape."
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-retire-kept-2-corner-code"
     epic: 10
@@ -3194,338 +3198,519 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-10-35-retire-the-quick-scan-only-two-corner-recorder-paths.md"
   - id: "epic-10-deferred-10.34-lenovo-device-gate"
     epic: 10
-    action: "Run the Story 10.34 device gate the PO deferred at merge: record a baseline and at least one complete and one incomplete Lenovo TB128XU session from the debug Solve-tab Quick Scan (at least one not defective), fill docs/evidence/10-34/latency.md with p50/p95 with and without capture, and check in curated sessions under Fixtures/continuous/ (high; deferred from 10.34 by PO decision 2026-11-26, after the pipeline fixes)"
+    action: "Run the Story 10.34 device gate the PO deferred at merge: record a baseline
+      and at least one complete and one incomplete Lenovo TB128XU session from the
+      debug Solve-tab Quick Scan (at least one not defective), fill docs/evidence/10-34/latency.md
+      with p50/p95 with and without capture, and check in curated sessions under Fixtures/continuous/
+      (high; deferred from 10.34 by PO decision 2026-11-26, after the pipeline fixes) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "PO (BMad)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "epic-10-deferred-10.34-cap-stop-tick-lag"
     epic: 10
-    action: "A frame-cap or size-cap stop is seen only by the 4 Hz tick, so the live mapper can process up to ~250 ms of frames that are neither captured nor counted and the saved outcome/net can disagree with the recorded snapshots; hold analysis once capture stops and derive the saved outcome from the last written snapshot (medium; deferred from 10.34 gate, QuickScanSessionController.kt:523)"
+    action: "A frame-cap or size-cap stop is seen only by the 4 Hz tick, so the live
+      mapper can process up to ~250 ms of frames that are neither captured nor counted
+      and the saved outcome/net can disagree with the recorded snapshots; hold analysis
+      once capture stops and derive the saved outcome from the last written snapshot
+      (medium; deferred from 10.34 gate, QuickScanSessionController.kt:523)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "epic-10-deferred-10.34-session-io-in-domain-main"
     epic: 10
-    action: "The debug-tooling session codec with java.io.File I/O and exception-based decode failures sits in shipped :core:domain main; keep the pure DTOs and string codec there and move the File readers to the evaluation source set or the debug package (medium; deferred from 10.34 gate, ContinuousSession.kt:24)"
+    action: "The debug-tooling session codec with java.io.File I/O and exception-based
+      decode failures sits in shipped :core:domain main; keep the pure DTOs and string
+      codec there and move the File readers to the evaluation source set or the debug
+      package (medium; deferred from 10.34 gate, ContinuousSession.kt:24)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "epic-10-deferred-10.34-image-replay-never-run"
     epic: 10
-    action: "ContinuousImageReplayDeviceTest is skipped by assumption everywhere today (no image session), so its count, 2 px and colour assertions have never been shown to pass; run it with a curated image session during the device gate and record the result in docs/evidence/10-34/ (medium; deferred from 10.34 gate, ContinuousImageReplayDeviceTest.kt:116)"
+    action: "ContinuousImageReplayDeviceTest is skipped by assumption everywhere today
+      (no image session), so its count, 2 px and colour assertions have never been
+      shown to pass; run it with a curated image session during the device gate and
+      record the result in docs/evidence/10-34/ (medium; deferred from 10.34 gate,
+      ContinuousImageReplayDeviceTest.kt:116)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "issue-404-deferred-close-stale-model-input"
     epic: 10
-    action: "close() leaves inputValid set, so copyModelInput() still returns the last frame's model input after close; set inputValid = false in close() (low; deferred from #404, LiteRtStickerCenterDetector.kt:239)"
+    action: "close() leaves inputValid set, so copyModelInput() still returns the
+      last frame's model input after close; set inputValid = false in close() (low;
+      deferred from #404, LiteRtStickerCenterDetector.kt:239)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-404-litert-detector-close-unavailable.md"
   - id: "issue-404-deferred-close-session-runcatching"
     epic: 10
-    action: "close() calls session?.close() without runCatching, unlike latchDisabled(), so a throwing close propagates and leaves the session set; wrap it in runCatching (low; deferred from #404, LiteRtStickerCenterDetector.kt:243)"
+    action: "close() calls session?.close() without runCatching, unlike latchDisabled(),
+      so a throwing close propagates and leaves the session set; wrap it in runCatching
+      (low; deferred from #404, LiteRtStickerCenterDetector.kt:243)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-404-litert-detector-close-unavailable.md"
   - id: "issue-404-deferred-close-one-way-singleton"
     epic: 10
-    action: "close() is one-way for the singleton detector, so a future lifecycle owner that closes it turns Quick Scan off until process restart; decide whether a reopen path is needed before adding any close() caller (low; deferred from #404)"
+    action: "close() is one-way for the singleton detector, so a future lifecycle
+      owner that closes it turns Quick Scan off until process restart; decide whether
+      a reopen path is needed before adding any close() caller (low; deferred from
+      #404)"
     owner: "PO (BMad)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-404-litert-detector-close-unavailable.md"
   - id: "issue-397-deferred-analyzer-catch-backstop"
     epic: 10
-    action: "The Quick Scan analyzer in ScanFrameSource.read is still try/finally with no catch, so an Error or an exception from outside sampling (mapper, overlay mapping, frameDone) still ends the scan; add a catch(Exception) backstop around engine.processFrame that reports a skipped frame (medium; deferred from #397, ScanFrameSource.kt:363-367)"
+    action: "The Quick Scan analyzer in ScanFrameSource.read is still try/finally
+      with no catch, so an Error or an exception from outside sampling (mapper, overlay
+      mapping, frameDone) still ends the scan; add a catch(Exception) backstop around
+      engine.processFrame that reports a skipped frame (medium; deferred from #397,
+      ScanFrameSource.kt:363-367)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-397-face-sampler-short-frame-skip.md"
   - id: "issue-397-deferred-error-test-jvm-dependent"
     epic: 10
-    action: "The Error-propagation test in ContinuousScanPipelineShortFrameTest relies on a truncated memory-mapped file faulting as InternalError and skips via assumeTrue elsewhere; make it deterministic by injecting a throwing sampler through the existing constructor parameter (low; deferred from #397, ContinuousScanPipelineShortFrameTest.kt:178-214)"
+    action: "The Error-propagation test in ContinuousScanPipelineShortFrameTest relies
+      on a truncated memory-mapped file faulting as InternalError and skips via assumeTrue
+      elsewhere; make it deterministic by injecting a throwing sampler through the
+      existing constructor parameter (low; deferred from #397, ContinuousScanPipelineShortFrameTest.kt:178-214)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-397-face-sampler-short-frame-skip.md"
   - id: "issue-397-deferred-short-frame-device-check"
     epic: 10
-    action: "The short-frame skip is verified only on the JVM and no device is known to produce such frames; confirm on a physical device that continuous Quick Scan keeps running and logs quickScan frameFailed if one occurs (low, unverified; deferred from #397)"
+    action: "The short-frame skip is verified only on the JVM and no device is known
+      to produce such frames; confirm on a physical device that continuous Quick Scan
+      keeps running and logs quickScan frameFailed if one occurs (low, unverified;
+      deferred from #397) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-397-face-sampler-short-frame-skip.md"
   - id: "issue-402-deferred-full-cell-color-freeze"
     epic: 10
-    action: "Once a ContinuousFaceletMapper cell holds MAX_OBS_PER_CELL (256) observations it accepts only strictly higher-quality ones and its robust value becomes an approximation of the uncapped one, so on a long stalled real scan the cell colour can freeze on early frames and miss later lighting or AWB drift; check it in the Story 10.33 device matrix and add age-aware eviction if it shows up (medium; deferred from #402, ContinuousFaceletMapper.kt:139)"
+    action: "Once a ContinuousFaceletMapper cell holds MAX_OBS_PER_CELL (256) observations
+      it accepts only strictly higher-quality ones and its robust value becomes an
+      approximation of the uncapped one, so on a long stalled real scan the cell colour
+      can freeze on early frames and miss later lighting or AWB drift; check it in
+      the Story 10.33 device matrix and add age-aware eviction if it shows up (medium;
+      deferred from #402, ContinuousFaceletMapper.kt:139)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-402-bound-mapper-per-frame-cost.md"
   - id: "issue-403-deferred-null-fill-path-untested"
     epic: 10
-    action: "The fillYuvInput-returns-null path in LiteRtStickerCenterDetector.detect, with its new recordFailedFrame and SKIPPED return, is unreachable from JVM tests and checked only by reading the code; add a test if a seam ever makes it reachable (low; deferred from #403, LiteRtStickerCenterDetector.kt:103)"
+    action: "The fillYuvInput-returns-null path in LiteRtStickerCenterDetector.detect,
+      with its new recordFailedFrame and SKIPPED return, is unreachable from JVM tests
+      and checked only by reading the code; add a test if a seam ever makes it reachable
+      (low; deferred from #403, LiteRtStickerCenterDetector.kt:103)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-403-skipped-frame-not-cube-lost.md"
   - id: "issue-403-deferred-skipped-frame-device-check"
     epic: 10
-    action: "The skipped-frame-is-not-cube-lost fix is verified only on the JVM; confirm on a physical device that continuous Quick Scan keeps the master across unreadable frames and logs quickScan frameFailed once per skipped frame (low, unverified; deferred from #403)"
+    action: "The skipped-frame-is-not-cube-lost fix is verified only on the JVM; confirm
+      on a physical device that continuous Quick Scan keeps the master across unreadable
+      frames and logs quickScan frameFailed once per skipped frame (low, unverified;
+      deferred from #403) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-403-skipped-frame-not-cube-lost.md"
   - id: "issue-401-deferred-skin-tone-near-white-orange"
     epic: 10
-    action: "The colour-only twist guard still passes light skin within dE 14 of WHITE and brown skin within dE 14 of ORANGE, so such a finger over an edge row can still latch a false twist; follow up with a structural guard where a flipped row's new colours must match a neighbouring face edge (medium; resolved in #401 Pass 2 by structural ring-neighbour guard in ContinuousFaceletMapper.kt, proven by 20-seed light/brown skin SyntheticCubeStream and shaded-light-skin unit tests)"
+    action: "The colour-only twist guard still passes light skin within dE 14 of WHITE
+      and brown skin within dE 14 of ORANGE, so such a finger over an edge row can
+      still latch a false twist; follow up with a structural guard where a flipped
+      row's new colours must match a neighbouring face edge (medium; resolved in #401
+      Pass 2 by structural ring-neighbour guard in ContinuousFaceletMapper.kt, proven
+      by 20-seed light/brown skin SyntheticCubeStream and shaded-light-skin unit tests)"
     owner: "Dev (Amelia)"
     status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-finger-on-centre-guard-off"
     epic: 10
-    action: "Before anchoring, a finger resting on a centre long enough for its robust history to learn skin can make that centre look off-reference and switch the twist guard off for a stickered cube; settle with a stream where a large finger covers one centre with qualitySum >= 0.40 before anchoring, counting false twists (medium; resolved in #401 Pass 2 by majority-off-REF switch-off in twistStickerPrototypes and proven by ContinuousFaceletMapperTest)"
+    action: "Before anchoring, a finger resting on a centre long enough for its robust
+      history to learn skin can make that centre look off-reference and switch the
+      twist guard off for a stickered cube; settle with a stream where a large finger
+      covers one centre with qualitySum >= 0.40 before anchoring, counting false twists
+      (medium; resolved in #401 Pass 2 by majority-off-REF switch-off in twistStickerPrototypes
+      and proven by ContinuousFaceletMapperTest)"
     owner: "Dev (Amelia)"
     status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-unobserved-offref-pre-anchor"
     epic: 10
-    action: "Before anchoring, Option A switches the twist guard off only from observed centres; #401 Pass 2 structural guard now confirms pre-anchor turns carrying an unobserved off-REF colour from an observed neighbour (proven by JVM test); only a real-cube device session on a cube with one off-reference colour remains (low, device-only; ContinuousFaceletMapper.kt)"
+    action: "Before anchoring, Option A switches the twist guard off only from observed
+      centres; #401 Pass 2 structural guard now confirms pre-anchor turns carrying
+      an unobserved off-REF colour from an observed neighbour (proven by JVM test);
+      only a real-cube device session on a cube with one off-reference colour remains
+      (low, device-only; ContinuousFaceletMapper.kt)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-std-cube-offref-guard-off"
     epic: 10
-    action: "Before anchoring, a standard cube whose centre reads off-reference (logo centre, warm light, AWB drift) must not disable the twist guard; #401 Pass 2 restricted the switch-off to majority-off-REF cubes and verified 0/20 false twists on 20-seed 90x40 finger probes for S3 (logo centre) and S1 with awbDrift = true; only physical-device confirmation under warm light / logo centre remains (low, device-only; ContinuousFaceletMapper.kt)"
+    action: "Before anchoring, a standard cube whose centre reads off-reference (logo
+      centre, warm light, AWB drift) must not disable the twist guard; #401 Pass 2
+      restricted the switch-off to majority-off-REF cubes and verified 0/20 false
+      twists on 20-seed 90x40 finger probes for S3 (logo centre) and S1 with awbDrift
+      = true; only physical-device confirmation under warm light / logo centre remains
+      (low, device-only; ContinuousFaceletMapper.kt)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-offref-turn"
     epic: 10
-    action: "After anchoring on 3-5 centres, a real turn that brings in an off-reference colour from an unobserved face is not counted when structural evidence is inconclusive (twistStickerPrototypes returns anchored + observed + ref); settle with a synthetic palette with one off-REF colour anchored on 3-5 centres where the turn's source face is unobserved (medium, unverified; deferred from #401, ContinuousFaceletMapper.kt twistStickerPrototypes)"
+    action: "After anchoring on 3-5 centres, a real turn that brings in an off-reference
+      colour from an unobserved face is not counted when structural evidence is inconclusive
+      (twistStickerPrototypes returns anchored + observed + ref); settle with a synthetic
+      palette with one off-REF colour anchored on 3-5 centres where the turn's source
+      face is unobserved (medium, unverified; deferred from #401, ContinuousFaceletMapper.kt
+      twistStickerPrototypes)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-untested"
     epic: 10
-    action: "No test reaches the partial-anchoring branch of twistStickerPrototypes (anchored on 3-5 centres, guard always on); resolved in #401 Pass 2 by ONE_OFF_REF test in ContinuousStressScenariosTest asserting both a light-skin finger (no twist) and a real U turn (twist) while anchored on 3-5 centres"
+    action: "No test reaches the partial-anchoring branch of twistStickerPrototypes
+      (anchored on 3-5 centres, guard always on); resolved in #401 Pass 2 by ONE_OFF_REF
+      test in ContinuousStressScenariosTest asserting both a light-skin finger (no
+      twist) and a real U turn (twist) while anchored on 3-5 centres"
     owner: "Dev (Amelia)"
     status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-405-deferred-engine-log-wiring-untested"
     epic: 10
-    action: "The engine-to-logcat wiring (PipelineEngine calling ScanDiagnostics.onQuickScanUnread) has no automated test, so the debug device path is checked only by inspection; add a fake-detector engine test or confirm it in the debug device session (low; deferred from #405, ContinuousScanEngineModule.kt:54)"
+    action: "The engine-to-logcat wiring (PipelineEngine calling ScanDiagnostics.onQuickScanUnread)
+      has no automated test, so the debug device path is checked only by inspection;
+      add a fake-detector engine test or confirm it in the debug device session (low;
+      deferred from #405, ContinuousScanEngineModule.kt:54)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-405-unread-slot-diagnostics.md"
   - id: "issue-405-deferred-synthetic-colours-retune"
     epic: 10
-    action: "The synthetic test colours driving the BelowMargin and AboveDistance cases in UnreadSlotDiagnosticsTest were tuned against the current colour model and may need retuning when Story 10.36 changes the thresholds or assignment (low; deferred from #405, UnreadSlotDiagnosticsTest.kt)"
+    action: "The synthetic test colours driving the BelowMargin and AboveDistance
+      cases in UnreadSlotDiagnosticsTest were tuned against the current colour model
+      and may need retuning when Story 10.36 changes the thresholds or assignment
+      (low; deferred from #405, UnreadSlotDiagnosticsTest.kt)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-405-unread-slot-diagnostics.md"
   - id: "issue-411-deferred-parity-sessions-miss-d1-d4"
     epic: 10
-    action: "The three synthetic parity sessions make none of D1-D4, I401 or I402 change a compared field on their own (only E3 does), so reverting any of them still passes MapperParityReplayTest; add scenarios that make each bite (AWB drift past 0.36, merge with large log-AWB, forced conflict, long scan) with the part (b) revert-or-keep evidence (medium; deferred from #411, Fixtures/continuous/mapper-parity/expected-differences.json:28)"
+    action: "The three synthetic parity sessions make none of D1-D4, I401 or I402
+      change a compared field on their own (only E3 does), so reverting any of them
+      still passes MapperParityReplayTest; add scenarios that make each bite (AWB
+      drift past 0.36, merge with large log-AWB, forced conflict, long scan) with
+      the part (b) revert-or-keep evidence (medium; deferred from #411, Fixtures/continuous/mapper-parity/expected-differences.json:28)"
     owner: "Dev (Amelia)"
     status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-parity-golden-replay.md"
   - id: "issue-411-deferred-pin-opencv-numpy-versions"
     epic: 10
-    action: "Byte-identical regeneration of the mapper-parity fixtures depends on unpinned opencv-python-headless/numpy versions and nothing in CI detects stale fixtures; pin --with opencv-python-headless==5.1.0 --with numpy==2.5.5 in the documented uv command (low; deferred from #411, Fixtures/continuous/README.md:57)"
+    action: "Byte-identical regeneration of the mapper-parity fixtures depends on
+      unpinned opencv-python-headless/numpy versions and nothing in CI detects stale
+      fixtures; pin --with opencv-python-headless==5.1.0 --with numpy==2.5.5 in the
+      documented uv command (low; deferred from #411, Fixtures/continuous/README.md:57)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-parity-golden-replay.md"
   - id: "issue-406-deferred-timing-line-regex-copied"
     epic: 10
-    action: "The debug timing line format and the evaluateQuickScan parser are linked only by a regex copied into ScanDiagnosticsTimingLineTest, so a format change can pass the test while the parser breaks; share one pattern or feed a real line to the parser (low; deferred from #406, app/src/testDebug/kotlin/dev/cubentia/app/ScanDiagnosticsTimingLineTest.kt)"
+    action: "The debug timing line format and the evaluateQuickScan parser are linked
+      only by a regex copied into ScanDiagnosticsTimingLineTest, so a format change
+      can pass the test while the parser breaks; share one pattern or feed a real
+      line to the parser (low; deferred from #406, app/src/testDebug/kotlin/dev/cubentia/app/ScanDiagnosticsTimingLineTest.kt)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-406-quick-scan-per-stage-timings.md"
   - id: "issue-406-deferred-device-timing-readings"
     epic: 10
-    action: "Device check owed: run a continuous Quick Scan on a debug build on the Lenovo TB128XU and the Galaxy S24 FE, read the periodic and end-of-run quickScan timing lines (adb logcat -s CubentiaScanDiag) and record per-stage p50/p90/max and frame rate in the Story 10.33 matrix; GitHub issue #406 stays open until recorded (low; deferred from #406)"
+    action: "Device check owed: run a continuous Quick Scan on a debug build on the
+      Lenovo TB128XU and the Galaxy S24 FE, read the periodic and end-of-run quickScan
+      timing lines (adb logcat -s CubentiaScanDiag) and record per-stage p50/p90/max
+      and frame rate in the Story 10.33 matrix; GitHub issue #406 stays open until
+      recorded (low; deferred from #406)"
     owner: "Dev (Amelia)"
     status: done
-    note: "2026-12-01: per-stage p50/p90/max and frame rate for the Lenovo and the S24 FE are in the #406 closing comment (2026-11-30 sweep). The full Story 10.33 matrix has not run."
+    note: "2026-12-01: per-stage p50/p90/max and frame rate for the Lenovo and the
+      S24 FE are in the #406 closing comment (2026-11-30 sweep). The full Story 10.33
+      matrix has not run."
     ref: "_bmad-output/implementation-artifacts/spec-gh-406-quick-scan-per-stage-timings.md"
   - id: "issue-406-deferred-fps-reads-low-across-pause"
     epic: 10
-    action: "The reported analysed frame rate reads low when the timing span includes an analysis pause; account for pauses if Story 10.33 readings look low (low; deferred from #406)"
+    action: "The reported analysed frame rate reads low when the timing span includes
+      an analysis pause; account for pauses if Story 10.33 readings look low (low;
+      deferred from #406)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-406-quick-scan-per-stage-timings.md"
   - id: "issue-411-deferred-bites-check-per-switch"
     epic: 10
-    action: "Which deviation causes each parity difference was decided by hand revert and only notes record it, so a wrong label (for example the D3/D4 overlap in pyspike-d3) would not be caught; add a test-only switch per deviation and assert its labelled entries go stale when switched off (medium; deferred from #411, Fixtures/continuous/mapper-parity/expected-differences.json)"
+    action: "Which deviation causes each parity difference was decided by hand revert
+      and only notes record it, so a wrong label (for example the D3/D4 overlap in
+      pyspike-d3) would not be caught; add a test-only switch per deviation and assert
+      its labelled entries go stale when switched off (medium; deferred from #411,
+      Fixtures/continuous/mapper-parity/expected-differences.json)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-411-deferred-not-worse-per-deviation"
     epic: 10
-    action: "The not-worse check compares the whole Kotlin mapper with mapper.py rather than each deviation alone, and the D4 evidence is a tie between two failing runs; score each verdict with only that deviation switched and add a D4 session where one side reaches the true outcome (medium; deferred from #411, Fixtures/continuous/mapper-parity/expected-differences.json)"
+    action: "The not-worse check compares the whole Kotlin mapper with mapper.py rather
+      than each deviation alone, and the D4 evidence is a tie between two failing
+      runs; score each verdict with only that deviation switched and add a D4 session
+      where one side reaches the true outcome (medium; deferred from #411, Fixtures/continuous/mapper-parity/expected-differences.json)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-411-deferred-real-clip-confirmation"
     epic: 10
-    action: "The D1-D4, I401 and I402 keep verdicts rest on one synthetic evidence session each and were not re-checked on a real Quick Scan or real clips; confirm during the #413 phone-clip comparison (low; deferred from #411)"
+    action: "The D1-D4, I401 and I402 keep verdicts rest on one synthetic evidence
+      session each and were not re-checked on a real Quick Scan or real clips; confirm
+      during the #413 phone-clip comparison (low; deferred from #411)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-411-deferred-i401-early-twist-variant"
     epic: 10
-    action: "I401 can hide a real early layer twist in a variant that is not committed (mapper.py misses it too); decide whether it needs its own GitHub issue (low; deferred from #411, ContinuousFaceletMapper.kt)"
+    action: "I401 can hide a real early layer twist in a variant that is not committed
+      (mapper.py misses it too); decide whether it needs its own GitHub issue (low;
+      deferred from #411, ContinuousFaceletMapper.kt)"
     owner: "PO (hebelmx)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-409-deferred-device-alignment-screenshot"
     epic: 10
-    action: "Device check owed: on a debug build with the overlay toggle on, take a device screenshot showing the peaks and lattice centres on the stickers at all four display rotations and in the two-pane layout (or the stacked layout after #415); #409 stays open until done (low; deferred from #409)"
+    action: "Device check owed: on a debug build with the overlay toggle on, take
+      a device screenshot showing the peaks and lattice centres on the stickers at
+      all four display rotations and in the two-pane layout (or the stacked layout
+      after #415); #409 stays open until done (low; deferred from #409) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-409-deferred-use-in-10-33-matrix"
     epic: 10
-    action: "Device use owed: use the debug overlay in the Story 10.33 device matrix to sort each failed face into detector miss, fitter reject or mapper drop; #409 stays open until done (low; deferred from #409)"
+    action: "Device use owed: use the debug overlay in the Story 10.33 device matrix
+      to sort each failed face into detector miss, fitter reject or mapper drop; #409
+      stays open until done (low; deferred from #409) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
-    note: "2026-12-01: PO keeps #409 closed. The 2026-11-30 sweep used the overlay, but no per-face sorting into detector miss, fitter reject or mapper drop was found; do it in Story 10.33."
+    status: done
+    note: "2026-12-01: PO keeps #409 closed. The 2026-11-30 sweep used the overlay,
+      but no per-face sorting into detector miss, fitter reject or mapper drop was
+      found; do it in Story 10.33."
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-409-deferred-inlier-flags-nearest-cell"
     epic: 10
-    action: "The debug overlay inlier flags are an approximation (nearest lattice cell), so a dot can mark the wrong cell as inlier; have the fitter report inlier cells if device sorting needs it (low; deferred from #409)"
+    action: "The debug overlay inlier flags are an approximation (nearest lattice
+      cell), so a dot can mark the wrong cell as inlier; have the fitter report inlier
+      cells if device sorting needs it (low; deferred from #409)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-409-deferred-overlay-types-in-release"
     epic: 10
-    action: "The debug overlay data types still compile into release, inactive behind a const gate; move them to a debug source set if release size or review requires it (low; deferred from #409)"
+    action: "The debug overlay data types still compile into release, inactive behind
+      a const gate; move them to a debug source set if release size or review requires
+      it (low; deferred from #409)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-414-deferred-device-live-update"
     epic: 10
-    action: "Device check owed: on a debug build with the toggle on, confirm on a real camera that the model-input thumbnail updates as the cube moves with the peaks on the stickers, and that its corner placement does not cover the session-recording controls; #414 stays open until done (low; deferred from #414)"
+    action: "Device check owed: on a debug build with the toggle on, confirm on a
+      real camera that the model-input thumbnail updates as the cube moves with the
+      peaks on the stickers, and that its corner placement does not cover the session-recording
+      controls; #414 stays open until done (low; deferred from #414)"
     owner: "Dev (Amelia)"
     status: done
-    note: "2026-12-01: live thumbnail confirmed on both devices in the 2026-11-30 sweep (#414 closing comment)."
+    note: "2026-12-01: live thumbnail confirmed on both devices in the 2026-11-30
+      sweep (#414 closing comment)."
     ref: "_bmad-output/implementation-artifacts/spec-gh-414-debug-model-input-thumbnail.md"
   - id: "issue-414-deferred-use-in-413-and-10-33"
     epic: 10
-    action: "Device use owed: use the model-input thumbnail in the #413 PC-vs-app comparison and the Story 10.33 sessions to judge sticker size at the model input; #414 stays open until done (low; deferred from #414)"
+    action: "Device use owed: use the model-input thumbnail in the #413 PC-vs-app
+      comparison and the Story 10.33 sessions to judge sticker size at the model input;
+      #414 stays open until done (low; deferred from #414) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
-    note: "2026-12-01: PO keeps #414 closed. The 2026-11-30 sweep screenshots show sticker spacing at the model input (about 7 px); the #413 comparison replayed videos on the PC, and the Story 10.33 sessions are still owed."
+    status: done
+    note: "2026-12-01: PO keeps #414 closed. The 2026-11-30 sweep screenshots show
+      sticker spacing at the model input (about 7 px); the #413 comparison replayed
+      videos on the PC, and the Story 10.33 sessions are still owed."
     ref: "_bmad-output/implementation-artifacts/spec-gh-414-debug-model-input-thumbnail.md"
   - id: "issue-414-deferred-double-copy-while-recording"
     epic: 10
-    action: "With the debug view on and a session recording, the detector input is copied twice per frame; share one copy if timing readings show it matters (low; deferred from #414)"
+    action: "With the debug view on and a session recording, the detector input is
+      copied twice per frame; share one copy if timing readings show it matters (low;
+      deferred from #414)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-414-debug-model-input-thumbnail.md"
   - id: "epic-15-deferred-15.4-appshelltest-recreation-ci-flake"
     epic: 15
-    action: "AppShellTest 'Stage practice keeps its scramble and attempt across recreation' timed out (ComposeTimeoutException, AppShellTest.kt:715) once in CI on PR #445 and passed on rerun; it never failed on main before, so check whether the 15.4 method-solve warm-up's CPU load on the runner causes it and stub the warm-up in AppShell tests if so (medium; deferred from 15.4 CI)"
+    action: "AppShellTest 'Stage practice keeps its scramble and attempt across recreation'
+      timed out (ComposeTimeoutException, AppShellTest.kt:715) once in CI on PR #445
+      and passed on rerun; it never failed on main before, so check whether the 15.4
+      method-solve warm-up's CPU load on the runner causes it and stub the warm-up
+      in AppShell tests if so (medium; deferred from 15.4 CI)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-15-4-warm-the-method-solver-once-and-give-debug-builds-a-5-s-solv.md"
   - id: "epic-15-retro-15-4-measure-release-warm-up-overlap"
     epic: 15
-    action: "Measure the release-build warm-up overlap: add a harness option that times the first method solve while the production warm-up still runs (no join), cold on the Lenovo TB128XU and a busy Galaxy Tab S7 FE benchmark build, all three styles; record the over-3 s counts in docs/benchmarks.md and take any timeout to the PO (batch with epic-15-retro-item-208)"
+    action: "Measure the release-build warm-up overlap: add a harness option that
+      times the first method solve while the production warm-up still runs (no join),
+      cold on the Lenovo TB128XU and a busy Galaxy Tab S7 FE benchmark build, all
+      three styles; record the over-3 s counts in docs/benchmarks.md and take any
+      timeout to the PO (batch with epic-15-retro-item-208)"
     owner: "Dev (Amelia) + PO (BMad)"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-27-story-15-4.md"
   - id: "e9-restore-torch-rule-in-ad-9"
     epic: 10
-    action: "Restore the saved-calibration torch rule in AD-9 (SCP 2026-11-24 removed it; Story 10.21 states it; Story 10.37 E9 applies it: the calibration's torch tag must equal the torch lit, untagged counting as off), via bmad-correct-course (PO decision 2026-11-27)"
+    action: "Restore the saved-calibration torch rule in AD-9 (SCP 2026-11-24 removed
+      it; Story 10.21 states it; Story 10.37 E9 applies it: the calibration's torch
+      tag must equal the torch lit, untagged counting as off), via bmad-correct-course
+      (PO decision 2026-11-27)"
     owner: "Architect (Winston)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md"
   - id: "issue-415-deferred-device-before-after"
     epic: 10
-    action: "Device check owed: on the Lenovo TB128XU (portrait and landscape) and the S24 FE, with the peak/lattice overlay and model-input thumbnail on, record fitted faces and time to 6/6 before and after, the per-stage timings at the 1280x960 analysis size, and whether TalkBack speaks 'Move the cube into the frame.'; #415 stays open until done (medium; deferred from #415)"
+    action: "Device check owed: on the Lenovo TB128XU (portrait and landscape) and
+      the S24 FE, with the peak/lattice overlay and model-input thumbnail on, record
+      fitted faces and time to 6/6 before and after, the per-stage timings at the
+      1280x960 analysis size, and whether TalkBack speaks 'Move the cube into the
+      frame.'; #415 stays open until done (medium; deferred from #415) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "PO (BMad)"
-    status: open
-    note: "2026-12-01: PO keeps #415 closed. Fitted faces and timings after the change and TalkBack are recorded in the #415 closing comment; no before-change numbers and no S24 FE time to 6/6 were found."
+    status: done
+    note: "2026-12-01: PO keeps #415 closed. Fitted faces and timings after the change
+      and TalkBack are recorded in the #415 closing comment; no before-change numbers
+      and no S24 FE time to 6/6 were found."
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-407-deferred-crop-on-off-comparison"
     epic: 10
-    action: "Device comparison owed once the #407 fix merges: tracked-cube crop on and off, side-face coverage and time to 6/6 with the per-stage timings, on the Story 10.33 matrix or a Story 10.34 replay (low; from SCP 2026-11-27 quickscan-framing-crop)"
+    action: "Device comparison owed once the #407 fix merges: tracked-cube crop on
+      and off, side-face coverage and time to 6/6 with the per-stage timings, on the
+      Story 10.33 matrix or a Story 10.34 replay (low; from SCP 2026-11-27 quickscan-framing-crop)"
     owner: "PO (BMad)"
     status: done
-    note: "2026-12-01: full-frame vs cropped reads compared on two Story 10.34 recordings (#407 closing comment); time to 6/6 was not compared and the PO approved closing."
+    note: "2026-12-01: full-frame vs cropped reads compared on two Story 10.34 recordings
+      (#407 closing comment); time to 6/6 was not compared and the PO approved closing."
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-27-quickscan-framing-crop.md"
   - id: "issue-415-deferred-tiny-window-net-hidden"
     epic: 10
-    action: "In portrait windows smaller than the fit sizes of Story 10.32 (for example 300x300 dp split screen) the Quick Scan net hides so the cue and actions stay usable; revisit if split screen matters (low; accepted by the PO 2026-11-28; deferred from #415)"
+    action: "In portrait windows smaller than the fit sizes of Story 10.32 (for example
+      300x300 dp split screen) the Quick Scan net hides so the cue and actions stay
+      usable; revisit if split screen matters (low; accepted by the PO 2026-11-28;
+      deferred from #415)"
     owner: "PO (BMad)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-415-deferred-debug-recording-full-frame"
     epic: 10
-    action: "The debug-only Quick Scan session recording now keeps full-frame detector inputs, which include the area outside the preview; check curated frames before committing them to Fixtures/continuous (low; accepted by the PO 2026-11-28; deferred from #415)"
+    action: "The debug-only Quick Scan session recording now keeps full-frame detector
+      inputs, which include the area outside the preview; check curated frames before
+      committing them to Fixtures/continuous (low; accepted by the PO 2026-11-28;
+      deferred from #415)"
     owner: "PO (BMad)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-415-deferred-stale-frame-after-rebind"
     epic: 10
-    action: "An analyzer frame still in flight when the preview is rebound after a resize can update outlines and the framing cue once; tag frame results with the preview generation (medium; deferred from #415, GuidedScanActivity.kt)"
+    action: "An analyzer frame still in flight when the preview is rebound after a
+      resize can update outlines and the framing cue once; tag frame results with
+      the preview generation (medium; deferred from #415, GuidedScanActivity.kt)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-415-deferred-tiny-window-actions-clip"
     epic: 10
-    action: "In a portrait window far below the fit sizes of Story 10.32 (200x200 dp at 200% font) the bottom Quick Scan actions run off screen; make the panel scroll there if split screen matters (low for this size, rated high by the gate; accepted by the PO 2026-11-28; deferred from #415, ContinuousQuickScanScreen.kt)"
+    action: "In a portrait window far below the fit sizes of Story 10.32 (200x200
+      dp at 200% font) the bottom Quick Scan actions run off screen; make the panel
+      scroll there if split screen matters (low for this size, rated high by the gate;
+      accepted by the PO 2026-11-28; deferred from #415, ContinuousQuickScanScreen.kt)"
     owner: "PO (BMad)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "gh-412-revalidate-frame-interval-scaling"
     epic: 10
-    action: "Re-validate Continuous Quick Scan frame-interval scaling on the Lenovo TB128XU and the Galaxy S24 FE, then re-enable it and the 7 disabled tests in ContinuousScanPipelineIntervalTest; it is off on main since c04caa33 (PR #478) because the 2026-11-30 session notes link it to a Galaxy regression (high; GitHub #412)"
+    action: "Re-validate Continuous Quick Scan frame-interval scaling on the Lenovo
+      TB128XU and the Galaxy S24 FE, then re-enable it and the 7 disabled tests in
+      ContinuousScanPipelineIntervalTest; it is off on main since c04caa33 (PR #478)
+      because the 2026-11-30 session notes link it to a Galaxy regression (high; GitHub
+      #412) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-412-frame-rate-decimation.md"
   - id: "gh-405-verify-partial-balanced-solve"
     epic: 10
-    action: "In Story 10.36, check the partial balanced colour solve (40 to 47 ready cells, merged in PR #474; a colour is accepted below distance 55 with no margin over the second choice) against labelled recordings with zero wrong stickers. The PO keeps the change on main (2026-12-01); this check does not gate a release (medium; GitHub #405)"
+    action: "In Story 10.36, check the partial balanced colour solve (40 to 47 ready
+      cells, merged in PR #474; a colour is accepted below distance 55 with no margin
+      over the second choice) against labelled recordings with zero wrong stickers.
+      The PO keeps the change on main (2026-12-01); this check does not gate a release
+      (medium; GitHub #405) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "docs/handoff-continuous-scan-2026-11-30.md"
   - id: "gh-473-low-saturation-stickers"
     epic: 10
-    action: "Route to Story 10.36: Rubik's cube (low-saturation) stickers fail to commit on both devices; record a scan with Rec on and inspect the unread reasons before tuning thresholds (high; GitHub #473)"
+    action: "Route to Story 10.36: Rubik's cube (low-saturation) stickers fail to
+      commit on both devices; record a scan with Rec on and inspect the unread reasons
+      before tuning thresholds (high; GitHub #473) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "docs/handoff-continuous-scan-2026-11-30.md"
   - id: "gh-477-lenovo-viewfinder-exposure"
     epic: 10
-    action: "Route to Story 10.36: compare Lenovo TB128XU recordings before and after exposure metering or compensation on the tracked cube, with no regression on the Galaxy S24 FE (high; GitHub #477)"
+    action: "Route to Story 10.36: compare Lenovo TB128XU recordings before and after
+      exposure metering or compensation on the tracked cube, with no regression on
+      the Galaxy S24 FE (high; GitHub #477)"
     owner: "Dev (Amelia)"
     status: done
-    note: "2026-12-01: GitHub #477 closed completed (PR #485): exposure metered on the cube, before and after recorded on the Lenovo, Galaxy checked; Exp + / Exp \u2212 controls not needed at the moment (PO)."
+    note: "2026-12-01: GitHub #477 closed completed (PR #485): exposure metered on
+      the cube, before and after recorded on the Lenovo, Galaxy checked; Exp + / Exp
+      − controls not needed at the moment (PO)."
     ref: "docs/handoff-continuous-scan-2026-11-30.md"
   - id: "epic-10-deferred-10.11-release-ci-gaps"
     epic: 10
-    action: "Add release and benchmark ELF alignment, release unit tests and release lint to PR CI, now that release ships native camera and LiteRT libraries (medium; deferred from 10.11)"
+    action: "Add release and benchmark ELF alignment, release unit tests and release
+      lint to PR CI, now that release ships native camera and LiteRT libraries (medium;
+      deferred from 10.11)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md"
   - id: "epic-10-deferred-10.11-r8-litert-inference-test"
     epic: 10
-    action: "Add an automated test that runs LiteRT sticker-centre inference against R8 output on the release path (medium; deferred from 10.11)"
+    action: "Add an automated test that runs LiteRT sticker-centre inference against
+      R8 output on the release path (medium; deferred from 10.11)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md"
   - id: "issue-477-deferred-hold-before-exposure-settles"
     epic: 10
-    action: "The colour hold ends on the camera's metering result, which does not wait for exposure to settle; consider a minimum hold (about 500 ms) if early blown-out stickers show up (medium; deferred from #477 acceptance gate, CubeMetering.kt)"
+    action: "The colour hold ends on the camera's metering result, which does not
+      wait for exposure to settle; consider a minimum hold (about 500 ms) if early
+      blown-out stickers show up (medium; deferred from #477 acceptance gate, CubeMetering.kt) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md"
   - id: "issue-477-deferred-clutter-fit-stretches-region"
     epic: 10
-    action: "A false face fitted on the background could stretch or move the metered area; record on a cluttered background to settle it (medium, unverified; deferred from #477)"
+    action: "A false face fitted on the background could stretch or move the metered
+      area; record on a cluttered background to settle it (medium, unverified; deferred
+      from #477) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md"
   - id: "issue-477-deferred-lenovo-stuck-scan"
     epic: 10
-    action: "In Story 10.36, study why a continuous scan sometimes stalls with sides in pieces it cannot join, where Reset lets the next scan finish quickly (seen on the Lenovo, 2026-12-01; the slow 30 s scan lost tracking 20 times against 2) (medium; deferred from #477 device check)"
+    action: "In Story 10.36, study why a continuous scan sometimes stalls with sides
+      in pieces it cannot join, where Reset lets the next scan finish quickly (seen
+      on the Lenovo, 2026-12-01; the slow 30 s scan lost tracking 20 times against
+      2) (medium; deferred from #477 device check) (done: superseded by SCP 2026-12-01 drop-continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md"
