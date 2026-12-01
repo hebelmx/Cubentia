@@ -216,8 +216,8 @@ Behavioral rules here; visual contrast is in DESIGN.md.
 - **Camera:** the camera runs in portrait. In landscape the scan UI rotates its overlays and keeps the grid upright.
 - **Scan layout (SCP 2026-11-15):** never scrolls.
   - **Compact (phone portrait):** the viewfinder takes the top ~45% of the height, with the grid, the face prompt and a 6-face progress strip on it. Below it sit the 3×3 net of the current face beside a 2×3 palette, then one primary action (*Capture* or *Next*).
-  - **Medium and expanded (tablet, the Lenovo's 600 dp):** the viewfinder on the left, and the face net, palette and action on the right.
-  - **Quick Scan capture (SCP 2026-11-27 quickscan-framing-crop, #415):** follows its own rule instead of the two above: stacked like a phone in any portrait window, tablets included, with the camera on top; side by side in any landscape window. The Guided viewfinder and calibration keep the rules above.
+  - **Medium and expanded (tablet, the Lenovo's 600 dp):** in portrait the viewfinder stacks on top (about 45% of the height, never taller than about 4:3 wide) with the face net, palette and action below; side by side (viewfinder left, panel right) only in landscape. (GH #481)
+  - **Quick Scan capture (SCP 2026-11-27 quickscan-framing-crop, #415):** follows its own rule instead of the two above: stacked like a phone in any portrait window, tablets included, with the camera on top; side by side in any landscape window. **Guided 6-face Scan and calibration (GH #481):** now follow the same portrait-stacking rule too — side by side only in landscape.
   - Rare or destructive controls (a quality override, *Reset labels*, *Recalibrate*) sit apart from the net and palette, behind an overflow or a separate row, and each asks for a confirm. An active override shows on the primary action.
 - **Back:** system back follows Android conventions. In a Lesson, back leaves immediately with no confirmation, because every Move is committed and checkpointed before it animates (AD-4, AD-10).
 
