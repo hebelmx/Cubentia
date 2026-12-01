@@ -225,13 +225,8 @@ internal class ContinuousScanPipeline(
         val previousTimestampNs = lastAnalysedTimestampNs
         // After an unreadable timestamp, re-anchor on the next frame instead of charging two analysed frames to one.
         lastAnalysedTimestampNs = if (sensorTimestampNs > maxOf(0L, previousTimestampNs)) sensorTimestampNs else -1L
-        val frameIntervalMs =
-            if (previousTimestampNs > 0L && lastAnalysedTimestampNs > 0L) {
-                val elapsedNs = sensorTimestampNs - previousTimestampNs
-                elapsedNs / NANOS_PER_MS_LONG + (elapsedNs % NANOS_PER_MS_LONG + HALF_MS_NS) / NANOS_PER_MS_LONG
-            } else {
-                null
-            }
+        // Frame-interval scaling (I412) caused regressions on Galaxy; fall back to frame-count rules until validated.
+        val frameIntervalMs: Long? = null
         val mapStart = now()
         val snapshot = mapper.processFrame(frameIndex, observations, savedCalibration, torchLit, frameIntervalMs)
         val mapEnd = now()

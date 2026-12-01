@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 /**
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test
  * analysed frames only, preserves elapsed time across skipped frames, falls back to `null` on invalid or
  * non-monotonic timestamps, and clears timestamp state on [ContinuousScanPipeline.reset].
  */
+@Disabled("GH #412: frame-interval scaling is off (c04caa33) until validated on devices; re-enable with it")
 class ContinuousScanPipelineIntervalTest {
     private class ScriptedSkipDetector(
         private val skipCalls: Set<Int> = emptySet(),
