@@ -222,13 +222,15 @@ internal class ContinuousScanPipeline(
         val previousTimestampNs = lastAnalysedTimestampNs
         // After an unreadable timestamp, re-anchor on the next frame instead of charging two analysed frames to one.
         lastAnalysedTimestampNs = if (sensorTimestampNs > maxOf(0L, previousTimestampNs)) sensorTimestampNs else -1L
-        val frameIntervalMs =
+        // Only use timed (frame-interval) scaling when the interval is sane; erratic/large gaps fall back to frame-count rules.
+        val rawIntervalMs =
             if (previousTimestampNs > 0L && lastAnalysedTimestampNs > 0L) {
                 val elapsedNs = sensorTimestampNs - previousTimestampNs
                 elapsedNs / NANOS_PER_MS_LONG + (elapsedNs % NANOS_PER_MS_LONG + HALF_MS_NS) / NANOS_PER_MS_LONG
             } else {
                 null
             }
+        val frameIntervalMs = rawIntervalMs?.takeIf { it in 5L..100L }
         val mapStart = now()
         val snapshot = mapper.processFrame(frameIndex, observations, savedCalibration, torchLit, frameIntervalMs)
         val mapEnd = now()
