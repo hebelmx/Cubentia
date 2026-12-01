@@ -3008,6 +3008,8 @@ So that scanning feels effortless and I can fall back to face-by-face capture at
 
 ### Story 10.33: Continuous Quick Scan physical-device matrix and PO BETA call
 
+*(SCP 2026-12-01, PO decision: closed as `done`. The device matrix as specified was not run; the scope was delivered outside the story flow (recordings, timings, debug overlays, the BETA call recorded in the PRD `.memlog.md`). See the proposal's section 4 for what was and was not delivered.)*
+
 As the product owner,
 I want continuous Quick Scan measured on our physical reference devices across cubes and lighting conditions,
 So that I can make an informed BETA call for Story 10.11's `0.11.0` camera release.
@@ -3174,6 +3176,8 @@ A disabled release flag alone never counts as evidence of dead code.
 
 ### Story 10.36: Record new scrambles on the continuous recorder, analyse them, and improve continuous Quick Scan
 
+*(SCP 2026-12-01, PO decision: closed as `done`. Recordings, analysis and enhancements were done outside the story flow, see `docs/handoff-quick-scan-wrapup-2026-12-01.md`; `docs/evidence/10-36/analysis.md` as specified was not written.)*
+
 As the product owner,
 I want new scrambled-cube sessions recorded with the usual fixture cubes on the continuous recorder, replayed and analysed, and the failures they show fixed in continuous Quick Scan,
 So that the `QUICK_SCAN` level for Story 10.11 rests on measured continuous-scan behaviour from real recordings, not only on the Story 10.33 live matrix.
@@ -3205,6 +3209,8 @@ So that the `QUICK_SCAN` level for Story 10.11 rests on measured continuous-scan
 **Then** the PO records it in the PRD `.memlog.md` (BETA for `0.11.0`, confirming or superseding the Story 10.33 call, or OFF with `QUICK_SCAN` left to a 10.11-n); a BETA call that rests on enhancements made after Story 10.33 is backed by at least 5 full live scans from the Solve tab on the main app build on the Lenovo TB128XU, recorded in `docs/evidence/10-36/`
 
 ### Story 10.37: Continuous Quick Scan detection, lattice fitting, and tracking enhancements
+
+*(SCP 2026-12-01, PO decision: closed as `done`. Only part of the enhancements was built (see the proposal's section 4); E4, E5, E6, E9 and E11 as specified were not, and Quick Scan work is paused.)*
 
 As a Learner scanning a physical cube with continuous Quick Scan,
 I want the detector, lattice fitter, and tracker to recover foreshortened side faces and stay locked through brief motion or challenging lighting,
@@ -3240,7 +3246,11 @@ So that continuous Quick Scan reaches 54/54 faster with fewer regrip stalls and 
 **When** verification runs
 **Then** all S1–S7 stress scenarios reach 54/54 with 0 wrong stickers, Story 10.34 `frames.jsonl` replay shows no regressions on passing sessions, any deliberate mapper/color-model deviations are catalogued in `Fixtures/continuous/mapper-parity/expected-differences.json` and `ContinuousFaceletMapper` KDoc (`MapperParityReplayTest` passes, `#411`), and `./gradlew spotlessCheck build` passes
 
-### Story 10.38: Keep Continuous Quick Scan consistent after an early layer turn
+## Dropped stories (SCP 2026-12-01 drop-continuous-quick-scan)
+
+*Product-owner decision 2026-12-01: continuous Quick Scan work is paused. The story below was never started (GH #449 closed as not planned) and is dropped; its text is kept for reference and the tooling does not track it. See `sprint-change-proposal-2026-12-01-drop-continuous-quick-scan-stories.md`.*
+
+**Story 10.38 (DROPPED, SCP 2026-12-01): Keep Continuous Quick Scan consistent after an early layer turn**
 
 As a Learner using Quick Scan,
 I want stickers from an uncertain scan to stay blank until they are verified,
