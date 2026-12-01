@@ -82,6 +82,29 @@ object ScanDiagnostics {
      */
     const val QUICK_SCAN_METER_FOCUS = false
 
+    /** GH #473: debug builds apply the runtime exposure offset of the continuous Quick Scan. */
+    const val QUICK_SCAN_EXPOSURE_OFFSET = true
+
+    /** GH #473: one line per exposure index applied: the offset asked, the index set, the camera's index range and step. */
+    fun onExposure(
+        ev: Double,
+        index: Int,
+        lower: Int,
+        upper: Int,
+        step: Double,
+    ) {
+        Log.d(
+            TAG,
+            listOf("quickScan", "exposure", "ev=${format(ev, 2)}", "index=$index", "range=$lower,$upper", "step=${format(step, 3)}")
+                .joinToString(" "),
+        )
+    }
+
+    /** GH #473: the camera has no exposure compensation, so nothing is applied. */
+    fun onExposureUnsupported() {
+        Log.d(TAG, listOf("quickScan", "exposure", "unsupported").joinToString(" "))
+    }
+
     /** GH #477: one line per metering started on the cube: its region on the analysis frame, in pixels. */
     fun onCubeMetering(
         id: Long,

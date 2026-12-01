@@ -14,6 +14,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraControl
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
@@ -124,12 +125,31 @@ internal interface CubeMeteringCamera {
     fun start(action: FocusMeteringAction): ListenableFuture<*>
 
     fun cancel(): ListenableFuture<*>
+
+    /** GH #473: the camera's exposure compensation range and step; null when it has none. */
+    fun exposureSupport(): ExposureSupport?
+
+    /** GH #473: sets the exposure compensation [index]; the future fails when it is out of range or refused. */
+    fun setExposureIndex(index: Int): ListenableFuture<*>
 }
 
 private class BoundCubeMeteringCamera(
     private val control: CameraControl,
+    private val info: CameraInfo,
     private val analysis: ImageAnalysis,
 ) : CubeMeteringCamera {
+    override fun exposureSupport(): ExposureSupport? {
+        val state = info.exposureState
+        if (!state.isExposureCompensationSupported) return null
+        return ExposureSupport(
+            state.exposureCompensationRange.lower,
+            state.exposureCompensationRange.upper,
+            state.exposureCompensationStep.toDouble(),
+        )
+    }
+
+    override fun setExposureIndex(index: Int): ListenableFuture<*> = control.setExposureCompensationIndex(index)
+
     override fun pointFactory(
         width: Int,
         height: Int,
@@ -184,7 +204,11 @@ internal class CameraXFrameSource
             this.analyzing = analyzing
             continuous = engine
             // GH #477: after the write, so a frame that sees the new generation also sees the new mode.
-            if (left) releaseMetering()
+            if (left) {
+                releaseMetering()
+                // GH #473: the offset is not in force outside the continuous scan.
+                releaseExposure()
+            }
         }
 
         // GH #477: the continuous Quick Scan's metering on the cube. The policy and the camera calls stay on the main thread;
@@ -211,6 +235,99 @@ internal class CameraXFrameSource
 
         private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
+        // GH #473: the debug-only exposure offset. State is main-thread only; the analyzer reads the volatile flag.
+        @VisibleForTesting
+        internal var exposureOffsetEnabled = ScanDiagnostics.QUICK_SCAN_EXPOSURE_OFFSET
+
+        private var appliedExposure = 0
+        private var exposureInFlight = false
+        private var exposureAttemptMs = Long.MIN_VALUE
+        private var exposureUnsupportedLogged = false
+        private var exposureToken = 0L
+
+        /** True while an index other than 0 is in force (or being set), so it is restored on frames outside continuous. */
+        @Volatile private var exposureOwed = false
+
+        /** Whether the analyzer should post an exposure step for this frame. */
+        private fun exposureStepNeeded(): Boolean = exposureOffsetEnabled && (exposureOwed || ExposureOffset.ev != 0.0)
+
+        private fun postExposure(generation: Long) {
+            if (!exposureStepNeeded()) return
+            mainHandler.post { if (generation == cubeGeneration) stepExposure() }
+        }
+
+        /** The new camera starts at index 0: what was applied is forgotten and late results are ignored. */
+        private fun rebindExposure() {
+            exposureToken++
+            appliedExposure = 0
+            exposureInFlight = false
+            exposureAttemptMs = Long.MIN_VALUE
+            exposureUnsupportedLogged = false
+            exposureOwed = false
+        }
+
+        /** Leaving the continuous scan, the camera stopping or the background: index 0 is restored at once if needed. */
+        private fun releaseExposure() {
+            if (!(ScanDiagnostics.QUICK_SCAN_EXPOSURE_OFFSET && exposureOffsetEnabled)) return
+            exposureAttemptMs = Long.MIN_VALUE
+            stepExposure()
+        }
+
+        private fun stepExposure() {
+            if (!(ScanDiagnostics.QUICK_SCAN_EXPOSURE_OFFSET && exposureOffsetEnabled)) return
+            val offset = ExposureOffset.ev
+            val inContinuous = continuous != null && !torchSuspended && active
+            if (!inContinuous && appliedExposure == 0 && !exposureInFlight) {
+                exposureOwed = false
+                return
+            }
+            val camera = cubeCamera() ?: return
+            val support =
+                try {
+                    camera.exposureSupport()
+                } catch (ignored: IllegalStateException) {
+                    return
+                }
+            if (support == null) {
+                if (!exposureUnsupportedLogged) {
+                    exposureUnsupportedLogged = true
+                    ScanDiagnostics.onExposureUnsupported()
+                }
+                return
+            }
+            val wanted = if (inContinuous) ExposureOffset.indexFor(offset, support.step, support.lower, support.upper) else 0
+            if (wanted == appliedExposure || exposureInFlight) return
+            val now = cubeClock()
+            if (exposureAttemptMs != Long.MIN_VALUE && now - exposureAttemptMs < EXPOSURE_RETRY_MS) return
+            exposureAttemptMs = now
+            val token = exposureToken
+            val future =
+                try {
+                    camera.setExposureIndex(wanted)
+                } catch (ignored: IllegalStateException) {
+                    null
+                } catch (ignored: IllegalArgumentException) {
+                    null
+                } ?: return
+            exposureInFlight = true
+            exposureOwed = true
+            future.addListener(
+                {
+                    if (token == exposureToken) {
+                        exposureInFlight = false
+                        if (runCatching { future.get() }.isSuccess) {
+                            appliedExposure = wanted
+                            exposureOwed = wanted != 0
+                            ScanDiagnostics.onExposure(offset, wanted, support.lower, support.upper, support.step)
+                        } else {
+                            exposureOwed = appliedExposure != 0
+                        }
+                    }
+                },
+                { mainHandler.post(it) },
+            )
+        }
+
         override fun releaseMetering() {
             cubeGeneration++
             stepCubeMetering(CubeFrame.Held, 0, 0)
@@ -220,8 +337,10 @@ internal class CameraXFrameSource
          * A new bind, none, or a grid metering that replaced the cube regions: what was metered is forgotten, nothing is
          * left to cancel and late results are ignored.
          */
-        private fun rebindCubeMetering() {
+        @VisibleForTesting
+        internal fun rebindCubeMetering() {
             cubeGeneration++
+            rebindExposure()
             cubeMetering.rebound()
             publishCubeMetering()
         }
@@ -329,7 +448,7 @@ internal class CameraXFrameSource
             val bound = camera ?: return null
             // Never another scan's camera: only while this source's own analysis is still bound (GH #276).
             val analysis = analysisUseCase?.takeIf { cameraProvider?.isBound(it) == true } ?: return null
-            return BoundCubeMeteringCamera(bound.cameraControl, analysis)
+            return BoundCubeMeteringCamera(bound.cameraControl, bound.cameraInfo, analysis)
         }
 
         private var cameraStarted = false
@@ -387,6 +506,8 @@ internal class CameraXFrameSource
             active = false
             // GH #477: the cube metering is cancelled while the camera is still attached.
             releaseMetering()
+            // GH #473: index 0 goes back while the camera is still attached.
+            releaseExposure()
             val lastCamera = camera
             val provider = cameraProvider
             val ours = listOfNotNull(previewUseCase, analysisUseCase)
@@ -423,7 +544,10 @@ internal class CameraXFrameSource
         override fun suspendTorch(suspended: Boolean) {
             torchSuspended = suspended
             // GH #477: the background releases the cube metering too.
-            if (suspended) releaseMetering()
+            if (suspended) {
+                releaseMetering()
+                releaseExposure()
+            }
             applyTorch(force = true)
         }
 
@@ -661,10 +785,13 @@ internal class CameraXFrameSource
                     }
                 }
                 postCubeFrame(generation, cube, cubeFrameWidth, cubeFrameHeight)
+                postExposure(generation)
                 return
             }
             // GH #477: a cancel that failed on leaving continuous is tried again on later frames.
             if (cubeCancelPending) postCubeFrame(generation, CubeFrame.Held, 0, 0)
+            // GH #473: an index that could not be restored on leaving continuous is retried here.
+            if (exposureOwed) postExposure(generation)
             val rotation = image.imageInfo.rotationDegrees
             val crop = image.cropRect
             val grid = ViewfinderGrid.inFrame(width.toDouble(), height.toDouble(), crop.left, crop.top, crop.right, crop.bottom, rotation)
@@ -741,6 +868,9 @@ internal class CameraXFrameSource
 
         companion object {
             const val METERING_LOCK_SECONDS = 3L
+
+            /** GH #473: a refused exposure call is retried on a later frame, at most this often. */
+            const val EXPOSURE_RETRY_MS = 1_000L
 
             /**
              * Whether the torch is physically lit: only on a camera with a flash unit, when wanted and not suspended (the

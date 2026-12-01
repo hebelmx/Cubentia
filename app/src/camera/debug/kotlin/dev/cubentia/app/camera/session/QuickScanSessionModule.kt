@@ -47,6 +47,7 @@ internal class DebugQuickScanSessionFactory
             val io = Executors.newSingleThreadExecutor { Thread(it, "cubentia-session-io") }
             var receiver: BroadcastReceiver? = null
             var debugViewReceiver: BroadcastReceiver? = null
+            var exposureReceiver: BroadcastReceiver? = null
             val controller =
                 QuickScanSessionController(
                     host = host,
@@ -60,6 +61,7 @@ internal class DebugQuickScanSessionFactory
                     onRelease = {
                         receiver?.let { runCatching { context.unregisterReceiver(it) } }
                         debugViewReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+                        exposureReceiver?.let { runCatching { context.unregisterReceiver(it) } }
                         // Queued work (a pending discard) still runs; nothing new is accepted.
                         io.shutdown()
                     },
@@ -67,6 +69,8 @@ internal class DebugQuickScanSessionFactory
             receiver = QuickScanSessionReceiver.register(context, controller::command)
             // GH #409: the debug overlay's adb switch lives as long as the screen too.
             debugViewReceiver = QuickScanDebugViewReceiver.register(context)
+            // GH #473: so does the exposure offset's.
+            exposureReceiver = QuickScanExposureReceiver.register(context)
             return controller
         }
     }
