@@ -74,3 +74,7 @@ At 100 ms, the initial wider search dropped the clutter case from four correct r
 
 Run `./gradlew spotlessCheck build`. The comparison can be reproduced with
 `./gradlew :core:domain:test --tests '*ContinuousFrameRateDecimationTest*'`.
+
+## Status note — 2026-12-01
+
+The `done` status describes this spec's build run (PR #471). The frame-interval scaling it adds is **switched off** on `main`: commit `c04caa33` (merged in PR #478) stops the pipeline passing a frame interval to the mapper, because the 2026-11-30 session notes link it to a Galaxy regression. The seven tests in `ContinuousScanPipelineIntervalTest` are disabled. GitHub #412 stays open; follow-up `gh-412-revalidate-frame-interval-scaling` in `sprint-status.yaml`.

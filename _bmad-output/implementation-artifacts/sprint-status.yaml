@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '11-26-2026 21:30'
+last_updated: '12-01-2026 12:00'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -142,7 +142,7 @@ development_status:
   10-8-recognition-test-matrix-and-ga-beta-decision: done
   10-9-keep-camera-code-out-of-a-release-whose-camera-flags-are-off: done
   10-10-live-recognition-baseline-and-fixture-recorder: done
-  10-11-raise-a-camera-feature-above-off-for-a-release: review
+  10-11-raise-a-camera-feature-above-off-for-a-release: done
   10-12-fixture-recorder-a-phone-operator-can-finish-quickly: done
   10-13-choose-the-recognition-approach-oq-7: done
   10-14-scan-each-face-in-any-rotation: done
@@ -2777,7 +2777,8 @@ action_items:
       to v0.10.1 (it is as of 2026-11-24) until the tag; push v0.11.0; move APP_REF
       to v0.11.0 only after its release run passes (medium; SCP 2026-11-24 camera-release-timeline)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    note: "2026-12-01: released in the order of the PRD memlog 2026-11-30 (app PR #470, site PR cubentia-site#11, signed tag v0.11.0, release run 46508199328 attempt 2, then APP_REF=v0.11.0 and Pages)."
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-camera-release-timeline.md"
   - id: "scp-2026-11-24-release-gates-on-camera-build"
     epic: 12
@@ -2993,6 +2994,7 @@ action_items:
       (medium, unverified; deferred from 10.32, ScanFrameSource.kt:401)"
     owner: "Dev (Amelia)"
     status: open
+    note: "2026-12-01: the washed-out Lenovo viewfinder is GitHub #477 (see gh-477-lenovo-viewfinder-exposure)."
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-planning-lacks-review-and-correct"
     epic: 10
@@ -3039,7 +3041,8 @@ action_items:
     action: "Enlarge the Quick Scan net on tablets; the product owner found it small
       on the Lenovo (low; deferred from 10.32, ContinuousQuickScanScreen.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    note: "2026-12-01: GitHub #392 closed completed 2026-11-30; the PO judged the net big enough on the Lenovo in portrait and landscape."
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-retire-kept-2-corner-code"
     epic: 10
@@ -3337,7 +3340,8 @@ action_items:
     epic: 10
     action: "Device check owed: run a continuous Quick Scan on a debug build on the Lenovo TB128XU and the Galaxy S24 FE, read the periodic and end-of-run quickScan timing lines (adb logcat -s CubentiaScanDiag) and record per-stage p50/p90/max and frame rate in the Story 10.33 matrix; GitHub issue #406 stays open until recorded (low; deferred from #406)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    note: "2026-12-01: per-stage p50/p90/max and frame rate for the Lenovo and the S24 FE are in the #406 closing comment (2026-11-30 sweep). The full Story 10.33 matrix has not run."
     ref: "_bmad-output/implementation-artifacts/spec-gh-406-quick-scan-per-stage-timings.md"
   - id: "issue-406-deferred-fps-reads-low-across-pause"
     epic: 10
@@ -3380,6 +3384,7 @@ action_items:
     action: "Device use owed: use the debug overlay in the Story 10.33 device matrix to sort each failed face into detector miss, fitter reject or mapper drop; #409 stays open until done (low; deferred from #409)"
     owner: "Dev (Amelia)"
     status: open
+    note: "2026-12-01: PO keeps #409 closed. The 2026-11-30 sweep used the overlay, but no per-face sorting into detector miss, fitter reject or mapper drop was found; do it in Story 10.33."
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-409-deferred-inlier-flags-nearest-cell"
     epic: 10
@@ -3397,13 +3402,15 @@ action_items:
     epic: 10
     action: "Device check owed: on a debug build with the toggle on, confirm on a real camera that the model-input thumbnail updates as the cube moves with the peaks on the stickers, and that its corner placement does not cover the session-recording controls; #414 stays open until done (low; deferred from #414)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    note: "2026-12-01: live thumbnail confirmed on both devices in the 2026-11-30 sweep (#414 closing comment)."
     ref: "_bmad-output/implementation-artifacts/spec-gh-414-debug-model-input-thumbnail.md"
   - id: "issue-414-deferred-use-in-413-and-10-33"
     epic: 10
     action: "Device use owed: use the model-input thumbnail in the #413 PC-vs-app comparison and the Story 10.33 sessions to judge sticker size at the model input; #414 stays open until done (low; deferred from #414)"
     owner: "Dev (Amelia)"
     status: open
+    note: "2026-12-01: PO keeps #414 closed. The 2026-11-30 sweep screenshots show sticker spacing at the model input (about 7 px); the #413 comparison replayed videos on the PC, and the Story 10.33 sessions are still owed."
     ref: "_bmad-output/implementation-artifacts/spec-gh-414-debug-model-input-thumbnail.md"
   - id: "issue-414-deferred-double-copy-while-recording"
     epic: 10
@@ -3434,12 +3441,14 @@ action_items:
     action: "Device check owed: on the Lenovo TB128XU (portrait and landscape) and the S24 FE, with the peak/lattice overlay and model-input thumbnail on, record fitted faces and time to 6/6 before and after, the per-stage timings at the 1280x960 analysis size, and whether TalkBack speaks 'Move the cube into the frame.'; #415 stays open until done (medium; deferred from #415)"
     owner: "PO (BMad)"
     status: open
+    note: "2026-12-01: PO keeps #415 closed. Fitted faces and timings after the change and TalkBack are recorded in the #415 closing comment; no before-change numbers and no S24 FE time to 6/6 were found."
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-407-deferred-crop-on-off-comparison"
     epic: 10
     action: "Device comparison owed once the #407 fix merges: tracked-cube crop on and off, side-face coverage and time to 6/6 with the per-stage timings, on the Story 10.33 matrix or a Story 10.34 replay (low; from SCP 2026-11-27 quickscan-framing-crop)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    note: "2026-12-01: full-frame vs cropped reads compared on two Story 10.34 recordings (#407 closing comment); time to 6/6 was not compared and the PO approved closing."
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-27-quickscan-framing-crop.md"
   - id: "issue-415-deferred-tiny-window-net-hidden"
     epic: 10
@@ -3465,3 +3474,39 @@ action_items:
     owner: "PO (BMad)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
+  - id: "gh-412-revalidate-frame-interval-scaling"
+    epic: 10
+    action: "Re-validate Continuous Quick Scan frame-interval scaling on the Lenovo TB128XU and the Galaxy S24 FE, then re-enable it and the 7 disabled tests in ContinuousScanPipelineIntervalTest; it is off on main since c04caa33 (PR #478) because the 2026-11-30 session notes link it to a Galaxy regression (high; GitHub #412)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-412-frame-rate-decimation.md"
+  - id: "gh-405-verify-partial-balanced-solve"
+    epic: 10
+    action: "In Story 10.36, check the partial balanced colour solve (40 to 47 ready cells, merged in PR #474; a colour is accepted below distance 55 with no margin over the second choice) against labelled recordings with zero wrong stickers. The PO keeps the change on main (2026-12-01); this check does not gate a release (medium; GitHub #405)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/handoff-continuous-scan-2026-11-30.md"
+  - id: "gh-473-low-saturation-stickers"
+    epic: 10
+    action: "Route to Story 10.36: Rubik's cube (low-saturation) stickers fail to commit on both devices; record a scan with Rec on and inspect the unread reasons before tuning thresholds (high; GitHub #473)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/handoff-continuous-scan-2026-11-30.md"
+  - id: "gh-477-lenovo-viewfinder-exposure"
+    epic: 10
+    action: "Route to Story 10.36: compare Lenovo TB128XU recordings before and after exposure metering or compensation on the tracked cube, with no regression on the Galaxy S24 FE (high; GitHub #477)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/handoff-continuous-scan-2026-11-30.md"
+  - id: "epic-10-deferred-10.11-release-ci-gaps"
+    epic: 10
+    action: "Add release and benchmark ELF alignment, release unit tests and release lint to PR CI, now that release ships native camera and LiteRT libraries (medium; deferred from 10.11)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md"
+  - id: "epic-10-deferred-10.11-r8-litert-inference-test"
+    epic: 10
+    action: "Add an automated test that runs LiteRT sticker-centre inference against R8 output on the release path (medium; deferred from 10.11)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md"
