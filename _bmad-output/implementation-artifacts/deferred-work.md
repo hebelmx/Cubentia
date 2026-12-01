@@ -38,3 +38,10 @@
 - source_spec: `{project-root}/_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md`
   summary: No automated test runs LiteRT sticker-center inference against R8 output on the release path.
   evidence: Release smoke only launches the app; PR CI only assembles cornerR8.
+- source_spec: none
+  summary: Add *Exp +* and *Exp −* exposure compensation buttons to the continuous Quick Scan and the Guided Scan (GitHub #477).
+  evidence: Split from the cube-metering change by the product owner on 2026-12-01, to be built after it; #477 stays open for both.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md`
+  summary: A false face fitted on the background could stretch or move the area the camera meters in continuous Quick Scan.
+  evidence: Unverified (medium if true). No detached or tiny second face appears in the four 2026-12-01 recordings; settle with a recording on a cluttered background.

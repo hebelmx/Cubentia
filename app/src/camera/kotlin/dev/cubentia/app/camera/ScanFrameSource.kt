@@ -1,6 +1,8 @@
 package dev.cubentia.app.camera
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
@@ -11,12 +13,14 @@ import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.MeteringPointFactory
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.TorchState
@@ -31,6 +35,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
+import com.google.common.util.concurrent.ListenableFuture
 import dev.cubentia.app.ScanDiagnostics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +89,9 @@ internal interface ScanFrameSource {
 
     fun meter()
 
+    /** GH #477: releases the continuous Quick Scan's metering on the cube now, on the main thread (e.g. on Reset). */
+    fun releaseMetering() = Unit
+
     fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = null
 
     /**
@@ -100,6 +108,36 @@ internal interface ScanFrameSource {
 
     /** The app went to the background (true) or came back (false): the torch is off while suspended. */
     fun suspendTorch(suspended: Boolean) = Unit
+}
+
+/**
+ * GH #477: the camera calls the cube metering makes, on the main thread; behind an interface so tests need no bound
+ * camera.
+ */
+internal interface CubeMeteringCamera {
+    /** Metering points on the [width]×[height] analysis frame; throws IllegalStateException when analysis is unbound. */
+    fun pointFactory(
+        width: Int,
+        height: Int,
+    ): MeteringPointFactory
+
+    fun start(action: FocusMeteringAction): ListenableFuture<*>
+
+    fun cancel(): ListenableFuture<*>
+}
+
+private class BoundCubeMeteringCamera(
+    private val control: CameraControl,
+    private val analysis: ImageAnalysis,
+) : CubeMeteringCamera {
+    override fun pointFactory(
+        width: Int,
+        height: Int,
+    ): MeteringPointFactory = SurfaceOrientedMeteringPointFactory(width.toFloat(), height.toFloat(), analysis)
+
+    override fun start(action: FocusMeteringAction): ListenableFuture<*> = control.startFocusAndMetering(action)
+
+    override fun cancel(): ListenableFuture<*> = control.cancelFocusAndMetering()
 }
 
 internal class CameraXFrameSource
@@ -142,8 +180,156 @@ internal class CameraXFrameSource
             engine: ContinuousScanEngine?,
             analyzing: () -> Boolean,
         ) {
+            val left = continuous != null && continuous !== engine
             this.analyzing = analyzing
             continuous = engine
+            // GH #477: after the write, so a frame that sees the new generation also sees the new mode.
+            if (left) releaseMetering()
+        }
+
+        // GH #477: the continuous Quick Scan's metering on the cube. The policy and the camera calls stay on the main thread;
+        // the analyzer reads the volatile flags and posts each frame with the generation it started under.
+
+        @VisibleForTesting
+        internal var cubeMetering = CubeMetering(ScanDiagnostics.QUICK_SCAN_CUBE_METERING)
+
+        @VisibleForTesting
+        internal var meterCubeFocus = ScanDiagnostics.QUICK_SCAN_METER_FOCUS
+
+        @VisibleForTesting
+        internal var cubeClock: () -> Long = SystemClock::elapsedRealtime
+
+        @VisibleForTesting
+        internal var cubeCamera: () -> CubeMeteringCamera? = { boundCubeCamera() }
+
+        /** Advanced on the main thread by every release and bind; a frame posted under an older one is dropped. */
+        @Volatile private var cubeGeneration = 0L
+
+        @Volatile private var cubeColorHeld = false
+
+        @Volatile private var cubeCancelPending = false
+
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+        override fun releaseMetering() {
+            cubeGeneration++
+            stepCubeMetering(CubeFrame.Held, 0, 0)
+        }
+
+        /**
+         * A new bind, none, or a grid metering that replaced the cube regions: what was metered is forgotten, nothing is
+         * left to cancel and late results are ignored.
+         */
+        private fun rebindCubeMetering() {
+            cubeGeneration++
+            cubeMetering.rebound()
+            publishCubeMetering()
+        }
+
+        private fun postCubeFrame(
+            generation: Long,
+            frame: CubeFrame,
+            width: Int,
+            height: Int,
+        ) {
+            if (!cubeMetering.enabled) return
+            mainHandler.post {
+                // Nothing is metered while the app is in the background, or once analysis is held (e.g. a dialog opened).
+                if (generation == cubeGeneration) {
+                    stepCubeMetering(if (torchSuspended || !analyzing()) CubeFrame.Held else frame, width, height)
+                }
+            }
+        }
+
+        private fun stepCubeMetering(
+            frame: CubeFrame,
+            width: Int,
+            height: Int,
+        ) {
+            when (val command = cubeMetering.onFrame(frame, cubeClock())) {
+                is CubeCommand.Meter -> {
+                    val point = cubeMeteringPoint(command.region, width, height)
+                    val region = command.region
+                    ScanDiagnostics.onCubeMetering(
+                        command.id,
+                        region.left,
+                        region.top,
+                        region.right,
+                        region.bottom,
+                        width,
+                        height,
+                        meterCubeFocus,
+                    )
+                    callCubeCamera(command) { it.start(cubeMeteringAction(it.pointFactory(width, height), point, meterCubeFocus)) }
+                }
+
+                is CubeCommand.Cancel -> {
+                    val region = command.region
+                    ScanDiagnostics.onCubeMeteringCancel(command.id, region.left, region.top, region.right, region.bottom)
+                    callCubeCamera(command) { it.cancel() }
+                }
+
+                null -> {
+                    Unit
+                }
+            }
+            publishCubeMetering()
+        }
+
+        /** Makes [command]'s camera [call]; with no bound camera, or a refused call, the command failed at once. */
+        private fun callCubeCamera(
+            command: CubeCommand,
+            call: (CubeMeteringCamera) -> ListenableFuture<*>,
+        ) {
+            val future =
+                try {
+                    cubeCamera()?.let(call)
+                } catch (ignored: IllegalStateException) {
+                    // The analysis use case is no longer bound.
+                    null
+                } catch (ignored: IllegalArgumentException) {
+                    null
+                }
+            if (future == null) {
+                cubeResult(command, false)
+                return
+            }
+            future.addListener(
+                { cubeResult(command, runCatching { future.get() }.isSuccess) },
+                { mainHandler.post(it) },
+            )
+        }
+
+        private fun cubeResult(
+            command: CubeCommand,
+            success: Boolean,
+        ) {
+            // A superseded result changes nothing.
+            if (!cubeMetering.onResult(command.id, success, cubeClock())) return
+            val region = command.region
+            ScanDiagnostics.onCubeMeteringResult(
+                command.id,
+                command is CubeCommand.Cancel,
+                success,
+                region.left,
+                region.top,
+                region.right,
+                region.bottom,
+            )
+            publishCubeMetering()
+        }
+
+        /** Colour is held only while there is a camera that could be metered. */
+        private fun publishCubeMetering() {
+            cubeColorHeld = cubeMetering.holdColor && cubeCamera() != null
+            cubeCancelPending = cubeMetering.cancelPending
+        }
+
+        private fun boundCubeCamera(): CubeMeteringCamera? {
+            val bound = camera ?: return null
+            // Never another scan's camera: only while this source's own analysis is still bound (GH #276).
+            val analysis = analysisUseCase?.takeIf { cameraProvider?.isBound(it) == true } ?: return null
+            return BoundCubeMeteringCamera(bound.cameraControl, analysis)
         }
 
         private var cameraStarted = false
@@ -199,6 +385,8 @@ internal class CameraXFrameSource
 
         override fun stop() {
             active = false
+            // GH #477: the cube metering is cancelled while the camera is still attached.
+            releaseMetering()
             val lastCamera = camera
             val provider = cameraProvider
             val ours = listOfNotNull(previewUseCase, analysisUseCase)
@@ -218,6 +406,7 @@ internal class CameraXFrameSource
             previewUseCase = null
             camera = null
             cameraStarted = false
+            rebindCubeMetering()
         }
 
         override fun meter() = meterOnGrid()
@@ -233,6 +422,8 @@ internal class CameraXFrameSource
 
         override fun suspendTorch(suspended: Boolean) {
             torchSuspended = suspended
+            // GH #477: the background releases the cube metering too.
+            if (suspended) releaseMetering()
             applyTorch(force = true)
         }
 
@@ -342,6 +533,7 @@ internal class CameraXFrameSource
                             // card, never remembered. An in-use error is not shown; CameraX retries the open.
                             bound.cameraInfo.cameraState.observe(owner, cameraStateObserver)
                         }
+                    rebindCubeMetering()
                 } catch (ignored: IllegalArgumentException) {
                     unavailable()
                 } catch (ignored: IllegalStateException) {
@@ -404,9 +596,15 @@ internal class CameraXFrameSource
         @VisibleForTesting
         internal fun read(image: ImageProxy) {
             val (width, height) = viewSize
+            // GH #477: read before the mode and the held state, so a release after this point drops this frame's post.
+            val generation = cubeGeneration
             continuous?.let { engine ->
                 applyTorch(force = false)
+                var cube: CubeFrame = CubeFrame.Held
+                var cubeFrameWidth = 0
+                var cubeFrameHeight = 0
                 if (analyzing()) {
+                    cube = CubeFrame.Unread
                     // GH #406: the timed analyzer interval spans conversion, processing, frameDone and delivery.
                     engine.analyzerStart()
                     try {
@@ -419,6 +617,7 @@ internal class CameraXFrameSource
                         val imageHeight = image.height
                         // GH #415: the detector, fitter and sampler read the whole frame; the crop only maps points to the preview.
                         val frame = with(FrameReader) { image.asFullYuvFrame() }
+                        engine.holdColor(cubeColorHeld)
                         // Story 10.37 E9: the persisted calibration and the torch state the camera last reported applied, when
                         // the frame is processed, go with the frame.
                         val result =
@@ -445,6 +644,15 @@ internal class CameraXFrameSource
                             frame.bottom,
                         )
                         deliver(ScanFrame(EMPTY_STATS, rotation, continuous = result))
+                        cubeFrameWidth = imageWidth
+                        cubeFrameHeight = imageHeight
+                        // GH #477: a completion or twist delivered just now holds analysis, so the metering goes at once.
+                        cube =
+                            when {
+                                !analyzing() -> CubeFrame.Held
+                                result.analysed -> CubeFrame.Read(result.cubeRegion)
+                                else -> CubeFrame.Unread
+                            }
                     } catch (_: Exception) {
                         // GH #438: a malformed/recycled ImageProxy or unexpected pipeline exception drops only this frame.
                         engine.countFailedFrame()
@@ -452,8 +660,11 @@ internal class CameraXFrameSource
                         engine.analyzerEnd()
                     }
                 }
+                postCubeFrame(generation, cube, cubeFrameWidth, cubeFrameHeight)
                 return
             }
+            // GH #477: a cancel that failed on leaving continuous is tried again on later frames.
+            if (cubeCancelPending) postCubeFrame(generation, CubeFrame.Held, 0, 0)
             val rotation = image.imageInfo.rotationDegrees
             val crop = image.cropRect
             val grid = ViewfinderGrid.inFrame(width.toDouble(), height.toDouble(), crop.left, crop.top, crop.right, crop.bottom, rotation)
@@ -517,7 +728,15 @@ internal class CameraXFrameSource
                     // The analysis use case is no longer bound: nothing to meter.
                     return
                 }
-            bound.cameraControl.startFocusAndMetering(action)
+            startGridMetering { bound.cameraControl.startFocusAndMetering(action) }
+        }
+
+        /** [start]s a grid metering action (Guided, calibration, Case capture). */
+        @VisibleForTesting
+        internal fun startGridMetering(start: () -> Unit) {
+            // GH #477: outside continuous it replaces the cube regions, so a cube cancel still owed would cancel it instead.
+            if (continuous == null && cubeCancelPending) rebindCubeMetering()
+            start()
         }
 
         companion object {
@@ -564,8 +783,28 @@ internal class CameraXFrameSource
                     ).setAutoCancelDuration(METERING_LOCK_SECONDS, TimeUnit.SECONDS)
                     .build()
 
-            /** Every metering request meters AF, AE and AWB. */
+            /** Every Guided, calibration and Case capture metering request meters AF, AE and AWB. */
             internal fun meteringFlags(): Int = FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+
+            /** GH #477: the cube meters exposure, and focus too when [focus]; white balance is left alone. */
+            internal fun cubeMeteringFlags(focus: Boolean): Int =
+                if (focus) FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AF else FocusMeteringAction.FLAG_AE
+
+            /**
+             * GH #477: the continuous Quick Scan's metering action on the cube. It is never cancelled by CameraX: its default
+             * cancel would swing exposure back to the whole frame between actions, so [CubeMetering] decides when to cancel.
+             */
+            internal fun cubeMeteringAction(
+                factory: MeteringPointFactory,
+                region: MeteringRegion,
+                focus: Boolean,
+            ): FocusMeteringAction =
+                FocusMeteringAction
+                    .Builder(
+                        factory.createPoint(region.x.toFloat(), region.y.toFloat(), region.size.toFloat().coerceIn(0f, 1f)),
+                        cubeMeteringFlags(focus),
+                    ).disableAutoCancel()
+                    .build()
         }
     }
 
