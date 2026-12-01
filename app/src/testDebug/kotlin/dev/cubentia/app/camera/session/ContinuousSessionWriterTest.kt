@@ -25,10 +25,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.Random
 import java.util.concurrent.CountDownLatch
@@ -315,6 +318,25 @@ class ContinuousSessionWriterTest {
             .assertThrows(IllegalStateException::class.java) { w.save(partial, tags, null) }
         assertTrue(w.tempDir.isDirectory)
         assertTrue(w.discard())
+        assertFalse(w.tempDir.exists())
+    }
+
+    @Test
+    fun `a discard right after a failed save does not wait on a writer thread that is still exiting`() {
+        // The writer thread outlives its failed command, as it does while it closes the PNG encoder.
+        val lingering =
+            ThreadFactory { work ->
+                Thread {
+                    work.run()
+                    Thread.sleep(500)
+                }
+            }
+        val w = writer(threads = lingering)
+        w.frame(0)
+        w.awaitWritten()
+        w.finalDir.mkdirs()
+        assertThrows(IllegalStateException::class.java) { w.save(partial, tags, null) }
+        assertTimeoutPreemptively(Duration.ofSeconds(20)) { assertTrue(w.discard()) }
         assertFalse(w.tempDir.exists())
     }
 
