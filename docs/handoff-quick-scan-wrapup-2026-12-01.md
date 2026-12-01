@@ -72,6 +72,8 @@ stlb = QiYi, stka = Rubik's logo, stkb = plain with no logo.
 
 ## Where the recordings are
 
+- In the repository: numbers of 44 sessions (`docs/evidence/quick-scan-2026-12/`) and 25 cropped
+  videos (`docs/evidence/quick-scan-2026-12-videos/`).
 - Full set (about 1 GB of images and 1.1 GB of videos) is outside the repository, in
   `RubikXplorer-evidence-archive/` next to the repo (compressed archives of `captures/`,
   `RubikXplorer-recordings/` and the 11-30 device sessions).

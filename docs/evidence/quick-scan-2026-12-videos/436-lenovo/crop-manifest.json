@@ -1,0 +1,36 @@
+{
+  "source_dir": "(local capture folder)",
+  "mode": "auto",
+  "files": [
+    {
+      "file": "VID_20261128_133813.mp4",
+      "crop": {
+        "w": 1004,
+        "h": 1244,
+        "x": 76,
+        "y": 326
+      },
+      "frames_kept": 12,
+      "frames_sampled": 12
+    },
+    {
+      "file": "VID_20261128_133825.mp4",
+      "crop": {
+        "w": 1000,
+        "h": 1176,
+        "x": 80,
+        "y": 414
+      },
+      "frames_kept": 12,
+      "frames_sampled": 12
+    }
+  ],
+  "skipped": [],
+  "auto": {
+    "model": "sticker_centers_v2_int8.tflite",
+    "conf": 0.35,
+    "samples": 12,
+    "min_peaks": 4,
+    "padding": 0.15
+  }
+}

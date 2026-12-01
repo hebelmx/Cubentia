@@ -1,0 +1,60 @@
+{
+    "schemaVersion": 1,
+    "sessionId": "20261201-100658-lenovo-tb128xu",
+    "synthetic": false,
+    "createdAt": "2026-12-01T16:06:58.112512Z",
+    "device": {
+        "model": "Lenovo TB128XU",
+        "manufacturer": "LENOVO"
+    },
+    "cube": "unknown",
+    "lighting": "unknown",
+    "partition": "UNASSIGNED",
+    "model": {
+        "file": "sticker_centers_v2_int8.tflite",
+        "sha256": "d18fb2c2fe2bb975cf646877f811718c16775ce6bcde907f12547d143174be7c",
+        "litertVersion": "2.3.2",
+        "delegate": "XNNPACK",
+        "threads": 2,
+        "peakThreshold": 0.25,
+        "maxPeaks": 64
+    },
+    "buildCommit": "30b7e113be1825fee873f93a4199f208807d96d3",
+    "frameCount": 550,
+    "framesWithObservations": 530,
+    "imageEvery": 3,
+    "imageFrames": 184,
+    "geometry": {
+        "rotationDegrees": 90,
+        "analysisWidth": 1280,
+        "analysisHeight": 960,
+        "cropLeft": 0,
+        "cropTop": 0,
+        "cropRight": 1280,
+        "cropBottom": 960,
+        "uprightWidth": 960,
+        "uprightHeight": 1280,
+        "inputSize": 256,
+        "letterboxScale": 0.2,
+        "padLeft": 32,
+        "padTop": 0
+    },
+    "geometryChanges": [],
+    "timing": {
+        "firstTimestampMs": 1781343062,
+        "lastTimestampMs": 1781385150,
+        "durationMs": 42088,
+        "meanFrameIntervalMs": 76.66302367941712
+    },
+    "captureSkips": 0,
+    "droppedFrames": 118,
+    "stopReason": "OPERATOR",
+    "outcome": "PARTIAL",
+    "latencyP50Ms": 69.018021,
+    "latencyP95Ms": 111.733178,
+    "latencyBaselineP50Ms": null,
+    "defective": false,
+    "defectReasons": [],
+    "bytes": 25394857,
+    "goldenRevision": null
+}
