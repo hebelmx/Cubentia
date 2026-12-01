@@ -248,15 +248,16 @@ internal class FrozenCapture(
 private const val VIEWFINDER_HEIGHT_FRACTION = 0.45f
 
 /**
- * AD-17: whether a scan screen filling a [width]×[height] window shows two panes, the viewfinder left and its panel
- * right: from the medium window width class (600 dp, the Lenovo in portrait), and in any window wider than tall (a
- * phone in landscape). Otherwise the viewfinder is stacked above the panel. Shared by the Guided viewfinder and the
- * calibration viewfinder; the continuous Quick Scan follows its own portrait/landscape rule (GH #415).
+ * AD-17, GH #481: whether a scan screen filling a [width]×[height] window shows two panes, the viewfinder left and its
+ * panel right. From GH #481 the Guided viewfinder and the calibration viewfinder stack in any portrait window (height >=
+ * width), tablets included, just like the continuous Quick Scan (GH #415): side by side only in a landscape window
+ * (width > height). Phones look as before. Shared by the Guided viewfinder and the calibration viewfinder; the
+ * continuous Quick Scan keeps its own [quickScanSideBySide] rule.
  */
 internal fun scanTwoPane(
     width: Dp,
     height: Dp,
-): Boolean = width >= WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp || width > height
+): Boolean = width > height
 
 private const val NET_COLUMNS = 4
 private const val NET_ROWS = 3
@@ -505,7 +506,14 @@ private fun Viewfinder(
                 }
             }
         } else {
-            val cameraHeight = maxHeight * VIEWFINDER_HEIGHT_FRACTION
+            // GH #481: in a stacked (portrait) window keep the camera pane no taller than about 4:3 wide on a tablet, so
+            // the recognition crop (which reads this pane) stays a sane shape; phones keep the historical 45% height.
+            val cameraHeight =
+                if (maxWidth >= WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp) {
+                    minOf(maxWidth * 0.75f, maxHeight * VIEWFINDER_HEIGHT_FRACTION)
+                } else {
+                    maxHeight * VIEWFINDER_HEIGHT_FRACTION
+                }
             Column(Modifier.fillMaxSize()) {
                 if (cornerHold == null) {
                     PromptRow(phase, strings, progress, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
@@ -1148,7 +1156,14 @@ private fun CalibrationViewfinder(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val cameraHeight = maxHeight * VIEWFINDER_HEIGHT_FRACTION
+        // GH #481: in a stacked (portrait) window keep the camera pane no taller than about 4:3 wide on a tablet, so
+        // the recognition crop (which reads this pane) stays a sane shape; phones keep the historical 45% height.
+        val cameraHeight =
+            if (maxWidth >= WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp) {
+                minOf(maxWidth * 0.75f, maxHeight * VIEWFINDER_HEIGHT_FRACTION)
+            } else {
+                maxHeight * VIEWFINDER_HEIGHT_FRACTION
+            }
         if (scanTwoPane(maxWidth, maxHeight)) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) { CameraArea(geometry, preview, torch = torch) }
