@@ -41,6 +41,7 @@ class CameraXFrameSourceTest {
         val calls = mutableListOf<String>()
         val snap = testSnapshot(testHandoff(emptyList()))
         val inputs = mutableListOf<Pair<CalibrationCenters?, Boolean>>()
+        val timestamps = mutableListOf<Long>()
         val engine =
             object : ContinuousScanEngine {
                 override val detectorUnavailable = false
@@ -52,8 +53,10 @@ class CameraXFrameSourceTest {
                     viewHeight: Int,
                     savedCalibration: CalibrationCenters?,
                     torchLit: Boolean,
+                    sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     inputs += savedCalibration to torchLit
+                    timestamps += sensorTimestampNs
                     assertNotEquals(
                         android.os.Looper
                             .getMainLooper()
@@ -104,6 +107,7 @@ class CameraXFrameSourceTest {
             source.continuousMode(engine) { false }
             executor.submit { source.read(dimFace()) }.get()
             assertEquals(snap, delivered.single().continuous?.snapshot)
+            assertEquals(listOf(42_000_000L), timestamps)
             // GH #406: the timed analyzer interval opens before processing and closes after frameDone and delivery.
             assertEquals(listOf("start", "process", "done", "deliver", "end"), calls)
             // Story 10.37 E9: no calibration supplier and no applied torch reach the engine as none and unlit.
@@ -133,6 +137,7 @@ class CameraXFrameSourceTest {
                     viewHeight: Int,
                     savedCalibration: CalibrationCenters?,
                     torchLit: Boolean,
+                    sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     calls += "process"
                     return ContinuousFrame(snap, emptyList())
@@ -201,6 +206,7 @@ class CameraXFrameSourceTest {
                     viewHeight: Int,
                     savedCalibration: CalibrationCenters?,
                     torchLit: Boolean,
+                    sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     calls += "process"
                     return when (mode) {
@@ -277,6 +283,7 @@ class CameraXFrameSourceTest {
                     viewHeight: Int,
                     savedCalibration: CalibrationCenters?,
                     torchLit: Boolean,
+                    sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     inputs += savedCalibration to torchLit
                     return ContinuousFrame(snap, emptyList())
@@ -348,6 +355,7 @@ class CameraXFrameSourceTest {
                     viewHeight: Int,
                     savedCalibration: CalibrationCenters?,
                     torchLit: Boolean,
+                    sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     continuousFrames += frame
                     return ContinuousFrame(snap, emptyList())
@@ -508,13 +516,14 @@ class CameraXFrameSourceTest {
         private val height: Int,
         luma: (Int, Int) -> Int,
         chroma: (Int, Int) -> Pair<Int, Int>,
+        private val sensorTimestampNs: Long = 0L,
     ) : ImageProxy {
         private var crop = Rect(0, 0, width, height)
         private val info =
             object : ImageInfo {
                 override fun getTagBundle(): TagBundle = TagBundle.emptyBundle()
 
-                override fun getTimestamp() = 0L
+                override fun getTimestamp() = sensorTimestampNs
 
                 override fun getRotationDegrees() = 90
 
@@ -579,7 +588,7 @@ class CameraXFrameSourceTest {
                 } else {
                     10
                 }
-            }, { _, _ -> 90 to 175 })
+            }, { _, _ -> 90 to 175 }, sensorTimestampNs = 42_000_000L)
         }
 
         /** A bright stickered face (FrameReaderTest's colors) [offset] pixels right of and below the drawn grid. */

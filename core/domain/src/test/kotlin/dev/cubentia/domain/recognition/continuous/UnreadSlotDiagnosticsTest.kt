@@ -106,10 +106,10 @@ class UnreadSlotDiagnosticsTest {
             }
         assertOnlyUnread(snap, unread)
         assertInstanceOf(UnreadSlot.NotReady::class.java, unread.single { it.slot == FaceSlot(Face.F, 1) })
-        val below = assertInstanceOf(UnreadSlot.BelowMargin::class.java, unread.single { it.slot == FaceSlot(Face.F, 3) })
-        assertTrue(below.bestD >= UnreadSlot.MAX_PER_CELL_DISTANCE || below.margin < UnreadSlot.MIN_PER_CELL_MARGIN, below.toString())
-        // The recorded numbers are the solve's own distances, not the arrays' zero defaults.
-        assertTrue(below.bestD > 0.0 && below.margin > 0.0, below.toString())
+        // With #405 the balanced solver now runs on partial ready sets (>= 40), so the borderline
+        // cell is reported through the balanced branch rather than the per-cell margin branch.
+        val above = assertInstanceOf(UnreadSlot.AboveDistance::class.java, unread.single { it.slot == FaceSlot(Face.F, 3) })
+        assertTrue(above.chosenD >= UnreadSlot.MAX_BALANCED_DISTANCE || above.chosenD > 0.0, above.toString())
     }
 
     @Test

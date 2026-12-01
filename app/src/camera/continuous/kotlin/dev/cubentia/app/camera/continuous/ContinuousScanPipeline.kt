@@ -66,6 +66,10 @@ internal class ContinuousScanPipeline(
 
     private var lastSnapshot: ContinuousScanSnapshot? = null
 
+    // GH #412: monotonic sensor timestamp (ns) of the previous analysed frame; -1 when none yet or after reset().
+    // Untouched on skipped frames so the next analysed frame sees the true elapsed interval.
+    private var lastAnalysedTimestampNs = -1L
+
     // GH #407: tracked-cube ROI state across analysed frames (cleared in reset(), untouched by skipped frames).
     private var croppedSinceFullFrame = 0
     private var lastFullFrameFittedCount = 0
@@ -98,7 +102,11 @@ internal class ContinuousScanPipeline(
         return if (c == null) 0L else c.nanoTime()
     }
 
-    /** Story 10.37 E9: [savedCalibration] and [torchLit] go to the mapper with the frame ([ContinuousFaceletMapper.processFrame]). */
+    /**
+     * Story 10.37 E9: [savedCalibration] and [torchLit] go to the mapper with the frame ([ContinuousFaceletMapper.processFrame]).
+     * GH #412: [sensorTimestampNs] is the monotonic CameraX sensor timestamp in nanoseconds (`<= 0L` if unavailable);
+     * consecutive analysed timestamps supply `frameIntervalMs` to the mapper while skipped frames leave it untouched.
+     */
     fun processFrame(
         frameIndex: Int,
         frame: YuvFrame,
@@ -107,9 +115,10 @@ internal class ContinuousScanPipeline(
         viewHeight: Int = 0,
         savedCalibration: CalibrationCenters? = null,
         torchLit: Boolean = false,
+        sensorTimestampNs: Long = -1L,
     ): ContinuousPipelineFrame {
         if (timings != null) resetStageTimings()
-        return analyse(frameIndex, frame, rotationDegrees, viewWidth, viewHeight, savedCalibration, torchLit)
+        return analyse(frameIndex, frame, rotationDegrees, viewWidth, viewHeight, savedCalibration, torchLit, sensorTimestampNs)
     }
 
     /**
@@ -156,6 +165,7 @@ internal class ContinuousScanPipeline(
         viewHeight: Int,
         savedCalibration: CalibrationCenters?,
         torchLit: Boolean,
+        sensorTimestampNs: Long,
     ): ContinuousPipelineFrame {
         if (detectorUnavailable || frame.left < 0 || frame.top < 0 || frame.width <= 0 || frame.height <= 0) {
             return skippedFrame(frameIndex)
@@ -212,8 +222,18 @@ internal class ContinuousScanPipeline(
                     return skippedFrame(frameIndex)
                 }
             }
+        val previousTimestampNs = lastAnalysedTimestampNs
+        // After an unreadable timestamp, re-anchor on the next frame instead of charging two analysed frames to one.
+        lastAnalysedTimestampNs = if (sensorTimestampNs > maxOf(0L, previousTimestampNs)) sensorTimestampNs else -1L
+        val frameIntervalMs =
+            if (previousTimestampNs > 0L && lastAnalysedTimestampNs > 0L) {
+                val elapsedNs = sensorTimestampNs - previousTimestampNs
+                elapsedNs / NANOS_PER_MS_LONG + (elapsedNs % NANOS_PER_MS_LONG + HALF_MS_NS) / NANOS_PER_MS_LONG
+            } else {
+                null
+            }
         val mapStart = now()
-        val snapshot = mapper.processFrame(frameIndex, observations, savedCalibration, torchLit)
+        val snapshot = mapper.processFrame(frameIndex, observations, savedCalibration, torchLit, frameIntervalMs)
         val mapEnd = now()
         fitNs = sampleStart - fitStart
         sampleNs = mapStart - sampleStart
@@ -239,7 +259,7 @@ internal class ContinuousScanPipeline(
             // One copy, straight into the tap's preallocated buffer; no allocation on the analyzer thread.
             val buffer = t.modelInputBuffer(frameIndex)
             val filled = buffer != null && copyModelInput(buffer)
-            t.onFrame(frameIndex, observations, snapshot, detection, filled)
+            t.onFrame(frameIndex, observations, snapshot, detection, filled, frameIntervalMs)
         }
         val overlays =
             snapshot.trackedQuads.map { tracked ->
@@ -455,6 +475,7 @@ internal class ContinuousScanPipeline(
 
     fun reset() {
         lastSnapshot = null
+        lastAnalysedTimestampNs = -1L
         croppedSinceFullFrame = 0
         lastFullFrameFittedCount = 0
         forceFullFrameNext = false
@@ -477,6 +498,8 @@ internal class ContinuousScanPipeline(
         /** GH #407: read the full upright frame every this many analysed frames. */
         const val FULL_FRAME_INTERVAL = 15
         private const val NANOS_PER_MS = 1_000_000.0
+        private const val NANOS_PER_MS_LONG = 1_000_000L
+        private const val HALF_MS_NS = 500_000L
         private const val OPAQUE = -0x1000000
         private const val BYTE_MASK = 0xFF
         private const val RED_SHIFT = 16

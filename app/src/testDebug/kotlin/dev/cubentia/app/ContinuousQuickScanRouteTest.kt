@@ -158,6 +158,7 @@ class ContinuousQuickScanRouteTest {
                     viewHeight: Int,
                     savedCalibration: CalibrationCenters?,
                     torchLit: Boolean,
+                    sensorTimestampNs: Long,
                 ) = error("camera supplies processed frames")
 
                 /** Story 10.34: the recording (or baseline timing) tap, as the real engine keeps it until the next reset. */

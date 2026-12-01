@@ -198,6 +198,7 @@ class QuickScanRecGeometryTest {
             // Every frame was written with the sensor timestamp; the PNG of every third frame is the model input.
             val frames = ContinuousSessionJson.readFrames(File(saved.path))
             assertEquals(listOf(1000L, 1033L, 1066L, 2000L, 2033L, 2066L), frames.map { it.timestampMs })
+            assertEquals(listOf(null, 33L, 33L, 934L, 33L, 33L), frames.map { it.frameIntervalMs })
             assertEquals(listOf(0, 3), frames.filter { it.image != null }.map { it.frameIndex })
         } finally {
             source.stop()

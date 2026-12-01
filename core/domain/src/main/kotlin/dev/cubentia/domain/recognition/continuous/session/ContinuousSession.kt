@@ -229,6 +229,8 @@ data class ContinuousSessionFrame(
     /** `images/frame-<idx>.png` when this frame's model input was stored. */
     val image: String? = null,
     val skipped: Boolean = false,
+    /** Elapsed interval passed to the live mapper, if available. Older recordings use fixed frame rules. */
+    val frameIntervalMs: Long? = null,
 )
 
 /** A [ContinuousScanCue]: [type] is the cue's class name, [count] or [face] its argument when it has one. */
