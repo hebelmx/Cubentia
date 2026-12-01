@@ -109,7 +109,7 @@ class ContinuousSessionJsonTest {
     @Test
     fun `observations round-trip exactly`() {
         val frames = SyntheticCubeStream.generateSequence(SyntheticCubeStream.buildScenarios()[0]).take(5)
-        frames.flatMap { it.detections }.forEach { observation ->
+        frames.flatMap { it.detections }.flatMap { listOf(it, it.copy(trackingOnly = true)) }.forEach { observation ->
             val dto = SessionObservation.of(observation)
             val decoded =
                 ContinuousSessionJson

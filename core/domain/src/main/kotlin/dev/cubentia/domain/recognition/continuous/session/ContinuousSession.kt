@@ -85,6 +85,8 @@ data class SessionModel(
     val litertVersion: String,
     val delegate: String = "XNNPACK",
     val threads: Int = 2,
+    val peakThreshold: Float = 0.45f,
+    val maxPeaks: Int = 36,
 )
 
 /**
@@ -184,6 +186,7 @@ data class SessionObservation(
     val sharpness: Double,
     val hasGlare: Boolean,
     val score: Double,
+    val trackingOnly: Boolean = false,
 ) {
     fun toDomain(): QuadObservation =
         QuadObservation(
@@ -193,6 +196,7 @@ data class SessionObservation(
             sharpness = sharpness,
             hasGlare = hasGlare,
             score = score,
+            trackingOnly = trackingOnly,
         )
 
     companion object {
@@ -204,6 +208,7 @@ data class SessionObservation(
                 sharpness = observation.sharpness,
                 hasGlare = observation.hasGlare,
                 score = observation.score,
+                trackingOnly = observation.trackingOnly,
             )
     }
 }

@@ -160,6 +160,19 @@ class ContinuousFaceSamplerTest {
     }
 
     @Test
+    fun `tracking-only fits keep their geometry without collecting sticker colors`() {
+        val face = faceFor(20.0, 20.0, 96.0).copy(trackingOnly = true)
+        val rgb = ByteArray(140 * 140 * 3) { 0xff.toByte() }
+
+        for (observation in sampleRgbAndYuv(rgb, 140, 140, face).values) {
+            assertEquals(face.quad, observation.quad)
+            assertTrue(observation.trackingOnly)
+            assertTrue(observation.cellQualities.all { it == 0.0 })
+            assertFalse(observation.hasGlare)
+        }
+    }
+
+    @Test
     fun `samples 9 cell colors accurately and resists a dark center logo`() {
         val colors =
             listOf(

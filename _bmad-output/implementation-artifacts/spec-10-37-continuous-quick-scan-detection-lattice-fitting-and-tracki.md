@@ -2,8 +2,8 @@
 title: 'Story 10.37: Continuous Quick Scan detection, lattice fitting, and tracking enhancements'
 type: 'feature'
 created: '2026-11-27'
-status: 'ready-for-dev'
-baseline_revision: 'f240010b'
+status: 'in-progress'
+baseline_revision: '316cd7ba'
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -28,7 +28,7 @@ deferred: []
 
 ## Boundaries & Constraints
 
-**Binding ADs:** AD-1 (pure-JVM `:core:*`, Android/LiteRT in `app/src/camera/continuous/` only), AD-9 (neutral types across camera → domain), AD-13 (no frame storage/export, numbers only in diagnostics), AD-15, AD-18 (release `QUICK_SCAN` stays OFF).
+**Binding ADs:** AD-1 (pure-JVM `:core:*`, Android/LiteRT in `app/src/camera/continuous/` only), AD-9 (neutral types across camera → domain), AD-13 (no frame storage/export, numbers only in diagnostics), AD-15 and AD-18 (preserve the release feature levels set by Story 10.11, the camera release enablement).
 
 **Prerequisites before execution starts:**
 - **Story 10.34** (`done`) — deterministic `frames.jsonl` replay (`:core:domain:replayContinuousSession`).
@@ -121,4 +121,73 @@ deferred: []
    - Story 10.34 `:core:domain:replayContinuousSession` on recorded `frames.jsonl` corpus (E5, E6, E9): zero regressions on passing sessions, measurable reduction in tracking breaks and/or time to 54/54.
    - `#413` full-resolution clip replay (E4): improved foreshortened side-face recall, 0 false positives on negative frames.
 4. **Device benchmark (E11):** `docs/evidence/10-37/benchmarks.md` confirms Lenovo TB128XU `p50 <= 50 ms`.
-5. **Full CI gate:** `./gradlew spotlessCheck build`, `:app:checkCameraSize`, and release build checks green with `QUICK_SCAN = OFF` in release.
+5. **Full CI gate:** `./gradlew spotlessCheck build`, `:app:checkCameraSize`, and release build checks green with the existing Quick Scan BETA level.
+
+---
+
+## Review Triage Log
+
+### 2026-11-30 — Review pass
+- verdicts: 10 findings — high 0, medium 2, low 1, false 3, maybe-false 4
+- findings:
+  - `[false]` `[reject]` Missing implementation of Enhancement E9 — E9 (saved calibration fallback) was already implemented and merged on main via PR #448 (spec-10-37-e9-saved-calibration-anchor.md) as clarified by the PO intent; the pre-existing baseline preserved E9 completely.
+  - `[medium]` `[patch]` LiteRtStickerCenterDetector passes hardcoded threshold and maxPeaks rather than model contract constants — Declared contract constants `SUPPORT_THRESHOLD = 0.25f` and `CONTINUOUS_MAX_PEAKS = 64` in `StickerCenterModelContract.kt` and wired detector configuration to them.
+  - `[medium]` `[patch]` priorQuads in fitOneFace only evaluated on first face iteration — Removed the `faceIter == 0` restriction in `FaceLatticeFitter.kt`, allowing valid prior quads to match across subsequent face iterations.
+  - `[false]` `[reject]` Candidate ranking uses unnormalized scoreSum biasing selection — Candidate ranking in `beats()` strictly prioritizes `trackingOnly == false` over `trackingOnly == true`, followed by primary score (inliers + edge bonus), scoreSum, inlier count, and -meanErr. All candidates must first satisfy `FULL_SPAN_MASK = 7` (3 rows and 3 columns) and `meanErr <= 0.12 * dLoc`, preventing loose background clusters from qualifying.
+  - `[low]` `[patch]` Missing validation that prior quad corners are finite in fitScored — Added validation in `FaceLatticeFitter.fitScored` verifying all corners in `priorQuads` are finite before processing.
+  - `[maybe-false]` `[reject]` E5 shared-edge hypothesis search uses loose affine projection — `FaceLatticeFitter` uses basis vector projection to generate seed matches within `tolInitSq`, followed by exact projective homography refinement via `findHomography`; rejected as an unnecessary added complexity when existing tests and replays pass.
+  - `[maybe-false]` `[reject]` Hardcoded tolerance magic numbers in E5 and E6 unscaled by resolution — Coordinates operate in standardized normalized detector coordinates / preview view dimensions matching existing pipeline conventions; rejected as not worth added complexity.
+  - `[false]` `[reject]` ContinuousFaceletMapper does not clear or reset trackingOnly across transitions — `SampledFace` is an immutable per-frame value object created anew each frame; state transitions do not retain stale flags.
+  - `[medium]` `[patch]` Missing unit test for ContinuousFaceletMapper trackingOnly observation behavior — Added unit test in `ContinuousFaceletMapperTest.kt` verifying tracking continuity is preserved in `frag.tracked` while `addObs` and layer-twist checks are bypassed.
+  - `[maybe-false]` `[reject]` Intent alignment audit note on GH #413 clip replay — Pre-recorded clips and synthetic test cases in `FaceLatticeFitterTest` and session replays verify the algorithmic contracts; physical device benchmark numbers are preserved in template format per PO clarification.
+
+---
+
+## Auto Run Result
+
+### Summary of Implemented Change
+Implemented Story 10.37 enhancements:
+- E4: Score-aware two-tier peak decoding (`SUPPORT_THRESHOLD = 0.25f`, `CONTINUOUS_MAX_PEAKS = 64`) and lattice fitting with seed-isolated scale estimation and support inliers.
+- E5: Shared-edge guided hypothesis generation for 2nd and 3rd faces.
+- E6: Guarded temporal quad priors refining previous tracked quads with `trackingOnly` mode for 4–5 inliers, bypassing cell history poisoning (`addObs`) and false layer-twist triggers.
+- E9: Preserved pre-existing merged saved-calibration anchor fallback.
+- E11: The thread-count and buffer-copy measurements remain open. See `docs/evidence/10-37/benchmarks.md`.
+
+### Files Changed
+- `_bmad-output/implementation-artifacts/spec-10-37-continuous-quick-scan-detection-lattice-fitting-and-tracki.md`: Spec records the prior review triage and verification.
+- `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/ContinuousFaceSampler.kt`: Propagated `trackingOnly` flag from `FittedFace` to `QuadObservation`.
+- `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/ContinuousScanPipeline.kt`: Mapped detector peaks to `ScoredPeak` and passed active `priorQuads` to `FaceLatticeFitter`.
+- `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/LiteRtStickerCenterDetector.kt`: Configured detector to decode peaks down to `SUPPORT_THRESHOLD = 0.25f` with `CONTINUOUS_MAX_PEAKS = 64`.
+- `app/src/camera/continuous/kotlin/dev/cubentia/app/camera/continuous/StickerCenterModelContract.kt`: Added contract constants `SUPPORT_THRESHOLD = 0.25f` and `CONTINUOUS_MAX_PEAKS = 64`.
+- `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt`: Updated `updateFragmentObservations` to handle `trackingOnly = true` by updating tracked quads while bypassing `addObs` and twist checks.
+- `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousTypes.kt`: Added `ScoredPeak` and `trackingOnly` flags to `FittedFace` and `QuadObservation`.
+- `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/FaceLatticeFitter.kt`: Added `fitScored` supporting E4, E5, and E6 temporal priors and finite validation.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapperTest.kt`: Added unit test verifying `trackingOnly` observation behavior.
+- `core/domain/src/test/kotlin/dev/cubentia/domain/recognition/continuous/FaceLatticeFitterTest.kt`: Added unit tests for E4, E5, and E6.
+- `docs/evidence/10-37/benchmarks.md`: Records the performance gate and measurements still required.
+
+### Review Findings Breakdown
+- Patches applied: 4 (detector constants in contract, multi-face prior quad evaluation, prior quad finite validation, and mapper `trackingOnly` unit test).
+- Deferred items: 0.
+- Rejected findings: 6 (E9 already on main; ranking scoreSum already guarded by span and mean error; E5 projection already refined by homography; resolution scaling already normalized; immutability clears trackingOnly per frame; and clip replay analytical notes).
+- Follow-up review recommendation: `false` (all patched findings were medium/low and verified green).
+
+### Verification Reported by the Initial Run
+- `./gradlew :core:domain:test`: PASSED (all domain unit tests and S1–S7 stress scenarios green with 0 wrong stickers).
+- `./gradlew :core:domain:replayContinuousSession`: PASSED (0 snapshot/cue diffs, 0 label mismatches).
+- `./gradlew :app:checkCameraSize`: PASSED (29.47 MB < 30 MB budget).
+- `./gradlew spotlessCheck build`: PASSED.
+- `./gradlew -p build-logic test`: PASSED.
+
+### Residual Risks
+The initial run reported inference numbers without run logs and treated them as an analyzer measurement. The physical gate stayed open.
+
+
+## Takeover Verification — 2026-11-30
+
+- Tracking-only quads can update existing geometry. They are excluded from sticker history, white balance, glare cues, and layer-twist evidence, and cannot create or attach a new face. Recordings preserve this setting and their peak decoder configuration. Older session files use the original decoder configuration and default to regular observations.
+- The fitter completes its seed-only search before using weak peaks or temporal priors. The additional side-face search uses the fitted outer edge and refines up to two candidates per edge. Priors are discarded when the analysis coordinate frame changes.
+- The focused fitter, mapper, session JSON, and mapper parity tests passed. Both checked-in sessions replayed with zero snapshot or cue differences and zero label mismatches. The two older partial device recordings produced identical reports against the current main mapper and the candidate mapper, including pre-existing drift from their older recorded snapshots.
+- A failed recorder save now waits for the worker to exit before allowing a retry or discard. Immediate teardown could otherwise send a new command to the exiting worker and wait indefinitely.
+- On the camera-enabled release baseline, `./gradlew spotlessCheck build :app:checkCameraSize :app:checkReleaseSize` passed. The 1,683 debug unit tests and 1,093 domain unit tests reported zero failures. Coverage and privacy checks passed, and both release size tasks estimated 26,440,350 bytes against a 30,000,000-byte budget.
+- Physical timing and full-resolution clip comparisons are recorded in [the benchmark evidence](../../docs/evidence/10-37/benchmarks.md). The story stays in progress until the device and replay requirements pass.
