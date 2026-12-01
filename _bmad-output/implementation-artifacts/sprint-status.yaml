@@ -2994,7 +2994,7 @@ action_items:
       (medium, unverified; deferred from 10.32, ScanFrameSource.kt:401)"
     owner: "Dev (Amelia)"
     status: open
-    note: "2026-12-01: the washed-out Lenovo viewfinder is GitHub #477 (see gh-477-lenovo-viewfinder-exposure)."
+    note: "2026-12-01: exposure metering on the cube added (PR #485, GitHub #477); focus metering stays off. The torch on/off reads on dark and bright backgrounds are still unchecked."
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-planning-lacks-review-and-correct"
     epic: 10
@@ -3496,7 +3496,8 @@ action_items:
     epic: 10
     action: "Route to Story 10.36: compare Lenovo TB128XU recordings before and after exposure metering or compensation on the tracked cube, with no regression on the Galaxy S24 FE (high; GitHub #477)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    note: "2026-12-01: GitHub #477 closed completed (PR #485): exposure metered on the cube, before and after recorded on the Lenovo, Galaxy checked; Exp + / Exp \u2212 controls not needed at the moment (PO)."
     ref: "docs/handoff-continuous-scan-2026-11-30.md"
   - id: "epic-10-deferred-10.11-release-ci-gaps"
     epic: 10
