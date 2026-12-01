@@ -87,7 +87,12 @@ internal class PipelineEngine(
             result.debug,
             analysed = !result.skipped,
             cubeSpacingPx = result.cubeSpacingPx,
+            cubeRegion = result.cubeRegion,
         )
+    }
+
+    override fun holdColor(held: Boolean) {
+        pipeline.colorHeld = held
     }
 
     override fun reset() = record(null)

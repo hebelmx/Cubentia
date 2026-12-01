@@ -4,6 +4,7 @@ import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.camera.ContinuousDebugOverlay
 import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.ContinuousOverlayQuad
+import dev.cubentia.app.camera.CubeRegion
 import dev.cubentia.app.camera.DebugLattice
 import dev.cubentia.app.camera.DebugPeak
 import dev.cubentia.app.camera.ModelInputThumbnail
@@ -38,6 +39,8 @@ internal data class ContinuousPipelineFrame(
     val skipped: Boolean = false,
     /** GH #407: largest per-face median sticker spacing scaled to the full frame's 256-pixel input; null when no face was fitted. */
     val cubeSpacingPx: Double? = null,
+    /** GH #477: the bounding box of this frame's fitted faces in analysis-buffer pixels, clamped; null with none. */
+    val cubeRegion: CubeRegion? = null,
 )
 
 /**
@@ -63,6 +66,12 @@ internal class ContinuousScanPipeline(
 ) {
     /** Story 10.34: the debug Quick Scan session recording's neutral frame tap; null unless a session records. */
     var tap: ContinuousFrameTap? = null
+
+    /**
+     * GH #477: while true, every observation is made tracking-only (it follows the cube but adds no colour), because the
+     * camera is still metering on the cube. Set by the engine before each frame, on the analyzer thread.
+     */
+    var colorHeld = false
 
     /** GH #390: the detector's own state, readable from any thread with or without a frame. */
     val detectorUnavailable get() = detector.unavailable
@@ -219,7 +228,9 @@ internal class ContinuousScanPipeline(
             } else {
                 // GH #397: a plane short in rows the detector never read is a bad frame, not the end of the scan.
                 try {
-                    fittedFaces.mapNotNull { face -> sampler.sample(frame, rotationDegrees, face) }
+                    fittedFaces.mapNotNull { face ->
+                        sampler.sample(frame, rotationDegrees, if (colorHeld) face.copy(trackingOnly = true) else face)
+                    }
                 } catch (_: Exception) {
                     detector.countFailedFrame()
                     return skippedFrame(frameIndex)
@@ -311,8 +322,38 @@ internal class ContinuousScanPipeline(
             viewOverlays = overlays,
             debug = debug,
             cubeSpacingPx = cubeSpacingPx,
+            cubeRegion = cubeRegion(fittedFaces, frame, rotationDegrees),
         )
     }
+
+    /**
+     * GH #477: the box around [fittedFaces]' corners in [frame]'s buffer pixels. From this frame's fits, not the mapper's
+     * tracked quads: held (tracking-only) observations cannot start a face, so no quad would be tracked during a hold.
+     */
+    private fun cubeRegion(
+        fittedFaces: List<FittedFace>,
+        frame: YuvFrame,
+        rotationDegrees: Int,
+    ): CubeRegion? =
+        CubeRegion.of(
+            fittedFaces.flatMap { face ->
+                face.quad.corners.map { c ->
+                    StickerCenterModelTransform.uprightToFrame(
+                        ux = c.x,
+                        uy = c.y,
+                        cropLeft = frame.left,
+                        cropTop = frame.top,
+                        cropRight = frame.right,
+                        cropBottom = frame.bottom,
+                        rotationDegrees = rotationDegrees,
+                    )
+                }
+            },
+            frame.left,
+            frame.top,
+            frame.right,
+            frame.bottom,
+        )
 
     private fun debugPeaks(detection: StickerCenterDetection) = detection.peaks.map { DebugPeak(it.viewX, it.viewY, it.score) }
 

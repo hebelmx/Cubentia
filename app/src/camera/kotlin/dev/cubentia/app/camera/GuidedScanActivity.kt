@@ -164,6 +164,8 @@ class GuidedScanActivity : ComponentActivity() {
             if (scan.engine != null && scan.session == null) scan.session = sessionFactory.orElse(null)?.create(scan)
         }
         scan.onEngineSwapped = { if (cameraStarted) bindContinuous() }
+        // GH #477: a reset map is a new scan, so the metering on the cube is released with it.
+        scan.onMapReset = { frameSource.releaseMetering() }
         scan.caseCorners = intent.getIntExtra(EXTRA_CASE_CAPTURE, 0).takeIf { it in 1..2 }
         val solveScan =
             !scan.calibrationMode &&
@@ -465,6 +467,7 @@ class GuidedScanActivity : ComponentActivity() {
 
     override fun onDestroy() {
         scan.onEngineSwapped = null
+        scan.onMapReset = null
         frameSource.stop()
         shutterSound.release()
         super.onDestroy()
@@ -949,6 +952,9 @@ internal class GuidedScanViewModel :
     /** The activity's camera rebinding after [startBaseline] or [endBaseline] swapped [engine]; null between activities. */
     var onEngineSwapped: (() -> Unit)? = null
 
+    /** GH #477: the activity's release of the cube metering when [resetContinuous] or a recording restarts the map. */
+    var onMapReset: (() -> Unit)? = null
+
     var continuous by mutableStateOf(ContinuousQuickScanFlow())
     val pulses = Channel<ContinuousQuickScanFlow.Pulse>(Channel.UNLIMITED)
 
@@ -968,6 +974,8 @@ internal class GuidedScanViewModel :
         revision++
         val token = revision
         continuous = ContinuousQuickScanFlow()
+        // After busy: a frame the analyzer starts from here on is held.
+        onMapReset?.invoke()
         viewModelScope.launch {
             withContext(analyzerExecutor.asCoroutineDispatcher()) {
                 engine?.reset()
@@ -1339,6 +1347,7 @@ internal class GuidedScanViewModel :
         revision++
         val token = revision
         continuous = ContinuousQuickScanFlow()
+        onMapReset?.invoke()
         viewModelScope.launch {
             withContext(analyzerExecutor.asCoroutineDispatcher()) {
                 active.record(tap)

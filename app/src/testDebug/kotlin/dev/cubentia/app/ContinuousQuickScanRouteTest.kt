@@ -277,6 +277,17 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
+    /** GH #477: a reset map is a new scan, so the activity releases the metering on the cube. */
+    @Test fun resetReleasesTheCubeMetering() {
+        quickScanActivity { _, model ->
+            show(listOf(Face.U))
+            val before = camera.meteringReleases
+            rule.onNodeWithTag("quickScan:reset").performClick()
+            settle(model)
+            assertEquals(before + 1, camera.meteringReleases)
+        }
+    }
+
     @Test fun partialExportAfterCompleteResumesFrames() {
         quickScanActivity { _, model ->
             show(Face.entries, ContinuousScanCue.AllVerified, canComplete = false)
@@ -2008,6 +2019,13 @@ class ContinuousQuickScanRouteTest {
 
         override fun meter() {
             meterCalls += true
+        }
+
+        /** GH #477: how often the activity released the cube metering. */
+        @Volatile var meteringReleases = 0
+
+        override fun releaseMetering() {
+            meteringReleases++
         }
 
         /** Story 10.19: whether the fake camera has a flash unit (null: unknown, as before a camera is bound). */

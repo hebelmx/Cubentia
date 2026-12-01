@@ -24,6 +24,40 @@ object ScanDiagnostics {
     /** GH #480: release draws no detector peak points. */
     const val QUICK_SCAN_PEAK_POINTS = false
 
+    /** GH #477: release meters exposure and focus on the detected cube. */
+    const val QUICK_SCAN_CUBE_METERING = true
+
+    const val QUICK_SCAN_METER_FOCUS = true
+
+    fun onCubeMetering(
+        id: Long,
+        left: Double,
+        top: Double,
+        right: Double,
+        bottom: Double,
+        frameWidth: Int,
+        frameHeight: Int,
+        focus: Boolean,
+    ) = Unit
+
+    fun onCubeMeteringCancel(
+        id: Long,
+        left: Double,
+        top: Double,
+        right: Double,
+        bottom: Double,
+    ) = Unit
+
+    fun onCubeMeteringResult(
+        id: Long,
+        cancel: Boolean,
+        success: Boolean,
+        left: Double,
+        top: Double,
+        right: Double,
+        bottom: Double,
+    ) = Unit
+
     fun onQuickScanTimingWindow(body: String) = Unit
 
     fun onQuickScanTimingRun(body: String?) = Unit

@@ -71,6 +71,80 @@ object ScanDiagnostics {
     const val QUICK_SCAN_PEAK_POINTS = true
 
     /**
+     * GH #477: the compile switch of the continuous Quick Scan's metering on the detected cube; off, the camera is never
+     * metered there and no colour is held back.
+     */
+    const val QUICK_SCAN_CUBE_METERING = true
+
+    /** GH #477: the compile switch of focus in that metering; off, only exposure is metered on the cube, to compare. */
+    const val QUICK_SCAN_METER_FOCUS = true
+
+    /** GH #477: one line per metering started on the cube: its region on the analysis frame, in pixels. */
+    fun onCubeMetering(
+        id: Long,
+        left: Double,
+        top: Double,
+        right: Double,
+        bottom: Double,
+        frameWidth: Int,
+        frameHeight: Int,
+        focus: Boolean,
+    ) {
+        logCubeMetering(
+            "meter",
+            id,
+            region(left, top, right, bottom),
+            "frame=${frameWidth}x$frameHeight",
+            "focus=${if (focus) "on" else "off"}",
+        )
+    }
+
+    /** GH #477: one line per metering cancel, with the region it cancels. */
+    fun onCubeMeteringCancel(
+        id: Long,
+        left: Double,
+        top: Double,
+        right: Double,
+        bottom: Double,
+    ) {
+        logCubeMetering("cancel", id, region(left, top, right, bottom))
+    }
+
+    /** GH #477: one line per camera result that still applies; superseded ones are not logged. */
+    fun onCubeMeteringResult(
+        id: Long,
+        cancel: Boolean,
+        success: Boolean,
+        left: Double,
+        top: Double,
+        right: Double,
+        bottom: Double,
+    ) {
+        logCubeMetering(
+            "result",
+            id,
+            region(left, top, right, bottom),
+            "of=${if (cancel) "cancel" else "meter"}",
+            "ok=$success",
+        )
+    }
+
+    private fun logCubeMetering(
+        event: String,
+        id: Long,
+        vararg fields: String,
+    ) {
+        Log.d(TAG, (listOf("quickScan", "metering", event, "id=$id") + fields).joinToString(" "))
+    }
+
+    private fun region(
+        left: Double,
+        top: Double,
+        right: Double,
+        bottom: Double,
+    ): String = "region=${listOf(left, top, right, bottom).joinToString(",") { format(it, 0) }}"
+
+    /**
      * GH #406: one `quickScan timing window …` line per timing window (at most one per 2 s of analysis), logged from the
      * analyzer thread: per-stage p50/p90/max in ms over the window's frames. Numbers and fixed words only.
      */

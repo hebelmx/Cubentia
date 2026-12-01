@@ -35,6 +35,11 @@ internal data class ContinuousFrame(
      * or null when no face was fitted on this frame.
      */
     val cubeSpacingPx: Double? = null,
+    /**
+     * GH #477: this frame's fitted faces as one box in analysis-buffer pixels, for metering the camera on the cube; null
+     * when no face was fitted, or the box lies outside the frame.
+     */
+    val cubeRegion: CubeRegion? = null,
 )
 
 /** GH #409: one detector peak in normalized `[0..1]` `PreviewView` coordinates, with its detector [score]. */
@@ -104,6 +109,12 @@ internal interface ContinuousScanEngine {
         torchLit: Boolean = false,
         sensorTimestampNs: Long = -1L,
     ): ContinuousFrame
+
+    /**
+     * GH #477: while [held], the following frames' observations track the cube but do not count for colour, because the
+     * camera is still metering on it. Set on the analyzer thread before [processFrame].
+     */
+    fun holdColor(held: Boolean) = Unit
 
     /** A new scan with an empty map; it ends any recording ([record]). */
     fun reset()
