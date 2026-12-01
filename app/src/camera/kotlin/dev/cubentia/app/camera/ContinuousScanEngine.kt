@@ -56,7 +56,8 @@ internal data class DebugLattice(
 /**
  * GH #409 (debug only): what one frame's detector and lattice fitter saw: every peak, each fitted face's lattice, and a
  * [counts] line of numbers and fixed words (`peaks= fitted= sampled= kept= tracked=`, plus stage timings when timed).
- * GH #480: with the peak points alone, [lattices] is empty and [counts] and [thumbnail] are null.
+ * GH #480: with the peak points alone, [peaks] holds only those inside a drawn face outline, [lattices] is empty and
+ * [counts] and [thumbnail] are null.
  */
 internal data class ContinuousDebugOverlay(
     val peaks: List<DebugPeak>,

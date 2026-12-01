@@ -300,7 +300,7 @@ internal class ContinuousScanPipeline(
                     snapshot = snapshot,
                 )
             } else if (peakPoints()) {
-                ContinuousDebugOverlay(debugPeaks(detection), emptyList(), counts = null)
+                ContinuousDebugOverlay(peaksOnCube(detection, overlays), emptyList(), counts = null)
             } else {
                 null
             }
@@ -315,6 +315,31 @@ internal class ContinuousScanPipeline(
     }
 
     private fun debugPeaks(detection: StickerCenterDetection) = detection.peaks.map { DebugPeak(it.viewX, it.viewY, it.score) }
+
+    /** GH #480: the peaks inside a drawn face outline; the stray peaks around the cube are not shown, nor any with no outline. */
+    private fun peaksOnCube(
+        detection: StickerCenterDetection,
+        outlines: List<ContinuousOverlayQuad>,
+    ) = debugPeaks(detection).filter { peak -> outlines.any { insidePolygon(peak.viewX, peak.viewY, it.viewCorners) } }
+
+    /** Even-odd ray cast: whether ([x], [y]) lies inside the polygon [corners], given in order around it. */
+    private fun insidePolygon(
+        x: Double,
+        y: Double,
+        corners: List<Point2D>,
+    ): Boolean {
+        var inside = false
+        var previous = corners.lastOrNull() ?: return false
+        for (corner in corners) {
+            if ((corner.y > y) != (previous.y > y) &&
+                x < (previous.x - corner.x) * (y - corner.y) / (previous.y - corner.y) + corner.x
+            ) {
+                inside = !inside
+            }
+            previous = corner
+        }
+        return inside
+    }
 
     /**
      * GH #409: every peak with its score, each fitted face's nine cells mapped upright → view as the outlines are, and the

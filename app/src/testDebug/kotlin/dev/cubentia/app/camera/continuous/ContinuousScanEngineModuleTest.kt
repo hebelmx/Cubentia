@@ -113,7 +113,7 @@ class ContinuousScanEngineModuleTest {
         assertTrue(engine.detectorUnavailable)
     }
 
-    /** GH #409, #480: the engine hands the screen the full overlay with the debug view on, and the peak points alone with it off. */
+    /** GH #409, #480: the engine hands the screen the full overlay with the debug view on, and the peak points on the cube with it off. */
     @Test
     fun `the engine forwards the full debug overlay while the debug view is on, else the peak points`() {
         val detector =
@@ -130,7 +130,8 @@ class ContinuousScanEngineModuleTest {
         try {
             QuickScanDebugView.set(false)
             val engine = ContinuousScanEngineModule.factory(detector).create()
-            val pointsOnly = ContinuousDebugOverlay(listOf(DebugPeak(0.25, 0.5, 0.75f)), emptyList(), counts = null)
+            // One peak fits no face, so no outline is drawn and the peak points alone hold none.
+            val pointsOnly = ContinuousDebugOverlay(emptyList(), emptyList(), counts = null)
             assertEquals(pointsOnly, engine.processFrame(frame, 90, 1080, 1920).debug)
             QuickScanDebugView.set(true)
             val debug = checkNotNull(engine.processFrame(frame, 90, 1080, 1920).debug)

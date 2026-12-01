@@ -25,5 +25,6 @@ context: []
 - `ContinuousDebugOverlay.counts` is now nullable, and the screen draws the counts line only when present.
 - Debug-build timings now include building and drawing the peak points. Set the switch to `false` for measurement runs that must match release.
 - Tests: new pipeline default and screen pixel tests; the engine and model-input tests follow the new default.
-- Verification: `./gradlew spotlessCheck build` passed on 2026-12-01 (app debug unit tests 1,694 with 7 skipped, domain 1,105; no failures). The first run had one failure in `ContinuousScanPipelineModelInputTest`, which still expected no overlay with the full view off. No device check yet.
+- Verification: `./gradlew spotlessCheck build` passed on 2026-12-01 (app debug unit tests 1,694 with 7 skipped, domain 1,105; no failures; after the outline limit, 1,695 and 1,105, no failures). The first run had one failure in `ContinuousScanPipelineModelInputTest`, which still expected no overlay with the full view off. No device check yet.
 - Review: the Blind Hunter layer was skipped (reviewer agents are opt-in for this product owner).
+- Product owner, 2026-12-01, after trying it on the Galaxy (many points outside the cube, mostly while turning): "can we instead limit the peak dot detection within the cube zone?" The peak points alone now keep only the peaks inside a drawn face outline, and show none when no outline is drawn. Only the drawing is limited: the detector, fitter and mapper see every peak, and the full debug view still shows them all.
