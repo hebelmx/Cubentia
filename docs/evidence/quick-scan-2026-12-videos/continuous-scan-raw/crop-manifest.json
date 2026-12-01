@@ -5,175 +5,175 @@
     {
       "file": "stka_high-cool.mp4",
       "crop": {
-        "w": 422,
-        "h": 428,
-        "x": 218,
-        "y": 52
+        "w": 366,
+        "h": 392,
+        "x": 266,
+        "y": 60
       },
-      "frames_kept": 12,
-      "frames_sampled": 12
+      "frames_kept": 24,
+      "frames_sampled": 24
     },
     {
       "file": "stla_high-cool.mp4",
       "crop": {
-        "w": 428,
-        "h": 406,
-        "x": 176,
-        "y": 74
+        "w": 454,
+        "h": 360,
+        "x": 172,
+        "y": 36
       },
-      "frames_kept": 11,
-      "frames_sampled": 12
+      "frames_kept": 23,
+      "frames_sampled": 24
     },
     {
       "file": "stla_low-cool.mp4",
       "crop": {
-        "w": 392,
-        "h": 432,
-        "x": 142,
-        "y": 44
+        "w": 376,
+        "h": 470,
+        "x": 170,
+        "y": 10
       },
-      "frames_kept": 11,
-      "frames_sampled": 12
+      "frames_kept": 22,
+      "frames_sampled": 24
     },
     {
       "file": "stla_scr_low-cool.mp4",
       "crop": {
-        "w": 524,
-        "h": 434,
-        "x": 116,
-        "y": 46
+        "w": 480,
+        "h": 478,
+        "x": 152,
+        "y": 0
       },
-      "frames_kept": 12,
-      "frames_sampled": 12
+      "frames_kept": 24,
+      "frames_sampled": 24
     },
     {
       "file": "stla_scr_med-cool.mp4",
       "crop": {
-        "w": 420,
-        "h": 416,
-        "x": 202,
-        "y": 64
+        "w": 382,
+        "h": 450,
+        "x": 224,
+        "y": 16
       },
-      "frames_kept": 12,
-      "frames_sampled": 12
+      "frames_kept": 23,
+      "frames_sampled": 24
     },
     {
       "file": "stla_scr_regrip_high-cool.mp4",
       "crop": {
-        "w": 536,
+        "w": 460,
         "h": 480,
-        "x": 104,
+        "x": 180,
         "y": 0
       },
-      "frames_kept": 10,
-      "frames_sampled": 12
+      "frames_kept": 20,
+      "frames_sampled": 24
     },
     {
       "file": "stla_scr_twist_high-cool.mp4",
       "crop": {
-        "w": 480,
-        "h": 414,
-        "x": 160,
-        "y": 66
+        "w": 492,
+        "h": 428,
+        "x": 148,
+        "y": 0
       },
-      "frames_kept": 12,
-      "frames_sampled": 12
+      "frames_kept": 22,
+      "frames_sampled": 24
     },
     {
       "file": "stla_scr_warm.mp4",
       "crop": {
-        "w": 442,
-        "h": 416,
-        "x": 190,
-        "y": 64
+        "w": 368,
+        "h": 378,
+        "x": 226,
+        "y": 96
       },
-      "frames_kept": 11,
-      "frames_sampled": 12
+      "frames_kept": 22,
+      "frames_sampled": 24
     },
     {
       "file": "stla_scramble_warm.mp4",
       "crop": {
         "w": 332,
-        "h": 346,
-        "x": 282,
-        "y": 68
+        "h": 364,
+        "x": 278,
+        "y": 6
       },
-      "frames_kept": 11,
-      "frames_sampled": 12
+      "frames_kept": 21,
+      "frames_sampled": 24
     },
     {
       "file": "stla_twist_warm.mp4",
       "crop": {
-        "w": 410,
-        "h": 374,
-        "x": 230,
-        "y": 64
+        "w": 356,
+        "h": 396,
+        "x": 284,
+        "y": 46
       },
-      "frames_kept": 10,
-      "frames_sampled": 12
+      "frames_kept": 21,
+      "frames_sampled": 24
     },
     {
       "file": "stla_warm.mp4",
       "crop": {
-        "w": 406,
-        "h": 452,
-        "x": 166,
-        "y": 0
+        "w": 434,
+        "h": 466,
+        "x": 132,
+        "y": 12
       },
-      "frames_kept": 11,
-      "frames_sampled": 12
+      "frames_kept": 21,
+      "frames_sampled": 24
     },
     {
       "file": "stlb_high-cool.mp4",
       "crop": {
-        "w": 486,
-        "h": 406,
-        "x": 154,
-        "y": 74
+        "w": 470,
+        "h": 480,
+        "x": 170,
+        "y": 0
       },
-      "frames_kept": 11,
-      "frames_sampled": 12
+      "frames_kept": 24,
+      "frames_sampled": 24
     },
     {
       "file": "stlb_low-cool.mp4",
       "crop": {
-        "w": 608,
-        "h": 480,
-        "x": 32,
-        "y": 0
+        "w": 528,
+        "h": 458,
+        "x": 100,
+        "y": 22
       },
-      "frames_kept": 12,
-      "frames_sampled": 12
+      "frames_kept": 24,
+      "frames_sampled": 24
     },
     {
       "file": "stlb_scramble_high-cool.mp4",
       "crop": {
-        "w": 480,
-        "h": 460,
-        "x": 128,
-        "y": 20
+        "w": 430,
+        "h": 426,
+        "x": 164,
+        "y": 0
       },
-      "frames_kept": 12,
-      "frames_sampled": 12
+      "frames_kept": 24,
+      "frames_sampled": 24
     },
     {
       "file": "stlb_warm.mp4",
       "crop": {
-        "w": 474,
+        "w": 466,
         "h": 480,
-        "x": 166,
+        "x": 170,
         "y": 0
       },
-      "frames_kept": 11,
-      "frames_sampled": 12
+      "frames_kept": 21,
+      "frames_sampled": 24
     }
   ],
   "skipped": [],
   "auto": {
     "model": "sticker_centers_v2_int8.tflite",
     "conf": 0.35,
-    "samples": 12,
+    "samples": 24,
     "min_peaks": 4,
-    "padding": 0.15
+    "padding": 0.05
   }
 }
