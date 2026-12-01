@@ -163,6 +163,12 @@
       "note": "No additional compared-field differences in the mapper parity fixtures. ProjectiveGeometryTest and ContinuousFaceletMapperTest exercise the foreshortened edge, agreeing and contradictory corner poses, and single-neighbor attachment. The default recorded-frame replay reports zero snapshot or cue differences and zero label mismatches for synthetic-complete-v1 (54/54) and synthetic-partial-v1 (46/54)."
     },
     {
+      "id": "I1037-E6",
+      "deliberate": true,
+      "summary": "Story 10.37 temporal tracking-only quads can move an existing track without contributing sticker history, white-balance data, glare cues, or layer-twist evidence. The Python mapper has no tracking-only input.",
+      "note": "Existing parity fixtures retain normal observations. ContinuousFaceletMapperTest and ContinuousSessionJsonTest cover tracking-only input and its replay representation."
+    },
+    {
       "id": "I1037",
       "deliberate": true,
       "summary": "Story 10.37 E9: when the built-in 3-5-centre anchor fails, a saved calibration passed to processFrame may anchor the orientation (SavedCalibrationAnchor: best of 24 orientations with average standard-Lab dE < 20 and margin >= 8, every observed centre CONFIDENT as its colour and within MAX_CENTRE_DELTA_E, torch tag equal to the torch lit). The anchor is never latched, a torch change after centre evidence turns the calibration off until reset, any ambiguous six-centre solve bars it from the fragment, and the #401 twist guard and both pending-to-master promotion rules of tryMergePending treat a calibration-made anchor as unanchored. mapper.py has no saved calibration. Deliberate, with no verdict: no parity session can carry a saved calibration.",

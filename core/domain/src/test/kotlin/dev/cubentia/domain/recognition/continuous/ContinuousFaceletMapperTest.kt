@@ -1432,6 +1432,9 @@ class ContinuousFaceletMapperTest {
         val belowAbsoluteFloorQuad =
             Quad2D(listOf(Point2D(350.0, 200.0), Point2D(390.0, 200.0), Point2D(390.0, 240.0), Point2D(350.0, 240.0)))
 
+        val trackingQuad =
+            Quad2D(listOf(Point2D(500.0, 100.0), Point2D(800.0, 100.0), Point2D(800.0, 400.0), Point2D(500.0, 400.0)))
+
         fun obs(
             q: Quad2D,
             rgb: RgbColor,
@@ -1453,9 +1456,49 @@ class ContinuousFaceletMapperTest {
                         obs(foreshortenedSideQuad, RgbColor(210.0, 40.0, 45.0)),
                         obs(belowRelativeFloorQuad, RgbColor(235.0, 212.0, 32.0)),
                         obs(belowAbsoluteFloorQuad, RgbColor(30.0, 80.0, 210.0)),
+                        obs(trackingQuad, RgbColor(0.0, 0.0, 0.0)).copy(trackingOnly = true),
                     ),
             )
-        assertEquals(2, mapper.lastPlausibleQuadCount, "Expected front + foreshortened side face only")
+        assertEquals(3, mapper.lastPlausibleQuadCount, "Expected two color faces and the tracking-only quad")
         assertEquals(2, snap.trackedQuads.size, "Expected foreshortened side face to attach via shared edge")
+    }
+
+    @Test
+    fun `trackingOnly observation preserves tracking continuity without adding cell history or triggering layer twist`() {
+        val quad0 =
+            Quad2D(listOf(Point2D(100.0, 100.0), Point2D(250.0, 100.0), Point2D(250.0, 250.0), Point2D(100.0, 250.0)))
+        val quad1 =
+            Quad2D(listOf(Point2D(102.0, 101.0), Point2D(252.0, 101.0), Point2D(252.0, 251.0), Point2D(102.0, 251.0)))
+
+        fun obs(
+            q: Quad2D,
+            rgb: RgbColor,
+            trackingOnly: Boolean = false,
+        ) = QuadObservation(
+            quad = q,
+            cellRgbs = List(9) { rgb },
+            cellQualities = List(9) { 0.8 },
+            sharpness = 0.9,
+            hasGlare = false,
+            trackingOnly = trackingOnly,
+        )
+
+        val mapper = ContinuousFaceletMapper()
+
+        // Frame 0 & Frame 1 with 1 face: lone quad sets hasPrevUnattached on frame 0, creates master on frame 1
+        mapper.processFrame(0, listOf(obs(quad0, RgbColor(34.0, 168.0, 72.0), trackingOnly = false)))
+        val snap1 = mapper.processFrame(1, listOf(obs(quad0, RgbColor(34.0, 168.0, 72.0), trackingOnly = false)))
+        assertEquals(1, snap1.trackedQuads.size, "Master fragment must be created and track quad0")
+        val initialObsCount = mapper.masterCellObservations(Face.F, 0).size
+        assertEquals(1, initialObsCount, "Frame 1 should record 1 cell observation")
+
+        // Frame 2: trackingOnly observation updates frag.tracked (same quad tracking) but adds no cell history
+        val snap2 = mapper.processFrame(2, listOf(obs(quad1, RgbColor(210.0, 40.0, 45.0), trackingOnly = true)))
+        assertEquals(1, snap2.trackedQuads.size, "Tracking continuity must be maintained")
+        assertEquals(quad1.corners, snap2.trackedQuads[0].quad.corners, "Tracked quad geometry must be updated")
+
+        // Cell observations count must not increase on trackingOnly frame
+        val frame2ObsCount = mapper.masterCellObservations(Face.F, 0).size
+        assertEquals(initialObsCount, frame2ObsCount, "trackingOnly observation must not add cell history (addObs bypassed)")
     }
 }

@@ -118,6 +118,8 @@ internal class LiteRtStickerCenterDetector
                             rotationDegrees = rotationDegrees,
                             viewWidth = viewWidth,
                             viewHeight = viewHeight,
+                            threshold = StickerCenterModelContract.SUPPORT_THRESHOLD,
+                            maxPeaks = StickerCenterModelContract.CONTINUOUS_MAX_PEAKS,
                             // GH #415: peaks land on the visible preview (the viewport crop), whatever region was read.
                             viewLeft = frame.viewLeft,
                             viewTop = frame.viewTop,

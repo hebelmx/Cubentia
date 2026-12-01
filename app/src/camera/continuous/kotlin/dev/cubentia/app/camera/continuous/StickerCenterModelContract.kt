@@ -22,4 +22,8 @@ internal object StickerCenterModelContract {
     const val DEFAULT_THRESHOLD = 0.45f
     const val MAX_PEAKS = 36
     const val NUM_THREADS = 2
+
+    /** Story 10.37 (E4): Two-tier decoding support threshold and expanded peak limit. */
+    const val SUPPORT_THRESHOLD = 0.25f
+    const val CONTINUOUS_MAX_PEAKS = 64
 }

@@ -23,6 +23,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper
 import dev.cubentia.domain.recognition.continuous.FaceLatticeFitter
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.ProjectiveGeometry
+import dev.cubentia.domain.recognition.continuous.ScoredPeak
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -126,7 +127,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
                         // 2. Direct YUV path on the same still must also recover 3/3 faces & 3/3 shared edges
                         val yuv = argbToYuv(w, h, argb, noise = 0)
                         val yuvDet = detector.detect(yuv, rotationDegrees = 0, viewWidth = w, viewHeight = h)
-                        val yuvFaces = FaceLatticeFitter.fit(yuvDet.centers)
+                        val yuvFaces = FaceLatticeFitter.fitScored(yuvDet.peaks.map { ScoredPeak(it.toPoint2D(), it.score.toDouble()) })
                         val yuvSharedEdges = countSharedEdges(yuvFaces.map { it.quad })
                         Log.i(
                             TAG,
@@ -212,7 +213,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
                     report.negClean,
                 )
                 assertTrue(
-                    "[${width}x$height] Negative frames must decode 0 sticker-center peaks, got ${report.negWithPeaks}",
+                    "[${width}x$height] Negative frames must decode 0 seed peaks, got ${report.negWithPeaks}",
                     report.negWithPeaks.isEmpty(),
                 )
 
@@ -349,7 +350,8 @@ class LiteRtStickerCenterDetectorDeviceTest {
             val elapsedMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000.0
             negE2eMs += elapsedMs
             if (out.fittedFaces.isEmpty()) negClean++
-            if (out.detection.peaks.isNotEmpty()) negWithPeaks += "$kind#$i rot=$rot peaks=${out.detection.peaks.size}"
+            val seedCount = out.detection.peaks.count { it.score >= StickerCenterModelContract.DEFAULT_THRESHOLD }
+            if (seedCount > 0) negWithPeaks += "$kind#$i rot=$rot peaks=$seedCount"
         }
 
         val sortedPosE2e = posE2eMs.sorted()
