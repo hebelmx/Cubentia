@@ -72,9 +72,14 @@ class CubeMeteringTest {
     fun `cube steady - nothing within the limits under ten seconds`() {
         metered()
         // Exactly 0.5 L of movement, and exactly a ratio of 1.5 up and down, are still steady.
-        assertNull(read(3_000, cube(x = 600.0)))
-        assertNull(read(4_000, cube(side = 300.0)))
-        assertNull(read(5_000, cube(side = 200.0 / 1.5 + 0.001)))
+        // Each is read on three consecutive frames, as many as a change over a limit needs to re-meter.
+        val limits = listOf(cube(x = 600.0), cube(side = 300.0), cube(side = 200.0 / 1.5 + 0.001))
+        limits.forEachIndexed { i, region ->
+            val atMs = 3_000L + i * 1_000L
+            assertNull(read(atMs, region), "$region")
+            assertNull(read(atMs + 33, region), "$region")
+            assertNull(read(atMs + 66, region), "$region")
+        }
         assertNull(read(9_999))
         assertFalse(policy.holdColor)
     }
