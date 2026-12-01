@@ -1,0 +1,77 @@
+{
+  "note": "crop rectangles (x,y,w,h) used by tools/crop-images.py to remove the status bar and navigation bar",
+  "crops": {
+    "s24fe-full-1.png": {
+      "x": 0,
+      "y": 100,
+      "w": 1080,
+      "h": 2070
+    },
+    "s24fe-full-2.png": {
+      "x": 0,
+      "y": 100,
+      "w": 1080,
+      "h": 2070
+    },
+    "s24fe-outline-1.png": {
+      "x": 0,
+      "y": 100,
+      "w": 1080,
+      "h": 2070
+    },
+    "s24fe-outline-2.png": {
+      "x": 0,
+      "y": 100,
+      "w": 1080,
+      "h": 2070
+    },
+    "s24fe-points-1.png": {
+      "x": 0,
+      "y": 100,
+      "w": 1080,
+      "h": 2070
+    },
+    "s24fe-points-2.png": {
+      "x": 0,
+      "y": 100,
+      "w": 1080,
+      "h": 2070
+    },
+    "lenovo-full-1.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    },
+    "lenovo-full-2.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    },
+    "lenovo-outline-1.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    },
+    "lenovo-outline-2.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    },
+    "lenovo-points-1.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    },
+    "lenovo-points-2.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    }
+  }
+}

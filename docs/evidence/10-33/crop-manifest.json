@@ -1,0 +1,29 @@
+{
+  "note": "crop rectangles (x,y,w,h) used by tools/crop-images.py to remove the status bar and navigation bar",
+  "crops": {
+    "s24fe-portrait-on.png": {
+      "x": 0,
+      "y": 100,
+      "w": 1080,
+      "h": 2070
+    },
+    "lenovo-landscape-on.png": {
+      "x": 0,
+      "y": 40,
+      "w": 2000,
+      "h": 1070
+    },
+    "lenovo-portrait-off.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    },
+    "lenovo-portrait-on.png": {
+      "x": 0,
+      "y": 50,
+      "w": 1200,
+      "h": 1830
+    }
+  }
+}
