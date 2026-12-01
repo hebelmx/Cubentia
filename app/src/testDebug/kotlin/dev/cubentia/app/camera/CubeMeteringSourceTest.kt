@@ -82,6 +82,10 @@ class CubeMeteringSourceTest {
         }
 
         override fun cancel(): ListenableFuture<*> = FakeFuture().also { cancels += it }
+
+        override fun exposureSupport(): ExposureSupport? = null
+
+        override fun setExposureIndex(index: Int): ListenableFuture<*> = FakeFuture()
     }
 
     private val region = CubeRegion(100.0, 200.0, 300.0, 440.0)

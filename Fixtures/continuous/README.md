@@ -155,6 +155,11 @@ no-capture baseline and the capture p50 is more than 1.10 × the baseline p50. A
    adb logcat -s QuickScanSession:*
    ```
 
+   Debug builds also take an exposure offset (GH #473) while a Quick Scan screen is open; it applies to the continuous scan
+   only, defaults to 0, is kept until the process ends and is restored to 0 whenever the scan is left:
+   `adb shell am broadcast -a dev.cubentia.debug.QUICK_SCAN_EXPOSURE --ef ev -0.5 -p com.exxerpro.cubentia` (the
+   `CubentiaScanDiag` log shows `quickScan exposure ev= index= range= step=`).
+
 9. Pull: `tools/cube-session.sh session lenovo pull` copies `files/continuous-sessions/` (via `run-as`) into
    `build/continuous-sessions/<device>/`.
 10. Curate: copy only the chosen complete session directories (never `.tmp-*`, never `.baseline-*.json`) into

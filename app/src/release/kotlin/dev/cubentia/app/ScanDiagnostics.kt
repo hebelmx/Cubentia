@@ -24,6 +24,19 @@ object ScanDiagnostics {
     /** GH #480: release draws no detector peak points. */
     const val QUICK_SCAN_PEAK_POINTS = false
 
+    /** GH #473: release has no exposure offset. */
+    const val QUICK_SCAN_EXPOSURE_OFFSET = false
+
+    fun onExposure(
+        ev: Double,
+        index: Int,
+        lower: Int,
+        upper: Int,
+        step: Double,
+    ) = Unit
+
+    fun onExposureUnsupported() = Unit
+
     /** GH #477: release meters exposure on the detected cube. */
     const val QUICK_SCAN_CUBE_METERING = true
 
