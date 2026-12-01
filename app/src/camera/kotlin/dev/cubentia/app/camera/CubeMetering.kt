@@ -115,7 +115,9 @@ internal class CubeMetering(
         val id: Long,
         val region: CubeRegion,
         val atMs: Long,
-    )
+    ) {
+        var changedFrames = 0
+    }
 
     private var lastId = 0L
 
@@ -216,13 +218,16 @@ internal class CubeMetering(
         nowMs: Long,
     ): CubeCommand? {
         lostSinceMs = null
+        if (cancelId != null && cancelAtMs?.let { nowMs - it < CANCEL_WAIT_MS } == true) return null
         val current = metered
         val due =
             if (current == null) {
                 failedAtMs?.let { nowMs - it >= RETRY_MS } ?: true
             } else {
+                current.changedFrames =
+                    if (changed(current.region, region)) min(current.changedFrames + 1, CHANGE_FRAMES) else 0
                 val since = nowMs - current.atMs
-                since >= REFRESH_MS || (since >= MIN_INTERVAL_MS && changed(current.region, region))
+                since >= REFRESH_MS || (since >= MIN_INTERVAL_MS && current.changedFrames == CHANGE_FRAMES)
             }
         return if (due) meter(region, nowMs) else null
     }
@@ -245,6 +250,7 @@ internal class CubeMetering(
     }
 
     private fun onNoCube(nowMs: Long): CubeCommand? {
+        metered?.changedFrames = 0
         val since = lostSinceMs ?: nowMs.also { lostSinceMs = it }
         if (nowMs - since >= LOSS_MS) forgetCube()
         return cancelIfDue(nowMs)
@@ -299,6 +305,9 @@ internal class CubeMetering(
         /** L may grow or shrink by this ratio before the cube is metered again. */
         const val SIZE_LIMIT = 1.5
 
+        /** Consecutive read frames beyond either limit needed to confirm a change. */
+        private const val CHANGE_FRAMES = 3
+
         /** A moved or resized cube is metered again no sooner than this after the last metering. */
         const val MIN_INTERVAL_MS = 3_000L
 
@@ -316,5 +325,8 @@ internal class CubeMetering(
 
         /** A failed cancel is tried again on a later frame, this far apart. */
         const val CANCEL_RETRY_MS = 1_000L
+
+        /** A pending cancel can overwrite new metering, so give it up to this long to finish. */
+        private const val CANCEL_WAIT_MS = 1_000L
     }
 }

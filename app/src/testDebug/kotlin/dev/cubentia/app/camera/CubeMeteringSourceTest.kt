@@ -355,8 +355,11 @@ class CubeMeteringSourceTest {
         idle()
         assertEquals(1, camera.cancels.size)
         assertEquals(1, camera.actions.size)
-        // The scan goes on: the next frame is a first appearance, held and metered.
+        // The scan goes on, but the first appearance waits for the cancel to finish.
         frame(4_100)
+        assertEquals(1, camera.actions.size)
+        succeed(camera.cancels.single())
+        frame(4_200)
         assertEquals(2, camera.actions.size)
         assertTrue(holds.last())
     }

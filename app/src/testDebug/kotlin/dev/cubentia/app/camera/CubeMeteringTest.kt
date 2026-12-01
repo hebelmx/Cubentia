@@ -86,17 +86,48 @@ class CubeMeteringTest {
             val fresh = CubeMetering(enabled = true)
             val first = meter(fresh.onFrame(CubeFrame.Read(cube()), 0))
             fresh.onResult(first.id, true, 100)
-            val again = meter(fresh.onFrame(CubeFrame.Read(changed), 3_000))
+            assertNull(fresh.onFrame(CubeFrame.Read(changed), 3_000))
+            assertNull(fresh.onFrame(CubeFrame.Read(changed), 3_033))
+            val again = meter(fresh.onFrame(CubeFrame.Read(changed), 3_066))
             assertEquals(changed, again.region)
             assertFalse(fresh.holdColor, "$changed")
         }
     }
 
     @Test
+    fun `a single oversized fit does not re-meter and a steady read resets the run`() {
+        metered()
+        val outlier = cube(side = 330.0)
+        assertNull(read(3_000, outlier))
+        assertNull(read(3_033))
+        assertNull(read(3_066, outlier))
+        assertNull(read(3_099, outlier))
+        assertNull(read(3_132))
+    }
+
+    @Test
+    fun `a read without a face resets the change run and unread frames leave it alone`() {
+        metered()
+        val moved = cube(x = 900.0)
+        assertNull(read(3_000, moved))
+        assertNull(read(3_033, moved))
+        assertNull(empty(3_066))
+        assertNull(read(3_099, moved))
+        assertNull(policy.onFrame(CubeFrame.Unread, 3_132))
+        assertNull(read(3_165, moved))
+        assertNull(policy.onFrame(CubeFrame.Unread, 3_198))
+        val latest = cube(x = 910.0)
+        assertEquals(latest, meter(read(3_231, latest)).region)
+    }
+
+    @Test
     fun `the limits are measured from the metered region, not the previous frame`() {
         metered()
         assertNull(read(3_000, cube(x = 560.0)))
-        assertEquals(cube(x = 620.0), meter(read(3_100, cube(x = 620.0))).region)
+        val moved = cube(x = 620.0)
+        assertNull(read(3_100, moved))
+        assertNull(read(3_200, moved))
+        assertEquals(moved, meter(read(3_300, moved)).region)
     }
 
     @Test
@@ -108,6 +139,8 @@ class CubeMeteringTest {
         val second = meter(read(3_000, moved))
         policy.onResult(second.id, true, 3_100)
         // The interval counts from the latest metering.
+        assertNull(read(5_900, cube()))
+        assertNull(read(5_950, cube()))
         assertNull(read(5_999, cube()))
         meter(read(6_000, cube()))
     }
@@ -272,6 +305,22 @@ class CubeMeteringTest {
     }
 
     @Test
+    fun `a cancel without a result blocks metering for only one second and the colour hold expires`() {
+        metered()
+        val command = cancel(policy.onFrame(CubeFrame.Held, 1_000))
+        assertNull(read(1_001))
+        assertNull(read(1_999))
+        meter(read(2_000))
+        assertFalse(policy.cancelPending)
+        assertFalse(policy.onResult(command.id, true, 2_001))
+        assertTrue(policy.holdColor)
+        assertNull(read(2_999))
+        assertTrue(policy.holdColor)
+        assertNull(read(3_000))
+        assertFalse(policy.holdColor)
+    }
+
+    @Test
     fun `a new metering replaces a cancel still owed`() {
         metered()
         val failed = cancel(policy.onFrame(CubeFrame.Held, 1_000))
@@ -285,7 +334,10 @@ class CubeMeteringTest {
     @Test
     fun `superseded - an older metering's result is ignored`() {
         val first = meter(read(0))
-        val second = meter(read(3_000, cube(x = 900.0)))
+        val moved = cube(x = 900.0)
+        assertNull(read(2_900, moved))
+        assertNull(read(2_950, moved))
+        val second = meter(read(3_000, moved))
         assertFalse(policy.onResult(first.id, false, 3_100))
         // Still metering the newer region: no retry, no second metering.
         assertNull(read(4_000, cube(x = 900.0)))
