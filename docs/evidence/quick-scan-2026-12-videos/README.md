@@ -1,6 +1,6 @@
 # Cropped phone and laptop videos, 2026-11-28 to 2026-11-30
 
-Cropped with `tools/crop-videos.py --auto` (the app's sticker-centre model; one rectangle per video,
+Cropped with `tools/crop-videos.py --auto` (the app's sticker-centre model; one rectangle per video (5% padding, 24 sampled frames),
 recorded in each `crop-manifest.json`), metadata stripped, re-encoded with x264 crf 23.
 
 - `continuous-scan-raw/`: 15 raw clips from the 2026-11-22 continuous-scan set, named
