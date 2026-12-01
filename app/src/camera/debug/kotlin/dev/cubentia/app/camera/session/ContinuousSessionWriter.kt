@@ -328,7 +328,9 @@ internal class ContinuousSessionWriter(
         try {
             return cmd.result.get()
         } catch (e: java.util.concurrent.ExecutionException) {
-            // The writer thread has returned: a retried Save or a Discard then runs inline instead of being refused.
+            // The writer thread is returning: once it is gone, a retried Save or a Discard runs inline instead of being refused.
+            // Without the join it could be queued to a thread that never reads it, and wait forever.
+            thread.join()
             command = null
             throw e.cause ?: e
         }
