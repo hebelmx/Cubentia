@@ -2,7 +2,7 @@
 title: 'GH #473 step 2: debug-only exposure offset for continuous Quick Scan'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-progress'
+status: 'done'
 baseline_commit: 'c09f6b38c61472a2b3b1e9ef64a294da2ecaf83d'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -71,6 +71,16 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+- 2026-12-01 code review (edge-case layer; blind hunter and verification gap skipped by the product owner's choice A), 9 findings:
+  - [low, patched] The release switch was only a runtime var, so the code shipped in release -- every use now tests the const first.
+  - [low, patched] `--ei ev 0` or `--es ev -0.5` was ignored as unusable -- the receiver accepts any number or a numeric string.
+  - [low, rejected] A main-thread post and a state read on every continuous frame while an offset is set; and the same forever when the camera has no exposure compensation -- debug only, tiny cost.
+  - [low, rejected] The log may show an older value when the offset changes during a call -- cosmetic.
+  - [low, rejected] An in-flight set can land after a restore was skipped on camera stop -- the camera is being released.
+  - [low, rejected] A rebind to the same camera is assumed to start at 0 -- the offset is restored on every leave while the camera is bound.
+  - [low, rejected] The restore on release paths does not hold the once-per-second limit -- debug only.
+  - [low, rejected] The offset may apply behind a host dialog -- the screen is still the continuous scan.
 
 ## Design Notes
 

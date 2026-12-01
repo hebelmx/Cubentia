@@ -24,7 +24,7 @@ internal class QuickScanExposureReceiver : BroadcastReceiver() {
             runCatching { Log.w(QuickScanSessionController.TAG, "QUICK_SCAN_EXPOSURE without an ev extra ignored") }
             return
         }
-        val ev = intent.getFloatExtra(EXTRA_EV, Float.NaN).toDouble()
+        val ev = readEv(intent)
         if (!ev.isFinite()) {
             runCatching { Log.w(QuickScanSessionController.TAG, "QUICK_SCAN_EXPOSURE with an unusable ev ignored") }
             return
@@ -32,6 +32,15 @@ internal class QuickScanExposureReceiver : BroadcastReceiver() {
         ExposureOffset.set(ev)
         runCatching { Log.i(QuickScanSessionController.TAG, "exposure ev set") }
     }
+
+    /** The `ev` extra as a number, whether sent as float, double, int, long or a numeric string; NaN when it is none. */
+    @Suppress("DEPRECATION")
+    private fun readEv(intent: Intent): Double =
+        when (val value = intent.extras?.get(EXTRA_EV)) {
+            is Number -> value.toDouble()
+            is String -> value.trim().toDoubleOrNull() ?: Double.NaN
+            else -> Double.NaN
+        }
 
     companion object {
         const val ACTION = "dev.cubentia.debug.QUICK_SCAN_EXPOSURE"

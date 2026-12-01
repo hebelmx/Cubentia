@@ -64,6 +64,28 @@ class QuickScanExposureReceiverTest {
     }
 
     @Test
+    fun anIntOrStringExtraIsAcceptedToo() {
+        shadowOf(app).grantPermissions(QuickScanSessionReceiver.SENDER_PERMISSION)
+        val receiver = QuickScanExposureReceiver.register(app)
+        try {
+            val action = QuickScanExposureReceiver.ACTION
+            val asString = Intent(action).setPackage(app.packageName).putExtra(QuickScanExposureReceiver.EXTRA_EV, "-0.5")
+            app.sendBroadcast(asString)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(-0.5, ExposureOffset.ev, 0.0)
+            val asInt = Intent(action).setPackage(app.packageName).putExtra(QuickScanExposureReceiver.EXTRA_EV, 0)
+            app.sendBroadcast(asInt)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0.0, ExposureOffset.ev, 0.0)
+            app.sendBroadcast(Intent(action).setPackage(app.packageName).putExtra(QuickScanExposureReceiver.EXTRA_EV, "abc"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0.0, ExposureOffset.ev, 0.0)
+        } finally {
+            app.unregisterReceiver(receiver)
+        }
+    }
+
+    @Test
     fun theDebugBindingRegistersItForTheScreensLifeOnly() {
         shadowOf(app).grantPermissions(QuickScanSessionReceiver.SENDER_PERMISSION)
         val writers = DebugContinuousSessionWriterFactory({ temp.root }, "c".repeat(40), "2.3.2")

@@ -268,13 +268,13 @@ internal class CameraXFrameSource
 
         /** Leaving the continuous scan, the camera stopping or the background: index 0 is restored at once if needed. */
         private fun releaseExposure() {
-            if (!exposureOffsetEnabled) return
+            if (!(ScanDiagnostics.QUICK_SCAN_EXPOSURE_OFFSET && exposureOffsetEnabled)) return
             exposureAttemptMs = Long.MIN_VALUE
             stepExposure()
         }
 
         private fun stepExposure() {
-            if (!exposureOffsetEnabled) return
+            if (!(ScanDiagnostics.QUICK_SCAN_EXPOSURE_OFFSET && exposureOffsetEnabled)) return
             val offset = ExposureOffset.ev
             val inContinuous = continuous != null && !torchSuspended && active
             if (!inContinuous && appliedExposure == 0 && !exposureInFlight) {
