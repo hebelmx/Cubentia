@@ -1,5 +1,6 @@
 package dev.cubentia.app.camera.continuous
 
+import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.camera.ContinuousDebugOverlay
 import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.ContinuousOverlayQuad
@@ -55,6 +56,8 @@ internal class ContinuousScanPipeline(
     private val timings: ContinuousStageTimings? = ContinuousStageTimings.forBuild(),
     /** GH #409: whether to build the debug overlay of each frame; false in release by the const gate. */
     private val debugView: () -> Boolean = QuickScanDebugView::enabled,
+    /** GH #480: whether to attach the peak points alone while the debug view is off; false in release by the const gate. */
+    private val peakPoints: () -> Boolean = { ScanDiagnostics.QUICK_SCAN_PEAK_POINTS },
     /** GH #407: fall back to a full upright frame read every this many analysed frames (`<= 1` always reads full frame). */
     private val fullFrameInterval: Int = FULL_FRAME_INTERVAL,
 ) {
@@ -296,6 +299,8 @@ internal class ContinuousScanPipeline(
                     sampled = observations.size,
                     snapshot = snapshot,
                 )
+            } else if (peakPoints()) {
+                ContinuousDebugOverlay(debugPeaks(detection), emptyList(), counts = null)
             } else {
                 null
             }
@@ -308,6 +313,8 @@ internal class ContinuousScanPipeline(
             cubeSpacingPx = cubeSpacingPx,
         )
     }
+
+    private fun debugPeaks(detection: StickerCenterDetection) = detection.peaks.map { DebugPeak(it.viewX, it.viewY, it.score) }
 
     /**
      * GH #409: every peak with its score, each fitted face's nine cells mapped upright → view as the outlines are, and the
@@ -324,7 +331,7 @@ internal class ContinuousScanPipeline(
         sampled: Int,
         snapshot: ContinuousScanSnapshot,
     ): ContinuousDebugOverlay {
-        val peaks = detection.peaks.map { DebugPeak(it.viewX, it.viewY, it.score) }
+        val peaks = debugPeaks(detection)
         val lattices =
             fittedFaces.map { face ->
                 val inliers = BooleanArray(face.gridCenters.size)

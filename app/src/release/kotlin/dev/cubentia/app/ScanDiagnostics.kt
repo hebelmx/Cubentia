@@ -21,6 +21,9 @@ object ScanDiagnostics {
     /** GH #409: release builds no peaks-and-lattice debug overlay, whatever the runtime toggle says. */
     const val QUICK_SCAN_DEBUG_VIEW = false
 
+    /** GH #480: release draws no detector peak points. */
+    const val QUICK_SCAN_PEAK_POINTS = false
+
     fun onQuickScanTimingWindow(body: String) = Unit
 
     fun onQuickScanTimingRun(body: String?) = Unit

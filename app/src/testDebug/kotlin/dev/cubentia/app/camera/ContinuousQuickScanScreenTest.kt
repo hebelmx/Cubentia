@@ -361,6 +361,41 @@ class ContinuousQuickScanScreenTest {
         assertEquals(Color.Black.toArgb(), at(0.5, 0.5))
     }
 
+    /** GH #480: with the peak points alone, the dots are drawn on the preview and no counts line or thumbnail shows. */
+    @Test
+    @Config(qualifiers = "w600dp-h960dp-port")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun thePeakPointsAloneDrawOnThePreviewWithNoCountsLine() {
+        val debug =
+            ContinuousDebugOverlay(
+                peaks = listOf(DebugPeak(0.25, 0.2, 1f), DebugPeak(0.75, 0.3, 0.2f)),
+                lattices = emptyList(),
+                counts = null,
+            )
+        rule.setContent {
+            CubentiaTheme {
+                GuidedScanScreen(
+                    GuidedScanPhase.Continuous,
+                    strings,
+                    GuidedScanActions(),
+                    continuous = ContinuousQuickScanFlow(debugOverlay = debug),
+                ) {
+                    Box(Modifier.fillMaxSize().background(Color.Black).testTag("preview"))
+                }
+            }
+        }
+        rule.onNodeWithTag("quickScan:debugCounts").assertDoesNotExist()
+        val preview = rule.onNodeWithTag("preview").fetchSemanticsNode().boundsInRoot
+        val pixels = rule.onNodeWithTag("scanViewfinder").captureToImage().toPixelMap()
+        for (peak in debug.peaks) {
+            assertEquals(
+                "peak at ${peak.viewX}, ${peak.viewY}",
+                DEBUG_PEAK_COLOR.toArgb(),
+                pixels[(peak.viewX * preview.width).toInt(), (peak.viewY * preview.height).toInt()].toArgb(),
+            )
+        }
+    }
+
     /**
      * GH #409, stacked at 600 dp in portrait (GH #415): the debug overlay's peak dots and lattice cells land inside the preview at
      * their view fractions (an inlier cell filled, a cell with no peak a ring), with the counts line in the camera area.

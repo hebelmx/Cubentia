@@ -142,10 +142,13 @@ class ContinuousScanPipelineModelInputTest {
     }
 
     @Test
-    fun `with the view off no overlay leaves the pipeline and the detector is never asked for its input`() {
+    fun `with the view off the detector is never asked for its input, with or without the peak points`() {
         val detector = CountingDetector(HeatmapSession().detector)
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false })
+        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false }, peakPoints = { false })
         repeat(3) { assertNull(pipeline.processFrame(it, patterned(it), 0).debug) }
+        // GH #480: the peak points alone carry no thumbnail, so they copy no model input either.
+        val points = ContinuousScanPipeline(detector, timings = null, debugView = { false }, peakPoints = { true })
+        repeat(3) { assertNull(checkNotNull(points.processFrame(it, patterned(it), 0).debug).thumbnail) }
         assertEquals(0, detector.copies)
         val on = CountingDetector(HeatmapSession().detector)
         assertNotNull(ContinuousScanPipeline(on, timings = null, debugView = { true }).processFrame(0, patterned(1), 0).debug?.thumbnail)

@@ -131,17 +131,19 @@ internal fun ContinuousQuickScanScreen(
             }
             state.debugOverlay?.let { debug ->
                 // Numbers and fixed words only (AD-13); above the session recording's Rec control in the same corner.
-                Text(
-                    debug.counts,
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 4.dp, bottom = 56.dp)
-                        .background(Color.Black.copy(alpha = 0.6f))
-                        .padding(horizontal = 4.dp)
-                        .testTag("quickScan:debugCounts"),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                )
+                debug.counts?.let { counts ->
+                    Text(
+                        counts,
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 4.dp, bottom = 56.dp)
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 4.dp)
+                            .testTag("quickScan:debugCounts"),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
                 debug.thumbnail?.let { thumbnail -> ModelInputThumbnailView(thumbnail, Modifier.align(Alignment.BottomEnd).padding(4.dp)) }
             }
             OutlinedButton(

@@ -20,7 +20,10 @@ internal data class ContinuousOverlayQuad(
 internal data class ContinuousFrame(
     val snapshot: ContinuousScanSnapshot,
     val viewOverlays: List<ContinuousOverlayQuad>,
-    /** GH #409: the debug overlay of this frame; null unless [QuickScanDebugView.enabled] (never in release). */
+    /**
+     * GH #409: the debug overlay of this frame: the full view while [QuickScanDebugView.enabled], else the peak points
+     * alone where the build's compile switch is on (GH #480); null in release.
+     */
     val debug: ContinuousDebugOverlay? = null,
     /**
      * GH #415: false for a frame the pipeline did not read (detector skipped or unavailable, sampler failure); such a
@@ -53,11 +56,12 @@ internal data class DebugLattice(
 /**
  * GH #409 (debug only): what one frame's detector and lattice fitter saw: every peak, each fitted face's lattice, and a
  * [counts] line of numbers and fixed words (`peaks= fitted= sampled= kept= tracked=`, plus stage timings when timed).
+ * GH #480: with the peak points alone, [lattices] is empty and [counts] and [thumbnail] are null.
  */
 internal data class ContinuousDebugOverlay(
     val peaks: List<DebugPeak>,
     val lattices: List<DebugLattice>,
-    val counts: String,
+    val counts: String?,
     /** GH #414: the exact model input of this frame; null when the detector exposes none. */
     val thumbnail: ModelInputThumbnail? = null,
 ) {
