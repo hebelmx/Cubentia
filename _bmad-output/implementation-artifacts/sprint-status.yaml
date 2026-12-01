@@ -3510,3 +3510,21 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md"
+  - id: "issue-477-deferred-hold-before-exposure-settles"
+    epic: 10
+    action: "The colour hold ends on the camera's metering result, which does not wait for exposure to settle; consider a minimum hold (about 500 ms) if early blown-out stickers show up (medium; deferred from #477 acceptance gate, CubeMetering.kt)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md"
+  - id: "issue-477-deferred-clutter-fit-stretches-region"
+    epic: 10
+    action: "A false face fitted on the background could stretch or move the metered area; record on a cluttered background to settle it (medium, unverified; deferred from #477)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md"
+  - id: "issue-477-deferred-lenovo-stuck-scan"
+    epic: 10
+    action: "In Story 10.36, study why a continuous scan sometimes stalls with sides in pieces it cannot join, where Reset lets the next scan finish quickly (seen on the Lenovo, 2026-12-01; the slow 30 s scan lost tracking 20 times against 2) (medium; deferred from #477 device check)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md"

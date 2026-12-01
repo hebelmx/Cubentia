@@ -166,15 +166,16 @@ class CubeMeteringSourceTest {
         idle()
     }
 
-    @Test fun theDebugBuildMetersTheCubeWithFocus() {
+    @Test fun theDebugBuildMetersTheCubeWithoutFocus() {
         assertTrue(ScanDiagnostics.QUICK_SCAN_CUBE_METERING)
-        assertTrue(ScanDiagnostics.QUICK_SCAN_METER_FOCUS)
+        assertFalse(ScanDiagnostics.QUICK_SCAN_METER_FOCUS)
         val fresh = CameraXFrameSource()
         assertTrue(fresh.cubeMetering.enabled)
-        assertTrue(fresh.meterCubeFocus)
+        assertFalse(fresh.meterCubeFocus)
     }
 
     @Test fun withTheFocusSwitchOnTheCubeMetersExposureAndFocusAndNeverCancelsItself() {
+        source.meterCubeFocus = true
         frame()
         val action = camera.actions.single()
         assertEquals(1, action.meteringPointsAe.size)
@@ -428,7 +429,7 @@ class CubeMeteringSourceTest {
         succeed(camera.cancels.single())
         assertEquals(
             listOf(
-                "quickScan metering meter id=1 region=100,200,300,440 frame=640x480 focus=on",
+                "quickScan metering meter id=1 region=100,200,300,440 frame=640x480 focus=off",
                 "quickScan metering result id=1 region=100,200,300,440 of=meter ok=true",
                 "quickScan metering cancel id=2 region=100,200,300,440",
                 "quickScan metering result id=2 region=100,200,300,440 of=cancel ok=true",

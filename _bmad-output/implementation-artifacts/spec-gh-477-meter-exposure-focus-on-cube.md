@@ -81,6 +81,10 @@ L is the longer side of the cube region.
 
 ## Spec Change Log
 
+- 2026-12-01, product owner after device runs (renegotiates the intent above): **focus metering is off by default** in debug and release (`QUICK_SCAN_METER_FOCUS = false`); exposure only is metered on the cube and autofocus stays continuous. With focus on, a metering took a median 1.25 s on the Lenovo (0.63 s on the Galaxy) and a black-background Lenovo scan showed no stickers in 43 s; with focus off it took 0.22 s / 0.20 s and every uninterrupted recorded scan completed with no wrong sticker in the final net. The switch stays for comparison. Known-bad state avoided: slow, incomplete Lenovo scans. KEEP: the policy, hold, release rules and switches.
+- 2026-12-01, product owner: the metering-off runs of the black-background and white-background acceptance criteria are skipped ("the behavior had already proven very effective"). The comparison rests on the 2026-12-01 baseline recordings (build `30b7e113`).
+- 2026-12-01, acceptance gate findings fixed with product-owner approval: re-metering an already metered cube needs the change on 3 consecutive read frames, and no metering starts while a cancel is pending (at most 1 s). These refine the matrix rows *Cube moved or resized* and *Cube appears*.
+
 ## Review Triage Log
 
 - 2026-12-01 adversarial spec review (before approval): applied -- AF re-triggered about once a second (high: limits now 0.5 L / 1.5 / 3 s / 10 s; simulated 4-10 meterings per recorded scan instead of 9-32); acceptance passable without a fix (high); blown-out early samples preferred by the mapper (high: colour hold); Reset and held analysis unreachable (medium); failure and cancel contradiction (medium); threading and test seam (medium). Not applied -- exposure/ISO logging (medium: the recordings show brightness; add if results are unclear); region shape wording and unread-frame timing (low, folded into the rewritten rows). Not taken: default focus off (the product owner chose focus on the cube with a compare switch).

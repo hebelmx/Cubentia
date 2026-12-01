@@ -76,8 +76,11 @@ object ScanDiagnostics {
      */
     const val QUICK_SCAN_CUBE_METERING = true
 
-    /** GH #477: the compile switch of focus in that metering; off, only exposure is metered on the cube, to compare. */
-    const val QUICK_SCAN_METER_FOCUS = true
+    /**
+     * GH #477: the compile switch of focus in that metering. Off (product owner, 2026-12-01, after device runs: scans
+     * with focus were slower), only exposure is metered on the cube and autofocus stays continuous.
+     */
+    const val QUICK_SCAN_METER_FOCUS = false
 
     /** GH #477: one line per metering started on the cube: its region on the analysis frame, in pixels. */
     fun onCubeMetering(

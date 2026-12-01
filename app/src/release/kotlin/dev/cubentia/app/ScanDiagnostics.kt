@@ -24,10 +24,11 @@ object ScanDiagnostics {
     /** GH #480: release draws no detector peak points. */
     const val QUICK_SCAN_PEAK_POINTS = false
 
-    /** GH #477: release meters exposure and focus on the detected cube. */
+    /** GH #477: release meters exposure on the detected cube. */
     const val QUICK_SCAN_CUBE_METERING = true
 
-    const val QUICK_SCAN_METER_FOCUS = true
+    /** GH #477: release leaves autofocus continuous (product owner, 2026-12-01). */
+    const val QUICK_SCAN_METER_FOCUS = false
 
     fun onCubeMetering(
         id: Long,
