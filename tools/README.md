@@ -10,11 +10,11 @@ are never modified.
 
 - `crop-images.py INPUT_DIR OUTPUT_DIR [--crop X,Y,W,H | --auto] [--preview] [--quality Q]`
 - `crop-videos.py INPUT_DIR OUTPUT_DIR --crop W:H:X:Y [--preview] [--crf N]`
-- `crop-videos.py INPUT_DIR OUTPUT_DIR --auto [--model PATH] [--conf 0.35] [--samples N] [--padding P] [--preview]` (auto-detect cube face region via sticker-center model)
+- `uv run tools/crop-videos.py INPUT_DIR OUTPUT_DIR --auto [--model PATH] [--conf 0.35] [--samples 12] [--min-peaks 4] [--padding 0.15] [--preview]`: finds one crop rectangle per video with the app's sticker-centre model (samples frames, keeps those with at least `--min-peaks` centres, boxes all kept centres, adds padding as a fraction of the box's longer side). A video with no cube found is skipped and listed under `skipped` in `crop-manifest.json`. `--preview` writes a PNG per video with the rectangle drawn on a frame where the cube was found. Needs `uv` (numpy, pillow and ai-edge-litert come from the script header).
 
 Both write `crop-manifest.json` (source name + crop rectangle) and strip metadata.
 They refuse to run on a folder that looks like a continuous Quick Scan session
 (`manifest.json` / `frames.jsonl` present) unless `--allow-fixture-geometry-change`
 is given, to avoid breaking replay geometry.
 
-Smoke test: `python3 tools/test_crop_images.py`.
+Smoke tests: `python3 tools/test_crop_images.py`, `python3 tools/test_crop_videos.py`.
