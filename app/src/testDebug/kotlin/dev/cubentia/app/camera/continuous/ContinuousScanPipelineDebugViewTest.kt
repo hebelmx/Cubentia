@@ -1,6 +1,10 @@
 package dev.cubentia.app.camera.continuous
 
+import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.camera.ContinuousDebugOverlay
+import dev.cubentia.app.camera.ContinuousOverlayQuad
+import dev.cubentia.app.camera.DebugLattice
+import dev.cubentia.app.camera.DebugPeak
 import dev.cubentia.app.camera.QuickScanDebugView
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
@@ -79,7 +83,7 @@ class ContinuousScanPipelineDebugViewTest {
         val empty = result.fittedFaces.single().gridCenters[lattice.inliers.indexOf(false)]
         assertEquals(cells[8].x, empty.x, 1.0)
         assertEquals(cells[8].y, empty.y, 1.0)
-        val line = debug.counts
+        val line = checkNotNull(debug.counts)
         assertTrue(line.startsWith("peaks=9 fitted=1 sampled="), line)
         assertEquals(
             listOf("peaks", "fitted", "sampled", "kept", "tracked"),
@@ -101,7 +105,7 @@ class ContinuousScanPipelineDebugViewTest {
                 timings = ContinuousStageTimings(StepClock(), {}),
                 debugView = { true },
             )
-        val line = checkNotNull(pipeline.processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H).debug).counts
+        val line = checkNotNull(pipeline.processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H).debug?.counts)
         assertEquals("1.0", field(line, "detectMs"))
         assertEquals("1.0", field(line, "fitMs"))
         assertEquals("1.0", field(line, "sampleMs"))
@@ -110,20 +114,46 @@ class ContinuousScanPipelineDebugViewTest {
     }
 
     @Test
-    fun `with the view off no overlay leaves the pipeline`() {
+    fun `with the view and the peak points off no overlay leaves the pipeline`() {
         val cells = grid(FACE_LEFT, FACE_TOP)
-        val off = ContinuousScanPipeline(ScriptedDetector(cells), timings = null, debugView = { false })
+        val off = ContinuousScanPipeline(ScriptedDetector(cells), timings = null, debugView = { false }, peakPoints = { false })
         val frame = off.processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H)
         assertEquals(1, frame.fittedFaces.size)
         assertNull(frame.debug)
-        assertNull(
-            ContinuousScanPipeline(ScriptedDetector(cells, skip = true), timings = null, debugView = {
-                false
-            }).processFrame(0, goodFrame(), 0).debug,
-        )
-        // The default is the process toggle, off until the adb receiver turns it on.
+        // A skipped frame has no peaks to show, so the peak points alone attach nothing.
+        assertNull(ContinuousScanPipeline(ScriptedDetector(cells, skip = true), timings = null).processFrame(0, goodFrame(), 0).debug)
+    }
+
+    @Test
+    fun `by default a debug build attaches only the peak points inside a face outline`() {
+        val cells = grid(FACE_LEFT, FACE_TOP)
+        val strays = listOf(Point2D(60.0, 60.0), Point2D(1200.0, 900.0))
+        // The adb toggle of the full view is off until its receiver turns it on; the compile switch is on in debug.
         assertFalse(QuickScanDebugView.toggled)
-        assertNull(ContinuousScanPipeline(ScriptedDetector(cells), timings = null).processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H).debug)
+        assertTrue(ScanDiagnostics.QUICK_SCAN_PEAK_POINTS)
+        // The scripted peaks are full-frame points, so every frame reads the full frame (no tracked-cube crop, GH #407).
+        val pipeline = ContinuousScanPipeline(ScriptedDetector(cells + strays), timings = null, fullFrameInterval = 1)
+        val frame = (0..2).map { pipeline.processFrame(it, goodFrame(), 0, VIEW_W, VIEW_H) }.last()
+        assertEquals(1, frame.viewOverlays.size)
+        assertEquals(cells.size + strays.size, frame.detection.peaks.size)
+        val debug = checkNotNull(frame.debug)
+        assertEquals(
+            frame.detection.peaks
+                .take(cells.size)
+                .map { DebugPeak(it.viewX, it.viewY, it.score) },
+            debug.peaks,
+        )
+        assertEquals(emptyList<DebugLattice>(), debug.lattices)
+        assertNull(debug.counts)
+        assertNull(debug.thumbnail)
+    }
+
+    @Test
+    fun `with no face outline the peak points alone show nothing`() {
+        val strays = listOf(Point2D(60.0, 60.0), Point2D(1200.0, 900.0))
+        val frame = ContinuousScanPipeline(ScriptedDetector(strays), timings = null).processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H)
+        assertEquals(emptyList<ContinuousOverlayQuad>(), frame.viewOverlays)
+        assertEquals(emptyList<DebugPeak>(), checkNotNull(frame.debug).peaks)
     }
 
     @Test

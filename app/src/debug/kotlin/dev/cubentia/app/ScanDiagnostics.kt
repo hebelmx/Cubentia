@@ -65,6 +65,12 @@ object ScanDiagnostics {
     const val QUICK_SCAN_DEBUG_VIEW = true
 
     /**
+     * GH #480: the compile switch of the detector's peak points over the continuous Quick Scan preview, drawn for the
+     * whole scan with no adb broadcast. The full debug view ([QUICK_SCAN_DEBUG_VIEW]) replaces them while it is on.
+     */
+    const val QUICK_SCAN_PEAK_POINTS = true
+
+    /**
      * GH #406: one `quickScan timing window …` line per timing window (at most one per 2 s of analysis), logged from the
      * analyzer thread: per-stage p50/p90/max in ms over the window's frames. Numbers and fixed words only.
      */

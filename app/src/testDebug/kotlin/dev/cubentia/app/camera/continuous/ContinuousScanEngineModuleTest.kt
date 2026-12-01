@@ -1,5 +1,6 @@
 package dev.cubentia.app.camera.continuous
 
+import dev.cubentia.app.camera.ContinuousDebugOverlay
 import dev.cubentia.app.camera.DebugPeak
 import dev.cubentia.app.camera.QuickScanDebugView
 import dev.cubentia.app.camera.StickerCenterDetection
@@ -112,9 +113,9 @@ class ContinuousScanEngineModuleTest {
         assertTrue(engine.detectorUnavailable)
     }
 
-    /** GH #409: the engine hands the pipeline's debug overlay to the screen with the debug view on, and none with it off. */
+    /** GH #409, #480: the engine hands the screen the full overlay with the debug view on, and the peak points on the cube with it off. */
     @Test
-    fun `the engine forwards the pipeline's debug overlay only while the debug view is on`() {
+    fun `the engine forwards the full debug overlay while the debug view is on, else the peak points`() {
         val detector =
             object : StickerCenterDetector {
                 override val unavailable = false
@@ -129,7 +130,9 @@ class ContinuousScanEngineModuleTest {
         try {
             QuickScanDebugView.set(false)
             val engine = ContinuousScanEngineModule.factory(detector).create()
-            assertNull(engine.processFrame(frame, 90, 1080, 1920).debug)
+            // One peak fits no face, so no outline is drawn and the peak points alone hold none.
+            val pointsOnly = ContinuousDebugOverlay(emptyList(), emptyList(), counts = null)
+            assertEquals(pointsOnly, engine.processFrame(frame, 90, 1080, 1920).debug)
             QuickScanDebugView.set(true)
             val debug = checkNotNull(engine.processFrame(frame, 90, 1080, 1920).debug)
             val expected = checkNotNull(ContinuousScanPipeline(detector, timings = null).processFrame(0, frame, 90, 1080, 1920).debug)
@@ -137,9 +140,9 @@ class ContinuousScanEngineModuleTest {
             assertEquals(expected.peaks, debug.peaks)
             assertEquals(expected.lattices, debug.lattices)
             // The engine's pipeline is timed in debug builds, so its line adds the stage timings after the same counts.
-            assertTrue(debug.counts.startsWith(expected.counts), debug.counts)
+            assertTrue(checkNotNull(debug.counts).startsWith(checkNotNull(expected.counts)), debug.counts)
             QuickScanDebugView.set(false)
-            assertNull(engine.processFrame(frame, 90, 1080, 1920).debug)
+            assertEquals(pointsOnly, engine.processFrame(frame, 90, 1080, 1920).debug)
         } finally {
             QuickScanDebugView.set(false)
         }
