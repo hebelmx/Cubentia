@@ -154,7 +154,8 @@ class ContinuousScanPipelineShortFrameTest {
         assertEquals(1, detector.failedFrames)
 
         val frame3 = pipeline.processFrame(3, goodFrame(), rotationDegrees = 0, sensorTimestampNs = 1_210_000_000L)
-        assertEquals(140L, mapper.frameIntervalMs)
+        // GH #412: frame-interval scaling is off, so the mapper gets no interval.
+        assertNull(mapper.frameIntervalMs)
         assertNotSame(frame1.snapshot, frame3.snapshot)
         assertEquals(3, frame3.snapshot.frameIndex)
         assertEquals(1, frame3.fittedFaces.size)
