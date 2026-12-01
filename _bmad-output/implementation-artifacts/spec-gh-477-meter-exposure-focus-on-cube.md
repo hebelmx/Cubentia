@@ -85,6 +85,7 @@ L is the longer side of the cube region.
 - 2026-12-01, product owner: the metering-off runs of the black-background and white-background acceptance criteria are skipped ("the behavior had already proven very effective"). The comparison rests on the 2026-12-01 baseline recordings (build `30b7e113`).
 - 2026-12-01, acceptance gate findings fixed with product-owner approval: re-metering an already metered cube needs the change on 3 consecutive read frames, and no metering starts while a cancel is pending (at most 1 s). These refine the matrix rows *Cube moved or resized* and *Cube appears*. The colour hold also covers that cancel wait, so after the cube reappears it can last about 2 s in all.
 - 2026-12-01 device figures from `tools/exposure-stats/clip_report.py`, Lenovo on a black background (clipped share; committed / wrong): before `20261201-100658` 68.7%, 45 / 16; focus on `20261201-105900` 44.4%, 0 / 0; focus off `20261201-113429` 38.6%, 54 / 0; `20261201-113451` 30.9%, 54 / 0; `20261201-112347` (interrupted) 40.5%, 4 / 0.
+- 2026-12-01, product owner: the *Exp +* / *Exp −* exposure controls, split off to follow this change, are **deemed not needed at the moment**. GitHub #477 is closed (PR #485, `b790ea56`).
 
 ## Review Triage Log
 

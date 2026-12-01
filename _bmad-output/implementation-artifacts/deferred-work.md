@@ -45,3 +45,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md`
   summary: A false face fitted on the background could stretch or move the area the camera meters in continuous Quick Scan.
   evidence: Unverified (medium if true). No detached or tiny second face appears in the four 2026-12-01 recordings; settle with a recording on a cluttered background.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md`
+  summary: The deferred *Exp +* and *Exp −* buttons entry (GitHub #477) is not to be built for now.
+  evidence: Product owner, 2026-12-01: exposure controls deemed not needed at the moment; #477 is closed.
