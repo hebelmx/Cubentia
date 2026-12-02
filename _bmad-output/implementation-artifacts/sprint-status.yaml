@@ -240,7 +240,8 @@ action_items:
       have the architect classify it as chrome) and extend the Learner-text gate to
       strings.xml"
     owner: "Dev (Amelia) + Architect (Winston)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): The gate was extended to strings.xml: LearnerTextPolicy.checkStringResources (build-logic/.../policy/LearnerTextPolicy.kt, Rule.STRING_RESOURCE) with baseline app/learner-text-baseline.txt (176 names); tests LearnerTextPolicyTest.kt:14-35; commits da210b79 and 8ff84454 (story 12.12, 2026-11-10). AG…"
     ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-10-30.md"
   - id: "epic-2-retro-item-4-add-a-gradle-testkit-test-proving-checkl"
     epic: 2
@@ -274,7 +275,8 @@ action_items:
       and spike3dNoSceneView source sets, the rubikxplorer.spike3d.sceneview switch
       in app/build.gradle.kts, and the sceneview catalog entry"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): Commit cfc0e1f8 'remove SceneView spike' (Story 1.11); no sceneview in gradle/ or app/build.gradle.kts (comment at line 140 confirms)."
     ref: "_bmad-output/planning-artifacts/epics.md (Story 1.11)"
   - id: "epic-4-retro-item-8-run-bmad-correct-course-to-align-the-4-2"
     epic: 4
@@ -290,7 +292,8 @@ action_items:
     action: "Keep the 4.6 auto-demonstration from replaying after Lesson close/reopen
       (LessonScreen.kt:218 remember state)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-04.md"
   - id: "epic-4-retro-item-10-contentvalidator-rejects-a-tutor-config"
     epic: 4
@@ -298,14 +301,16 @@ action_items:
       face and maxDepth > 2 until RecoveryPlanner same-face pruning and commuting-candidate
       Certainty are handled"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-04.md"
   - id: "epic-4-retro-item-11-do-not-count-moves-that-follow-a-planned"
     epic: 4
     action: "Do not count Moves that follow a Planned Guided recovery as adaptive-assistance
       mistakes (Reduce.kt:162-171); add a combined session test"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-04.md"
   - id: "epic-4-retro-item-12-decide-release-levels-for-test_me-and-ad"
     epic: 4
@@ -333,14 +338,16 @@ action_items:
     action: "Extract demonstration and escalation orchestration from LessonScreen.kt
       (643 lines) before Epic 5 touches the Lesson screen"
     owner: "Dev (Amelia) + Architect (Winston)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Superseded by epic-7-retro-item-69, which re-scoped it; LessonScreen.kt is now 1652 lines so the 643-line target is stale (triage.md:201)."
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-11-04.md"
   - id: "epic-5-retro-item-16-run-bmad-correct-course-to-plan-the-free"
     epic: 5
     action: "Run bmad-correct-course to plan the free-cube event/reducer owner story
       (5.2 PO decision) and reconcile the 5.2 MoveCommitted AC wording"
     owner: "PM (John) + Architect (Winston)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): sprint-change-proposal-2026-11-05-free-cube-event-owner.md exists and Story 6.6 (give the free cube one event owner) is done."
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-11-05.md"
   - id: "epic-5-retro-item-17-one-device-validation-session-for-epic-5"
     epic: 5
@@ -348,7 +355,8 @@ action_items:
       turn timing/p90, touch-to-tick <=100 ms, on-GPU emphasis and arrow overlay,
       TalkBack speech of Read faces and Certainty, gestures on a real touchscreen"
     owner: "hebelmx"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): Each part has a dated recorded device result: turn timing/p90 and touch-to-frame <=100 ms on Tab S7 FE and S24 FE, 2026-11-11, docs/benchmarks.md:255-290 (face-turn input-to-frame max 47.30 ms and 45.62 ms) and docs/evidence/12-2/cube3d-macrobenchmark-*.txt; repeated on both current reference devic…"
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-11-05.md"
   - id: "epic-5-retro-item-18-double-tap-reset-also-checks-tap-distanc"
     epic: 5
@@ -363,7 +371,8 @@ action_items:
       own components; one presented-frame source for arrow, emphasis, Move label and
       summary"
     owner: "Dev (Amelia) + Architect (Winston)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-11-05.md"
   - id: "epic-5-retro-item-20-every-story-commit-subject-carries-its-s"
     epic: 5
@@ -377,7 +386,8 @@ action_items:
     action: "Run Cube3DRenderSyncTest at every renderer-touching story gate or as
       an opt-in CI emulator job"
     owner: "Dev (Amelia) + SM"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): .github/workflows/release.yml:36-60 job `instrumentation` runs on the CI emulator (workflow_dispatch at line 6, plus tags) and .github/scripts/run-instrumentation.sh:15 runs `:app:connectedDebugAndroidTest`, which includes Cube3DRenderSyncTest; ci.yml compiles androidTest on every code PR (ci.yml:1…"
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-11-05.md"
   - id: "epic-5-retro-item-22-orchestrator-story-start-pre-build-scope"
     epic: 5
@@ -414,7 +424,8 @@ action_items:
     action: "Complete hardware & instrumented test verification session: run Cube3DRenderSyncTest
       and Epic 5 touch/TalkBack baselines on reference devices"
     owner: "hebelmx"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): Cube3DRenderSyncTest passes on both reference devices on 2026-12-02: docs/evidence/12-18/pass2/render-sync/galaxy-s24fe/instrument.txt and lenovo-tb128xu/instrument.txt (OK). The earlier Lenovo 10k-step timeout (release-device-session/README.md:29) is cleared by that run. Epic 5 touch baselines: do…"
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-11-06.md"
   - id: "epic-6-retro-item-4-wire-sessionhost-endsolve-to-solve-tab"
     epic: 6
@@ -480,14 +491,16 @@ action_items:
     action: "Run instrumented EndToEndSyncVerificationTest on a reference device and
       fix its self-referential resume render check (EndToEndSyncScenario.kt:217-220)"
     owner: "hebelmx + Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "EndToEndSyncVerificationTest 1 of 1 pass on the Lenovo TB128XU and the Galaxy S24 FE: docs/evidence/12-18/pass2/render-sync/ (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-11-08.md"
   - id: "epic-8-retro-item-36-tighten-certainty-tests-replace-verified"
     epic: 8
     action: "Tighten certainty tests: replace VERIFIED-or-LIKELY assertions with a
       LIKELY fixture and cap Harmful-on-predicted Diagnosis at LIKELY"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-11-08.md"
   - id: "epic-8-retro-item-37-prove-the-release-permission-gate-end-to"
     epic: 8
@@ -538,7 +551,8 @@ action_items:
     action: "Fix stale TRANSITIONS.md lines 223 and 272 to describe SessionSnapshot.practiceEntry
       (9e71566)"
     owner: "Dev (Amelia)"
-    status: in-progress
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): core/application/.../session/TRANSITIONS.md:230 and :279 describe SessionSnapshot.practiceEntry (triage.md:180)."
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-11-09.md"
   - id: "epic-9-retro-item-44-test-the-shell-per-lesson-recognition-di"
     epic: 9
@@ -584,7 +598,8 @@ action_items:
       and add a Case-identity oracle independent of Notation (case-signatures.txt)
       (deferred from 9.1/9.2)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-10-two-look-rules-and-epic-9-seams.md"
   - id: "epic-9-deferred-9-3-rtl-net-mirroring"
     epic: 9
@@ -604,7 +619,8 @@ action_items:
     epic: 9
     action: "Physical Stage mastery plays no milestone (low; deferred from 9.8)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-10-two-look-rules-and-epic-9-seams.md"
   - id: "epic-9-deferred-9-8-physical-result-line-before-confirm"
     epic: 9
@@ -618,7 +634,8 @@ action_items:
     action: "Make CI a required status check on main: enable the Kotlin ruleset (26292541)
       or branch protection requiring the CI workflow (Story 1.1 AC3 deferral)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-11-11.md"
   - id: "epic-1-retro-item-55-net2dframetimingbenchmark-add-a-minimum"
     epic: 1
@@ -708,7 +725,8 @@ action_items:
       Play App Signing, closed-testing promotion, pilot install and sessions (7.8
       AC1 on a real tag, AC2)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Issue #127 closed as not planned by the product owner on 2026-11-30 (open testing replaces the closed pilot)."
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-11-12.md"
   - id: "epic-7-retro-item-67-update-docs-release-md-15-and-23-to-the"
     epic: 7
@@ -730,7 +748,8 @@ action_items:
       (718): extract milestone, practice and skip-check modes before the next Lesson-screen
       story"
     owner: "Architect (Winston) + Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-11-12.md"
   - id: "epic-7-retro-item-70-when-an-epic-last-story-is-gated-on-anot"
     epic: 7
@@ -749,7 +768,8 @@ action_items:
       benchmark harnesses (app/src/debug) and the opt-in Spike3dActivity launcher
       (-Pcubentia.spike3d); ScanDiagnostics and StrictMode also stay"
     owner: "Dev (Amelia) + SM"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): GuidedScanDebugActivity and fixture recorder launcher no longer exist (find in app/src finds none); remaining debug items are the listed benchmark activities (app/src/debug/.../PruningTablesBenchmarkActivity.kt, benchmark manifest) and Spike3dActivity (app/src/spike3d)."
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-16-main-app-entry-points.md"
   - id: "epic-1-retro-item-55-deferred-min-frame-floor-fails"
     epic: 1
@@ -757,7 +777,8 @@ action_items:
       (run once with a too-high floor, confirm the failure message) (medium; deferred
       from epic-1-retro-item-55, MinFrameCountMetric.kt:31; device-only session, #106)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-epic-1-retro-item-55-retarget-net2d-benchmark.md"
   - id: "epic-1-retro-item-55-deferred-uiautomator-finds-net"
     epic: 1
@@ -765,14 +786,16 @@ action_items:
       requireNet must pass in the connected benchmark (medium; deferred from epic-1-retro-item-55,
       SolvePlaybackScreen.kt:61; device-only session, #106)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Net2DFrameTimingBenchmark passed on the Lenovo TB128XU, which needs the net found through UI Automator: docs/evidence/12-18/pass2/macrobenchmark/lenovo-tb128xu/ (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-epic-1-retro-item-55-retarget-net2d-benchmark.md"
   - id: "epic-3-deferred-3-5-outline-ring-pixel-check"
     epic: 3
     action: "Verify the drawn invalid-piece outline ring at pixel level (screenshot
       test), not only via semantics flags (low; deferred from 3.5, spec-3-5:105)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #504 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-3-5-enter-a-cube-in-the-manual-cube-editor.md"
   - id: "epic-3-deferred-3-6-ux-dr14-move-strip"
     epic: 3
@@ -818,7 +841,8 @@ action_items:
       and view switch; fix what fails (medium; deferred from 12.14 by PO decision,
       device session with 12.15, #106)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-12-14-solution-playback-in-3d-or-on-the-2d-net.md"
   - id: "epic-12-deferred-12.15-demonstration-movenote"
     epic: 12
@@ -855,7 +879,8 @@ action_items:
       and the Move strip TalkBack wording on device, in the 12.14 device session (low;
       residual risk from 12.15)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-12-15-move-pictures-and-the-move-strip.md"
   - id: "epic-11-deferred-11.2-accept-write-recreation"
     epic: 11
@@ -897,7 +922,8 @@ action_items:
     action: "Choose another Stage numbers the 2-look Stages 8 and 9 while Learn numbers
       them 1 and 2; align the numbering (low; deferred from 11.2, PlacementScreen.kt:69-87)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #505 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-11-2-start-the-course-from-my-cube-placement.md"
   - id: "epic-11-deferred-11.1-device-session-c"
     epic: 11
@@ -925,7 +951,8 @@ action_items:
       automated test; add a pure frame-reading seam and test it (medium; deferred
       from 11.1, ScanFrameSource.kt:240-244)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Two-corner Quick Scan retired in Story 10.35 (commit b6b081cd, 2026-11-26); ScanFrameSource.kt:78 cornerMode is now a no-op."
     ref: "_bmad-output/implementation-artifacts/spec-11-1-quick-scan-from-two-corners.md"
   - id: "epic-11-deferred-11.1-corner-harness-assertions"
     epic: 11
@@ -933,7 +960,8 @@ action_items:
       and assembly assertions once device session C records labeled corner fixtures
       (medium; deferred from 11.1, CornerFixtureHarnessTest.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Two-corner recorder and Quick Scan retired (b6b081cd, SCP 2026-12-01); no corner fixtures are being recorded."
     ref: "_bmad-output/implementation-artifacts/spec-11-1-quick-scan-from-two-corners.md"
   - id: "epic-11-deferred-11.1-cornerlocator-clutter"
     epic: 11
@@ -942,14 +970,16 @@ action_items:
       only to the top candidate; check with real fixtures (medium, unverified; deferred
       from 11.1, CornerLocator.kt:87-91)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Two-corner Quick Scan retired (b6b081cd); CornerLocator is now only used for geometry helpers (CornerLocator.projectCube in tests), not for locating corners in production."
     ref: "_bmad-output/implementation-artifacts/spec-11-1-quick-scan-from-two-corners.md"
   - id: "epic-11-deferred-11.1-camera-size-testkit"
     epic: 11
     action: "CheckCameraSizeTask has no TestKit test of its runtime-byte accounting
       (jar + .so in a fixture AAR) (low; deferred from 11.1, CheckCameraSizeTask.kt:93-116)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): build-logic/src/test/kotlin/dev/cubentia/buildlogic/tasks/CheckCameraSizeTaskTest.kt: test 'artifactRuntimeBytes counts R8-estimated jars plus the arm64-v8a native library set' builds a fixture AAR (classes.jar + jni/arm64-v8a, armeabi-v7a, x86_64 .so) and asserts 5_613_750; plus a test pinning the…"
     ref: "_bmad-output/implementation-artifacts/spec-11-1-quick-scan-from-two-corners.md"
   - id: "epic-11-deferred-11.1-solve-beta-label-camera-scan"
     epic: 11
@@ -966,7 +996,8 @@ action_items:
       11.1 unwarp (traced statically as consistent; synthetic tests only) (high, unverified;
       deferred from 11.3 by PO decision, ScanAssembler.kt lastLayerView, #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-11-3-recognize-an-oll-pll-case.md"
   - id: "epic-11-deferred-11.3-matcher-main-thread"
     epic: 11
@@ -975,7 +1006,8 @@ action_items:
       it only when Recognize is wired and off the main thread (medium; deferred from
       11.3, AppShell.kt:308)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #505 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-11-3-recognize-an-oll-pll-case.md"
   - id: "epic-11-deferred-11.3-solved-ll-unseen-sticker"
     epic: 11
@@ -983,7 +1015,8 @@ action_items:
       this to a case' instead of 'Your last layer is already solved.'; wildcard-match
       the solved orbit and add a test (medium; deferred from 11.3, RecognizeCase.kt:71)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #505 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-11-3-recognize-an-oll-pll-case.md"
   - id: "epic-11-deferred-11.3-silent-shutter"
     epic: 11
@@ -992,7 +1025,8 @@ action_items:
       or re-prompt, and route an invalid calibration to Color Calibration (low, Learner-visible;
       deferred from 11.3, CaseCapture.kt:64)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #505 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-11-3-recognize-an-oll-pll-case.md"
   - id: "epic-11-deferred-11.3-recognize-beta-label-camera-scan"
     epic: 11
@@ -1037,7 +1071,8 @@ action_items:
       scan callbacks) out of AppShell.kt (834 -> 953 lines in Epic 11) before the
       next story touching AppShell; fold into epic-7-retro-item-69 and watch GuidedScanActivity/GuidedScanScreen"
     owner: "Architect (Winston) + Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #505 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-11-retro-2026-11-18.md"
   - id: "epic-11-retro-item-106-prune-spec-11-3-stale-placement-save-fai"
     epic: 11
@@ -1045,7 +1080,8 @@ action_items:
       lines (fixed in cf8306a) and add an orchestrator rule that a pre-merge fix commit
       prunes the spec deferrals it closes"
     owner: "SM (orchestrator)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-11-retro-2026-11-18.md"
   - id: "epic-10-deferred-10.8-full-oq8-matrix"
     epic: 10
@@ -1055,7 +1091,8 @@ action_items:
       before Story 10.11 raises any camera flag (medium; deferred from 10.8 by PO
       decision, docs/spikes/oq-8-recognition-matrix.md, #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-8-recognition-test-matrix-and-ga-beta-decision.md"
   - id: "epic-10-deferred-10.8-lenovo-stka-guided-time"
     epic: 10
@@ -1063,7 +1100,8 @@ action_items:
       but 23.5 s with stla; find why (first-read blanks, logo center, calibration)
       before GA on the minimum device (medium; deferred from 10.8, Fixtures/matrix/lenovo-tb128xu_stka_warm_guided.log)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): Cause found in docs/evidence/session-c/notes.md (2026-11-20): black background makes the scan reject good frames as DARK_CELLS; Lenovo stka 49-60 s on black vs 20-25 s on light (p=0.0005 pooled). Fix merged: 97954a84 'fix(scan): #247 meter and judge dark cells on the located face, not the backgroun…"
     ref: "_bmad-output/implementation-artifacts/spec-10-8-recognition-test-matrix-and-ga-beta-decision.md"
   - id: "epic-10-deferred-10.8-full-check-single-wrong-move"
     epic: 10
@@ -1071,7 +1109,8 @@ action_items:
       on an ordinary scramble; session C saw LIKELY after one wrong move on the symmetric
       checkerboard (expected with several candidates) (low; deferred from 10.8, Fixtures/matrix/sm-s721u1_stla_warm_quickcheck.log)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-8-recognition-test-matrix-and-ga-beta-decision.md"
   - id: "epic-12-deferred-12.16-device-session-gestures"
     epic: 12
@@ -1082,7 +1121,8 @@ action_items:
       the pulse tint (medium; deferred from 12.16 by PO decision, merged before the
       device check, #206)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-12-16-see-the-turn-while-dragging-commit-on-release.md"
   - id: "epic-12-deferred-12.16-gl-preview-outline-pixels"
     epic: 12
@@ -1090,7 +1130,8 @@ action_items:
       outline without the uPulse fill tint; forcing uPreview to 0 passes every JVM
       test today (medium; deferred from 12.16, CubeGlRenderer.kt:139)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #504 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-12-16-see-the-turn-while-dragging-commit-on-release.md"
   - id: "epic-12-deferred-12.16-emphasis-or-ghost-test"
     epic: 12
@@ -1098,7 +1139,8 @@ action_items:
       and an active ghost together, proving the preview flag is OR-ed with Lesson
       emphasis and never sets pulsing (medium; deferred from 12.16 gate, CubeMesh.kt:53-65)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #504 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-12-16-see-the-turn-while-dragging-commit-on-release.md"
   - id: "epic-12-deferred-12.16-frozen-two-finger-empty-event"
     epic: 12
@@ -1107,7 +1149,8 @@ action_items:
       as cancelled and add a test (low, Learner-visible; deferred from 12.16 gate,
       CubeGestureHost.kt:70)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #504 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-12-16-see-the-turn-while-dragging-commit-on-release.md"
   - id: "issue-202-deferred-solver-regression-pinned-to-order"
     epic: 12
@@ -1115,7 +1158,8 @@ action_items:
       current search order; update it if the solver changes (low; deferred from #202,
       TwoPhaseCubeSolverTest)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): core/solver/src/test/.../TwoPhaseCubeSolverTest.kt:35 pins the R U2 F L2 D B2 scramble (fix 8fff659c); the item is only a caution with no action unless the solver changes"
     ref: "_bmad-output/implementation-artifacts/spec-gh-202-solver-merge-same-face-turns.md"
   - id: "issue-194-deferred-device-reask-off-named-top"
     epic: 11
@@ -1195,7 +1239,8 @@ action_items:
       and dark themes (Robolectric pixel test only so far) (low; deferred from #205,
       PlacementScreen.kt:53)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): docs/evidence/release-device-session/README.md row 8.4 #205: Galaxy checked in dark (PASS, shots/8-4-galaxy-placement-result-dark.png) and light (FAIL, white icons on light grey); the defect was split to issue #322 (README line 87). The device check itself was done."
     ref: "_bmad-output/implementation-artifacts/spec-gh-205-placement-outcome-dark-theme.md"
   - id: "issue-200-deferred-device-playback-chip-only"
     epic: 12
@@ -1204,7 +1249,8 @@ action_items:
       run the instrumented Cube3DRenderSyncTest (compiled only) (low; deferred from
       #200, SolutionPlayback.kt:383)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): release-device-session/README.md:46 row 8.5 '#200 Physical-cube playback + TalkBack (Galaxy portrait)' PASS for overlap (shots/8-5-galaxy-physical-playback-talkback.png); Cube3DRenderSyncTest ran on both devices on 2026-12-02: docs/evidence/12-18/pass2/render-sync/galaxy-s24fe/instrument.txt and le…"
     ref: "_bmad-output/implementation-artifacts/spec-gh-200-playback-status-shown-twice.md"
   - id: "issue-201-deferred-header-length-end-padding"
     epic: 12
@@ -1220,7 +1266,8 @@ action_items:
       counter fit (Robolectric only so far); confirm an empty Solution never reaches
       Playback showing \"0 moves\" (low; deferred from #201)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): release-device-session/README.md:44 row 8.2 '#201 Playback header at 200% font (Galaxy)' PASS: '1 move' header and '0 / 1' counter fit (shots/8-2-galaxy-playback-200pct.png); README:20 shows a real 1-move solution, never '0 moves'."
     ref: "_bmad-output/implementation-artifacts/spec-gh-201-solution-length-up-front.md"
   - id: "issue-203-deferred-clear-pending-scan-on-fallback"
     epic: 10
@@ -1237,7 +1284,8 @@ action_items:
       the home frame, and the pause note shows on Solve Home with a Lesson open (low;
       deferred from #203)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): docs/evidence/release-device-session/README.md row 8.3 #203 PASS on Galaxy: Accept (outcome=ACCEPTED) goes straight to Solution Playback; Close on review -> FELL_BACK_TO_EDITOR, Editor in home frame with 'Starting a solve pauses your lesson.'; also po-human-checklist.md:115. 'Already solved' wordin…"
     ref: "_bmad-output/implementation-artifacts/spec-gh-203-scan-accept-skips-editor.md"
   - id: "issue-139-deferred-device-gl-cube-34deg"
     epic: 12
@@ -1246,14 +1294,16 @@ action_items:
       with teaching arrow and face labels aligned (low; deferred from #139, Cube3DRenderer.kt:510,
       CubeGlRenderer.kt:107)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-139-compact-virtual-lesson-cube-size.md"
   - id: "issue-139-deferred-overlap-test-stage-frame-badge"
     epic: 12
     action: "Include the stage:frame badge in LessonScreenTest.assertCubeDoesNotOverlapControls
       so the larger cube is checked against it too (low; deferred from #139, LessonScreenTest.kt:1062-1064)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #504 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-139-compact-virtual-lesson-cube-size.md"
   - id: "issue-164-deferred-no-valid-review-trace-label"
     epic: 10
@@ -1261,7 +1311,8 @@ action_items:
       CubentiaScanDiag branch as NO_VALID_REVIEW, not NO_VALID_REPROMPT (low; deferred
       from #164, ScanAssembler.kt:504-507)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): core/domain/.../recognition/ScanAssembler.kt:561 returns branch = ScanBranch.NO_VALID_REVIEW when all faces are posed; NO_VALID_REPROMPT only at :563 for the other case"
     ref: "_bmad-output/implementation-artifacts/spec-gh-164-scan-capture-review-followups.md"
   - id: "issue-199-deferred-instruction-hint-global-problem"
     epic: 10
@@ -1320,7 +1371,8 @@ action_items:
       beside CalibrationRepository, set and expired only inside the confined dispatch
       and never persisted (medium; deferred from #172, SessionHost.kt:198)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-172-reuse-start-scan-colors.md"
   - id: "issue-172-deferred-refresh-run-colors-on-full-check"
     epic: 10
@@ -1329,7 +1381,8 @@ action_items:
       light drifts instead of staying doubtful for the rest of the run (low; deferred
       from #172, MainActivity.kt:193)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-172-reuse-start-scan-colors.md"
   - id: "issue-204-deferred-talkback-two-live-regions"
     epic: 3
@@ -1338,7 +1391,8 @@ action_items:
       and problem lines) are announced, not one dropped (medium; deferred from #204,
       ManualCubeEditor.kt)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-204-editor-low-tap.md"
   - id: "issue-204-deferred-compact-cue-replay"
     epic: 3
@@ -1347,7 +1401,8 @@ action_items:
       returns to that face; set it only for the shown face or clear it on face change
       (low; deferred from #204, ManualCubeEditor.kt:155)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-204-editor-low-tap.md"
   - id: "issue-119-deferred-ci-guard-sh-lf"
     epic: 12
@@ -1371,7 +1426,8 @@ action_items:
       for one haptic tick and the Review screen (medium; deferred from #158, GuidedScanScreen.kt
       FrozenOverlay)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-158-scan-viewfinder-followups.md"
   - id: "issue-158-deferred-analysis-1280-throughput"
     epic: 10
@@ -1379,7 +1435,8 @@ action_items:
       for narrow tablet viewports (medium; deferred from #158, ScanFrameSource.kt
       analysisTarget)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-158-scan-viewfinder-followups.md"
   - id: "issue-158-deferred-red-orange-warm-dim"
     epic: 10
@@ -1387,7 +1444,8 @@ action_items:
       under warm and dim light; only studio-light fixtures prove it today (medium;
       deferred from #158, GuidedScan.kt SAME_CENTER_DELTA_E)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-158-scan-viewfinder-followups.md"
   - id: "issue-158-deferred-shutter-audible"
     epic: 10
@@ -1395,7 +1453,8 @@ action_items:
       Scan capture after the off-main-thread load (medium; deferred from #158, GuidedScanActivity.kt
       onCreate)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-158-scan-viewfinder-followups.md"
   - id: "issue-158-deferred-freeze-callback-phase-race"
     epic: 10
@@ -1433,7 +1492,8 @@ action_items:
       decision 2026-11-20, human-gate AC; batch with the combined human-verification
       session, #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-16-retake-faces-from-the-scan-review.md"
   - id: "epic-10-deferred-10.16-retake-launch-controls-flash"
     epic: 10
@@ -1452,7 +1512,8 @@ action_items:
       (medium; deferred from 12.3 by PO decision 2026-11-20, AC2; batch with the combined
       human-verification session, #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-12-3-stability-size-and-privacy-hardening.md"
   - id: "epic-12-deferred-12.3-play-vitals-review"
     epic: 12
@@ -1463,6 +1524,7 @@ action_items:
       AC3, runbook docs/release.md Before production)"
     owner: "PO (hebelmx)"
     status: open
+    resolution: "Release-blocking before production promotion (Story 12.18 pass 2b, 2026-12-02): docs/evidence/12-3/README.md:55 is Pending: 'Not enough data', versionCode not recorded; docs/release.md Before production requires it."
     ref: "_bmad-output/implementation-artifacts/spec-12-3-stability-size-and-privacy-hardening.md"
   - id: "epic-12-deferred-12.3-play-data-safety-form"
     epic: 12
@@ -1471,7 +1533,8 @@ action_items:
       the date in docs/evidence/12-3/README.md (high; deferred from 12.3 by PO decision
       2026-11-20, AC3, answers in docs/play-first-publish.md section 2)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): docs/evidence/12-3/README.md:56: Pass 2026-11-20, 'No data collection declared', privacy URL linked."
     ref: "_bmad-output/implementation-artifacts/spec-12-3-stability-size-and-privacy-hardening.md"
   - id: "epic-12-deferred-12.3-release-build-offline-run"
     epic: 12
@@ -1503,7 +1566,8 @@ action_items:
       is not route-tested) (medium; deferred from ai-b1, GuidedScanActivity.kt:583;
       batch with the combined human-verification session, #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b1-learner-visible-fixes.md"
   - id: "ai-b1-deferred-device-shutter-load-failure"
     epic: 10
@@ -1511,7 +1575,8 @@ action_items:
       the scan running silently (medium; deferred from ai-b1, GuidedScanActivity.kt:118;
       batch with #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): app/src/camera/kotlin/dev/cubentia/app/camera/ShutterSound.kt:49 'loadOrSkip' never throws (GH #158); app/src/testDebug/kotlin/dev/cubentia/app/camera/ShutterSoundTest.kt:54 'a failed load leaves the sound unloaded, so play does nothing and release still releases' and :64 'loadOrSkip swallows a thr… (covered by a unit test; a real platform failure cannot be forced on a device)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b1-learner-visible-fixes.md"
   - id: "ai-b1-deferred-device-retake-no-flash"
     epic: 10
@@ -1519,7 +1584,8 @@ action_items:
       flash before the retake viewfinder opens (low, Learner-visible; deferred from
       ai-b1, ScanReviewScreen.kt:113; batch with #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b1-learner-visible-fixes.md"
   - id: "ai-b1-deferred-editor-draft-selection-reset"
     epic: 10
@@ -1527,7 +1593,8 @@ action_items:
       the selected sticker and the compact-mode face tab after a Solve tab switch;
       keep them too (low, Learner-visible; gate finding ai-b1, ManualCubeEditor.kt:117)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b1-learner-visible-fixes.md"
   - id: "ai-b2-deferred-device-placement-accept-rotate"
     epic: 11
@@ -1536,7 +1603,8 @@ action_items:
       with no second write (low; deferred from ai-b2, AppShell.kt; batch with the
       combined human-verification session, #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): docs/evidence/release-device-session/README.md Block 8, row '8.6 Rotate while Placement saves (Galaxy)': PASS on build dfc5c3d6 (2026-11-23, after ai-b2 merged 2026-11-20 in 18ac7b36). Run 2 'Start' + rotate landed on Learn, Stage 4; progress_event had 3 x STAGE_SKIPPED_BY_PLACEMENT + 1 x STAGE_UNL…"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b2-state-safety.md"
   - id: "ai-b2-deferred-device-physical-2look-result-line"
     epic: 11
@@ -1544,7 +1612,8 @@ action_items:
       or not-qualified result line appears only after tapping Yes, it's solved (low,
       Learner-visible; deferred from ai-b2, LessonScreen.kt:371; batch with #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b2-state-safety.md"
   - id: "ai-b4-deferred-device-header-wrap-edge"
     epic: 10
@@ -1553,7 +1622,8 @@ action_items:
       deferred from ai-b4, SolvePlaybackScreen.kt:75; batch with the combined human-verification
       session, #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b4-copy-and-layout-polish.md"
   - id: "ai-b4-deferred-device-tag-glyph-legibility"
     epic: 10
@@ -1562,7 +1632,8 @@ action_items:
       cell (low, Learner-visible; deferred from ai-b4, StickerReviewNet.kt:436; batch
       with #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b4-copy-and-layout-polish.md"
   - id: "ai-b4-deferred-device-demo-movenote-talkback"
     epic: 10
@@ -1571,7 +1642,8 @@ action_items:
       Learner-visible; deferred from ai-b4, DemonstrationPlayer.kt:142; batch with
       #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b4-copy-and-layout-polish.md"
   - id: "ai-b4-deferred-scan-suspects-instruction-suffix"
     epic: 10
@@ -1580,7 +1652,8 @@ action_items:
       instruction variant (low, Learner-visible, pre-existing; deferred from ai-b4,
       ScanReviewScreen.kt:514)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-ai-b4-copy-and-layout-polish.md"
   - id: "issue-253-deferred-editor-turn-search-main-thread"
     epic: 3
@@ -1589,7 +1662,8 @@ action_items:
       and repeated CubeValidator calls run on the main thread inside derivedStateOf;
       move off-main if a frame drops (medium, unverified; deferred from #253, ManualCubeEditorState.kt:93)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-253-cube-editor-any-face-orientation.md"
   - id: "issue-253-deferred-face-tab-dot-color-assert"
     epic: 3
@@ -1597,7 +1671,8 @@ action_items:
       its semantics are cleared so no test observes the color (low; deferred from
       #253, ManualCubeEditor.kt EditorFaceTab)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-253-cube-editor-any-face-orientation.md"
   - id: "issue-253-deferred-cue-ring-pixel-test"
     epic: 3
@@ -1605,7 +1680,8 @@ action_items:
       today only StickerCueRingKey semantics are asserted (low; deferred from #253,
       StickerReviewNet.kt:475)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-253-cube-editor-any-face-orientation.md"
   - id: "issue-253-deferred-editor-saveable-initialset-key"
     epic: 3
@@ -1613,7 +1689,8 @@ action_items:
       so a parent change to initialSet cannot keep stale set state (low; deferred
       from #253, ManualCubeEditor.kt:158)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-253-cube-editor-any-face-orientation.md"
   - id: "issue-253-deferred-solve-tab-turned-note-lost"
     epic: 3
@@ -1621,7 +1698,8 @@ action_items:
       facelets but drops the turned note and tab state; keep them or accept (low,
       Learner-visible; deferred from #253, SolveFlowViewModel.kt:91)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-253-cube-editor-any-face-orientation.md"
   - id: "issue-253-deferred-design-md-cue-ring-wording"
     epic: 3
@@ -1630,7 +1708,8 @@ action_items:
       each at least 3:1) and the full-net layout carries a face-tab status strip with
       no hold bands (PO decisions 2026-11-20; deferred from #253)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-253-cube-editor-any-face-orientation.md"
   - id: "issue-249-deferred-device-paint-mode-talkback"
     epic: 10
@@ -1639,7 +1718,8 @@ action_items:
       + 9 taps paints a face (medium, unverified; deferred from #249, PaintMode.kt
       PaintAnnouncer; batch with #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): docs/evidence/release-device-session/README.md section 6.6 (2026-11-24, Lenovo, TalkBack): long-press selects 'painting red' (PO heard), tap paints, tap again says 'stop painting'; steps 1-6 PASS. Spoken strings and PaintAnnouncer covered by ManualCubeEditorTest.kt:664-678. Gap noted in README: Sca… (device pass was on the Lenovo; the Galaxy uses the same shared paint-mode component)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-249-scan-review-paint-mode.md"
   - id: "issue-249-deferred-swatch-duplicate-a11y-action"
     epic: 10
@@ -1647,7 +1727,8 @@ action_items:
       with the same label, so TalkBack's actions menu can list lock/stop twice; keep
       one (low, Learner-visible; deferred from #249, ManualCubeEditor.kt:596)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-249-scan-review-paint-mode.md"
   - id: "issue-249-deferred-paint-tests-compact-200pct"
     epic: 10
@@ -1655,7 +1736,8 @@ action_items:
       locked-swatch check badge next to the color-blind glyph at 200% font (low; deferred
       from #249, ManualCubeEditorCompactTest.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-249-scan-review-paint-mode.md"
   - id: "issue-251-deferred-device-placement-result-talkback"
     epic: 11
@@ -1664,7 +1746,8 @@ action_items:
       that TalkBack reads the result as reading, reason, suggestion, then set-up line
       (medium, unverified; deferred from #251, PlacementScreen.kt; batch with #106)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): docs/evidence/release-device-session/README.md: 'Placement runs (evidence for 6.7 #251, Galaxy, PO confirmed every reading)' covers cases 1, 4, 5; section 6.7 (2026-11-24, Lenovo, TalkBack) covers cases 2 and 3: 'Result text read aloud (PO heard)', PASS."
     ref: "_bmad-output/implementation-artifacts/spec-gh-251-placement-explain-scan-and-stage.md"
   - id: "issue-251-deferred-last-layer-anyway-target"
     epic: 11
@@ -1672,7 +1755,8 @@ action_items:
       directly is the intended reading of SCP 2026-11-20 decision 3 for a non-white
       F2L solve (low, Learner-visible; deferred from #251)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): PlacementScreen.kt:253-255 onAccept(lastLayer, ...) behind placement:lastLayerAnyway; SCP 2026-11-20-v1-1-promotion.md:163 says PO-approved 'Show me the last layer anyway (suggests Last-layer orientation)'"
     ref: "_bmad-output/implementation-artifacts/spec-gh-251-placement-explain-scan-and-stage.md"
   - id: "epic-10-deferred-10.18-cornerr8-keep-rules-scope"
     epic: 10
@@ -1681,7 +1765,8 @@ action_items:
       and kotlinx.**, so D3 only proves LiteRT survives R8 with the shipped rules
       (medium; deferred from 10.18, build-logic/src/main/kotlin/dev/cubentia/buildlogic/ReleaseConventionPlugin.kt:228)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): LiteRtCornerDetector compiles only when CASE_RECOGNITION is above OFF (FeatureFlagLevels.kt:17); it is OFF in 0.11.0; minified app code covered by the release011 profile and release-APK smoke test; docs/evidence/12-18/action-item-triage.md:202."
     ref: "_bmad-output/implementation-artifacts/spec-10-18-quick-scan-finds-the-cube-s-real-edges-and-corners.md"
   - id: "epic-10-deferred-10.18-litert-init-failure-silent"
     epic: 10
@@ -1690,7 +1775,8 @@ action_items:
       add a bounded retry or an unavailable state that offers the fallback, and document
       the app-lifetime Interpreter (low, Learner-visible; deferred from 10.18, app/src/camera/corner/kotlin/dev/cubentia/app/camera/corner/LiteRtCornerDetector.kt:60)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Targets retired two-corner Quick Scan; corner detector gated on CASE_RECOGNITION (OFF in 0.11.0); docs/evidence/12-18/action-item-triage.md:203."
     ref: "_bmad-output/implementation-artifacts/spec-10-18-quick-scan-finds-the-cube-s-real-edges-and-corners.md"
   - id: "epic-10-deferred-10.17-freeze-tap-untested"
     epic: 10
@@ -1775,7 +1861,8 @@ action_items:
       no log), so a mis-exported model doesn't show in device diagnostics; log the
       rejection reason (low; deferred from #270, app/src/camera/corner/kotlin/dev/cubentia/app/camera/corner/LiteRtCornerDetector.kt:55)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-270-reject-out-of-range-litert-corner-keypoints.md"
   - id: "issue-270-deferred-decode-buffer-size-untested"
     epic: 10
@@ -1783,7 +1870,8 @@ action_items:
       and oversized output buffers have no unit test; add both cases to CornerModelTransformTest
       (low; deferred from #270)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-270-reject-out-of-range-litert-corner-keypoints.md"
   - id: "issue-275-deferred-tb128xu-settings-screenshot"
     epic: 12
@@ -1793,7 +1881,8 @@ action_items:
       assumed; if clipping remains, look into the window and edge insets (medium;
       deferred from #275, app/src/main/kotlin/dev/cubentia/app/ui/settings/SettingsScreen.kt:76)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Settings at 100% and 200% font on the Lenovo TB128XU, labels unclipped: docs/evidence/12-18/pass2/screens/lenovo-tb128xu/font2.0-light-portrait-settings.png (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-275-settings-labels-start-inset.md"
   - id: "issue-275-deferred-radio-switch-alignment"
     epic: 12
@@ -1802,7 +1891,8 @@ action_items:
       Switch 12dp inward; offset by the internal padding if pixel alignment matters
       (low, Learner-visible; deferred from #275, app/src/main/kotlin/dev/cubentia/app/ui/settings/SettingsScreen.kt:258)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-275-settings-labels-start-inset.md"
   - id: "issue-276-deferred-stop-unbind-untested"
     epic: 10
@@ -1812,7 +1902,8 @@ action_items:
       a late stop after another bind leaves the newer use cases bound (medium; deferred
       from #276, app/src/camera/kotlin/dev/cubentia/app/camera/ScanFrameSource.kt:188)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): ScanFrameSource.kt:526 stop() uses releaseOwnUseCases (defined :992); ScanFrameSourcePolicyTest.kt:98-130 tests 'a late stop from a closed scan releases nothing the next scan bound'."
     ref: "_bmad-output/implementation-artifacts/spec-gh-276-quick-scan-reopen-fresh-corner-view.md"
   - id: "issue-276-deferred-face-by-face-before-first-frame"
     epic: 10
@@ -1831,7 +1922,8 @@ action_items:
       uncased 60% notation label stays readable and clear of the larger 18dp arrowhead;
       if not, open an issue (low, Learner-visible; deferred from #260, app/src/main/kotlin/dev/cubentia/app/render/Cube3DRenderer.kt:672)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-260-move-arrow-casing-filled-arrowhead.md"
   - id: "epic-15-deferred-15.1-cold-start-table-build-timeout"
     epic: 15
@@ -1841,7 +1933,8 @@ action_items:
       solve on the Lenovo Tab M10 Plus 3rd Gen (medium, unverified; deferred from
       15.1, core/domain/src/main/kotlin/dev/cubentia/domain/tutor/PieceDistances.kt:84)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): Story 15.4 added MethodSolveWarmUp (app/solver/MethodSolveWarmUp.kt, SolverModule.kt:64-73, commit 2651028a) that builds the tables off the main thread; cold first solve timed on Lenovo in docs/evidence/15-4/README.md (median 109 ms, 0 over 3 s)."
     ref: "_bmad-output/implementation-artifacts/spec-15-1-build-a-beginner-method-solution-from-the-course-s-stages.md"
   - id: "epic-15-deferred-15.1-planpieces-home-predicate-check"
     epic: 15
@@ -1849,7 +1942,8 @@ action_items:
       and nothing checks it at runtime; add a content test over every MethodSolve.FIRST_TWO_LAYER_STAGES
       Stage or fall back to plan() (medium; deferred from 15.1, core/domain/src/main/kotlin/dev/cubentia/domain/tutor/RecoveryPlanner.kt:150)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): RecoveryPlannerPiecesTest.kt:33-60 builds every MethodSolve.FIRST_TWO_LAYER_STAGES completion and tests that each preserves a piece exactly when its cubie is home and untwisted."
     ref: "_bmad-output/implementation-artifacts/spec-15-1-build-a-beginner-method-solution-from-the-course-s-stages.md"
   - id: "epic-15-deferred-15.1-ac1-wording-ad-21"
     epic: 15
@@ -1867,7 +1961,8 @@ action_items:
       Algorithm can lose; sort look.algorithms preferred-first in the fallback (medium;
       deferred from 15.2, core/domain/src/main/kotlin/dev/cubentia/domain/method/FasterLastLayer.kt:257)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-2-last-layer-segments-for-2-look-and-full-oll-pll-preferring-m.md"
   - id: "epic-15-deferred-15.2-wire-status-repository-in-15-3"
     epic: 15
@@ -1875,7 +1970,8 @@ action_items:
       has no effect; Story 15.3 must construct it with the real AlgorithmStatusRepository
       and add a wiring test (low, Learner-visible; deferred from 15.2, core/application/src/main/kotlin/dev/cubentia/application/usecase/SolveByMethod.kt:66)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): SolverModule.kt:88 builds SolveByMethod with algorithmStatuses = repository; MainActivity.kt:74 uses the injected SolutionStyleViewModel; wiring test app/src/test/.../di/MethodSolverWiringTest.kt."
     ref: "_bmad-output/implementation-artifacts/spec-15-2-last-layer-segments-for-2-look-and-full-oll-pll-preferring-m.md"
   - id: "epic-15-deferred-15.2-preferred-parse-fail-fallback"
     epic: 15
@@ -1883,7 +1979,8 @@ action_items:
       the whole look null and the full method NotFound; fall back to the Case primary
       (low, Learner-visible; deferred from 15.2, core/domain/src/main/kotlin/dev/cubentia/domain/method/FasterLastLayer.kt:139)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-2-last-layer-segments-for-2-look-and-full-oll-pll-preferring-m.md"
   - id: "epic-15-deferred-15.2-status-flow-exception-no-preference"
     epic: 15
@@ -1892,7 +1989,8 @@ action_items:
       CancellationException) and default to emptyMap() (low, Learner-visible; deferred
       from 15.2, core/application/src/main/kotlin/dev/cubentia/application/usecase/SolveByMethod.kt:103)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-2-last-layer-segments-for-2-look-and-full-oll-pll-preferring-m.md"
   - id: "epic-15-deferred-15.3-method-result-discard-unrecorded"
     epic: 15
@@ -1901,7 +1999,8 @@ action_items:
       the result through the reducer or record the discard, or have the architect
       note the exception in AD-3 (medium; deferred from 15.3, app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionStyles.kt:206-228)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-3-choose-a-solution-style-in-solution-playback.md"
   - id: "epic-15-deferred-15.3-method-cache-ignores-status-changes"
     epic: 15
@@ -1911,7 +2010,8 @@ action_items:
       AlgorithmStatusRepository emits (medium; deferred from 15.3 gate and Epic 15
       review, app/src/main/kotlin/dev/cubentia/app/solver/MethodSolverFactory.kt:20-37)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-3-choose-a-solution-style-in-solution-playback.md"
   - id: "epic-15-deferred-15.3-two-look-full-physical-playback-test"
     epic: 15
@@ -1921,7 +2021,8 @@ action_items:
       an F2L-solved cube and check it in the next device session on the Lenovo and
       S24 FE (medium; deferred from 15.3 gate and Epic 15 review, app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt:369-378)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-3-choose-a-solution-style-in-solution-playback.md"
   - id: "epic-15-deferred-15.3-revision-cancel-shell-test"
     epic: 15
@@ -1930,7 +2031,8 @@ action_items:
       pins; add a shell test that presses Done during a pending build (low; deferred
       from 15.3, app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt:356)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-3-choose-a-solution-style-in-solution-playback.md"
   - id: "epic-15-deferred-15.3-mode-switch-cancels-build-silently"
     epic: 15
@@ -1939,7 +2041,8 @@ action_items:
       when the input is replaced, or show the failure copy (low, Learner-visible;
       deferred from Epic 15 review, app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionStyles.kt:170)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-3-choose-a-solution-style-in-solution-playback.md"
   - id: "epic-15-deferred-15.3-ci-upload-test-results"
     epic: 15
@@ -1949,7 +2052,8 @@ action_items:
       failure so the full message is kept if it returns (low; deferred from 15.3 CI
       fix, .github/workflows)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-3-choose-a-solution-style-in-solution-playback.md"
   - id: "epic-15-retro-item-207-fix-the-virtual-mode-style-lock-dead-end"
     epic: 15
@@ -1957,7 +2061,8 @@ action_items:
       virtual, 'Go back to step 1' cannot be followed because virtual stepping never
       changes expected (AppShell.kt:383, AppShellSolveTest.kt:1010-1018) (medium)"
     owner: "Dev"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-15-retro-item-208-reference-device-nfr-3-timing-for-method"
     epic: 15
@@ -1965,7 +2070,8 @@ action_items:
       3rd Gen (median, p95, memory, failure rate, all three styles) incl. a cold first
       solve and a chip switch during a cold build; batch with epic-15-deferred-15.3-two-look-full-physical-playback-test"
     owner: "PO"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): docs/evidence/15-4/README.md (commits fe31ba3c, 686fd4b7): median and p95 for all three methods on Lenovo TB128XU, cold first solve and cold-start style taps, 0 solves over 3 s."
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-15-retro-item-209-run-bmad-correct-course-to-amend-epics-m"
     epic: 15
@@ -1973,7 +2079,8 @@ action_items:
       to the as-built Suggested badge with Shortest selected (PO answer 1); batch
       with epic-15-deferred-15.1-ac1-wording-ad-21"
     owner: "PM"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): _bmad-output/planning-artifacts/epics.md:4371 Story 15.3 AC1 now reads 'not preselected: its chip carries a Suggested badge' (SCP 2026-11-22 epic-15-ac-wording)."
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-15-retro-item-210-make-epic-11-retro-item-105-a-preconditi"
     epic: 15
@@ -1981,7 +2088,8 @@ action_items:
       and Recognize wiring out of AppShell.kt (953 -> 1,029 lines after Epic 15) before
       the next story that touches it"
     owner: "SM/Dev"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-15-retro-item-211-add-a-ui-level-test-that-plays-a-method"
     epic: 15
@@ -1989,7 +2097,8 @@ action_items:
       repository marking an alternative Learning and asserts the preferred Algorithm
       plays (AppShellSolveTest builds SolveByMethod without statuses, AppShellSolveTest.kt:191-199)"
     owner: "Dev"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-15-retro-item-212-po-decision-should-a-style-change-in-phy"
     epic: 15
@@ -1997,7 +2106,8 @@ action_items:
       Quick Check verification? The restart (SolvePlaybackStarted + ModeSwitched,
       AppShell.kt:369-377) clears observed for non-scan input (low)"
     owner: "PO"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-15-retro-item-213-track-the-solution-style-restart-job-so"
     epic: 15
@@ -2005,7 +2115,8 @@ action_items:
       is not silently cancelled by sessionMoved (SolutionStyles.kt:206,251; AppShell.kt:375-376)
       (low)"
     owner: "Dev"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-15-retro-item-214-reproduce-activity-recreation-during-sol"
     epic: 15
@@ -2014,7 +2125,8 @@ action_items:
       == null vs process-scoped SessionHost), scope or restore the style input (low,
       unreproduced)"
     owner: "Dev"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-22.md"
   - id: "epic-14-deferred-14.1-device-check"
     epic: 14
@@ -2025,7 +2137,8 @@ action_items:
       at 600dp (medium; deferred from 14.1 by PO decision 2026-11-22, merged before
       the device check)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-1-choose-my-entry-level-when-i-can-already-solve-it.md"
   - id: "epic-14-deferred-14.1-entry-write-lost-on-recreate"
     epic: 14
@@ -2034,7 +2147,8 @@ action_items:
       the Learner on the picker (re-tap recovers); run it in a ViewModel or host scope
       as placementFlow.accept does (low, Learner-visible; deferred from 14.1, app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt:476)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-1-choose-my-entry-level-when-i-can-already-solve-it.md"
   - id: "epic-14-deferred-14.1-two-look-badge-ignores-skips"
     epic: 14
@@ -2043,7 +2157,8 @@ action_items:
       Stage rows read Skipped; report SKIPPED when every 2-look Stage is skipped (low,
       Learner-visible; deferred from 14.1, app/src/main/kotlin/dev/cubentia/app/ui/shell/LearnScreen.kt:424)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-1-choose-my-entry-level-when-i-can-already-solve-it.md"
   - id: "epic-14-deferred-14.2-device-check"
     epic: 14
@@ -2054,7 +2169,8 @@ action_items:
       font at 600dp (medium; deferred from 14.2 by PO decision 2026-11-22, merged
       before the device check; batch with epic-14-deferred-14.1-device-check)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-2-practice-an-algorithm-on-my-real-cube.md"
   - id: "epic-14-deferred-14.2-practice-start-virtual-frame"
     epic: 14
@@ -2063,7 +2179,8 @@ action_items:
       Physical-cube Mode; start in physical mode in one dispatch or hold the overlay
       until isPhysical (low, Learner-visible; deferred from 14.2, app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt:392-398)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-2-practice-an-algorithm-on-my-real-cube.md"
   - id: "epic-14-deferred-14.3-device-check"
     epic: 14
@@ -2075,7 +2192,8 @@ action_items:
       14.3 by PO decision 2026-11-22, merged before the device check; batch with epic-14-deferred-14.1-device-check
       and -14.2-device-check)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-3-practice-every-lesson-step-on-my-real-cube-with-a-quick-chec.md"
   - id: "epic-14-deferred-14.3-hint-during-quick-check"
     epic: 14
@@ -2085,7 +2203,8 @@ action_items:
       observation is rejected (medium, unverified, pre-existing since 10.7; deferred
       from 14.3, app/src/main/kotlin/dev/cubentia/app/ui/lesson/LessonScreen.kt request(full))"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Reduce.kt hint() (core/application/.../session/Reduce.kt:1036-1041) only changes hintRung/hintsUsed/stepHelped via state.copy; it does not touch revision. A pending Quick Check is rejected only when revision differs (Reduce.kt:146-147), so a Hint cannot make the capture stale. No dedicated test exi…"
     ref: "_bmad-output/implementation-artifacts/spec-14-3-practice-every-lesson-step-on-my-real-cube-with-a-quick-chec.md"
   - id: "epic-14-deferred-14.3-suspended-practice-not-restored"
     epic: 14
@@ -2095,7 +2214,8 @@ action_items:
       the pause, but restore them too or say they are lost (medium, Learner-visible,
       pre-existing; found in the Epic 14 cross-story review, app/src/main/kotlin/dev/cubentia/app/session/SessionHost.kt:327-337)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-3-practice-every-lesson-step-on-my-real-cube-with-a-quick-chec.md"
   - id: "epic-14-deferred-14.3-quick-check-tap-while-pending"
     epic: 14
@@ -2104,7 +2224,8 @@ action_items:
       it disabled or busy while a capture is pending (low, Learner-visible, pre-existing;
       deferred from 14.3 gate, app/src/main/kotlin/dev/cubentia/app/ui/lesson/LessonScreen.kt:765-790)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-14-3-practice-every-lesson-step-on-my-real-cube-with-a-quick-chec.md"
   - id: "epic-14-retro-item-224-learn-picker-check-me-with-a-scramble-in"
     epic: 14
@@ -2112,7 +2233,8 @@ action_items:
       a live Lesson: add a test with a live LESSON/TWO_LOOK session, then warn or
       restore it when the check ends (medium; R1, AppShell.kt:656-665, 844-899)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-225-enforce-epic-15-retro-item-210-extract-e"
     epic: 14
@@ -2121,7 +2243,8 @@ action_items:
       +202 in Epic 14) as its own story before any further story touches AppShell
       (A3)"
     owner: "SM / Dev"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-226-add-an-algorithm-practice-test-that-driv"
     epic: 14
@@ -2129,7 +2252,8 @@ action_items:
       the mismatch ladder inside a practice session and asserts Story 8.5 behavior
       (14.2 AC2 verification gap; R6, AppShellAlgorithmPracticeTest.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-227-choosing-an-entry-level-with-a-live-less"
     epic: 14
@@ -2137,7 +2261,8 @@ action_items:
       end or re-target the session or Continue card when its Stage becomes skipped
       (low; R2, AppShell.kt:552-582)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-228-ledger-the-14-1-spec-deferral-placement"
     epic: 14
@@ -2145,7 +2270,8 @@ action_items:
       / Idle untested, medium, unverified) and make story-done check every spec frontmatter
       deferred entry has an action item (A7)"
     owner: "SM"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): The deferral (Tab-change/Idle resets of placementFromLearn untested, spec-14-1-...md:133,173) is now covered by test 'a scan from the sheet that returns after leaving Learn shows no Placement' (app/src/test/.../shell/AppShellEntryLevelTest.kt:629), and the retro itself (epic-14-retro-2026-11-22.md:…"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-229-po-decision-how-long-the-14-3-after-mism"
     epic: 14
@@ -2161,7 +2287,8 @@ action_items:
       so a just-MASTERED Stage never gets a StageSkippedByChoice row (low; R3, AppShell.kt:559-566,
       ChooseEntryLevel.kt:57-61)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-231-run-one-batched-device-session-lenovo-ta"
     epic: 14
@@ -2169,7 +2296,8 @@ action_items:
       FE) covering epic-14-deferred-14.1/14.2/14.3-device-check and epic-15-retro-item-208
       before release Stories 12.3-12.5, including practice exit paths (R4)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "issue-261-deferred-scan-activity-preferred-theme"
     epic: 10
@@ -2178,7 +2306,8 @@ action_items:
       scan flow; switch it to PreferredTheme (low, Learner-visible; deferred from
       #261, GuidedScanActivity.kt:240)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): GuidedScanActivity.kt:282 dark = isDarkTheme(prefs.theme, isSystemInDarkTheme()) and CubentiaTheme(darkTheme = dark) at :298; commit d538c60b (PR #343) per docs/evidence/12-18/action-item-triage.md"
     ref: "_bmad-output/implementation-artifacts/spec-gh-261-scan-review-secondary-button-contrast.md"
   - id: "issue-261-deferred-secondary-button-hairline-3to1"
     epic: 10
@@ -2186,7 +2315,8 @@ action_items:
       under WCAG 1.4.11's 3:1 non-text minimum; decide in DESIGN.md whether button-secondary
       uses a stronger border token (low; deferred from #261, ScanReviewScreen.kt SecondaryButton)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-261-scan-review-secondary-button-contrast.md"
   - id: "issue-261-deferred-review-calibrate-cancel-style"
     epic: 10
@@ -2195,7 +2325,8 @@ action_items:
       so the review's secondary buttons match (low, Learner-visible; gate finding
       on #261, ScanReviewScreen.kt:416)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-261-scan-review-secondary-button-contrast.md"
   - id: "issue-298-deferred-mismatch-flag-cleared-before-confirm"
     epic: 14
@@ -2204,7 +2335,8 @@ action_items:
       a step advance; clear it on the session's state or revision change instead (low,
       Learner-visible; gate finding on #298, LessonScreen.kt:727)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-298-quick-check-highlight-playback-practice.md"
   - id: "epic-10-deferred-10.23-python-kotlin-input-parity-test"
     epic: 10
@@ -2255,7 +2387,8 @@ action_items:
       outcome; treat it as reached when StageProgress is not LOCKED and route it through
       openReached (medium; deferred from #252, app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt:644)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-252-re-placement-keeps-progress.md"
   - id: "issue-252-deferred-stage1-already-reached-copy"
     epic: 11
@@ -2264,7 +2397,8 @@ action_items:
       of reading 'You've already reached Cube fundamentals.' (low; deferred from #252,
       AppShell.kt:627)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-252-re-placement-keeps-progress.md"
   - id: "issue-252-deferred-flow10-already-reached-wording"
     epic: 11
@@ -2273,7 +2407,8 @@ action_items:
       and the Story 11.2 amendment; reword Flow 10 through bmad-correct-course (low;
       deferred from #252, EXPERIENCE.md:313)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-252-re-placement-keeps-progress.md"
   - id: "issue-252-deferred-picker-scan-keeps-progress-note"
     epic: 11
@@ -2282,7 +2417,8 @@ action_items:
       show it there too when the picker was opened from Learn (low; deferred from
       #252, AppShell.kt:689)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-252-re-placement-keeps-progress.md"
   - id: "issue-252-deferred-reached-flicker-after-start"
     epic: 11
@@ -2291,7 +2427,8 @@ action_items:
       navigation; freeze the reached decision once the result appears (low; deferred
       from #252, AppShell.kt:626)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-252-re-placement-keeps-progress.md"
   - id: "epic-10-deferred-10.20-recording-session"
     epic: 10
@@ -2316,7 +2453,8 @@ action_items:
       conditions; do this before the recording session (medium; deferred from 10.20,
       CornerGroupIndexTest.kt:87)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): CornerGroupIndexTest/groups.json served the two-corner 10.22 pipeline, replaced by continuous pipeline; 10.24-10.27 dropped; Story 10.35 retired recorder; docs/evidence/12-18/action-item-triage.md:204."
     ref: "_bmad-output/implementation-artifacts/spec-10-20-record-10-19-pipeline-corner-fixtures-and-check-the-corner-m.md"
   - id: "epic-10-deferred-10.20-missing-groups-json"
     epic: 10
@@ -2324,7 +2462,8 @@ action_items:
       back to all fixtures, when 10.22 groups exist without groups.json (medium; deferred
       from 10.20, CornerGroupIndexTest.kt:33, corner_index.py:89)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): groups.json fallback (tools/corner-model/corner_index.py, evaluate_model.py) only serves superseded two-corner fixtures retired by Story 10.35; docs/evidence/12-18/action-item-triage.md:205."
     ref: "_bmad-output/implementation-artifacts/spec-10-20-record-10-19-pipeline-corner-fixtures-and-check-the-corner-m.md"
   - id: "epic-10-deferred-10.20-epic-10-context-refresh"
     epic: 10
@@ -2332,7 +2471,8 @@ action_items:
       still in force (LiteRT 16 KB alignment, shadow-reader guardrails, Quick Scan
       torch carry rules) (low; deferred from 10.20, epic-10-context.md)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): epic-10-context.md recompiled (commits a359053a, 4ae57b61); lists 10.11 as pending and shadow reader retired (line 38 and :66); docs/evidence/12-18/action-item-triage.md:185."
     ref: "_bmad-output/implementation-artifacts/spec-10-20-record-10-19-pipeline-corner-fixtures-and-check-the-corner-m.md"
   - id: "scp-2026-11-23-label-review"
     epic: 10
@@ -2366,7 +2506,8 @@ action_items:
       expose one constant and use it in both places so they cannot drift (low; deferred
       from #329, RecorderRules.kt:355, CornerLocator.kt:497)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): CORNER_FACE_MIN_EVIDENCE_CELLS removed in commit b6b081cd (Story 10.35 retired the fixture recorder and two-corner helpers); no hits in app/src."
     ref: "_bmad-output/implementation-artifacts/spec-gh-329-recorder-dark-faces-hint.md"
   - id: "issue-324-deferred-give-up-check-lands-off-outcome"
     epic: 11
@@ -2374,7 +2515,8 @@ action_items:
       up 'Check me with a scramble instead' lands on Welcome or Learn, not back on
       the outcome; untested (low; deferred from #324, AppShell.kt:610,621)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-324-placement-solved-offers-entry-level.md"
   - id: "issue-324-deferred-picker-scan-loop-from-placement"
     epic: 11
@@ -2382,7 +2524,8 @@ action_items:
       Scan my cube', allowing a Placement -> picker -> Scan loop; hide it from this
       entry (low; deferred from #324, SCP 2026-11-24 F13)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-324-placement-solved-offers-entry-level.md"
   - id: "issue-324-deferred-process-death-back-from-picker"
     epic: 11
@@ -2391,14 +2534,16 @@ action_items:
       or Learn; clear the caller when the phase is Idle (low; deferred from #324,
       AppShell.kt:671)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-324-placement-solved-offers-entry-level.md"
   - id: "issue-324-deferred-device-check-solved-picker"
     epic: 11
     action: "Check the solved Placement outcome's 'I can already solve it' flow on
       the Lenovo TB128XU and Galaxy S24 FE (low; deferred from #324)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-324-placement-solved-offers-entry-level.md"
   - id: "issue-330-deferred-evindex-wiring-untested"
     epic: 10
@@ -2431,7 +2576,8 @@ action_items:
       names; PO decides: accept and amend EXPERIENCE.md, or reopen the sheet on Cancelled
       (medium; deferred from #325, GuidedScanCloseRouteTest.kt:125)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-325-guided-scan-close-asks-before-discarding-faces.md"
   - id: "issue-325-deferred-close-discard-back-keep-untested"
     epic: 10
@@ -2439,7 +2585,8 @@ action_items:
       but only Close>Keep and Back>Discard are run; add the swapped pass (medium;
       deferred from #325, GuidedScanCloseRouteTest.kt:236)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-325-guided-scan-close-asks-before-discarding-faces.md"
   - id: "issue-325-deferred-close-during-capture-freeze"
     epic: 10
@@ -2447,7 +2594,8 @@ action_items:
       question, which then vanishes when the held Review is published; ignore Close
       while the freeze is active (low; deferred from #325, GuidedScanActivity.kt:453)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-325-guided-scan-close-asks-before-discarding-faces.md"
   - id: "epic-10-deferred-10-21-po-beta-quick-scan-off-pipeline-rethink"
     epic: 10
@@ -2516,7 +2664,8 @@ action_items:
       sheet's physical torch check on the S24 FE and the Lenovo (medium; deferred
       from 10.21, ScanFrameSource.kt applyTorch)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): Real S24 FE session 2026-11-24: docs/evidence/10-21/device-session-notes.md:24-27 (cube stka calibrated just before, torch lit, 'match on hold 1') and docs/evidence/10-21/device-session-s24fe-2026-11-241325.log line with 'quickScan capture hold=1 ... calibration=match torch=lit' (11-24 09:28:31). A…"
     ref: "_bmad-output/implementation-artifacts/spec-10-21-quick-scan-keeps-the-side-faces-it-reads-well.md"
   - id: "epic-10-deferred-10-21-orange-margin-one-sticker-mislabel"
     epic: 10
@@ -2563,7 +2712,8 @@ action_items:
       to torch on, and the Guided 6-face scan reads with them without checking the
       torch tag (low, Learner-visible; deferred from 10.21, GuidedScanActivity.kt:339)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-21-quick-scan-keeps-the-side-faces-it-reads-well.md"
   - id: "epic-10-deferred-10-21-plain-only-fit-choice-disclosure"
     epic: 10
@@ -2590,7 +2740,8 @@ action_items:
       \ over an empty net; PO decides whether a payload with no read sticker opens
       the blank Editor with the old note (medium; deferred from #321, SolveFlowViewModel.kt:136)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-321-seeded-editor-scan-fallback.md"
   - id: "issue-321-deferred-unresolved-rotation-route-test"
     epic: 10
@@ -2599,7 +2750,8 @@ action_items:
       review with an ambiguous face falls back with that face unset and listed as
       left (medium; deferred from #321, SolveFromScanRouteTest.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-321-seeded-editor-scan-fallback.md"
   - id: "issue-321-deferred-talkback-face-naming"
     epic: 10
@@ -2608,7 +2760,8 @@ action_items:
       faces two ways; confirm or align the wording at the device session (low; deferred
       from #321, StickerReviewNet.kt:361)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-321-seeded-editor-scan-fallback.md"
   - id: "issue-321-deferred-editor-saveable-key-initialset"
     epic: 10
@@ -2617,7 +2770,8 @@ action_items:
       facelets keep stale state; add initialSet to the keys (low; deferred from #321,
       ManualCubeEditor.kt:173)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #502 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-321-seeded-editor-scan-fallback.md"
   - id: "issue-313-deferred-compact-200-full-button-stack"
     epic: 10
@@ -2626,7 +2780,8 @@ action_items:
       instead) is never checked for fit; add that compact fontScale200 case (medium;
       deferred from #313, GuidedScanScreenTest.kt:265)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #501 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-313-guided-scan-close-in-control-group.md"
   - id: "issue-313-deferred-device-check-close-placement"
     epic: 10
@@ -2636,7 +2791,8 @@ action_items:
       Capture below the net, prompt above the camera) meets 'same control group' (medium;
       deferred from #313, GuidedScanScreen.kt:481)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-313-guided-scan-close-in-control-group.md"
   - id: "epic-10-deferred-10.28-recorder-screen-wiring-tests"
     epic: 10
@@ -2689,6 +2845,7 @@ action_items:
       (SCP 2026-11-24 camera-release-timeline) (medium; deferred from 12.4, docs/release-gates-v1.0.md)"
     owner: "PO (BMad)"
     status: open
+    resolution: "Release-blocking before production promotion (Story 12.18 pass 2b, 2026-12-02): docs/release-gates-v1.0.md does not mention run 45531395685 (lines 3, 20-24, 74); gate 3 must be green on the v1.0.0 tag before Story 12.5."
     ref: "_bmad-output/implementation-artifacts/spec-12-4-pilot-findings-fixed-and-release-gates-passed.md"
   - id: "epic-12-deferred-12.4-pilot-sm-baselines"
     epic: 12
@@ -2700,6 +2857,7 @@ action_items:
       and install part (medium; deferred from 12.4, docs/release-gates-v1.0.md)"
     owner: "PO (BMad)"
     status: open
+    resolution: "Release-blocking before production promotion (Story 12.18 pass 2b, 2026-12-02): docs/release-gates-v1.0.md:40,47,71: SM-1 and SM-8 'Not measured yet (open #127)'; the 0.11.0 pilot clears Story 12.5."
     ref: "_bmad-output/implementation-artifacts/spec-12-4-pilot-findings-fixed-and-release-gates-passed.md"
   - id: "epic-12-deferred-12.4-release-order-10-11-vs-12-5"
     epic: 12
@@ -2790,6 +2948,7 @@ action_items:
       camera-release-timeline, review #5)"
     owner: "PO (BMad)"
     status: open
+    resolution: "Release-blocking before production promotion (Story 12.18 pass 2b, 2026-12-02): docs/release-gates-v1.0.md line 3 'Production is not cleared'; gate 3 Partial, gate 6 'Unproven: camera ON in release since 0.11.0', SM-8 'Not measured yet' (lines 15-18, 47, 84)."
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-camera-release-timeline.md"
   - id: "scp-2026-11-24-redo-12-3-po-items-camera-build"
     epic: 12
@@ -2799,6 +2958,7 @@ action_items:
       review #6)"
     owner: "PO (BMad)"
     status: open
+    resolution: "Release-blocking before production promotion (Story 12.18 pass 2b, 2026-12-02): docs/evidence/12-3/README.md line 55: vitals 'Pending' (internal track 'Not enough data', versionCode not recorded); release-gates-v1.0.md line 83-84 lists camera-build offline check and vitals as open."
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-camera-release-timeline.md"
   - id: "issue-314-deferred-release-docs-old-300s-limit"
     epic: 12
@@ -2806,7 +2966,8 @@ action_items:
       still describe the fixed 300 s render-sync limit and the 15-minute workaround;
       update them after the PO device run (low; deferred from #314)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-314-render-sync-test-tiered-timeout.md"
   - id: "issue-314-deferred-high-tier-unmeasured"
     epic: 12
@@ -2814,7 +2975,8 @@ action_items:
       no measured device behind it; raise it to 450-600 s or measure one such device
       (low; deferred from #314, app/src/sharedTest/kotlin/dev/cubentia/app/render/DeviceSpeedTier.kt:16)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-314-render-sync-test-tiered-timeout.md"
   - id: "scp-2026-11-24-pastel-plausibility-guided-followup"
     epic: 10
@@ -2823,7 +2985,8 @@ action_items:
       6-face Scan ColorPlausibility without blocking 0.11.0 Guided GA or continuous
       Quick Scan Stories 10.30-10.33 (low; SCP 2026-11-24 continuous-quick-scan)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): ColorCalibrationTest.kt:148-171 KNOWN_PASTEL_PROBLEMS only guards the check 'every pastel corner group' reading Fixtures/corner (two-corner Quick Scan fixtures, retired with Story 10.35 and dropped Story 10.27); it does not touch Guided 6-face ColorPlausibility. Story 10.27 closed/dropped per SCP 2…"
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-continuous-quick-scan.md"
   - id: "issue-247-deferred-in-grid-fit-overridden-outside"
     epic: 10
@@ -2832,7 +2995,8 @@ action_items:
       framed face may get move coaching; count promoted-and-overridden frames on recorded
       black-background device frames (medium, unverified; deferred from #247, app/src/camera/kotlin/dev/cubentia/app/camera/FrameReader.kt:199-207)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-247-guided-scan-dark-background-dark-cells.md"
   - id: "epic-10-deferred-10.29-device-check-lenovo-galaxy"
     epic: 10
@@ -2843,7 +3007,8 @@ action_items:
       once (PO 2026-11-25: merged with the check deferred, to be tested together with
       other fixes) (medium; deferred from 10.29)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-29-solution-playback-shows-the-same-quick-check-result-as-lesso.md"
   - id: "epic-10-deferred-10.29-experience-md-shared-card"
     epic: 10
@@ -2853,7 +3018,8 @@ action_items:
       EXPERIENCE.md) (line 255 part done by SCP 2026-11-25 retire-v1-1; the shared-card
       description remains)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-29-solution-playback-shows-the-same-quick-check-result-as-lesso.md"
   - id: "epic-10-deferred-10.29-unknown-after-mismatch-actions"
     epic: 10
@@ -2862,7 +3028,8 @@ action_items:
       observation (low; deferred from 10.29, SessionState.kt:181, LessonScreen.kt,
       SolutionPlayback.kt)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-29-solution-playback-shows-the-same-quick-check-result-as-lesso.md"
   - id: "epic-10-deferred-10.29-practice-gate-hides-card"
     epic: 10
@@ -2870,7 +3037,8 @@ action_items:
       once the Story 10.7 suggestion gate closes while the result stays in the session;
       show the card while a result is held (low; deferred from 10.29, LessonScreen.kt:647)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-29-solution-playback-shows-the-same-quick-check-result-as-lesso.md"
   - id: "epic-10-deferred-10.29-epic-context-dropped-rules"
     epic: 10
@@ -2880,7 +3048,8 @@ action_items:
       no-global-loosening, capture cue, TalkBack order, 10.28 before new corner fixtures)
       (medium, unverified; deferred from 10.29)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): _bmad-output/implementation-artifacts/epic-10-context.md was recompiled after the continuous Quick Scan change: 'Discard this scan?' is at :76, cue priority at :73-74, TalkBack/a11y at :78, pastel cubes at :50. The remaining rules (20 dE likely-misread, side-face pre-fill, 10.28-before-new-corner-f…"
     ref: "_bmad-output/implementation-artifacts/spec-10-29-solution-playback-shows-the-same-quick-check-result-as-lesso.md"
   - id: "retire-v1-1-camera-flow-passes"
     epic: 12
@@ -2889,6 +3058,7 @@ action_items:
       promotes v1.0.0; record them beside gate 5 in the camera-build re-run of docs/release-gates-v1.0.md."
     owner: "Dev (Amelia) and PO (BMad)"
     status: open
+    resolution: "Release-blocking before production promotion (Story 12.18 pass 2b, 2026-12-02): docs/release-gates-v1.0.md lines 17 and 81 list this as an open Gate 5 item ('Open: ... camera Key Flows 4, 5 and 9 steps 1-3 accessibility manual check and performance pass on the 0.11.0 build'); docs/accessibility-manual-check.md says Flows 4-5 and 9 steps 1-3 are checked on 0.11.0 and its table…"
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-25-retire-v1-1.md"
   - id: "epic-10-deferred-10.31-seam-has-no-production-caller"
     epic: 10
@@ -2896,7 +3066,8 @@ action_items:
       on analyzerExecutor and add a debug main-thread check in detect(); today the
       off-main path is shown only by tests (medium; deferred from 10.31, ContinuousScanPipeline.kt:38)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): ContinuousScanEngineModule.kt:34 wires the detector; ContinuousScanPipeline.kt:51 runs on analyzerExecutor; LiteRtStickerCenterDetector.kt:86,95 debug main-thread check."
     ref: "_bmad-output/implementation-artifacts/spec-10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous.md"
   - id: "epic-10-deferred-10.31-detector-unavailable-looks-empty"
     epic: 10
@@ -2914,7 +3085,8 @@ action_items:
       absent unless an explicit opt-out argument is given (medium; deferred from 10.31,
       LiteRtStickerCenterDetectorDeviceTest.kt:62)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous.md"
   - id: "epic-10-deferred-10.31-lenovo-p50-under-1ms-margin"
     epic: 10
@@ -2923,7 +3095,8 @@ action_items:
       the median of several runs with real frames and record the result (medium; deferred
       from 10.31, docs/evidence/10-31/litert-v2-int8-benchmark.md:22)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous.md"
   - id: "epic-10-deferred-10.31-model-bytes-not-reproducible"
     epic: 10
@@ -2931,7 +3104,8 @@ action_items:
       or state in tools/center-model/model-card.json that the recipe does not reproduce
       the shipped bytes (medium; deferred from 10.31, tools/center-model/README.md:21)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Already done (Story 12.18 pass 2b, 2026-12-02): tools/center-model/README.md:21 states the command reproduces the recipe but not the exact bytes (room frames not committed); model-card.json:43 lists tuningRoomBackgrounds."
     ref: "_bmad-output/implementation-artifacts/spec-10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous.md"
   - id: "epic-10-deferred-10.31-ci-skips-release011-and-model-tests"
     epic: 10
@@ -2939,7 +3113,8 @@ action_items:
       Python tests in CI (or make check depend on checkCameraSize) so the 0.11.0 size
       projection is not a by-hand check (medium; deferred from 10.31, .github/workflows/ci.yml:81)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous.md"
   - id: "epic-10-deferred-10.31-sampler-drops-faces-at-frame-edge"
     epic: 10
@@ -2947,7 +3122,8 @@ action_items:
       a whole face when any sampled cell leaves the frame reads well for a cube held
       against the frame edge (medium; deferred from 10.31)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Behaviour replaced by commit 3cbd35ce 2026-11-28 'fix(camera): retain partially clipped quick scan faces (Refs #436)': ContinuousFaceSampler.kt:365 now drops a face only when usable cells < MIN_AVAILABLE_CELLS (=6, line 617) and masks only clipped cells (findUsableCells, line 77/98/150). Tests Cont…"
     ref: "_bmad-output/implementation-artifacts/spec-10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous.md"
   - id: "epic-10-deferred-10.31-archived-sticker-model-default-path"
     epic: 10
@@ -2955,7 +3131,8 @@ action_items:
       sticker_reader.tflite and fail without --model; fix the default or mark the
       folder as not runnable (low; deferred from 10.31)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-31-wire-litert-v2-int8-sticker-center-detector-split-continuous.md"
   - id: "epic-10-deferred-10.31-fill-yuv-input-uncaught"
     epic: 10
@@ -2971,7 +3148,8 @@ action_items:
       still restart Quick Scan with an empty map, given the continuous scan calibrates
       itself (medium; deferred from 10.32, GuidedScanActivity.kt saveCalibration)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-early-review-corrections-leak"
     epic: 10
@@ -2979,14 +3157,16 @@ action_items:
       carrying that Review's corrections into later Reviews, and add a route test
       (medium; deferred from 10.32, GuidedScanActivity.kt:1101)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-landscape-phone-200pct-fit"
     epic: 10
     action: "Verify on a landscape phone at 200% font that every Quick Scan action
       stays reachable without scrolling (medium, unverified; deferred from 10.32)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-no-cube-metering"
     epic: 10
@@ -3013,7 +3193,8 @@ action_items:
     action: "Add a test of what the continuous Quick Scan net draws: sticker fill,
       colour-blind glyph and conflict outline (medium; deferred from 10.32, ContinuousQuickScanScreenTest.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-talkback-device-pass"
     epic: 10
@@ -3021,14 +3202,16 @@ action_items:
       per increase and is not read twice on swipe; the stable-node fix is unverified
       on device (medium; deferred from 10.32, ContinuousQuickScanScreen.kt:107)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-haptics-rate-limit-and-api29"
     epic: 10
     action: "Rate-limit the conflict and twist haptic and make it distinct from the
       completion pulse on API 29 (low; deferred from 10.32, ContinuousQuickScanFlow.kt:116)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-device-findings-for-10-33"
     epic: 10
@@ -3056,7 +3239,8 @@ action_items:
       evaluation); moving it to the evaluation source set is optional future clean-up
       (low; deferred from 10.32, re-worded by 10.35)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-guided-enter-colors-unseeded"
     epic: 10
@@ -3064,7 +3248,8 @@ action_items:
       should seed the Editor with the stickers Quick Scan mapped when no face was
       kept (low; deferred from 10.32, GuidedScanActivity.kt)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "epic-10-deferred-10.32-detector-session-never-closed"
     epic: 10
@@ -3072,7 +3257,8 @@ action_items:
       is cleared so the interpreter is not held for the life of the process (low;
       deferred from 10.32, ContinuousScanEngineModule.kt:21)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-32-continuous-quick-scan-live-viewfinder-growing-net-guided-fal.md"
   - id: "issue-389-deferred-face-sampler-short-frame-crash"
     epic: 10
@@ -3090,7 +3276,8 @@ action_items:
       cue for ever and the fallback card never appears; PO decides how many consecutive
       failed frames mean the detector cannot run (medium; deferred from #390, LiteRtStickerCenterDetector.kt:117)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-390-quick-scan-detector-unavailable-fallback.md"
   - id: "issue-390-deferred-talkback-card-device-check"
     epic: 10
@@ -3100,7 +3287,8 @@ action_items:
       needs a debug build with a missing or corrupt model asset (medium, unverified;
       deferred from #390, GuidedScanScreen.kt:322)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-390-quick-scan-detector-unavailable-fallback.md"
   - id: "issue-390-deferred-first-open-shows-live-scan-briefly"
     epic: 10
@@ -3109,7 +3297,8 @@ action_items:
       frame latches the detector, because the model loads lazily; accept it or hold
       the cue until the first frame has been analysed (low; deferred from #390, GuidedScanActivity.kt:636)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-390-quick-scan-detector-unavailable-fallback.md"
   - id: "issue-390-deferred-face-by-face-tap-before-calibration-load"
     epic: 10
@@ -3118,7 +3307,8 @@ action_items:
       skip the post-load phase reset when the viewfinder is a hand-over, with a test
       (low; deferred from #390, GuidedScanActivity.kt:175)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-390-quick-scan-detector-unavailable-fallback.md"
   - id: "scp-2026-11-26-pr-396-superseded"
     epic: 10
@@ -3127,7 +3317,8 @@ action_items:
       the frame tap, writer, replay, checkFixtureSize and writer guards. Delete the
       branch (and the RubikXplorer-10-34 worktree) once the rebuilt 10.34 merges"
     owner: "SM / orchestrator"
-    status: open
+    status: done
+    resolution: "Branch and worktree deleted in the 2026-12-01 repository clean-up (rebuilt Story 10.34 merged); backup bundle kept off-repository (Story 12.18 pass 2)"
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-26-retire-recorder.md"
   - id: "scp-2026-11-26-case-recognition-no-capture-tool"
     epic: 10
@@ -3135,7 +3326,8 @@ action_items:
       are captured now that the fixture recorder is retired (for example a debug recording
       mode of Case capture, like Story 10.34)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-26-retire-recorder.md"
   - id: "issue-400-deferred-pin-per-poll-camera-sync"
     epic: 10
@@ -3145,7 +3337,8 @@ action_items:
       or an ordered-pair test, or an AGENTS.md pitfall (medium; deferred from #400,
       ScanCameraWait.kt:19)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-400-scan-route-tests-camera-start-wait.md"
   - id: "issue-400-deferred-schedule-fuzz-not-in-repo"
     epic: 10
@@ -3155,7 +3348,8 @@ action_items:
       it as an opt-in test-only switch or document the patch (medium; deferred from
       #400 gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-400-scan-route-tests-camera-start-wait.md"
   - id: "issue-400-deferred-other-route-waits-unpumped"
     epic: 10
@@ -3166,7 +3360,8 @@ action_items:
       fuzz those hand-offs before changing them (medium, unverified; deferred from
       #400)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-400-scan-route-tests-camera-start-wait.md"
   - id: "issue-400-deferred-coach-mark-read-race"
     epic: 10
@@ -3175,7 +3370,8 @@ action_items:
       in 300 fuzzed runs at ScanRouteTest.kt:449 (could not find review:coach); never
       seen in CI (low; deferred from #400, ScanRouteTest.kt:449)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-400-scan-route-tests-camera-start-wait.md"
   - id: "epic-10-deferred-10.35-obsolete-items-no-resolution"
     epic: 10
@@ -3185,7 +3381,8 @@ action_items:
       retire-recorder to each (medium; deferred from 10.35 gate, sprint-status.yaml
       action_items)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-35-retire-the-quick-scan-only-two-corner-recorder-paths.md"
   - id: "epic-10-deferred-10.35-stale-reader-outputs"
     epic: 10
@@ -3194,7 +3391,8 @@ action_items:
       rewrites docs/evidence/10-23/kotlin-reads.json; the drift predates 10.35 (low;
       deferred from 10.35)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-35-retire-the-quick-scan-only-two-corner-recorder-paths.md"
   - id: "epic-10-deferred-10.34-lenovo-device-gate"
     epic: 10
@@ -3214,7 +3412,8 @@ action_items:
       once capture stops and derive the saved outcome from the last written snapshot
       (medium; deferred from 10.34 gate, QuickScanSessionController.kt:523)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "epic-10-deferred-10.34-session-io-in-domain-main"
     epic: 10
@@ -3223,7 +3422,8 @@ action_items:
       codec there and move the File readers to the evaluation source set or the debug
       package (medium; deferred from 10.34 gate, ContinuousSession.kt:24)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "epic-10-deferred-10.34-image-replay-never-run"
     epic: 10
@@ -3233,7 +3433,8 @@ action_items:
       record the result in docs/evidence/10-34/ (medium; deferred from 10.34 gate,
       ContinuousImageReplayDeviceTest.kt:116)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "issue-404-deferred-close-stale-model-input"
     epic: 10
@@ -3241,7 +3442,8 @@ action_items:
       last frame's model input after close; set inputValid = false in close() (low;
       deferred from #404, LiteRtStickerCenterDetector.kt:239)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-404-litert-detector-close-unavailable.md"
   - id: "issue-404-deferred-close-session-runcatching"
     epic: 10
@@ -3249,7 +3451,8 @@ action_items:
       so a throwing close propagates and leaves the session set; wrap it in runCatching
       (low; deferred from #404, LiteRtStickerCenterDetector.kt:243)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-404-litert-detector-close-unavailable.md"
   - id: "issue-404-deferred-close-one-way-singleton"
     epic: 10
@@ -3258,7 +3461,8 @@ action_items:
       a reopen path is needed before adding any close() caller (low; deferred from
       #404)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-404-litert-detector-close-unavailable.md"
   - id: "issue-397-deferred-analyzer-catch-backstop"
     epic: 10
@@ -3268,7 +3472,8 @@ action_items:
       engine.processFrame that reports a skipped frame (medium; deferred from #397,
       ScanFrameSource.kt:363-367)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-397-face-sampler-short-frame-skip.md"
   - id: "issue-397-deferred-error-test-jvm-dependent"
     epic: 10
@@ -3277,7 +3482,8 @@ action_items:
       elsewhere; make it deterministic by injecting a throwing sampler through the
       existing constructor parameter (low; deferred from #397, ContinuousScanPipelineShortFrameTest.kt:178-214)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-397-face-sampler-short-frame-skip.md"
   - id: "issue-397-deferred-short-frame-device-check"
     epic: 10
@@ -3297,7 +3503,8 @@ action_items:
       the Story 10.33 device matrix and add age-aware eviction if it shows up (medium;
       deferred from #402, ContinuousFaceletMapper.kt:139)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-402-bound-mapper-per-frame-cost.md"
   - id: "issue-403-deferred-null-fill-path-untested"
     epic: 10
@@ -3306,7 +3513,8 @@ action_items:
       and checked only by reading the code; add a test if a seam ever makes it reachable
       (low; deferred from #403, LiteRtStickerCenterDetector.kt:103)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #496 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-403-skipped-frame-not-cube-lost.md"
   - id: "issue-403-deferred-skipped-frame-device-check"
     epic: 10
@@ -3347,7 +3555,8 @@ action_items:
       only a real-cube device session on a cube with one off-reference colour remains
       (low, device-only; ContinuousFaceletMapper.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-std-cube-offref-guard-off"
     epic: 10
@@ -3358,7 +3567,8 @@ action_items:
       = true; only physical-device confirmation under warm light / logo centre remains
       (low, device-only; ContinuousFaceletMapper.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-offref-turn"
     epic: 10
@@ -3369,7 +3579,8 @@ action_items:
       face is unobserved (medium, unverified; deferred from #401, ContinuousFaceletMapper.kt
       twistStickerPrototypes)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-untested"
     epic: 10
@@ -3387,7 +3598,8 @@ action_items:
       add a fake-detector engine test or confirm it in the debug device session (low;
       deferred from #405, ContinuousScanEngineModule.kt:54)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-405-unread-slot-diagnostics.md"
   - id: "issue-405-deferred-synthetic-colours-retune"
     epic: 10
@@ -3396,7 +3608,8 @@ action_items:
       and may need retuning when Story 10.36 changes the thresholds or assignment
       (low; deferred from #405, UnreadSlotDiagnosticsTest.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-405-unread-slot-diagnostics.md"
   - id: "issue-411-deferred-parity-sessions-miss-d1-d4"
     epic: 10
@@ -3415,7 +3628,8 @@ action_items:
       fixtures; pin --with opencv-python-headless==5.1.0 --with numpy==2.5.5 in the
       documented uv command (low; deferred from #411, Fixtures/continuous/README.md:57)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-parity-golden-replay.md"
   - id: "issue-406-deferred-timing-line-regex-copied"
     epic: 10
@@ -3424,7 +3638,8 @@ action_items:
       can pass the test while the parser breaks; share one pattern or feed a real
       line to the parser (low; deferred from #406, app/src/testDebug/kotlin/dev/cubentia/app/ScanDiagnosticsTimingLineTest.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-406-quick-scan-per-stage-timings.md"
   - id: "issue-406-deferred-device-timing-readings"
     epic: 10
@@ -3445,7 +3660,8 @@ action_items:
       an analysis pause; account for pauses if Story 10.33 readings look low (low;
       deferred from #406)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-406-quick-scan-per-stage-timings.md"
   - id: "issue-411-deferred-bites-check-per-switch"
     epic: 10
@@ -3455,7 +3671,8 @@ action_items:
       its labelled entries go stale when switched off (medium; deferred from #411,
       Fixtures/continuous/mapper-parity/expected-differences.json)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-411-deferred-not-worse-per-deviation"
     epic: 10
@@ -3464,7 +3681,8 @@ action_items:
       runs; score each verdict with only that deviation switched and add a D4 session
       where one side reaches the true outcome (medium; deferred from #411, Fixtures/continuous/mapper-parity/expected-differences.json)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-411-deferred-real-clip-confirmation"
     epic: 10
@@ -3472,7 +3690,8 @@ action_items:
       session each and were not re-checked on a real Quick Scan or real clips; confirm
       during the #413 phone-clip comparison (low; deferred from #411)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-411-deferred-i401-early-twist-variant"
     epic: 10
@@ -3480,7 +3699,8 @@ action_items:
       (mapper.py misses it too); decide whether it needs its own GitHub issue (low;
       deferred from #411, ContinuousFaceletMapper.kt)"
     owner: "PO (hebelmx)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-409-deferred-device-alignment-screenshot"
     epic: 10
@@ -3508,7 +3728,8 @@ action_items:
       cell), so a dot can mark the wrong cell as inlier; have the fitter report inlier
       cells if device sorting needs it (low; deferred from #409)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-409-deferred-overlay-types-in-release"
     epic: 10
@@ -3516,7 +3737,8 @@ action_items:
       a const gate; move them to a debug source set if release size or review requires
       it (low; deferred from #409)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-414-deferred-device-live-update"
     epic: 10
@@ -3546,7 +3768,8 @@ action_items:
       copied twice per frame; share one copy if timing readings show it matters (low;
       deferred from #414)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-414-debug-model-input-thumbnail.md"
   - id: "epic-15-deferred-15.4-appshelltest-recreation-ci-flake"
     epic: 15
@@ -3556,7 +3779,8 @@ action_items:
       method-solve warm-up's CPU load on the runner causes it and stub the warm-up
       in AppShell tests if so (medium; deferred from 15.4 CI)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-15-4-warm-the-method-solver-once-and-give-debug-builds-a-5-s-solv.md"
   - id: "epic-15-retro-15-4-measure-release-warm-up-overlap"
     epic: 15
@@ -3566,7 +3790,8 @@ action_items:
       three styles; record the over-3 s counts in docs/benchmarks.md and take any
       timeout to the PO (batch with epic-15-retro-item-208)"
     owner: "Dev (Amelia) + PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-27-story-15-4.md"
   - id: "e9-restore-torch-rule-in-ad-9"
     epic: 10
@@ -3575,7 +3800,8 @@ action_items:
       tag must equal the torch lit, untagged counting as off), via bmad-correct-course
       (PO decision 2026-11-27)"
     owner: "Architect (Winston)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md"
   - id: "issue-415-deferred-device-before-after"
     epic: 10
@@ -3607,7 +3833,8 @@ action_items:
       usable; revisit if split screen matters (low; accepted by the PO 2026-11-28;
       deferred from #415)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-415-deferred-debug-recording-full-frame"
     epic: 10
@@ -3616,7 +3843,8 @@ action_items:
       committing them to Fixtures/continuous (low; accepted by the PO 2026-11-28;
       deferred from #415)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-415-deferred-stale-frame-after-rebind"
     epic: 10
@@ -3624,7 +3852,8 @@ action_items:
       resize can update outlines and the framing cue once; tag frame results with
       the preview generation (medium; deferred from #415, GuidedScanActivity.kt)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-415-deferred-tiny-window-actions-clip"
     epic: 10
@@ -3633,7 +3862,8 @@ action_items:
       scroll there if split screen matters (low for this size, rated high by the gate;
       accepted by the PO 2026-11-28; deferred from #415, ContinuousQuickScanScreen.kt)"
     owner: "PO (BMad)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #499 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "gh-412-revalidate-frame-interval-scaling"
     epic: 10
@@ -3680,14 +3910,16 @@ action_items:
       lint to PR CI, now that release ships native camera and LiteRT libraries (medium;
       deferred from 10.11)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md"
   - id: "epic-10-deferred-10.11-r8-litert-inference-test"
     epic: 10
     action: "Add an automated test that runs LiteRT sticker-centre inference against
       R8 output on the release path (medium; deferred from 10.11)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md"
   - id: "issue-477-deferred-hold-before-exposure-settles"
     epic: 10

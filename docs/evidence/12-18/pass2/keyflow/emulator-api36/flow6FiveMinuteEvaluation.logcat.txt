@@ -1,0 +1,7 @@
+- waiting for device -
+warning: could not restore accelerometer_rotation=1
+warning: could not restore user_rotation=0
+adb: device 'emulator-5554' not found
+adb: device 'emulator-5554' not found
+error: accelerometer_rotation is null after restore, expected 1
+error: user_rotation is null after restore, expected 0

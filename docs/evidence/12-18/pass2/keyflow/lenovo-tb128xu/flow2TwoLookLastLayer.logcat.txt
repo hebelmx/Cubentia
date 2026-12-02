@@ -1,0 +1,30 @@
+--------- beginning of main
+12-01 17:29:09.498 12105 12120 I TestRunner: run started: 1 tests
+12-01 17:29:09.499 12105 12120 I TestRunner: started: flow2TwoLookLastLayer(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:29:14.996 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:29:16.974 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:29:18.990 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:29:18.991 12105 12184 I KeyFlowRotation: surface,flow=flow2,surface=skipCheck,result=pass
+12-01 17:30:05.877 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail
+12-01 17:30:08.410 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=landscape,widthDp=1333,class=EXPANDED,checks=nav:rail
+12-01 17:30:09.958 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail
+12-01 17:30:09.959 12105 12184 I KeyFlowRotation: surface,flow=flow2,surface=fasterLastLayer,result=pass
+12-01 17:30:12.397 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:30:14.192 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:30:16.023 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:30:16.023 12105 12184 I KeyFlowRotation: surface,flow=flow2,surface=twoLookLesson,result=pass
+12-01 17:30:32.059 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:30:34.826 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:30:36.641 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:30:36.642 12105 12184 I KeyFlowRotation: surface,flow=flow2,surface=twoLookOffer,result=pass
+12-01 17:30:40.507 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail+library:3columns
+12-01 17:30:43.175 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=landscape,widthDp=1333,class=EXPANDED,checks=nav:rail+library:4columns
+12-01 17:30:45.723 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail+library:3columns
+12-01 17:30:45.724 12105 12184 I KeyFlowRotation: surface,flow=flow2,surface=libraryLearning,result=pass
+12-01 17:30:47.757 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:30:49.407 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:30:52.092 12105 12184 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:30:52.092 12105 12184 I KeyFlowRotation: surface,flow=flow2,surface=twoLookPractice,result=pass
+12-01 17:31:18.589 12105 12184 I KeyFlowRotation: flow,flow=flow2,surfaces=6,failedSurfaceChecks=0,result=pass
+12-01 17:31:18.984 12105 12120 I TestRunner: finished: flow2TwoLookLastLayer(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:31:18.992 12105 12120 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

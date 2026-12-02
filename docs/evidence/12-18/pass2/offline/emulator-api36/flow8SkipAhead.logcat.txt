@@ -1,0 +1,15 @@
+--------- beginning of main
+12-02 04:39:19.972  5739  5754 I TestRunner: run started: 1 tests
+12-02 04:39:19.972  5739  5754 I TestRunner: started: flow8SkipAhead(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:39:21.696  5739  5786 I KeyFlowRotation: offline,flow=flow8,airplane=1,network=none
+12-02 04:39:22.842  5739  5786 I KeyFlowRotation: layout,flow=flow8,surface=skipCheck,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:39:25.608  5739  5786 I KeyFlowRotation: layout,flow=flow8,surface=skipCheck,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-02 04:39:27.491  5739  5786 I KeyFlowRotation: layout,flow=flow8,surface=skipCheck,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:39:27.491  5739  5786 I KeyFlowRotation: surface,flow=flow8,surface=skipCheck,result=pass
+12-02 04:39:51.407  5739  5786 I KeyFlowRotation: layout,flow=flow8,surface=learnSkipped,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:39:53.224  5739  5786 I KeyFlowRotation: layout,flow=flow8,surface=learnSkipped,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-02 04:39:54.991  5739  5786 I KeyFlowRotation: layout,flow=flow8,surface=learnSkipped,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:39:54.991  5739  5786 I KeyFlowRotation: surface,flow=flow8,surface=learnSkipped,result=pass
+12-02 04:39:55.007  5739  5786 I KeyFlowRotation: flow,flow=flow8,surfaces=2,failedSurfaceChecks=0,result=pass
+12-02 04:39:55.214  5739  5754 I TestRunner: finished: flow8SkipAhead(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:39:55.216  5739  5754 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

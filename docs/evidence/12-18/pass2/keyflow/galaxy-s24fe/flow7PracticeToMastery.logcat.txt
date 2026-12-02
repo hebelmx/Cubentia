@@ -1,0 +1,26 @@
+--------- beginning of main
+12-01 17:31:44.190 19484 19503 I TestRunner: run started: 1 tests
+12-01 17:31:44.191 19484 19503 I TestRunner: started: flow7PracticeToMastery(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:32:00.983 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=stage2Detail,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:32:02.845 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=stage2Detail,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-01 17:32:04.677 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=stage2Detail,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:32:04.677 19484 19592 I KeyFlowRotation: surface,flow=flow7,surface=stage2Detail,result=pass
+12-01 17:32:05.616 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=practiceDealt,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:32:07.560 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=practiceDealt,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:32:09.459 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=practiceDealt,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:32:09.459 19484 19592 I KeyFlowRotation: surface,flow=flow7,surface=practiceDealt,result=pass
+12-01 17:32:10.262 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=practiceHint,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:32:12.158 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=practiceHint,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:32:14.041 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=practiceHint,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:32:14.041 19484 19592 I KeyFlowRotation: surface,flow=flow7,surface=practiceHint,result=pass
+12-01 17:33:01.050 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=stageMasteredMilestone,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:33:02.929 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=stageMasteredMilestone,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:33:04.794 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=stageMasteredMilestone,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:33:04.794 19484 19592 I KeyFlowRotation: surface,flow=flow7,surface=stageMasteredMilestone,result=pass
+12-01 17:33:05.814 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=youTrend,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:33:07.612 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=youTrend,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-01 17:33:09.393 19484 19592 I KeyFlowRotation: layout,flow=flow7,surface=youTrend,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:33:09.393 19484 19592 I KeyFlowRotation: surface,flow=flow7,surface=youTrend,result=pass
+12-01 17:33:09.393 19484 19592 I KeyFlowRotation: flow,flow=flow7,surfaces=5,failedSurfaceChecks=0,result=pass
+12-01 17:33:10.019 19484 19503 I TestRunner: finished: flow7PracticeToMastery(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:33:10.024 19484 19503 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

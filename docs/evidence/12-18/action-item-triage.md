@@ -4,6 +4,274 @@
 
 **Re-run trigger.** This triage is run again, and this file is replaced, when each of these finishes: Stories **10.32, 10.33, 10.34, 10.35 and 10.36** (they will add and settle items), and once more right before **Story 10.11** starts. Only the final pass applies the outcomes to `sprint-status.yaml` (Story 12.18 AC4) and closes the story. Epic 13, which 12.18 depends on, is closed in the same PR as this pass, because its last item (107, the site accessibility pass) was already verified on 2026-11-20 (commit `7b702531`, `docs/evidence/po-human-checklist.md` item 4).
 
+## Pass 2 (2 December 2026): automatic device checks and re-count
+
+**Status: pass 2, run from `main` at `f5697720`. Applied on 2026-12-02 on the product owner's instruction: 58 items are now `done` with a `resolution` (3 proven by the runs, 1 housekeeping done, 54 deferred to GitHub #496 to #500). The 174 items that remain open are the pass 1 items below; their outcomes still need the product owner's confirmation (AC3).** Raw output is under `docs/evidence/12-18/pass2/`.
+
+### Re-count
+
+232 action items are open (status `open` or `in-progress`). 177 of them are in the pass 1 tables below; 55 are new since 25 November (mostly continuous Quick Scan code and test follow-ups from Stories 10.31 to 10.35 and issues #390 to #415). 18 items from pass 1 are no longer open. Release `0.11.0` is out (PRD `.memlog.md`, 2026-12-01), so "release-blocking for 0.11.0" below now means *before production promotion* (Stories 12.4 and 12.5); the product owner confirms which of pass 1's 12 still apply. Quick Scan stays on as BETA (SCP 2026-12-01), and the 4 Quick Scan stories are closed.
+
+### What the adb runs proved
+
+Run on 2026-12-01 and 2026-12-02 with the debug build of `main`; debug APK and test APK installed from `app/build/outputs/apk/`.
+
+| Check | Lenovo TB128XU | Galaxy S24 FE | Emulator API 36 | Evidence |
+| --- | --- | --- | --- | --- |
+| Key Flows 1,2,3,6,7,8,9 with rotation (`tools/run-keyflow-rotation.sh`) | 7 of 7 pass | 7 of 7 pass | 3 of 7 then the emulator died; see offline row | `pass2/keyflow/` |
+| Same flows with airplane mode on (`OFFLINE=1`) | not run (Wi-Fi adb drops) | not run | 7 of 7 pass | `pass2/offline/` |
+| `Cube3DRenderSyncTest` (4 tests) and `EndToEndSyncVerificationTest` | 5 of 5 pass | 5 of 5 pass | drain case passes; `physicalSwitch…` fails with "No compose hierarchies" (environment) | `pass2/render-sync/`, `pass2/emulator-api36/` |
+| Detector latency and parity device tests, session restart tests | not run | not run | 8 pass, 2 skip (no recorded input on the device) | `pass2/emulator-api36/instrument-all.txt` |
+| Macrobenchmark module | 3 of 5 pass: 2D net frame timing passes; `Cube3DFrameBenchmark.solutionPlaybackSteps` fails with a UI Automator `StaleObjectException` and `LessonProcessDeathTest` fails with "Required value was null" (test line 24) | stopped by the product owner after the Lenovo run took 1 h 44 min | not run | `pass2/macrobenchmark/lenovo-tb128xu/` |
+| Screens at 100% and 200% font, light and dark, portrait and landscape (Learn, Solve, Library, You, Settings) | no clipping seen; Settings labels sit at the start edge at 200% (reviewed by the product owner too) | **finding below** | not run | `pass2/screens/sheet-*.png` |
+
+The two macrobenchmark failures look like harness problems, not product defects; that is not proven, so the items they cover stay open.
+
+### New finding (Galaxy S24 FE, 200% font, portrait)
+
+On the 1080-wide phone, the Learn stage header breaks "Cube fundamentals" mid-word ("fundam / entals") and the Library title breaks as "Librar / y". Landscape and the Lenovo are fine. Screens: `pass2/screens/galaxy-s24fe/font2.0-dark-portrait-learn.png` and `…-library.png` (the other single screenshots and the traces are in the local archive, not in the repository). Proposed outcome: deferred, as a GitHub issue.
+
+### Items the pass 2 evidence settles or narrows (proposed)
+
+| Item | Proposed outcome | Why |
+| --- | --- | --- |
+| `issue-275-deferred-tb128xu-settings-screenshot` | already done | Settings at 100% and 200% on the Lenovo with labels unclipped: `pass2/screens/lenovo-tb128xu/font2.0-light-portrait-settings.png` |
+| `epic-1-retro-item-55-deferred-uiautomator-finds-net` | already done | `Net2DFrameTimingBenchmark` passed on the Lenovo; it needs the net found through UI Automator |
+| `epic-8-retro-item-35-run-instrumented-endtoendsync…` | already done | `EndToEndSyncVerificationTest` 1 of 1 pass on both devices |
+| `epic-6-retro-item-3-complete-hardware-instrumented-verification` | narrowed | `Cube3DRenderSyncTest` 4 of 4 pass on both devices; the Epic 5 touch and TalkBack baselines are still not run |
+| `epic-12-deferred-12.14-device-render-sync-bench-talkback` | narrowed | render-sync passes; the 3D and 2D playback benchmarks partly failed on the Lenovo, TalkBack not run |
+| `epic-12-deferred-12.3-phys-offline-release` | narrowed | offline key flows pass on the emulator, debug build; the item asks for the release build from the Play track on a device |
+| `epic-14-deferred-14.1/14.2/14.3-device-check`, `epic-14-retro-item-231…` | narrowed | Key Flows 1, 2, 3, 6, 7, 8, 9 pass with rotation on both devices; a person on a real cube is still needed |
+
+### The 55 new items
+
+54 are deferred to five GitHub issues (#496 detector and analyzer failures, #497 mapper and scan-route test gaps, #498 debug tooling and parity checks, #499 screen behaviour, small windows and accessibility, #500 release, CI and housekeeping). The 55th, `scp-2026-11-26-pr-396-superseded`, was housekeeping already done (branch and worktree deleted on 2026-12-01) and is closed with that resolution. The table below groups the same ids by their source.
+
+| Group | Count | Ids |
+| --- | --- | --- |
+| e9 | 1 | `e9-restore-torch-rule-in-ad-9` |
+| epic-10-deferred-10.11 | 2 | `epic-10-deferred-10.11-release-ci-gaps`, `epic-10-deferred-10.11-r8-litert-inference-test` |
+| epic-10-deferred-10.32 | 9 | `epic-10-deferred-10.32-calibration-restarts-quick-scan`, `epic-10-deferred-10.32-early-review-corrections-leak`, `epic-10-deferred-10.32-landscape-phone-200pct-fit`, `epic-10-deferred-10.32-net-drawing-untested`, `epic-10-deferred-10.32-talkback-device-pass`, `epic-10-deferred-10.32-haptics-rate-limit-and-api29`, `epic-10-deferred-10.32-retire-kept-2-corner-code`, `epic-10-deferred-10.32-guided-enter-colors-unseeded`, `epic-10-deferred-10.32-detector-session-never-closed` |
+| epic-10-deferred-10.34 | 3 | `epic-10-deferred-10.34-cap-stop-tick-lag`, `epic-10-deferred-10.34-session-io-in-domain-main`, `epic-10-deferred-10.34-image-replay-never-run` |
+| epic-10-deferred-10.35 | 2 | `epic-10-deferred-10.35-obsolete-items-no-resolution`, `epic-10-deferred-10.35-stale-reader-outputs` |
+| epic-15 | 1 | `epic-15-retro-15-4-measure-release-warm-up-overlap` |
+| epic-15-deferred-15.4 | 1 | `epic-15-deferred-15.4-appshelltest-recreation-ci-flake` |
+| issue-390 | 4 | `issue-390-deferred-all-frames-fail-never-unavailable`, `issue-390-deferred-talkback-card-device-check`, `issue-390-deferred-first-open-shows-live-scan-briefly`, `issue-390-deferred-face-by-face-tap-before-calibration-load` |
+| issue-397 | 2 | `issue-397-deferred-analyzer-catch-backstop`, `issue-397-deferred-error-test-jvm-dependent` |
+| issue-400 | 4 | `issue-400-deferred-pin-per-poll-camera-sync`, `issue-400-deferred-schedule-fuzz-not-in-repo`, `issue-400-deferred-other-route-waits-unpumped`, `issue-400-deferred-coach-mark-read-race` |
+| issue-401 | 3 | `issue-401-deferred-unobserved-offref-pre-anchor`, `issue-401-deferred-std-cube-offref-guard-off`, `issue-401-deferred-partial-anchor-offref-turn` |
+| issue-402 | 1 | `issue-402-deferred-full-cell-color-freeze` |
+| issue-403 | 1 | `issue-403-deferred-null-fill-path-untested` |
+| issue-404 | 3 | `issue-404-deferred-close-stale-model-input`, `issue-404-deferred-close-session-runcatching`, `issue-404-deferred-close-one-way-singleton` |
+| issue-405 | 2 | `issue-405-deferred-engine-log-wiring-untested`, `issue-405-deferred-synthetic-colours-retune` |
+| issue-406 | 2 | `issue-406-deferred-timing-line-regex-copied`, `issue-406-deferred-fps-reads-low-across-pause` |
+| issue-409 | 2 | `issue-409-deferred-inlier-flags-nearest-cell`, `issue-409-deferred-overlay-types-in-release` |
+| issue-411 | 5 | `issue-411-deferred-pin-opencv-numpy-versions`, `issue-411-deferred-bites-check-per-switch`, `issue-411-deferred-not-worse-per-deviation`, `issue-411-deferred-real-clip-confirmation`, `issue-411-deferred-i401-early-twist-variant` |
+| issue-414 | 1 | `issue-414-deferred-double-copy-while-recording` |
+| issue-415 | 4 | `issue-415-deferred-tiny-window-net-hidden`, `issue-415-deferred-debug-recording-full-frame`, `issue-415-deferred-stale-frame-after-rebind`, `issue-415-deferred-tiny-window-actions-clip` |
+| scp | 2 | `scp-2026-11-26-pr-396-superseded`, `scp-2026-11-26-case-recognition-no-capture-tool` |
+
+### What adb cannot settle (stays in the one device-session list below)
+
+Scanning a real cube, TalkBack speech, the audible shutter, judging the look of a Move arrow, gestures on a real cube, Play Console or release-track items, and the beginner pilot.
+
+## Pass 2b (2 December 2026): the 174 older items re-checked against the current code
+
+The 174 items that pass 1 had not settled were each re-checked against `main` after the 25 November work (two review rounds; the second round had to try to find the fix or a recorded device pass before keeping an item open). **Applied on the product owner's instruction.** `sprint-status.yaml` now has a `resolution` on every one of them.
+
+| Outcome | Items |
+| --- | --- |
+| Already done (evidence in the table) | 32 |
+| Obsolete (retired code, dropped story, closed issue) | 16 |
+| Blocks production promotion (stay open, no GitHub issue) | 6 |
+| Still valid, deferred to GitHub #501 to #508 (marked `done` with the issue number) | 120 |
+| **Total** | **174** |
+
+Issues: #501 Guided Scan and picker, #502 Editor and Solve tab, #503 practice and solution style, #504 3D and gestures, #505 Recognize (feature is off in 0.11.0), #506 tests, refactors and CI, #507 the one device-session list, #508 product-owner decisions and document edits.
+
+Notes: (a) the two issue-level device checks for `ai-b1-deferred-device-shutter-load-failure` and `issue-249-deferred-device-paint-mode-talkback` are closed on a unit test and a Lenovo-only pass respectively, as their resolutions say; (b) `epic-12-deferred-12.4-pilot-sm-baselines` asks for the beginner pilot of issue #127, which was closed as not planned on 2026-11-30, so the product owner should say whether open testing replaces it; (c) the six items that block production promotion are release tasks for the product owner, not code.
+
+| Item | Outcome | Evidence or where it went |
+| --- | --- | --- |
+| `epic-12-deferred-12.3-play-vitals-review` | blocks production | docs/evidence/12-3/README.md:55 is Pending: 'Not enough data', versionCode not recorded; docs/release.md Before production requires it. |
+| `epic-12-deferred-12.4-green-release-device-run` | blocks production | docs/release-gates-v1.0.md does not mention run 45531395685 (lines 3, 20-24, 74); gate 3 must be green on the v1.0.0 tag before Story 12.5. |
+| `epic-12-deferred-12.4-pilot-sm-baselines` | blocks production | docs/release-gates-v1.0.md:40,47,71: SM-1 and SM-8 'Not measured yet (open #127)'; the 0.11.0 pilot clears Story 12.5. |
+| `retire-v1-1-camera-flow-passes` | blocks production | docs/release-gates-v1.0.md lines 17 and 81 list this as an open Gate 5 item ('Open: ... camera Key Flows 4, 5 and 9 steps 1-3 accessibility manual ch… |
+| `scp-2026-11-24-redo-12-3-po-items-camera-build` | blocks production | docs/evidence/12-3/README.md line 55: vitals 'Pending' (internal track 'Not enough data', versionCode not recorded); release-gates-v1.0.md line 83-84… |
+| `scp-2026-11-24-release-gates-on-camera-build` | blocks production | docs/release-gates-v1.0.md line 3 'Production is not cleared'; gate 3 Partial, gate 6 'Unproven: camera ON in release since 0.11.0', SM-8 'Not measur… |
+| `ai-b1-deferred-device-shutter-load-failure` | already done | app/src/camera/kotlin/dev/cubentia/app/camera/ShutterSound.kt:49 'loadOrSkip' never throws (GH #158); app/src/testDebug/kotlin/dev/cubentia/app/camer… |
+| `ai-b2-deferred-device-placement-accept-rotate` | already done | docs/evidence/release-device-session/README.md Block 8, row '8.6 Rotate while Placement saves (Galaxy)': PASS on build dfc5c3d6 (2026-11-23, after ai… |
+| `epic-10-deferred-10-21-calibration-torch-only-fake-tested` | already done | Real S24 FE session 2026-11-24: docs/evidence/10-21/device-session-notes.md:24-27 (cube stka calibrated just before, torch lit, 'match on hold 1') an… |
+| `epic-10-deferred-10.20-epic-10-context-refresh` | already done | epic-10-context.md recompiled (commits a359053a, 4ae57b61); lists 10.11 as pending and shadow reader retired (line 38 and :66); docs/evidence/12-18/a… |
+| `epic-10-deferred-10.31-model-bytes-not-reproducible` | already done | tools/center-model/README.md:21 states the command reproduces the recipe but not the exact bytes (room frames not committed); model-card.json:43 list… |
+| `epic-10-deferred-10.31-seam-has-no-production-caller` | already done | ContinuousScanEngineModule.kt:34 wires the detector; ContinuousScanPipeline.kt:51 runs on analyzerExecutor; LiteRtStickerCenterDetector.kt:86,95 debu… |
+| `epic-10-deferred-10.8-lenovo-stka-guided-time` | already done | Cause found in docs/evidence/session-c/notes.md (2026-11-20): black background makes the scan reject good frames as DARK_CELLS; Lenovo stka 49-60 s o… |
+| `epic-11-deferred-11.1-camera-size-testkit` | already done | build-logic/src/test/kotlin/dev/cubentia/buildlogic/tasks/CheckCameraSizeTaskTest.kt: test 'artifactRuntimeBytes counts R8-estimated jars plus the ar… |
+| `epic-12-deferred-12.3-play-data-safety-form` | already done | docs/evidence/12-3/README.md:56: Pass 2026-11-20, 'No data collection declared', privacy URL linked. |
+| `epic-15-deferred-15.1-cold-start-table-build-timeout` | already done | Story 15.4 added MethodSolveWarmUp (app/solver/MethodSolveWarmUp.kt, SolverModule.kt:64-73, commit 2651028a) that builds the tables off the main thre… |
+| `epic-15-deferred-15.1-planpieces-home-predicate-check` | already done | RecoveryPlannerPiecesTest.kt:33-60 builds every MethodSolve.FIRST_TWO_LAYER_STAGES completion and tests that each preserves a piece exactly when its … |
+| `epic-15-deferred-15.2-wire-status-repository-in-15-3` | already done | SolverModule.kt:88 builds SolveByMethod with algorithmStatuses = repository; MainActivity.kt:74 uses the injected SolutionStyleViewModel; wiring test… |
+| `epic-15-retro-item-208-reference-device-nfr-3-timing-for-method` | already done | docs/evidence/15-4/README.md (commits fe31ba3c, 686fd4b7): median and p95 for all three methods on Lenovo TB128XU, cold first solve and cold-start st… |
+| `epic-15-retro-item-209-run-bmad-correct-course-to-amend-epics-m` | already done | _bmad-output/planning-artifacts/epics.md:4371 Story 15.3 AC1 now reads 'not preselected: its chip carries a Suggested badge' (SCP 2026-11-22 epic-15-… |
+| `epic-2-retro-item-3-move-learner-facing-copy-out-of-strings` | already done | The gate was extended to strings.xml: LearnerTextPolicy.checkStringResources (build-logic/.../policy/LearnerTextPolicy.kt, Rule.STRING_RESOURCE) with… |
+| `epic-5-retro-item-16-run-bmad-correct-course-to-plan-the-free` | already done | sprint-change-proposal-2026-11-05-free-cube-event-owner.md exists and Story 6.6 (give the free cube one event owner) is done. |
+| `epic-5-retro-item-17-one-device-validation-session-for-epic-5` | already done | Each part has a dated recorded device result: turn timing/p90 and touch-to-frame <=100 ms on Tab S7 FE and S24 FE, 2026-11-11, docs/benchmarks.md:255… |
+| `epic-5-retro-item-21-run-cube3drendersynctest-at-every-render` | already done | .github/workflows/release.yml:36-60 job `instrumentation` runs on the CI emulator (workflow_dispatch at line 6, plus tags) and .github/scripts/run-in… |
+| `epic-6-retro-item-3-complete-hardware-instrumented-verification` | already done | Cube3DRenderSyncTest passes on both reference devices on 2026-12-02: docs/evidence/12-18/pass2/render-sync/galaxy-s24fe/instrument.txt and lenovo-tb1… |
+| `epic-9-retro-item-43-fix-stale-transitions-md-lines-223-and-2` | already done | core/application/.../session/TRANSITIONS.md:230 and :279 describe SessionSnapshot.practiceEntry (triage.md:180). |
+| `issue-164-deferred-no-valid-review-trace-label` | already done | core/domain/.../recognition/ScanAssembler.kt:561 returns branch = ScanBranch.NO_VALID_REVIEW when all faces are posed; NO_VALID_REPROMPT only at :563… |
+| `issue-200-deferred-device-playback-chip-only` | already done | release-device-session/README.md:46 row 8.5 '#200 Physical-cube playback + TalkBack (Galaxy portrait)' PASS for overlap (shots/8-5-galaxy-physical-pl… |
+| `issue-201-deferred-device-length-header-200pct` | already done | release-device-session/README.md:44 row 8.2 '#201 Playback header at 200% font (Galaxy)' PASS: '1 move' header and '0 / 1' counter fit (shots/8-2-gal… |
+| `issue-203-deferred-device-single-review-scan` | already done | docs/evidence/release-device-session/README.md row 8.3 #203 PASS on Galaxy: Accept (outcome=ACCEPTED) goes straight to Solution Playback; Close on re… |
+| `issue-205-deferred-device-status-bar-contrast` | already done | docs/evidence/release-device-session/README.md row 8.4 #205: Galaxy checked in dark (PASS, shots/8-4-galaxy-placement-result-dark.png) and light (FAI… |
+| `issue-249-deferred-device-paint-mode-talkback` | already done | docs/evidence/release-device-session/README.md section 6.6 (2026-11-24, Lenovo, TalkBack): long-press selects 'painting red' (PO heard), tap paints, … |
+| `issue-251-deferred-device-placement-result-talkback` | already done | docs/evidence/release-device-session/README.md: 'Placement runs (evidence for 6.7 #251, Galaxy, PO confirmed every reading)' covers cases 1, 4, 5; se… |
+| `issue-251-deferred-last-layer-anyway-target` | already done | PlacementScreen.kt:253-255 onAccept(lastLayer, ...) behind placement:lastLayerAnyway; SCP 2026-11-20-v1-1-promotion.md:163 says PO-approved 'Show me … |
+| `issue-261-deferred-scan-activity-preferred-theme` | already done | GuidedScanActivity.kt:282 dark = isDarkTheme(prefs.theme, isSystemInDarkTheme()) and CubentiaTheme(darkTheme = dark) at :298; commit d538c60b (PR #34… |
+| `issue-276-deferred-stop-unbind-untested` | already done | ScanFrameSource.kt:526 stop() uses releaseOwnUseCases (defined :992); ScanFrameSourcePolicyTest.kt:98-130 tests 'a late stop from a closed scan relea… |
+| `scp-2026-11-16-delete-debug-only-launchers` | already done | GuidedScanDebugActivity and fixture recorder launcher no longer exist (find in app/src finds none); remaining debug items are the listed benchmark ac… |
+| `story-1-10-deferred-delete-sceneview-spike` | already done | Commit cfc0e1f8 'remove SceneView spike' (Story 1.11); no sceneview in gradle/ or app/build.gradle.kts (comment at line 140 confirms). |
+| `epic-10-deferred-10.18-cornerr8-keep-rules-scope` | obsolete | LiteRtCornerDetector compiles only when CASE_RECOGNITION is above OFF (FeatureFlagLevels.kt:17); it is OFF in 0.11.0; minified app code covered by th… |
+| `epic-10-deferred-10.18-litert-init-failure-silent` | obsolete | Targets retired two-corner Quick Scan; corner detector gated on CASE_RECOGNITION (OFF in 0.11.0); docs/evidence/12-18/action-item-triage.md:203. |
+| `epic-10-deferred-10.20-coverage-check-strength` | obsolete | CornerGroupIndexTest/groups.json served the two-corner 10.22 pipeline, replaced by continuous pipeline; 10.24-10.27 dropped; Story 10.35 retired reco… |
+| `epic-10-deferred-10.20-missing-groups-json` | obsolete | groups.json fallback (tools/corner-model/corner_index.py, evaluate_model.py) only serves superseded two-corner fixtures retired by Story 10.35; docs/… |
+| `epic-10-deferred-10.29-epic-context-dropped-rules` | obsolete | _bmad-output/implementation-artifacts/epic-10-context.md was recompiled after the continuous Quick Scan change: 'Discard this scan?' is at :76, cue p… |
+| `epic-10-deferred-10.31-sampler-drops-faces-at-frame-edge` | obsolete | Behaviour replaced by commit 3cbd35ce 2026-11-28 'fix(camera): retain partially clipped quick scan faces (Refs #436)': ContinuousFaceSampler.kt:365 n… |
+| `epic-11-deferred-11.1-camerax-corner-branch-test` | obsolete | Two-corner Quick Scan retired in Story 10.35 (commit b6b081cd, 2026-11-26); ScanFrameSource.kt:78 cornerMode is now a no-op. |
+| `epic-11-deferred-11.1-corner-harness-assertions` | obsolete | Two-corner recorder and Quick Scan retired (b6b081cd, SCP 2026-12-01); no corner fixtures are being recorded. |
+| `epic-11-deferred-11.1-cornerlocator-clutter` | obsolete | Two-corner Quick Scan retired (b6b081cd); CornerLocator is now only used for geometry helpers (CornerLocator.projectCube in tests), not for locating … |
+| `epic-14-deferred-14.3-hint-during-quick-check` | obsolete | Reduce.kt hint() (core/application/.../session/Reduce.kt:1036-1041) only changes hintRung/hintsUsed/stepHelped via state.copy; it does not touch revi… |
+| `epic-14-retro-item-228-ledger-the-14-1-spec-deferral-placement` | obsolete | The deferral (Tab-change/Idle resets of placementFromLearn untested, spec-14-1-...md:133,173) is now covered by test 'a scan from the sheet that retu… |
+| `epic-4-retro-item-15-extract-demonstration-and-escalation-orc` | obsolete | Superseded by epic-7-retro-item-69, which re-scoped it; LessonScreen.kt is now 1652 lines so the 643-line target is stale (triage.md:201). |
+| `epic-7-retro-item-66-close-issue-127-first-vx-y-z-tag-on-main` | obsolete | Issue #127 closed as not planned by the product owner on 2026-11-30 (open testing replaces the closed pilot). |
+| `issue-202-deferred-solver-regression-pinned-to-order` | obsolete | core/solver/src/test/.../TwoPhaseCubeSolverTest.kt:35 pins the R U2 F L2 D B2 scramble (fix 8fff659c); the item is only a caution with no action unle… |
+| `issue-329-deferred-evidence-floor-constant-drift` | obsolete | CORNER_FACE_MIN_EVIDENCE_CELLS removed in commit b6b081cd (Story 10.35 retired the fixture recorder and two-corner helpers); no hits in app/src. |
+| `scp-2026-11-24-pastel-plausibility-guided-followup` | obsolete | ColorCalibrationTest.kt:148-171 KNOWN_PASTEL_PROBLEMS only guards the check 'every pastel corner group' reading Fixtures/corner (two-corner Quick Sca… |
+| `ai-b1-deferred-device-freeze-unavailable-race` | still valid | deferred: GitHub #507 (Device session list) |
+| `ai-b1-deferred-device-retake-no-flash` | still valid | deferred: GitHub #507 (Device session list) |
+| `ai-b1-deferred-editor-draft-selection-reset` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `ai-b2-deferred-device-physical-2look-result-line` | still valid | deferred: GitHub #507 (Device session list) |
+| `ai-b4-deferred-device-demo-movenote-talkback` | still valid | deferred: GitHub #507 (Device session list) |
+| `ai-b4-deferred-device-header-wrap-edge` | still valid | deferred: GitHub #507 (Device session list) |
+| `ai-b4-deferred-device-tag-glyph-legibility` | still valid | deferred: GitHub #507 (Device session list) |
+| `ai-b4-deferred-scan-suspects-instruction-suffix` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `epic-1-retro-item-54-make-ci-a-required-status-check-on-main` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-1-retro-item-55-deferred-min-frame-floor-fails` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-10-deferred-10-21-guided-scan-uses-torch-on-calibrations` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `epic-10-deferred-10.16-device-session` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-10-deferred-10.29-device-check-lenovo-galaxy` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-10-deferred-10.29-experience-md-shared-card` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-10-deferred-10.29-practice-gate-hides-card` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-10-deferred-10.29-unknown-after-mismatch-actions` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-10-deferred-10.31-archived-sticker-model-default-path` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-10-deferred-10.31-ci-skips-release011-and-model-tests` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-10-deferred-10.31-lenovo-p50-under-1ms-margin` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-10-deferred-10.31-parity-test-skips-and-1px-tolerance` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-10-deferred-10.8-full-check-single-wrong-move` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-10-deferred-10.8-full-oq8-matrix` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-11-deferred-11.2-two-look-chooser-numbering` | still valid | deferred: GitHub #505 (Recognize) |
+| `epic-11-deferred-11.3-device-capture-and-sticker-order` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-11-deferred-11.3-matcher-main-thread` | still valid | deferred: GitHub #505 (Recognize) |
+| `epic-11-deferred-11.3-silent-shutter` | still valid | deferred: GitHub #505 (Recognize) |
+| `epic-11-deferred-11.3-solved-ll-unseen-sticker` | still valid | deferred: GitHub #505 (Recognize) |
+| `epic-11-retro-item-105-extract-placement-and-recognize-flow-wir` | still valid | deferred: GitHub #505 (Recognize) |
+| `epic-11-retro-item-106-prune-spec-11-3-stale-placement-save-fai` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-12-deferred-12.14-device-render-sync-bench-talkback` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-12-deferred-12.15-po-device-review-pictures` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-12-deferred-12.16-device-session-gestures` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-12-deferred-12.16-emphasis-or-ghost-test` | still valid | deferred: GitHub #504 (3D and gestures) |
+| `epic-12-deferred-12.16-frozen-two-finger-empty-event` | still valid | deferred: GitHub #504 (3D and gestures) |
+| `epic-12-deferred-12.16-gl-preview-outline-pixels` | still valid | deferred: GitHub #504 (3D and gestures) |
+| `epic-12-deferred-12.3-phys-offline-release` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-14-deferred-14.1-device-check` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-14-deferred-14.1-entry-write-lost-on-recreate` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-deferred-14.1-two-look-badge-ignores-skips` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-deferred-14.2-device-check` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-14-deferred-14.2-practice-start-virtual-frame` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-deferred-14.3-device-check` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-14-deferred-14.3-quick-check-tap-while-pending` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-deferred-14.3-suspended-practice-not-restored` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-14-retro-item-224-learn-picker-check-me-with-a-scramble-in` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-retro-item-225-enforce-epic-15-retro-item-210-extract-e` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-retro-item-226-add-an-algorithm-practice-test-that-driv` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-retro-item-227-choosing-an-entry-level-with-a-live-less` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-retro-item-230-compute-the-mastered-set-inside-chooseen` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-14-retro-item-231-run-one-batched-device-session-lenovo-ta` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-15-deferred-15.2-fallback-tie-break-prefers-status` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-deferred-15.2-preferred-parse-fail-fallback` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-deferred-15.2-status-flow-exception-no-preference` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-deferred-15.3-ci-upload-test-results` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-deferred-15.3-method-cache-ignores-status-changes` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-deferred-15.3-method-result-discard-unrecorded` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-15-deferred-15.3-mode-switch-cancels-build-silently` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-deferred-15.3-revision-cancel-shell-test` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-deferred-15.3-two-look-full-physical-playback-test` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-retro-item-207-fix-the-virtual-mode-style-lock-dead-end` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-retro-item-210-make-epic-11-retro-item-105-a-preconditi` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-15-retro-item-211-add-a-ui-level-test-that-plays-a-method` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-retro-item-212-po-decision-should-a-style-change-in-phy` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `epic-15-retro-item-213-track-the-solution-style-restart-job-so` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-15-retro-item-214-reproduce-activity-recreation-during-sol` | still valid | deferred: GitHub #507 (Device session list) |
+| `epic-3-deferred-3-5-outline-ring-pixel-check` | still valid | deferred: GitHub #504 (3D and gestures) |
+| `epic-4-retro-item-10-contentvalidator-rejects-a-tutor-config` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-4-retro-item-11-do-not-count-moves-that-follow-a-planned` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-4-retro-item-9-keep-the-4-6-auto-demonstration-from-rep` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-5-retro-item-19-split-cube3drenderer-kt-551-lines-gestur` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-7-retro-item-69-re-scope-epic-4-retro-item-15-to-lessons` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-8-retro-item-36-tighten-certainty-tests-replace-verified` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `epic-9-deferred-9-1-9-2-case-family-and-identity-oracle` | still valid | deferred: GitHub #503 (Practice and solution style) |
+| `epic-9-deferred-9-8-physical-stage-mastery-milestone` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-139-deferred-device-gl-cube-34deg` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-139-deferred-overlap-test-stage-frame-badge` | still valid | deferred: GitHub #504 (3D and gestures) |
+| `issue-158-deferred-analysis-1280-throughput` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-158-deferred-red-orange-warm-dim` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-158-deferred-rotate-during-freeze` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-158-deferred-shutter-audible` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-172-deferred-ad9-run-scan-reference-note` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-172-deferred-refresh-run-colors-on-full-check` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-204-deferred-compact-cue-replay` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-204-deferred-talkback-two-live-regions` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-247-deferred-in-grid-fit-overridden-outside` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-249-deferred-paint-tests-compact-200pct` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-249-deferred-swatch-duplicate-a11y-action` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-252-deferred-flow10-already-reached-wording` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-252-deferred-picker-scan-keeps-progress-note` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-252-deferred-reached-flicker-after-start` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-252-deferred-reached-two-look-redundant-unlock` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-252-deferred-stage1-already-reached-copy` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-253-deferred-cue-ring-pixel-test` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-253-deferred-design-md-cue-ring-wording` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-253-deferred-editor-saveable-initialset-key` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-253-deferred-editor-turn-search-main-thread` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-253-deferred-face-tab-dot-color-assert` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-253-deferred-solve-tab-turned-note-lost` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-260-deferred-device-arrow-look-and-label` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-261-deferred-review-calibrate-cancel-style` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-261-deferred-secondary-button-hairline-3to1` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-270-deferred-decode-buffer-size-untested` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-270-deferred-decode-rejections-silent` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-275-deferred-radio-switch-alignment` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-298-deferred-mismatch-flag-cleared-before-confirm` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-313-deferred-compact-200-full-button-stack` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-313-deferred-device-check-close-placement` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-314-deferred-high-tier-unmeasured` | still valid | deferred: GitHub #506 (Tests, refactors, CI) |
+| `issue-314-deferred-release-docs-old-300s-limit` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-321-deferred-editor-saveable-key-initialset` | still valid | deferred: GitHub #502 (Editor and Solve tab) |
+| `issue-321-deferred-partial-scan-note-over-empty-net` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+| `issue-321-deferred-talkback-face-naming` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-321-deferred-unresolved-rotation-route-test` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-324-deferred-device-check-solved-picker` | still valid | deferred: GitHub #507 (Device session list) |
+| `issue-324-deferred-give-up-check-lands-off-outcome` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-324-deferred-picker-scan-loop-from-placement` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-324-deferred-process-death-back-from-picker` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-325-deferred-close-discard-back-keep-untested` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-325-deferred-close-during-capture-freeze` | still valid | deferred: GitHub #501 (Guided Scan and picker) |
+| `issue-325-deferred-find-my-place-discard-lands-stage-list` | still valid | deferred: GitHub #508 (PO decisions and docs) |
+
+---
+
+*Pass 1 (25 November 2026) is kept below as written; its outcome tables are superseded by pass 2 and pass 2b above.*
+
 ## Summary
 
 | Outcome | Items |

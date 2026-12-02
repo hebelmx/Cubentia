@@ -1,0 +1,30 @@
+--------- beginning of main
+12-01 17:28:19.023 14881 14895 I TestRunner: run started: 1 tests
+12-01 17:28:19.024 14881 14895 I TestRunner: started: flow2TwoLookLastLayer(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:28:21.449 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:28:23.447 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:28:25.446 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:28:25.447 14881 14969 I KeyFlowRotation: surface,flow=flow2,surface=skipCheck,result=pass
+12-01 17:28:54.442 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:28:56.290 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-01 17:28:58.123 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:28:58.123 14881 14969 I KeyFlowRotation: surface,flow=flow2,surface=fasterLastLayer,result=pass
+12-01 17:28:59.827 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:29:01.773 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:29:03.689 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:29:03.689 14881 14969 I KeyFlowRotation: surface,flow=flow2,surface=twoLookLesson,result=pass
+12-01 17:29:16.623 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:29:18.586 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:29:20.502 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:29:20.502 14881 14969 I KeyFlowRotation: surface,flow=flow2,surface=twoLookOffer,result=pass
+12-01 17:29:23.270 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+library:2columns
+12-01 17:29:25.184 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail+library:3columns
+12-01 17:29:27.084 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+library:2columns
+12-01 17:29:27.085 14881 14969 I KeyFlowRotation: surface,flow=flow2,surface=libraryLearning,result=pass
+12-01 17:29:28.368 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:29:30.250 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:29:32.099 14881 14969 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-01 17:29:32.099 14881 14969 I KeyFlowRotation: surface,flow=flow2,surface=twoLookPractice,result=pass
+12-01 17:29:51.565 14881 14969 I KeyFlowRotation: flow,flow=flow2,surfaces=6,failedSurfaceChecks=0,result=pass
+12-01 17:29:51.984 14881 14895 I TestRunner: finished: flow2TwoLookLastLayer(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:29:51.990 14881 14895 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

@@ -1,0 +1,391 @@
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.ContinuousImageReplayDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+dev.cubentia.app.camera.ContinuousImageReplayDeviceTest:
+INSTRUMENTATION_STATUS: test=recordedModelReproducesTheRecordedDetectionsAndACandidateIsReported
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.ContinuousImageReplayDeviceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=org.junit.AssumptionViolatedException: No continuous session pushed under /data/local/tmp/cubentia-10-34-sessions; skipping image replay
+	at org.junit.Assume.assumeTrue(Assume.java:68)
+	at dev.cubentia.app.camera.ContinuousImageReplayDeviceTest.recordedModelReproducesTheRecordedDetectionsAndACandidateIsReported(ContinuousImageReplayDeviceTest.kt:124)
+
+INSTRUMENTATION_STATUS: stream=
+dev.cubentia.app.camera.ContinuousImageReplayDeviceTest:
+INSTRUMENTATION_STATUS: test=recordedModelReproducesTheRecordedDetectionsAndACandidateIsReported
+INSTRUMENTATION_STATUS_CODE: -4
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtCornerDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+dev.cubentia.app.camera.LiteRtCornerDetectorDeviceTest:
+INSTRUMENTATION_STATUS: test=runsOffMainThreadUnder40msMedianWithHighAccuracyAndNegativeRejection
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtCornerDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=runsOffMainThreadUnder40msMedianWithHighAccuracyAndNegativeRejection
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest:
+INSTRUMENTATION_STATUS: test=endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=org.junit.AssumptionViolatedException: Pushed tuning stills absent under /data/local/tmp/cubentia-10-31-tuning; skipping file-backed parity
+	at org.junit.Assume.assumeTrue(Assume.java:68)
+	at dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest.pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(LiteRtStickerCenterDetectorDeviceTest.kt:63)
+
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills
+INSTRUMENTATION_STATUS_CODE: -4
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+dev.cubentia.app.compat.KeyFlowRotationTest:
+INSTRUMENTATION_STATUS: test=flow2TwoLookLastLayer
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=6
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: flow2: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.passCourseSkipCheck(KeyFlowRotationTest.kt:313)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow2TwoLookLastLayer(KeyFlowRotationTest.kt:126)
+
+INSTRUMENTATION_STATUS: stream=
+Error in flow2TwoLookLastLayer(dev.cubentia.app.compat.KeyFlowRotationTest):
+java.lang.AssertionError: flow2: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.passCourseSkipCheck(KeyFlowRotationTest.kt:313)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow2TwoLookLastLayer(KeyFlowRotationTest.kt:126)
+
+INSTRUMENTATION_STATUS: test=flow2TwoLookLastLayer
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=flow8SkipAhead
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=7
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: flow8: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.passCourseSkipCheck(KeyFlowRotationTest.kt:313)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow8SkipAhead(KeyFlowRotationTest.kt:268)
+
+INSTRUMENTATION_STATUS: stream=
+Error in flow8SkipAhead(dev.cubentia.app.compat.KeyFlowRotationTest):
+java.lang.AssertionError: flow8: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.passCourseSkipCheck(KeyFlowRotationTest.kt:313)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow8SkipAhead(KeyFlowRotationTest.kt:268)
+
+INSTRUMENTATION_STATUS: test=flow8SkipAhead
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=flow1FirstSolvePhysicalCube
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=8
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: flow1: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow1FirstSolvePhysicalCube(KeyFlowRotationTest.kt:63)
+
+INSTRUMENTATION_STATUS: stream=
+Error in flow1FirstSolvePhysicalCube(dev.cubentia.app.compat.KeyFlowRotationTest):
+java.lang.AssertionError: flow1: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow1FirstSolvePhysicalCube(KeyFlowRotationTest.kt:63)
+
+INSTRUMENTATION_STATUS: test=flow1FirstSolvePhysicalCube
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=flow7PracticeToMastery
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=9
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: flow7: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow7PracticeToMastery(KeyFlowRotationTest.kt:229)
+
+INSTRUMENTATION_STATUS: stream=
+Error in flow7PracticeToMastery(dev.cubentia.app.compat.KeyFlowRotationTest):
+java.lang.AssertionError: flow7: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow7PracticeToMastery(KeyFlowRotationTest.kt:229)
+
+INSTRUMENTATION_STATUS: test=flow7PracticeToMastery
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=flow9ResetProgress
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=10
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: flow9: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow9ResetProgress(KeyFlowRotationTest.kt:278)
+
+INSTRUMENTATION_STATUS: stream=
+Error in flow9ResetProgress(dev.cubentia.app.compat.KeyFlowRotationTest):
+java.lang.AssertionError: flow9: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow9ResetProgress(KeyFlowRotationTest.kt:278)
+
+INSTRUMENTATION_STATUS: test=flow9ResetProgress
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=flow6FiveMinuteEvaluation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=11
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: flow6: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow6FiveMinuteEvaluation(KeyFlowRotationTest.kt:186)
+
+INSTRUMENTATION_STATUS: stream=
+Error in flow6FiveMinuteEvaluation(dev.cubentia.app.compat.KeyFlowRotationTest):
+java.lang.AssertionError: flow6: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow6FiveMinuteEvaluation(KeyFlowRotationTest.kt:186)
+
+INSTRUMENTATION_STATUS: test=flow6FiveMinuteEvaluation
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=flow3JustSolveIt
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.compat.KeyFlowRotationTest
+INSTRUMENTATION_STATUS: current=12
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: flow3: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow3JustSolveIt(KeyFlowRotationTest.kt:160)
+
+INSTRUMENTATION_STATUS: stream=
+Error in flow3JustSolveIt(dev.cubentia.app.compat.KeyFlowRotationTest):
+java.lang.AssertionError: flow3: "welcome" never appeared
+	at org.junit.Assert.fail(Assert.java:89)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag(KeyFlowHarness.kt:122)
+	at dev.cubentia.app.compat.KeyFlowHarness.awaitTag$default(KeyFlowHarness.kt:112)
+	at dev.cubentia.app.compat.KeyFlowRotationTest.flow3JustSolveIt(KeyFlowRotationTest.kt:160)
+
+INSTRUMENTATION_STATUS: test=flow3JustSolveIt
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+dev.cubentia.app.data.SessionSnapshotRestartTest:
+INSTRUMENTATION_STATUS: test=solvePlaybackDoesNotResume
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=13
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=solvePlaybackDoesNotResume
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=changedContentDoesNotResume
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=14
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=changedContentDoesNotResume
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=lessonResumesAcrossFileDatabaseRestart
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=15
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=lessonResumesAcrossFileDatabaseRestart
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=unresolvedLessonDoesNotResume
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.data.SessionSnapshotRestartTest
+INSTRUMENTATION_STATUS: current=16
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=unresolvedLessonDoesNotResume
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.render.Cube3DRenderSyncTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+dev.cubentia.app.render.Cube3DRenderSyncTest:
+INSTRUMENTATION_STATUS: test=solutionPlayback3DDrainsForwardBackRestartAndSpeedChanges
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.render.Cube3DRenderSyncTest
+INSTRUMENTATION_STATUS: current=17
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=solutionPlayback3DDrainsForwardBackRestartAndSpeedChanges
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.render.Cube3DRenderSyncTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=physicalSwitchKeepsTheStepControlsAndQuickCheckEvidence
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.render.Cube3DRenderSyncTest
+INSTRUMENTATION_STATUS: current=18
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:117)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:157)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+	at dev.cubentia.app.render.Cube3DRenderSyncTest.physicalSwitchKeepsTheStepControlsAndQuickCheckEvidence(Cube3DRenderSyncTest.kt:260)
+
+INSTRUMENTATION_STATUS: stream=
+Error in physicalSwitchKeepsTheStepControlsAndQuickCheckEvidence(dev.cubentia.app.render.Cube3DRenderSyncTest):
+java.lang.IllegalStateException: No compose hierarchies found in the app. Possible reasons include: (1) the Activity that calls setContent did not launch; (2) setContent was not called; (3) setContent was called before the ComposeTestRule ran. If setContent is called by the Activity, make sure the Activity is launched after the ComposeTestRule runs
+	at androidx.compose.ui.test.TestOwnerKt.getAllSemanticsNodes(TestOwner.kt:117)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodes$ui_test(SemanticsNodeInteraction.kt:64)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:157)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists(SemanticsNodeInteraction.kt:125)
+	at androidx.compose.ui.test.SemanticsNodeInteraction.assertExists$default(SemanticsNodeInteraction.kt:124)
+	at dev.cubentia.app.render.Cube3DRenderSyncTest.physicalSwitchKeepsTheStepControlsAndQuickCheckEvidence(Cube3DRenderSyncTest.kt:260)
+
+INSTRUMENTATION_STATUS: test=physicalSwitchKeepsTheStepControlsAndQuickCheckEvidence
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=dev.cubentia.app.render.Cube3DRenderSyncTest
+INSTRUMENTATION_STATUS: current=19
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=21
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=tenThousandRandomStepsKeepTheCubeEqualToTheVirtualState
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0
+EXIT 0

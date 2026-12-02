@@ -1,0 +1,8 @@
+Delay to await runtime image flush
+
+Net2DFrameTimingBenchmark_faceTurnsOnNet2D
+  frameCount           [min 310.0](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter003_2026-12-02-02-32-36.perfetto-trace),   [median 320.0](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter002_2026-12-02-02-32-22.perfetto-trace),   [max 325.0](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter001_2026-12-02-02-32-08.perfetto-trace)
+  uiFrameCount         [min 324.0](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter003_2026-12-02-02-32-36.perfetto-trace),   [median 338.0](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter002_2026-12-02-02-32-22.perfetto-trace),   [max 345.0](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter001_2026-12-02-02-32-08.perfetto-trace)
+  frameDurationCpuMs   P50   22.1,   P90   27.9,   P95   31.8,   P99   48.3
+  frameOverrunMs       P50   11.4,   P90   19.7,   P95   27.2,   P99   45.5
+    Traces: Iteration [0](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter000_2026-12-02-02-31-53.perfetto-trace) [1](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter001_2026-12-02-02-32-08.perfetto-trace) [2](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter002_2026-12-02-02-32-22.perfetto-trace) [3](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter003_2026-12-02-02-32-36.perfetto-trace) [4](file://Net2DFrameTimingBenchmark_faceTurnsOnNet2D_iter004_2026-12-02-02-32-49.perfetto-trace)

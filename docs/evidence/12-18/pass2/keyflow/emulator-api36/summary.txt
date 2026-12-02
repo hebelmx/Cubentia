@@ -1,0 +1,3 @@
+flow1FirstSolvePhysicalCube pass
+flow2TwoLookLastLayer pass
+flow3JustSolveIt pass
