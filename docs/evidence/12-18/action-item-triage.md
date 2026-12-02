@@ -6,7 +6,7 @@
 
 ## Pass 2 (2 December 2026): automatic device checks and re-count
 
-**Status: pass 2, run from `main` at `f5697720`. Nothing in `sprint-status.yaml` is changed by this file; each outcome is a proposal for the product owner to confirm (AC3).** Raw output is under `docs/evidence/12-18/pass2/`.
+**Status: pass 2, run from `main` at `f5697720`. Applied on 2026-12-02 on the product owner's instruction: 58 items are now `done` with a `resolution` (3 proven by the runs, 1 housekeeping done, 54 deferred to GitHub #496 to #500). The 174 items that remain open are the pass 1 items below; their outcomes still need the product owner's confirmation (AC3).** Raw output is under `docs/evidence/12-18/pass2/`.
 
 ### Re-count
 
@@ -43,7 +43,9 @@ On the 1080-wide phone, the Learn stage header breaks "Cube fundamentals" mid-wo
 | `epic-12-deferred-12.3-phys-offline-release` | narrowed | offline key flows pass on the emulator, debug build; the item asks for the release build from the Play track on a device |
 | `epic-14-deferred-14.1/14.2/14.3-device-check`, `epic-14-retro-item-231…` | narrowed | Key Flows 1, 2, 3, 6, 7, 8, 9 pass with rotation on both devices; a person on a real cube is still needed |
 
-### The 55 new items (proposed: deferred after the release, one GitHub issue per group at the final pass)
+### The 55 new items
+
+54 are deferred to five GitHub issues (#496 detector and analyzer failures, #497 mapper and scan-route test gaps, #498 debug tooling and parity checks, #499 screen behaviour, small windows and accessibility, #500 release, CI and housekeeping). The 55th, `scp-2026-11-26-pr-396-superseded`, was housekeeping already done (branch and worktree deleted on 2026-12-01) and is closed with that resolution. The table below groups the same ids by their source.
 
 | Group | Count | Ids |
 | --- | --- | --- |
