@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:04,900
+I love cubes, even though I'm not that fast.
+
+2
+00:00:05,450 --> 00:00:10,550
+I built Cubentia to take you from a scrambled cube to your first solve.
+
+3
+00:00:11,500 --> 00:00:18,100
+You can enter your cube colors, or just take a few pictures,
+and watch the solution play back,
+
+4
+00:00:18,450 --> 00:00:22,350
+move by move, at your speed, with visual guides.
+
+5
+00:00:23,290 --> 00:00:27,490
+Have you stopped practicing for a few years
+and forgot some moves?
+
+6
+00:00:28,190 --> 00:00:33,690
+Don't worry. Browse all last-layer algorithms
+with 3D demonstrations.
+
+7
+00:00:34,720 --> 00:00:38,770
+Open source. No ads. No tracking. No subscriptions.
+
+8
+00:00:39,470 --> 00:00:42,270
+And the camera never saves a picture.
+
+9
+00:00:42,770 --> 00:00:44,400
+Cubentia
+
