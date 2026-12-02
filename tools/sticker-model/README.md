@@ -64,7 +64,7 @@ bit-exact: a retrain reproduces the recipe and its metrics, not the bytes.
 - **Split** (`holdout.json`, committed): whole capture groups. Held out: `live/sm-s721u1_stla_studio-a`,
   `live/sm-s721u1_stka_studio-a`, `corner/lenovo-tb128xu_stla_cool`, `corner/lenovo-tb128xu_stka_cool` (both devices,
   stickered and stickerless, two backlit). Tune (tau only): `live/lenovo-tb128xu_stkb_studio-a`,
-  `corner/lenovo-tb128xu_stka_cool-front`, `photo/RubikStickered_GalaxyTab_S4`. Every other usable real group trains.
+  `corner/lenovo-tb128xu_stka_cool-front`, `photo/StickeredCube_GalaxyTab_S4`. Every other usable real group trains.
   `split.json` (committed, generated) lists each group's side and each item's image SHA-256; `split.py`,
   `test_split.py` and `StickerModelSplitTest` fail when a group or an image hash is on two sides, a synthetic item is
   outside train, or a `holdout.json` group is not held out.

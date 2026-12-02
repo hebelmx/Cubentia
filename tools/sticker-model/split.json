@@ -289,18 +289,18 @@
       "stickered": false
     },
     {
-      "cube": "rubik-stickered",
+      "cube": "stickered-cube",
       "device": "Galaxy S24 FE",
-      "group": "photo/RubikStickered_GalaxyS24FE_S4",
+      "group": "photo/StickeredCube_GalaxyS24FE_S4",
       "kind": "real",
       "light": "room (unmetered)",
       "side": "train",
       "stickered": true
     },
     {
-      "cube": "rubik-stickered",
+      "cube": "stickered-cube",
       "device": "Galaxy Tab SM-T738U",
-      "group": "photo/RubikStickered_GalaxyTab_S4",
+      "group": "photo/StickeredCube_GalaxyTab_S4",
       "kind": "real",
       "light": "room (unmetered)",
       "side": "tune",
@@ -1555,88 +1555,88 @@
       "source": "Fixtures/GANStickerless_GalaxyTab_S4/20261031_164237.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyS24FE_S4",
-      "item": "photo/RubikStickered_GalaxyS24FE_S4/20261031_163852",
+      "group": "photo/StickeredCube_GalaxyS24FE_S4",
+      "item": "photo/StickeredCube_GalaxyS24FE_S4/20261031_163852",
       "sha256": "cce745d20e6ae3a290f3f2773feeeb70132c4e00fed88de55d108115bc9e6a87",
       "side": "train",
-      "source": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163852.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163852.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyS24FE_S4",
-      "item": "photo/RubikStickered_GalaxyS24FE_S4/20261031_163855",
+      "group": "photo/StickeredCube_GalaxyS24FE_S4",
+      "item": "photo/StickeredCube_GalaxyS24FE_S4/20261031_163855",
       "sha256": "881907abc3aaaabd501195fea054487cf922348ab7cdf0c569f701c7f43b7e63",
       "side": "train",
-      "source": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163855.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163855.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyS24FE_S4",
-      "item": "photo/RubikStickered_GalaxyS24FE_S4/20261031_163858",
+      "group": "photo/StickeredCube_GalaxyS24FE_S4",
+      "item": "photo/StickeredCube_GalaxyS24FE_S4/20261031_163858",
       "sha256": "17bed0597e501000fab2f7d31e95e1c8f6943a28116b59760225afe8a0eab1ca",
       "side": "train",
-      "source": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163858.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163858.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyS24FE_S4",
-      "item": "photo/RubikStickered_GalaxyS24FE_S4/20261031_163901",
+      "group": "photo/StickeredCube_GalaxyS24FE_S4",
+      "item": "photo/StickeredCube_GalaxyS24FE_S4/20261031_163901",
       "sha256": "1e5c6428c7aad12d28bc3ce72748552738c9b8f8ef62af0741c0056f849320b1",
       "side": "train",
-      "source": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163901.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163901.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyS24FE_S4",
-      "item": "photo/RubikStickered_GalaxyS24FE_S4/20261031_163910",
+      "group": "photo/StickeredCube_GalaxyS24FE_S4",
+      "item": "photo/StickeredCube_GalaxyS24FE_S4/20261031_163910",
       "sha256": "f1e512f1e08043596914a8330ba4f756cc9d26bb2584f516dd3856a8a0e1a0fe",
       "side": "train",
-      "source": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163910.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163910.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyS24FE_S4",
-      "item": "photo/RubikStickered_GalaxyS24FE_S4/20261031_163914",
+      "group": "photo/StickeredCube_GalaxyS24FE_S4",
+      "item": "photo/StickeredCube_GalaxyS24FE_S4/20261031_163914",
       "sha256": "279d17a7a0a52011e17a7f3af71d326da4fb1b1e67326629d229aeedf9d71a2e",
       "side": "train",
-      "source": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163914.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163914.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyTab_S4",
-      "item": "photo/RubikStickered_GalaxyTab_S4/20261031_164305",
+      "group": "photo/StickeredCube_GalaxyTab_S4",
+      "item": "photo/StickeredCube_GalaxyTab_S4/20261031_164305",
       "sha256": "7f5d950a0c3ba1dc5a3694c65c89387b0969344474514a64517c67c60c04cb4b",
       "side": "tune",
-      "source": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164305.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164305.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyTab_S4",
-      "item": "photo/RubikStickered_GalaxyTab_S4/20261031_164308",
+      "group": "photo/StickeredCube_GalaxyTab_S4",
+      "item": "photo/StickeredCube_GalaxyTab_S4/20261031_164308",
       "sha256": "9570e021ff04b004442ccc852e4e8b212427790cd9857f95f41a9a8f51072511",
       "side": "tune",
-      "source": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164308.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164308.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyTab_S4",
-      "item": "photo/RubikStickered_GalaxyTab_S4/20261031_164311",
+      "group": "photo/StickeredCube_GalaxyTab_S4",
+      "item": "photo/StickeredCube_GalaxyTab_S4/20261031_164311",
       "sha256": "dfb5d77c5f152f0dbc95debbeef18b4aeae39b2d1af5a91580d6a7040d760619",
       "side": "tune",
-      "source": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164311.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164311.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyTab_S4",
-      "item": "photo/RubikStickered_GalaxyTab_S4/20261031_164314",
+      "group": "photo/StickeredCube_GalaxyTab_S4",
+      "item": "photo/StickeredCube_GalaxyTab_S4/20261031_164314",
       "sha256": "1a59dbd8184abae6df458ab881a1accb2933678999e3a22f5f9b952d6b466d85",
       "side": "tune",
-      "source": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164314.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164314.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyTab_S4",
-      "item": "photo/RubikStickered_GalaxyTab_S4/20261031_164317",
+      "group": "photo/StickeredCube_GalaxyTab_S4",
+      "item": "photo/StickeredCube_GalaxyTab_S4/20261031_164317",
       "sha256": "769f74c38d310544ce796fbc36ff895b6ccfeb15a6290db2c279a429ff7da0e5",
       "side": "tune",
-      "source": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164317.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164317.jpg"
     },
     {
-      "group": "photo/RubikStickered_GalaxyTab_S4",
-      "item": "photo/RubikStickered_GalaxyTab_S4/20261031_164321",
+      "group": "photo/StickeredCube_GalaxyTab_S4",
+      "item": "photo/StickeredCube_GalaxyTab_S4/20261031_164321",
       "sha256": "a2f98140a978c10bc43d27648a0ba58f7c54923fe9a4a5bbdd8e0b279fc625e4",
       "side": "tune",
-      "source": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164321.jpg"
+      "source": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164321.jpg"
     }
   ],
   "note": "Generated by tools/sticker-model/assemble.py from holdout.json; checked by split.py and StickerModelSplitTest.",

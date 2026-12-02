@@ -83,11 +83,11 @@ LIGHTS = {
     "cool-front": "cool (front)",
     "cool": "cool (backlit)",
 }
-CUBES = {"RubikStickered": "rubik-stickered", "GANStickerless": "gan-stickerless"}
+CUBES = {"StickeredCube": "stickered-cube", "GANStickerless": "gan-stickerless"}
 
 
 def stickered(cube: str) -> bool:
-    return cube.startswith("stk") or cube == "rubik-stickered"
+    return cube.startswith("stk") or cube == "stickered-cube"
 
 
 def _alignment(crop: np.ndarray, stickers: list[dict] | None, roi: float) -> dict | None:

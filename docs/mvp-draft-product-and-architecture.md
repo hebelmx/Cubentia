@@ -1,4 +1,4 @@
-# Product specification: Rubik’s Cube Tutor & Solver for Android
+# Product specification: 3×3 Cube Tutor & Solver for Android
 title	RubikXplorer — MVP Product Requirements Document
 status	final
 created	2026-10-29
