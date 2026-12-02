@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-01-2026 15:00'
+last_updated: '12-02-2026 12:00'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
