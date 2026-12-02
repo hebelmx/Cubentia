@@ -2,7 +2,7 @@
 
 This is the checklist for taking Cubentia from its first uploaded build to installs by the pilot testers in closed testing. Progress is tracked in issue #127. Production is out of scope (Story 12.5).
 
-**Where things stand (2026-11-13):** tag `v0.9.0` ran the release workflow ([run 43358827489](https://github.com/hebelmx/RubikXplorer/actions/runs/43358827489)). It passed and left version 0.9.0 (`versionCode` 1) as a **draft** on the **internal** track. Nothing has been rolled out.
+**Where things stand (2026-11-13):** tag `v0.9.0` ran the release workflow ([run 43358827489](https://github.com/hebelmx/Cubentia/actions/runs/43358827489)). It passed and left version 0.9.0 (`versionCode` 1) as a **draft** on the **internal** track. Nothing has been rolled out.
 
 Do the sections in order. Each one ends with a **Check:**; don't start the next section until it passes. Play Console menu names are as of November 2026; if one has moved, use the Play Console search box.
 
@@ -100,8 +100,8 @@ The "Cubentia" trademark search (Story 12.5) isn't done yet. That's acceptable f
    3. ask testers to update Cubentia from Play. Testers on the closed track don't get a build until it's promoted there.
 3. **Optional: switch internal uploads to automatic.** Do this only after the closed-testing review is approved (section 4, step 4) and the app no longer shows as a draft under **All apps**:
    ```
-   gh variable set PLAY_RELEASE_STATUS --repo hebelmx/RubikXplorer --body completed
-   gh variable list --repo hebelmx/RubikXplorer
+   gh variable set PLAY_RELEASE_STATUS --repo hebelmx/Cubentia --body completed
+   gh variable list --repo hebelmx/Cubentia
    ```
    The next tag's upload step must then commit. If it fails with "Changes cannot be sent for review automatically", either send the changes for review by hand in **Publishing overview**, or add `changesNotSentForReview: true` to the upload step in `.github/workflows/release.yml` (a code change through a PR). Promotion to closed testing always stays manual.
 
