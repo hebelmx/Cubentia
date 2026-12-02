@@ -35,3 +35,10 @@ Run 2026-12-02 on `main` (`25003d1b`). The question (Story 12.5 AC1): the final 
 1. Item 3: keep the branded-cube evidence in the public repository, or remove the few screenshots and the clip?
 2. Items 2 and 4: may I do the fixture rename and the document wording in one small PR?
 3. Item 1: do the identifier rename after the production release, as a separate PR?
+
+## Decisions (product owner, 2026-12-02)
+
+1. **Branded-cube photos and the clip stay** in the repository as test evidence (fair use: a plain description of the hardware the recognition was tested on, not a marketing use). The store listing and the promo video still show only the app's screens and a plain cube.
+2. **Fixture folders and public documents:** done in the PR that carries this note. `Fixtures/RubikStickered_*` is now `Fixtures/StickeredCube_*` (the data files that name the folders, `tools/sticker-model/*` and the labelled photo results, are updated with it), and the public documents and tool docstrings say "3×3 cube" or "brand logo" instead of the trademarked name.
+3. **Code identifiers:** approved. They are renamed in a separate PR (`RubikTheme` to `CubentiaTheme`, `RubikDatabase` to `CubentiaDatabase`, and the rest), with the Room schema folder moved and the migration tests run.
+4. **Left as they are:** the planning folders and historical records (`AGENTS.md` forbids renaming them), the git history, and the old-name mentions in `docs/evidence`.

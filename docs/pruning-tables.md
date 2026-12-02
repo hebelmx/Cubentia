@@ -158,7 +158,7 @@ exactly these platform-only `DiskReadViolation`s against the Story 3.8 StrictMod
 main-thread disk access is reported"): Samsung FlipFont `Typeface.setFlipFonts` /
 `getFullFlipFont` / `getFontPathFlipFont` inside `android.app.Application.onCreate` (4 per process
 start) and `android.app.ActivityThread.getProfileSizeOfApp` (2 on the first process after install).
-Tracked as [#107](https://github.com/hebelmx/RubikXplorer/issues/107). The waiver does not cover
+Tracked as [#107](https://github.com/hebelmx/Cubentia/issues/107). The waiver does not cover
 network violations (none were seen) or any violation from table loading, solving or app-owned code
 (none were seen). An earlier
 pass (`eeac7db`, [`production-check-attempt2-eeac7db.log`](evidence/3-8/production-check-attempt2-eeac7db.log))

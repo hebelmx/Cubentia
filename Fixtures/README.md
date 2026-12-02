@@ -7,13 +7,13 @@ This directory contains 132 original JPEG photos of two physical 3×3 cubes, pho
 | Folder | What is pictured | Camera model | Photos | EXIF capture times |
 | --- | --- | --- | ---: | --- |
 | `GANStickerless_GalaxyS24FE_S1/` | Stickerless GAN cube, first capture state | Galaxy S24 FE | 8 | 13:32:36–13:33:25 |
-| `RubikStickered_GalaxyS24FE_S1/` | Stickered Rubik cube, first capture state | Galaxy S24 FE | 5 | 13:33:31–13:34:05 |
-| `RubikStickered_GalaxyTab_S1/` | Stickered Rubik cube, first capture state | Galaxy Tab (`SM-T738U`) | 9 | 13:34:54–13:35:45 |
+| `StickeredCube_GalaxyS24FE_S1/` | Stickered cube (brand logo on the centre sticker), first capture state | Galaxy S24 FE | 5 | 13:33:31–13:34:05 |
+| `StickeredCube_GalaxyTab_S1/` | Stickered cube (brand logo on the centre sticker), first capture state | Galaxy Tab (`SM-T738U`) | 9 | 13:34:54–13:35:45 |
 | `GANStickerless_GalaxyTab_S1/` | Stickerless GAN cube, first capture state | Galaxy Tab (`SM-T738U`) | 7 | 13:35:52–13:36:35 |
-| `RubikStickered_GalaxyS24FE_S2/` | Stickered Rubik cube, second capture state | Galaxy S24 FE | 9 | 13:41:59–13:42:46 |
+| `StickeredCube_GalaxyS24FE_S2/` | Stickered cube (brand logo on the centre sticker), second capture state | Galaxy S24 FE | 9 | 13:41:59–13:42:46 |
 | `GANStickerless_GalaxyS24FE_S2/` | Stickerless GAN cube, second capture state | Galaxy S24 FE | 7 | 13:43:01–13:43:33 |
 | `GANStickerless_GalaxyTab_S2/` | Stickerless GAN cube, second capture state | Galaxy Tab (`SM-T738U`) | 8 | 13:43:58–13:44:50 |
-| `RubikStickered_GalaxyTab_S2/` | Stickered Rubik cube, second capture state | Galaxy Tab (`SM-T738U`) | 11 | 13:44:59–13:46:14 |
+| `StickeredCube_GalaxyTab_S2/` | Stickered cube (brand logo on the centre sticker), second capture state | Galaxy Tab (`SM-T738U`) | 11 | 13:44:59–13:46:14 |
 
 The S1/S2 photos were taken on 2026-10-31. Times above are local camera times from EXIF `DateTimeOriginal`.
 
@@ -21,14 +21,14 @@ The S1/S2 photos were taken on 2026-10-31. Times above are local camera times fr
 
 | Folder | What is pictured | Camera model | Photos | Filename capture times |
 | --- | --- | --- | ---: | --- |
-| `RubikStickered_GalaxyS24FE_S3/` | Stickered Rubik cube, third capture state | Galaxy S24 FE | 9 | 16:29:28–16:33:11 |
+| `StickeredCube_GalaxyS24FE_S3/` | Stickered cube (brand logo on the centre sticker), third capture state | Galaxy S24 FE | 9 | 16:29:28–16:33:11 |
 | `GANStickerless_GalaxyS24FE_S3/` | Stickerless GAN cube, third capture state | Galaxy S24 FE | 8 | 16:29:59–16:33:39 |
 | `GANStickerless_GalaxyTab_S3/` | Stickerless GAN cube, third capture state | Galaxy Tab (`SM-T738U`) | 10 | 16:31:13–16:32:50 |
-| `RubikStickered_GalaxyTab_S3/` | Stickered Rubik cube, third capture state | Galaxy Tab (`SM-T738U`) | 8 | 16:32:43–17:03:50 |
-| `RubikStickered_GalaxyS24FE_S4/` | Stickered Rubik cube, fourth capture state | Galaxy S24 FE | 8 | 16:38:52–16:39:38 |
+| `StickeredCube_GalaxyTab_S3/` | Stickered cube (brand logo on the centre sticker), third capture state | Galaxy Tab (`SM-T738U`) | 8 | 16:32:43–17:03:50 |
+| `StickeredCube_GalaxyS24FE_S4/` | Stickered cube (brand logo on the centre sticker), fourth capture state | Galaxy S24 FE | 8 | 16:38:52–16:39:38 |
 | `GANStickerless_GalaxyS24FE_S4/` | Stickerless GAN cube, fourth capture state | Galaxy S24 FE | 9 | 16:39:45–16:40:54 |
 | `GANStickerless_GalaxyTab_S4/` | Stickerless GAN cube, fourth capture state | Galaxy Tab (`SM-T738U`) | 8 | 16:41:59–16:42:37 |
-| `RubikStickered_GalaxyTab_S4/` | Stickered Rubik cube, fourth capture state | Galaxy Tab (`SM-T738U`) | 8 | 16:42:52–16:43:21 |
+| `StickeredCube_GalaxyTab_S4/` | Stickered cube (brand logo on the centre sticker), fourth capture state | Galaxy Tab (`SM-T738U`) | 8 | 16:42:52–16:43:21 |
 
 
 

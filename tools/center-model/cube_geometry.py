@@ -1,4 +1,4 @@
-"""Self-contained 3x3 Rubik's Cube 3D geometry and pure-NumPy camera/color helpers for `tools/center-model/`.
+"""Self-contained 3x3 cube 3D geometry and pure-NumPy camera/color helpers for `tools/center-model/`.
 
 Home frame (matches Cubentia AGENTS.md):
   U = WHITE (+Y), R = RED (+X), F = GREEN (+Z), D = YELLOW (-Y), L = ORANGE (-X), B = BLUE (-Z).

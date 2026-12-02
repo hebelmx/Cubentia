@@ -80,7 +80,7 @@ def _face_texture(rng: np.random.Generator, palette: dict[str, np.ndarray], labe
         canvas[y1 - round_cut : y1, x0 : x0 + round_cut] = body
         canvas[y1 - round_cut : y1, x1 - round_cut : x1] = body
         if index == 4 and rng.random() < 0.35:
-            # A logo on the centre sticker (Rubik's, GAN): a dark or saturated mark, the sticker colour around it.
+            # A logo on the centre sticker (a brand logo, e.g. GAN): a dark or saturated mark, the sticker colour around it.
             r = int(cell * rng.uniform(0.12, 0.28))
             cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
             logo = rng.uniform(20, 120, size=3) if rng.random() < 0.6 else rng.uniform(0, 255, size=3)

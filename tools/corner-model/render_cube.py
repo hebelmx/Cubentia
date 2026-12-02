@@ -1,4 +1,4 @@
-"""Synthetic 3D Rubik's cube renderer with real device palettes, real warped faces,
+"""Synthetic 3D 3x3 cube renderer with real device palettes, real warped faces,
 hands, cluttered desks, dark glossy reflections (#196), and hard negatives.
 
 Coordinate contract (matches CornerModelTransform.kt & CornerLocator.projectCube):

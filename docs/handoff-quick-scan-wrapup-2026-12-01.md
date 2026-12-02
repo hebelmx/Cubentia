@@ -33,7 +33,7 @@ Open and not merged: PR #489 (debug exposure offset, CI green).
 
 All recordings below used the scramble `R F L U R F` unless noted. Truth net, URFDLB order:
 `BBROWGYOGOWWGRBYRYOWWYGRBBRRRGGYWYYOWGGOORBYWGOOWBYBBR`. Cube ids: stla = GAN logo,
-stlb = QiYi, stka = Rubik's logo, stkb = plain with no logo.
+stlb = QiYi, stka = brand-logo cube, stkb = plain with no logo.
 
 - 16 recordings, 4 cubes, black and white backgrounds, on each device: most scans end with
   the right stickers and a few wrong ones; the black background is the hardest; Lenovo
@@ -86,7 +86,7 @@ stlb = QiYi, stka = Rubik's logo, stkb = plain with no logo.
 
 | Option | For | Against |
 |---|---|---|
-| Ship to beta as it is | Real feedback from real cubes and lighting | Slower than Guided Scan; Rubik-type cubes often incomplete |
+| Ship to beta as it is | Real feedback from real cubes and lighting | Slower than Guided Scan; low-saturation cubes often incomplete |
 | Squash it | Smaller app, one scan path | Loses the camera gains (#477); not tested whether Guided Scan would benefit |
 | New Quick Scan later | Can start from the recordings and a synthetic-data plan | No user-visible gain soon |
 

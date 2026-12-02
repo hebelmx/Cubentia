@@ -3,14 +3,14 @@
   "scope": "offline JPEG sticker color classification only; no face identity, orientation, state validity, lighting attribution, or live CameraX claim",
   "groups": [
     {
-      "cubeDevice": "RubikStickered_GalaxyS24FE",
+      "cubeDevice": "StickeredCube_GalaxyS24FE",
       "calibrationImages": [
-        "Fixtures/RubikStickered_GalaxyS24FE_S3/20261031_162928.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S3/20261031_162932.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S3/20261031_162937.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S3/20261031_162940.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S3/20261031_162950.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S3/20261031_162953.jpg"
+        "Fixtures/StickeredCube_GalaxyS24FE_S3/20261031_162928.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S3/20261031_162932.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S3/20261031_162937.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S3/20261031_162940.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S3/20261031_162950.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S3/20261031_162953.jpg"
       ],
       "calibrationCentersLab": {
         "BLUE": [
@@ -45,12 +45,12 @@
         ]
       },
       "scoreImages": [
-        "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163852.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163855.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163858.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163901.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163910.jpg",
-        "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163914.jpg"
+        "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163852.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163855.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163858.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163901.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163910.jpg",
+        "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163914.jpg"
       ],
       "excluded": {
         "calibrationMultiFace": [
@@ -69,7 +69,7 @@
       "accuracyPercent": 62.963,
       "samples": [
         {
-          "image": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163852.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163852.jpg",
           "correct": 5,
           "total": 9,
           "predicted": [
@@ -96,7 +96,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163855.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163855.jpg",
           "correct": 7,
           "total": 9,
           "predicted": [
@@ -123,7 +123,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163858.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163858.jpg",
           "correct": 3,
           "total": 9,
           "predicted": [
@@ -150,7 +150,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163901.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163901.jpg",
           "correct": 5,
           "total": 9,
           "predicted": [
@@ -177,7 +177,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163910.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163910.jpg",
           "correct": 8,
           "total": 9,
           "predicted": [
@@ -204,7 +204,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyS24FE_S4/20261031_163914.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyS24FE_S4/20261031_163914.jpg",
           "correct": 6,
           "total": 9,
           "predicted": [
@@ -463,14 +463,14 @@
       ]
     },
     {
-      "cubeDevice": "RubikStickered_GalaxyTab",
+      "cubeDevice": "StickeredCube_GalaxyTab",
       "calibrationImages": [
-        "Fixtures/RubikStickered_GalaxyTab_S3/20261031_170330.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S3/20261031_170335.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S3/20261031_170338.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S3/20261031_170342.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S3/20261031_170346.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S3/20261031_170350.jpg"
+        "Fixtures/StickeredCube_GalaxyTab_S3/20261031_170330.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S3/20261031_170335.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S3/20261031_170338.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S3/20261031_170342.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S3/20261031_170346.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S3/20261031_170350.jpg"
       ],
       "calibrationCentersLab": {
         "BLUE": [
@@ -505,12 +505,12 @@
         ]
       },
       "scoreImages": [
-        "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164305.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164308.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164311.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164314.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164317.jpg",
-        "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164321.jpg"
+        "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164305.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164308.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164311.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164314.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164317.jpg",
+        "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164321.jpg"
       ],
       "excluded": {
         "calibrationMultiFace": [
@@ -528,7 +528,7 @@
       "accuracyPercent": 48.1481,
       "samples": [
         {
-          "image": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164305.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164305.jpg",
           "correct": 6,
           "total": 9,
           "predicted": [
@@ -555,7 +555,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164308.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164308.jpg",
           "correct": 3,
           "total": 9,
           "predicted": [
@@ -582,7 +582,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164311.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164311.jpg",
           "correct": 3,
           "total": 9,
           "predicted": [
@@ -609,7 +609,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164314.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164314.jpg",
           "correct": 7,
           "total": 9,
           "predicted": [
@@ -636,7 +636,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164317.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164317.jpg",
           "correct": 3,
           "total": 9,
           "predicted": [
@@ -663,7 +663,7 @@
           ]
         },
         {
-          "image": "Fixtures/RubikStickered_GalaxyTab_S4/20261031_164321.jpg",
+          "image": "Fixtures/StickeredCube_GalaxyTab_S4/20261031_164321.jpg",
           "correct": 4,
           "total": 9,
           "predicted": [

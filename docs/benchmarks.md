@@ -161,7 +161,7 @@ Run on 2026-11-10 at commit `4befc1f` plus the Welcome-screen fix above, `benchm
 `CompilationMode.Full`, 5 WARM iterations, CPU clocks not locked (`cpuLocked: false`).
 
 **No 2D net baseline could be measured on either device.** The product owner waived this baseline
-(Story 1.11 AC1) for v1.0 in [issue #106](https://github.com/hebelmx/RubikXplorer/issues/106), so AC1
+(Story 1.11 AC1) for v1.0 in [issue #106](https://github.com/hebelmx/Cubentia/issues/106), so AC1
 was met by that v1.0 waiver. The Solve
 tab's free cube is no longer drawn by `Net2DRenderer`: since Epic 5, `FreeCubeViewModel` uses
 `Cube3DRenderer` on a `GLSurfaceView`. The face-key taps now animate GL frames, which

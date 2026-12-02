@@ -14,9 +14,9 @@ Run `python3 -m pip install -r tools/requirements-photo-eval.txt`, then `python3
 
 | Cube | Device | Correct stickers | Accuracy |
 |---|---|---:|---:|
-| Rubik stickered | Galaxy S24 FE | 34/54 | 62.9630% |
+| Stickered (brand logo) | Galaxy S24 FE | 34/54 | 62.9630% |
 | GAN stickerless | Galaxy S24 FE | 39/54 | 72.2222% |
-| Rubik stickered | Galaxy Tab S7 FE 5G | 26/54 | 48.1481% |
+| Stickered (brand logo) | Galaxy Tab S7 FE 5G | 26/54 | 48.1481% |
 | GAN stickerless | Galaxy Tab S7 FE 5G | 36/54 | 66.6667% |
 | **All four groups** | **2 cubes × 2 devices** | **135/216** | **62.5000%** |
 
@@ -32,8 +32,8 @@ Run all 16 cells with nine stickers per face, six faces per cube, and explicit l
 | --- | --- | --- | --- | --- | --- |
 | GAN stickerless | Galaxy S24 FE | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | GAN stickerless | Galaxy Tab S7 FE 5G | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| Rubik stickered | Galaxy S24 FE | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| Rubik stickered | Galaxy Tab S7 FE 5G | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| Stickered (brand logo) | Galaxy S24 FE | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| Stickered (brand logo) | Galaxy Tab S7 FE 5G | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 
 No physical measurements are claimed. Device session A will run the Lenovo Tab M10 Plus 3rd Gen and Galaxy S24 FE with both cubes under normal indoor light and independently verify each face's truth; it is deferred from this code-only implementation. GA requires at least 99% correct stickers across the measured normal-indoor set; otherwise remain BETA with Manual Cube Editor primary. Do not infer labels from folder or filename conventions.
 
@@ -124,7 +124,7 @@ The non-shipping evaluator uses the unchanged prototype nearest-center classifie
 
 ### Device session A2 notes (2026-11-15, Story 10.12 recorder)
 
-- **Matrix recorded:** Lenovo TB128XU and Galaxy S24 FE, light `studio-a`, cubes `stla` (GAN, stickerless), `stlb` (second stickerless brand), `stka` (Rubik's, stickered, logo on the white center) and `stkb` (generic stickered). 8 groups × 6 faces, 432 stickers, each face with its `<FACE>.jpg`. The light was entered as `studio-a`, not `studio-a2`: the header truncates the label, so the operator could not see the difference. It does not collide with session A's `studio`.
+- **Matrix recorded:** Lenovo TB128XU and Galaxy S24 FE, light `studio-a`, cubes `stla` (GAN, stickerless), `stlb` (second stickerless brand), `stka` (brand logo, stickered, logo on the white center) and `stkb` (generic stickered). 8 groups × 6 faces, 432 stickers, each face with its `<FACE>.jpg`. The light was entered as `studio-a`, not `studio-a2`: the header truncates the label, so the operator could not see the difference. It does not collide with session A's `studio`.
 - **Result:** A2 alone has 429/432 stickers correct; with session A, 645/648 (99.54%) and the gate is MET on both devices. The three misreads are one sticker each in Lenovo `stla`, S24 FE `stka` and S24 FE `stkb`; the operator entered the correct color for each (entered-only 237/240).
 - **Input load:** the operator entered 24 of 432 stickers and kept 408 prefilled. Close-call gating rarely blanked a sticker, so entered-only accuracy rests on few stickers per group; read it as a check on the misreads, not a sample.
 - **Logo centers again:** the `stka` white center (large logo) needed manual entry on the Lenovo but read white on the S24 FE (L82); the `stla` center logo made the white reading marginal and dependent on millimetre positioning. Center handling stays an OQ-7 input; the PO suggests a center-cell histogram test may be enough, to be benchmarked.
