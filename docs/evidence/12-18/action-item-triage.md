@@ -4,6 +4,79 @@
 
 **Re-run trigger.** This triage is run again, and this file is replaced, when each of these finishes: Stories **10.32, 10.33, 10.34, 10.35 and 10.36** (they will add and settle items), and once more right before **Story 10.11** starts. Only the final pass applies the outcomes to `sprint-status.yaml` (Story 12.18 AC4) and closes the story. Epic 13, which 12.18 depends on, is closed in the same PR as this pass, because its last item (107, the site accessibility pass) was already verified on 2026-11-20 (commit `7b702531`, `docs/evidence/po-human-checklist.md` item 4).
 
+## Pass 2 (2 December 2026): automatic device checks and re-count
+
+**Status: pass 2, run from `main` at `f5697720`. Nothing in `sprint-status.yaml` is changed by this file; each outcome is a proposal for the product owner to confirm (AC3).** Raw output is under `docs/evidence/12-18/pass2/`.
+
+### Re-count
+
+232 action items are open (status `open` or `in-progress`). 177 of them are in the pass 1 tables below; 55 are new since 25 November (mostly continuous Quick Scan code and test follow-ups from Stories 10.31 to 10.35 and issues #390 to #415). 18 items from pass 1 are no longer open. Release `0.11.0` is out (PRD `.memlog.md`, 2026-12-01), so "release-blocking for 0.11.0" below now means *before production promotion* (Stories 12.4 and 12.5); the product owner confirms which of pass 1's 12 still apply. Quick Scan stays on as BETA (SCP 2026-12-01), and the 4 Quick Scan stories are closed.
+
+### What the adb runs proved
+
+Run on 2026-12-01 and 2026-12-02 with the debug build of `main`; debug APK and test APK installed from `app/build/outputs/apk/`.
+
+| Check | Lenovo TB128XU | Galaxy S24 FE | Emulator API 36 | Evidence |
+| --- | --- | --- | --- | --- |
+| Key Flows 1,2,3,6,7,8,9 with rotation (`tools/run-keyflow-rotation.sh`) | 7 of 7 pass | 7 of 7 pass | 3 of 7 then the emulator died; see offline row | `pass2/keyflow/` |
+| Same flows with airplane mode on (`OFFLINE=1`) | not run (Wi-Fi adb drops) | not run | 7 of 7 pass | `pass2/offline/` |
+| `Cube3DRenderSyncTest` (4 tests) and `EndToEndSyncVerificationTest` | 5 of 5 pass | 5 of 5 pass | drain case passes; `physicalSwitch…` fails with "No compose hierarchies" (environment) | `pass2/render-sync/`, `pass2/emulator-api36/` |
+| Detector latency and parity device tests, session restart tests | not run | not run | 8 pass, 2 skip (no recorded input on the device) | `pass2/emulator-api36/instrument-all.txt` |
+| Macrobenchmark module | 3 of 5 pass: 2D net frame timing passes; `Cube3DFrameBenchmark.solutionPlaybackSteps` fails with a UI Automator `StaleObjectException` and `LessonProcessDeathTest` fails with "Required value was null" (test line 24) | stopped by the product owner after the Lenovo run took 1 h 44 min | not run | `pass2/macrobenchmark/lenovo-tb128xu/` |
+| Screens at 100% and 200% font, light and dark, portrait and landscape (Learn, Solve, Library, You, Settings) | no clipping seen; Settings labels sit at the start edge at 200% (reviewed by the product owner too) | **finding below** | not run | `pass2/screens/sheet-*.png` |
+
+The two macrobenchmark failures look like harness problems, not product defects; that is not proven, so the items they cover stay open.
+
+### New finding (Galaxy S24 FE, 200% font, portrait)
+
+On the 1080-wide phone, the Learn stage header breaks "Cube fundamentals" mid-word ("fundam / entals") and the Library title breaks as "Librar / y". Landscape and the Lenovo are fine. Screens: `pass2/screens/galaxy-s24fe/font2.0-dark-portrait-learn.png` and `…-library.png` (the other single screenshots and the traces are in the local archive, not in the repository). Proposed outcome: deferred, as a GitHub issue.
+
+### Items the pass 2 evidence settles or narrows (proposed)
+
+| Item | Proposed outcome | Why |
+| --- | --- | --- |
+| `issue-275-deferred-tb128xu-settings-screenshot` | already done | Settings at 100% and 200% on the Lenovo with labels unclipped: `pass2/screens/lenovo-tb128xu/font2.0-light-portrait-settings.png` |
+| `epic-1-retro-item-55-deferred-uiautomator-finds-net` | already done | `Net2DFrameTimingBenchmark` passed on the Lenovo; it needs the net found through UI Automator |
+| `epic-8-retro-item-35-run-instrumented-endtoendsync…` | already done | `EndToEndSyncVerificationTest` 1 of 1 pass on both devices |
+| `epic-6-retro-item-3-complete-hardware-instrumented-verification` | narrowed | `Cube3DRenderSyncTest` 4 of 4 pass on both devices; the Epic 5 touch and TalkBack baselines are still not run |
+| `epic-12-deferred-12.14-device-render-sync-bench-talkback` | narrowed | render-sync passes; the 3D and 2D playback benchmarks partly failed on the Lenovo, TalkBack not run |
+| `epic-12-deferred-12.3-phys-offline-release` | narrowed | offline key flows pass on the emulator, debug build; the item asks for the release build from the Play track on a device |
+| `epic-14-deferred-14.1/14.2/14.3-device-check`, `epic-14-retro-item-231…` | narrowed | Key Flows 1, 2, 3, 6, 7, 8, 9 pass with rotation on both devices; a person on a real cube is still needed |
+
+### The 55 new items (proposed: deferred after the release, one GitHub issue per group at the final pass)
+
+| Group | Count | Ids |
+| --- | --- | --- |
+| e9 | 1 | `e9-restore-torch-rule-in-ad-9` |
+| epic-10-deferred-10.11 | 2 | `epic-10-deferred-10.11-release-ci-gaps`, `epic-10-deferred-10.11-r8-litert-inference-test` |
+| epic-10-deferred-10.32 | 9 | `epic-10-deferred-10.32-calibration-restarts-quick-scan`, `epic-10-deferred-10.32-early-review-corrections-leak`, `epic-10-deferred-10.32-landscape-phone-200pct-fit`, `epic-10-deferred-10.32-net-drawing-untested`, `epic-10-deferred-10.32-talkback-device-pass`, `epic-10-deferred-10.32-haptics-rate-limit-and-api29`, `epic-10-deferred-10.32-retire-kept-2-corner-code`, `epic-10-deferred-10.32-guided-enter-colors-unseeded`, `epic-10-deferred-10.32-detector-session-never-closed` |
+| epic-10-deferred-10.34 | 3 | `epic-10-deferred-10.34-cap-stop-tick-lag`, `epic-10-deferred-10.34-session-io-in-domain-main`, `epic-10-deferred-10.34-image-replay-never-run` |
+| epic-10-deferred-10.35 | 2 | `epic-10-deferred-10.35-obsolete-items-no-resolution`, `epic-10-deferred-10.35-stale-reader-outputs` |
+| epic-15 | 1 | `epic-15-retro-15-4-measure-release-warm-up-overlap` |
+| epic-15-deferred-15.4 | 1 | `epic-15-deferred-15.4-appshelltest-recreation-ci-flake` |
+| issue-390 | 4 | `issue-390-deferred-all-frames-fail-never-unavailable`, `issue-390-deferred-talkback-card-device-check`, `issue-390-deferred-first-open-shows-live-scan-briefly`, `issue-390-deferred-face-by-face-tap-before-calibration-load` |
+| issue-397 | 2 | `issue-397-deferred-analyzer-catch-backstop`, `issue-397-deferred-error-test-jvm-dependent` |
+| issue-400 | 4 | `issue-400-deferred-pin-per-poll-camera-sync`, `issue-400-deferred-schedule-fuzz-not-in-repo`, `issue-400-deferred-other-route-waits-unpumped`, `issue-400-deferred-coach-mark-read-race` |
+| issue-401 | 3 | `issue-401-deferred-unobserved-offref-pre-anchor`, `issue-401-deferred-std-cube-offref-guard-off`, `issue-401-deferred-partial-anchor-offref-turn` |
+| issue-402 | 1 | `issue-402-deferred-full-cell-color-freeze` |
+| issue-403 | 1 | `issue-403-deferred-null-fill-path-untested` |
+| issue-404 | 3 | `issue-404-deferred-close-stale-model-input`, `issue-404-deferred-close-session-runcatching`, `issue-404-deferred-close-one-way-singleton` |
+| issue-405 | 2 | `issue-405-deferred-engine-log-wiring-untested`, `issue-405-deferred-synthetic-colours-retune` |
+| issue-406 | 2 | `issue-406-deferred-timing-line-regex-copied`, `issue-406-deferred-fps-reads-low-across-pause` |
+| issue-409 | 2 | `issue-409-deferred-inlier-flags-nearest-cell`, `issue-409-deferred-overlay-types-in-release` |
+| issue-411 | 5 | `issue-411-deferred-pin-opencv-numpy-versions`, `issue-411-deferred-bites-check-per-switch`, `issue-411-deferred-not-worse-per-deviation`, `issue-411-deferred-real-clip-confirmation`, `issue-411-deferred-i401-early-twist-variant` |
+| issue-414 | 1 | `issue-414-deferred-double-copy-while-recording` |
+| issue-415 | 4 | `issue-415-deferred-tiny-window-net-hidden`, `issue-415-deferred-debug-recording-full-frame`, `issue-415-deferred-stale-frame-after-rebind`, `issue-415-deferred-tiny-window-actions-clip` |
+| scp | 2 | `scp-2026-11-26-pr-396-superseded`, `scp-2026-11-26-case-recognition-no-capture-tool` |
+
+### What adb cannot settle (stays in the one device-session list below)
+
+Scanning a real cube, TalkBack speech, the audible shutter, judging the look of a Move arrow, gestures on a real cube, Play Console or release-track items, and the beginner pilot.
+
+---
+
+*Below: pass 1 of 25 November 2026, kept as written.*
+
 ## Summary
 
 | Outcome | Items |

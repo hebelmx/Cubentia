@@ -1,0 +1,10 @@
+# Key Flow rotation run 2026-12-01T17:23:26-06:00
+serial=HA1S28MM label=lenovo-tb128xu git=f56977200ad2702108bc17571e8aafe1398711ad
+model=Lenovo TB128XU release=13 sdk=33 emulator=
+fingerprint=Lenovo/TB128XU_MXTC/TB128XU:13/TKQ1.221220.001/S101018_250611_ROW:user/release-keys
+density=Physical density: 240  size=Physical size: 1200x2000 
+ignore-orientation-request=ignoreOrientationRequest true for displayId=0 
+rotation before: accelerometer_rotation=0 user_rotation=0
+offline=0
+rotation after run: accelerometer_rotation=0 user_rotation=0
+rotation after (restored): accelerometer_rotation=0 user_rotation=0

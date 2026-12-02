@@ -1,0 +1,50 @@
+--------- beginning of main
+12-01 17:23:36.725 11471 11549 I TestRunner: run started: 1 tests
+12-01 17:23:36.726 11471 11549 I TestRunner: started: flow1FirstSolvePhysicalCube(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:23:40.584 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=welcome,orientation=portrait,widthDp=800,class=MEDIUM,checks=
+12-01 17:23:42.135 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=welcome,orientation=landscape,widthDp=1333,class=EXPANDED,checks=
+12-01 17:23:43.488 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=welcome,orientation=portrait,widthDp=800,class=MEDIUM,checks=
+12-01 17:23:43.488 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=welcome,result=pass
+12-01 17:23:44.854 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=stage1Detail,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail
+12-01 17:23:47.089 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=stage1Detail,orientation=landscape,widthDp=1333,class=EXPANDED,checks=nav:rail
+12-01 17:23:49.693 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=stage1Detail,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail
+12-01 17:23:49.694 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=stage1Detail,result=pass
+12-01 17:23:52.250 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=lesson-01-01,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:23:54.263 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=lesson-01-01,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:23:56.277 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=lesson-01-01,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:23:56.278 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=lesson-01-01,result=pass
+12-01 17:24:03.561 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=lesson-01-02 midStep,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:05.391 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=lesson-01-02 midStep,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:24:07.126 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=lesson-01-02 midStep,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:07.126 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=lesson-01-02 midStep,result=pass
+12-01 17:24:21.643 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=confirmCube,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:23.174 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=confirmCube,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:24:24.725 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=confirmCube,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:24.726 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=confirmCube,result=pass
+12-01 17:24:25.726 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=physicalStep,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:27.307 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=physicalStep,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:24:29.842 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=physicalStep,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:29.843 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=physicalStep,result=pass
+12-01 17:24:31.274 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=mismatchLadder,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:34.018 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=mismatchLadder,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:24:36.484 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=mismatchLadder,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:36.484 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=mismatchLadder,result=pass
+12-01 17:24:38.984 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=physicalStepDone,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:41.445 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=physicalStepDone,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:24:43.894 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=physicalStepDone,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:24:43.894 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=physicalStepDone,result=pass
+12-01 17:28:54.490 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=finaleYesItsSolved,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:28:56.789 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=finaleYesItsSolved,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:28:58.190 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=finaleYesItsSolved,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:28:58.191 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=finaleYesItsSolved,result=pass
+12-01 17:28:59.238 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=firstSolveMilestone,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:29:00.689 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=firstSolveMilestone,orientation=landscape,widthDp=1333,class=EXPANDED,checks=lesson:sideBySide+lesson:panel<=560dp
+12-01 17:29:02.035 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=firstSolveMilestone,orientation=portrait,widthDp=800,class=MEDIUM,checks=lesson:sideBySide
+12-01 17:29:02.035 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=firstSolveMilestone,result=pass
+12-01 17:29:02.989 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=learnAfterFirstSolve,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail
+12-01 17:29:05.174 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=learnAfterFirstSolve,orientation=landscape,widthDp=1333,class=EXPANDED,checks=nav:rail
+12-01 17:29:06.405 11471 11607 I KeyFlowRotation: layout,flow=flow1,surface=learnAfterFirstSolve,orientation=portrait,widthDp=800,class=MEDIUM,checks=nav:rail
+12-01 17:29:06.406 11471 11607 I KeyFlowRotation: surface,flow=flow1,surface=learnAfterFirstSolve,result=pass
+12-01 17:29:06.406 11471 11607 I KeyFlowRotation: flow,flow=flow1,surfaces=11,failedSurfaceChecks=0,result=pass
+12-01 17:29:07.061 11471 11549 I TestRunner: finished: flow1FirstSolvePhysicalCube(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:29:07.071 11471 11549 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

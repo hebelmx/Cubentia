@@ -1,0 +1,31 @@
+--------- beginning of main
+12-02 04:34:37.858  4643  4656 I TestRunner: run started: 1 tests
+12-02 04:34:37.858  4643  4656 I TestRunner: started: flow2TwoLookLastLayer(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:34:39.569  4643  4690 I KeyFlowRotation: offline,flow=flow2,airplane=1,network=none
+12-02 04:34:40.726  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:34:43.558  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-02 04:34:45.441  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=skipCheck,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:34:45.441  4643  4690 I KeyFlowRotation: surface,flow=flow2,surface=skipCheck,result=pass
+12-02 04:35:10.407  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:35:12.174  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-02 04:35:13.974  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=fasterLastLayer,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:35:13.974  4643  4690 I KeyFlowRotation: surface,flow=flow2,surface=fasterLastLayer,result=pass
+12-02 04:35:15.541  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:35:17.391  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-02 04:35:19.224  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookLesson,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:35:19.224  4643  4690 I KeyFlowRotation: surface,flow=flow2,surface=twoLookLesson,result=pass
+12-02 04:35:30.841  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:35:32.724  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-02 04:35:34.591  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookOffer,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:35:34.591  4643  4690 I KeyFlowRotation: surface,flow=flow2,surface=twoLookOffer,result=pass
+12-02 04:35:37.041  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+library:2columns
+12-02 04:35:38.857  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail+library:3columns
+12-02 04:35:40.674  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=libraryLearning,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+library:2columns
+12-02 04:35:40.674  4643  4690 I KeyFlowRotation: surface,flow=flow2,surface=libraryLearning,result=pass
+12-02 04:35:41.824  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:35:43.607  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=landscape,widthDp=832,class=MEDIUM,checks=lesson:sideBySide
+12-02 04:35:45.407  4643  4690 I KeyFlowRotation: layout,flow=flow2,surface=twoLookPractice,orientation=portrait,widthDp=384,class=COMPACT,checks=lesson:stacked
+12-02 04:35:45.407  4643  4690 I KeyFlowRotation: surface,flow=flow2,surface=twoLookPractice,result=pass
+12-02 04:36:04.957  4643  4690 I KeyFlowRotation: flow,flow=flow2,surfaces=6,failedSurfaceChecks=0,result=pass
+12-02 04:36:05.170  4643  4656 I TestRunner: finished: flow2TwoLookLastLayer(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:36:05.171  4643  4656 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

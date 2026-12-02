@@ -1,0 +1,30 @@
+--------- beginning of main
+12-01 17:29:08.879  5936  5951 I TestRunner: run started: 1 tests
+12-01 17:29:08.879  5936  5951 I TestRunner: started: flow3JustSolveIt(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:29:11.689  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=solveHome,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:29:13.605  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=solveHome,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-01 17:29:15.505  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=solveHome,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-01 17:29:15.505  5936  5985 I KeyFlowRotation: surface,flow=flow3,surface=solveHome,result=pass
+12-01 17:29:16.354  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=editor,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-01 17:29:18.255  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=editor,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail+editor:net
+12-01 17:29:20.054  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=editor,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-01 17:29:20.055  5936  5985 I KeyFlowRotation: surface,flow=flow3,surface=editor,result=pass
+12-01 17:29:36.954  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=editorEntered,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-01 17:29:38.788  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=editorEntered,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail+editor:net
+12-01 17:29:40.538  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=editorEntered,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-01 17:29:40.538  5936  5985 I KeyFlowRotation: surface,flow=flow3,surface=editorEntered,result=pass
+12-01 17:29:44.121  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=playbackFollowing,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-01 17:29:45.854  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=playbackFollowing,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-01 17:29:47.571  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=playbackFollowing,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-01 17:29:47.571  5936  5985 I KeyFlowRotation: surface,flow=flow3,surface=playbackFollowing,result=pass
+12-01 17:29:48.289  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=playbackStep,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-01 17:29:49.988  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=playbackStep,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-01 17:29:51.704  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=playbackStep,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-01 17:29:51.704  5936  5985 I KeyFlowRotation: surface,flow=flow3,surface=playbackStep,result=pass
+12-01 17:29:52.439  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=learnOffer,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-01 17:29:54.321  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=learnOffer,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-01 17:29:56.037  5936  5985 I KeyFlowRotation: layout,flow=flow3,surface=learnOffer,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-01 17:29:56.038  5936  5985 I KeyFlowRotation: surface,flow=flow3,surface=learnOffer,result=pass
+12-01 17:29:56.221  5936  5985 I KeyFlowRotation: flow,flow=flow3,surfaces=6,failedSurfaceChecks=0,result=pass
+12-01 17:29:56.431  5936  5951 I TestRunner: finished: flow3JustSolveIt(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-01 17:29:56.432  5936  5951 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

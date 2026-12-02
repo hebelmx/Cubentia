@@ -1,0 +1,10 @@
+# Key Flow rotation run 2026-12-01T17:23:26-06:00
+serial=adb-R5CX83A5J1J-sKYiS4._adb-tls-connect._tcp label=galaxy-s24fe git=f56977200ad2702108bc17571e8aafe1398711ad
+model=SM-S721U1 release=17 sdk=37 emulator=0
+fingerprint=samsung/r12suew/r12s:17/CP2A.260605.016/S721U1UEUEEZJ6:user/release-keys
+density=Physical density: 450  size=Physical size: 1080x2340 
+ignore-orientation-request=ignoreOrientationRequest false for displayId=0 
+rotation before: accelerometer_rotation=1 user_rotation=0
+offline=0
+rotation after run: accelerometer_rotation=1 user_rotation=0
+rotation after (restored): accelerometer_rotation=1 user_rotation=0

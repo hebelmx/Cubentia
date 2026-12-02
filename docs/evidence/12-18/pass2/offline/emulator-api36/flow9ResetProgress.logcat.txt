@@ -1,0 +1,27 @@
+--------- beginning of main
+12-02 04:39:56.046  5936  5950 I TestRunner: run started: 1 tests
+12-02 04:39:56.047  5936  5950 I TestRunner: started: flow9ResetProgress(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:39:57.759  5936  5984 I KeyFlowRotation: offline,flow=flow9,airplane=1,network=none
+12-02 04:40:03.424  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=learnContinue,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:40:05.274  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=learnContinue,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-02 04:40:07.041  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=learnContinue,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:40:07.041  5936  5984 I KeyFlowRotation: surface,flow=flow9,surface=learnContinue,result=pass
+12-02 04:40:07.957  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=settings,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:09.624  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=settings,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-02 04:40:11.274  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=settings,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:11.274  5936  5984 I KeyFlowRotation: surface,flow=flow9,surface=settings,result=pass
+12-02 04:40:12.024  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=resetProgressSheet,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:13.891  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=resetProgressSheet,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-02 04:40:15.591  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=resetProgressSheet,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:15.591  5936  5984 I KeyFlowRotation: surface,flow=flow9,surface=resetProgressSheet,result=pass
+12-02 04:40:16.291  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=settingsAfterReset,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:17.974  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=settingsAfterReset,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-02 04:40:19.657  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=settingsAfterReset,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:19.658  5936  5984 I KeyFlowRotation: surface,flow=flow9,surface=settingsAfterReset,result=pass
+12-02 04:40:20.408  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=welcomeAfterReset,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:22.091  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=welcomeAfterReset,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-02 04:40:23.774  5936  5984 I KeyFlowRotation: layout,flow=flow9,surface=welcomeAfterReset,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:40:23.774  5936  5984 I KeyFlowRotation: surface,flow=flow9,surface=welcomeAfterReset,result=pass
+12-02 04:40:24.125  5936  5984 I KeyFlowRotation: flow,flow=flow9,surfaces=5,failedSurfaceChecks=0,result=pass
+12-02 04:40:24.319  5936  5950 I TestRunner: finished: flow9ResetProgress(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:40:24.321  5936  5950 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

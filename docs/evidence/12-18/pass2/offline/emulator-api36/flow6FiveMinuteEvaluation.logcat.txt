@@ -1,0 +1,39 @@
+--------- beginning of main
+12-02 04:36:57.542  5173  5187 I TestRunner: run started: 1 tests
+12-02 04:36:57.543  5173  5187 I TestRunner: started: flow6FiveMinuteEvaluation(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:36:59.353  5173  5222 I KeyFlowRotation: offline,flow=flow6,airplane=1,network=none
+12-02 04:37:01.225  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=freeCubeAfterGesture,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:03.341  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=freeCubeAfterGesture,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-02 04:37:05.408  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=freeCubeAfterGesture,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:05.409  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=freeCubeAfterGesture,result=pass
+12-02 04:37:06.091  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=freeCubeAfterViewRotation,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:08.008  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=freeCubeAfterViewRotation,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-02 04:37:09.992  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=freeCubeAfterViewRotation,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:09.992  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=freeCubeAfterViewRotation,result=pass
+12-02 04:37:10.974  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=library,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+library:2columns
+12-02 04:37:12.875  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=library,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail+library:3columns
+12-02 04:37:14.808  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=library,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+library:2columns
+12-02 04:37:14.808  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=library,result=pass
+12-02 04:37:15.775  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=algorithmDetail,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:17.791  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=algorithmDetail,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-02 04:37:19.725  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=algorithmDetail,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:19.725  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=algorithmDetail,result=pass
+12-02 04:37:20.841  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=algorithmDetailScrubbed,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:22.808  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=algorithmDetailScrubbed,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail
+12-02 04:37:24.741  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=algorithmDetailScrubbed,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar
+12-02 04:37:24.741  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=algorithmDetailScrubbed,result=pass
+12-02 04:37:26.025  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=editor,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-02 04:37:27.908  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=editor,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail+editor:net
+12-02 04:37:29.741  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=editor,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-02 04:37:29.741  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=editor,result=pass
+12-02 04:37:47.174  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=editorEntered,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-02 04:37:49.058  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=editorEntered,orientation=landscape,widthDp=832,class=MEDIUM,checks=nav:rail+editor:net
+12-02 04:37:50.857  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=editorEntered,orientation=portrait,widthDp=384,class=COMPACT,checks=nav:bar+editor:oneFace
+12-02 04:37:50.857  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=editorEntered,result=pass
+12-02 04:37:54.608  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=playbackVirtual,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:37:56.357  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=playbackVirtual,orientation=landscape,widthDp=832,class=MEDIUM,checks=
+12-02 04:37:58.074  5173  5222 I KeyFlowRotation: layout,flow=flow6,surface=playbackVirtual,orientation=portrait,widthDp=384,class=COMPACT,checks=
+12-02 04:37:58.074  5173  5222 I KeyFlowRotation: surface,flow=flow6,surface=playbackVirtual,result=pass
+12-02 04:37:58.256  5173  5222 I KeyFlowRotation: flow,flow=flow6,surfaces=8,failedSurfaceChecks=0,result=pass
+12-02 04:37:58.469  5173  5187 I TestRunner: finished: flow6FiveMinuteEvaluation(dev.cubentia.app.compat.KeyFlowRotationTest)
+12-02 04:37:58.470  5173  5187 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored
