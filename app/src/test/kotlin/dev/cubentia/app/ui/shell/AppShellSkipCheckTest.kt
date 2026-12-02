@@ -524,7 +524,7 @@ class AppShellSkipCheckTest {
     @Test fun imNewSurvivesAFreshProcessWithoutAnyLesson() {
         val db =
             androidx.room3.Room
-                .inMemoryDatabaseBuilder<dev.cubentia.app.data.RubikDatabase>(
+                .inMemoryDatabaseBuilder<dev.cubentia.app.data.CubentiaDatabase>(
                     org.robolectric.RuntimeEnvironment.getApplication(),
                 ).setDriver(androidx.sqlite.driver.AndroidSQLiteDriver())
                 .build()

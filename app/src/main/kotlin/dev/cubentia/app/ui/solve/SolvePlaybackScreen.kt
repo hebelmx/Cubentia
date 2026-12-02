@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.scan.QuickCheckCapture
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.session.SessionEvent
 import dev.cubentia.application.session.SessionState
@@ -76,7 +76,7 @@ fun SolvePlaybackScreen(
     val scope = rememberCoroutineScope()
     BackHandler(onBack = onClose)
     val playback = rememberSolutionPlaybackState(session, onEvent = onEvent, opensOnNet = opensOnNet)
-    Surface(modifier = modifier.fillMaxSize(), color = RubikTheme.tokens.surfaceBase, contentColor = RubikTheme.tokens.inkPrimary) {
+    Surface(modifier = modifier.fillMaxSize(), color = CubentiaTheme.tokens.surfaceBase, contentColor = CubentiaTheme.tokens.inkPrimary) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -94,7 +94,7 @@ fun SolvePlaybackScreen(
                     Text(
                         length,
                         style = MaterialTheme.typography.titleMedium,
-                        color = RubikTheme.tokens.inkPrimary,
+                        color = CubentiaTheme.tokens.inkPrimary,
                         modifier = Modifier.weight(1f).padding(end = Spacing.s4).testTag("solvePlayback:length"),
                     )
                 } else {
@@ -103,13 +103,13 @@ fun SolvePlaybackScreen(
                         Text(
                             title,
                             style = MaterialTheme.typography.titleMedium,
-                            color = RubikTheme.tokens.inkPrimary,
+                            color = CubentiaTheme.tokens.inkPrimary,
                             modifier = Modifier.semantics { heading() }.testTag("solvePlayback:title"),
                         )
                         Text(
                             length,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = RubikTheme.tokens.inkSecondary,
+                            color = CubentiaTheme.tokens.inkSecondary,
                             modifier = Modifier.testTag("solvePlayback:length"),
                         )
                     }
@@ -159,7 +159,7 @@ internal fun SolutionStyleChips(
     onChoose: (SolutionStyle) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val groupLabel = strings.resolve(ContentText("msg.playback.style.label"))
     Column(
         modifier.fillMaxWidth().padding(horizontal = Spacing.s4),
@@ -208,7 +208,7 @@ private fun StyleChip(
     strings: ContentStrings,
     onClick: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val selected = state.selected == style
     val shape = MaterialTheme.shapes.small
     val content =

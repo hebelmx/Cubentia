@@ -2134,7 +2134,7 @@ class PhysicalLessonScreenTest {
         var accent = Color.Unspecified
         rule.setContent {
             CubentiaTheme {
-                accent = dev.cubentia.app.ui.theme.RubikTheme.tokens.accent
+                accent = dev.cubentia.app.ui.theme.CubentiaTheme.tokens.accent
                 LessonScreen(
                     host = host,
                     entry = longStepEntry,

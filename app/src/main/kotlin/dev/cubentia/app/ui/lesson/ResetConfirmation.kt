@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import dev.cubentia.app.R
 import dev.cubentia.app.session.SessionHost
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.session.SessionEvent
 import dev.cubentia.application.session.Transition
 import kotlinx.coroutines.launch
@@ -35,7 +35,7 @@ fun ResetConfirmation(
     val session by host.state.collectAsState()
     val pending = session.pendingReset ?: return
     val scope = rememberCoroutineScope()
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val decline = { scope.launch { onTransition(host.dispatch { SessionEvent.ResetDeclined(pending.effectId, pending.revision, it) }) } }
     val confirm = { scope.launch { onTransition(host.dispatch { SessionEvent.ResetConfirmed(pending.effectId, pending.revision, it) }) } }
     AlertDialog(

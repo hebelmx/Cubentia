@@ -10,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.tutor.RecoveryOffer
 
@@ -35,7 +35,7 @@ internal fun RecoveryPrompt(
     modifier: Modifier = Modifier,
 ) {
     if (actions.isEmpty()) return
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),

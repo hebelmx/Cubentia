@@ -9,7 +9,7 @@ import dev.cubentia.application.session.SessionSnapshot
 import kotlinx.coroutines.CancellationException
 
 class RoomSessionSnapshotRepository(
-    private val database: RubikDatabase,
+    private val database: CubentiaDatabase,
 ) : SessionSnapshotRepository {
     override suspend fun save(
         snapshot: SessionSnapshot,

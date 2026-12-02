@@ -8,11 +8,11 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.cubentia.app.data.CubentiaDatabase
 import dev.cubentia.app.data.RoomCheckpointRepository
 import dev.cubentia.app.data.RoomPreferencesRepository
 import dev.cubentia.app.data.RoomProgressRepository
 import dev.cubentia.app.data.RoomSessionSnapshotRepository
-import dev.cubentia.app.data.RubikDatabase
 import dev.cubentia.app.data.SerialWriter
 import dev.cubentia.app.data.SessionSnapshotDao
 import dev.cubentia.application.port.AlgorithmStatusRepository
@@ -33,7 +33,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object PersistenceModule {
     @Provides @Singleton
-    fun calibration(database: RubikDatabase): dev.cubentia.application.port.CalibrationRepository =
+    fun calibration(database: CubentiaDatabase): dev.cubentia.application.port.CalibrationRepository =
         dev.cubentia.app.data
             .RoomCalibrationRepository(database)
 
@@ -54,24 +54,24 @@ object PersistenceModule {
     @Provides @Singleton
     fun database(
         @ApplicationContext context: Context,
-    ): RubikDatabase = Room.databaseBuilder<RubikDatabase>(context, "cubentia.db").setDriver(AndroidSQLiteDriver()).build()
+    ): CubentiaDatabase = Room.databaseBuilder<CubentiaDatabase>(context, "cubentia.db").setDriver(AndroidSQLiteDriver()).build()
 
     @Provides @Singleton
-    fun checkpoints(database: RubikDatabase): CheckpointRepository = RoomCheckpointRepository(database)
+    fun checkpoints(database: CubentiaDatabase): CheckpointRepository = RoomCheckpointRepository(database)
 
     @Provides @Singleton
-    fun attempts(database: RubikDatabase): dev.cubentia.application.port.AttemptRepository =
+    fun attempts(database: CubentiaDatabase): dev.cubentia.application.port.AttemptRepository =
         dev.cubentia.app.data
             .RoomAttemptRepository(database)
 
     @Provides @Singleton
-    fun preferences(database: RubikDatabase): PreferencesRepository = RoomPreferencesRepository(database)
+    fun preferences(database: CubentiaDatabase): PreferencesRepository = RoomPreferencesRepository(database)
 
     @Provides @Singleton
     fun updatePreference(repository: PreferencesRepository): UpdatePreference = UpdatePreference(repository)
 
     @Provides @Singleton
-    fun progress(database: RubikDatabase): ProgressRepository = RoomProgressRepository(database)
+    fun progress(database: CubentiaDatabase): ProgressRepository = RoomProgressRepository(database)
 
     @Provides @Singleton
     fun completeLesson(repository: ProgressRepository): CompleteLesson = CompleteLesson(repository)
@@ -89,18 +89,18 @@ object PersistenceModule {
     fun resetProgress(repository: ProgressRepository): ResetProgress = ResetProgress(repository)
 
     @Provides @Singleton
-    fun algorithmStatuses(database: RubikDatabase): AlgorithmStatusRepository =
+    fun algorithmStatuses(database: CubentiaDatabase): AlgorithmStatusRepository =
         dev.cubentia.app.data
             .RoomAlgorithmStatusRepository(database)
 
     @Provides @Singleton
     fun setAlgorithmStatus(repository: AlgorithmStatusRepository): SetAlgorithmStatus = SetAlgorithmStatus(repository)
 
-    @Provides fun dao(database: RubikDatabase): SessionSnapshotDao = database.snapshots()
+    @Provides fun dao(database: CubentiaDatabase): SessionSnapshotDao = database.snapshots()
 
     @Provides @Singleton
     fun writer(): SerialWriter = SerialWriter()
 
     @Provides @Singleton
-    fun repository(database: RubikDatabase): SessionSnapshotRepository = RoomSessionSnapshotRepository(database)
+    fun repository(database: CubentiaDatabase): SessionSnapshotRepository = RoomSessionSnapshotRepository(database)
 }

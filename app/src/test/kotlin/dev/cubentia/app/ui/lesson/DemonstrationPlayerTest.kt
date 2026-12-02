@@ -144,7 +144,7 @@ class DemonstrationPlayerTest {
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         rule.onNodeWithTag("playback:counter").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(
-            dev.cubentia.app.ui.theme.RubikExtraTextStyles.data
+            dev.cubentia.app.ui.theme.CubentiaExtraTextStyles.data
                 .copy(color = dev.cubentia.app.ui.theme.LightTokens.inkSecondary),
             layouts.single().layoutInput.style,
         )

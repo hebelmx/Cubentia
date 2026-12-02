@@ -18,7 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import dev.cubentia.app.R
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.session.SyncState
 
 /** Whether a Quick Check icon is highlighted (accent-filled); a test-only flag, not announced by TalkBack. */
@@ -37,7 +37,7 @@ fun QuickCheckButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     FilledIconButton(
         onClick = onClick,
         modifier = modifier.semantics { this[QuickCheckHighlightedKey] = highlighted },

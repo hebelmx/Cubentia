@@ -12,7 +12,7 @@ import dev.cubentia.application.preference.ThemeChoice
 
 /** Maps DESIGN.md chrome and status tokens onto the M3 [ColorScheme] slots. */
 fun colorSchemeOf(
-    tokens: RubikTokens,
+    tokens: CubentiaTokens,
     dark: Boolean,
 ): ColorScheme {
     val scheme = if (dark) darkColorScheme() else lightColorScheme()
@@ -39,13 +39,13 @@ fun CubentiaTheme(
 ) {
     val tokens = if (darkTheme) DarkTokens else LightTokens
     CompositionLocalProvider(
-        LocalRubikTokens provides tokens,
-        LocalRubikTextStyles provides RubikExtraTextStyles,
+        LocalCubentiaTokens provides tokens,
+        LocalCubentiaTextStyles provides CubentiaExtraTextStyles,
     ) {
         MaterialTheme(
             colorScheme = colorSchemeOf(tokens, darkTheme),
-            typography = RubikTypography,
-            shapes = RubikShapes,
+            typography = CubentiaTypography,
+            shapes = CubentiaShapes,
             content = content,
         )
     }
@@ -63,12 +63,12 @@ fun isDarkTheme(
     }
 
 /** Accessors for the tokens M3 has no slot for. */
-object RubikTheme {
-    val tokens: RubikTokens
+object CubentiaTheme {
+    val tokens: CubentiaTokens
         @Composable @ReadOnlyComposable
-        get() = LocalRubikTokens.current
+        get() = LocalCubentiaTokens.current
 
-    val textStyles: RubikTextStyles
+    val textStyles: CubentiaTextStyles
         @Composable @ReadOnlyComposable
-        get() = LocalRubikTextStyles.current
+        get() = LocalCubentiaTextStyles.current
 }

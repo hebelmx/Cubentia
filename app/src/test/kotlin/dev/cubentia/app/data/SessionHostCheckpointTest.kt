@@ -62,7 +62,7 @@ class SessionHostCheckpointTest {
             )) {
                 val name = "checkpoint-${java.util.UUID.randomUUID()}.db"
 
-                fun database() = Room.databaseBuilder<RubikDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
+                fun database() = Room.databaseBuilder<CubentiaDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
                 var db = database()
                 var writer = SerialWriter()
                 try {
@@ -237,7 +237,7 @@ class SessionHostCheckpointTest {
                     .lessons
                     .first()
             val context = RuntimeEnvironment.getApplication()
-            val db = Room.inMemoryDatabaseBuilder<RubikDatabase>(context).setDriver(AndroidSQLiteDriver()).build()
+            val db = Room.inMemoryDatabaseBuilder<CubentiaDatabase>(context).setDriver(AndroidSQLiteDriver()).build()
             val writer = SerialWriter()
             try {
                 val host =
@@ -283,7 +283,7 @@ class SessionHostCheckpointTest {
                     .lessons
                     .first()
             val context = RuntimeEnvironment.getApplication()
-            val db = Room.inMemoryDatabaseBuilder<RubikDatabase>(context).setDriver(AndroidSQLiteDriver()).build()
+            val db = Room.inMemoryDatabaseBuilder<CubentiaDatabase>(context).setDriver(AndroidSQLiteDriver()).build()
             val writer = SerialWriter()
             try {
                 val host =
@@ -335,7 +335,7 @@ class SessionHostCheckpointTest {
                     .lessons
                     .first()
             val context = RuntimeEnvironment.getApplication()
-            val db = Room.inMemoryDatabaseBuilder<RubikDatabase>(context).setDriver(AndroidSQLiteDriver()).build()
+            val db = Room.inMemoryDatabaseBuilder<CubentiaDatabase>(context).setDriver(AndroidSQLiteDriver()).build()
             val writer = SerialWriter()
             try {
                 val host =
@@ -379,7 +379,7 @@ class SessionHostCheckpointTest {
             val context = RuntimeEnvironment.getApplication()
             val name = "snapshot-physical-${java.util.UUID.randomUUID()}.db"
 
-            fun database() = Room.databaseBuilder<RubikDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
+            fun database() = Room.databaseBuilder<CubentiaDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
             var db = database()
             var writer = SerialWriter()
             try {

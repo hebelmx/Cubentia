@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.semantics
 import dev.cubentia.app.render.CubeRenderer
 import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.toItems
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.session.SessionEvent
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Move
@@ -32,7 +32,7 @@ internal fun HintLine(
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
-        color = RubikTheme.tokens.inkPrimary,
+        color = CubentiaTheme.tokens.inkPrimary,
         modifier = modifier.testTag("lesson:hint:line").semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

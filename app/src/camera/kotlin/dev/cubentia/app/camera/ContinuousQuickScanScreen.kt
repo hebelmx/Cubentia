@@ -61,8 +61,8 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalHaptics
 import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.render.StickerGlyph
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.DarkTokens
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.recognition.continuous.FaceSlot
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -92,7 +92,7 @@ internal fun ContinuousQuickScanScreen(
     /** Story 10.34: false during the session recording's baseline run (Reset, Scan face by face, Review and Correct, Enter colors instead). */
     actionsEnabled: Boolean = true,
 ) {
-    val highlight = RubikTheme.tokens.stickerHighlight
+    val highlight = CubentiaTheme.tokens.stickerHighlight
     val camera: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.testTag("scanViewfinder")) {
             preview()
@@ -520,7 +520,7 @@ private fun ContinuousNet(
                             .size(cell)
                             .padding(0.5.dp)
                             .background(appearance?.let { Color(it.fill) } ?: DarkTokens.surfaceStage, shape)
-                            .then(if (conflict) Modifier.border(2.dp, RubikTheme.tokens.stickerHighlight, shape) else Modifier),
+                            .then(if (conflict) Modifier.border(2.dp, CubentiaTheme.tokens.stickerHighlight, shape) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (appearance != null && glyphs) StickerGlyph(appearance, cell)

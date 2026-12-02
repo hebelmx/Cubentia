@@ -24,7 +24,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(1).use { connection ->
@@ -53,7 +53,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(2).use { connection ->
@@ -86,7 +86,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(3).use { connection ->
@@ -130,7 +130,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(4).use { connection ->
@@ -184,7 +184,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(5).use { connection ->
@@ -217,7 +217,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(6).use { connection ->
@@ -248,7 +248,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 val inserts =
@@ -299,7 +299,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(8).use { connection ->
@@ -330,7 +330,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             try {
                 helper.createDatabase(9).use { connection ->
@@ -365,7 +365,7 @@ class SessionDatabaseMigrationTest {
                     InstrumentationRegistry.getInstrumentation(),
                     path.toFile(),
                     AndroidSQLiteDriver(),
-                    RubikDatabase::class,
+                    CubentiaDatabase::class,
                 )
             val values = (1..18).joinToString(", ") { "$it.5" }
             try {

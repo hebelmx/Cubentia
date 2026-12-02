@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 
 /**
  * A dot sparkline showing hints per attempt in date order (UX-DR18, UX-DR28, SM-C1).
@@ -20,7 +20,7 @@ fun DotSparkline(
     hintCounts: List<Int>,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Canvas(
         modifier =
             modifier

@@ -38,7 +38,7 @@ import dev.cubentia.app.R
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.beta.BetaNote
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.usecase.EntryLevel
 import dev.cubentia.domain.text.Text as ContentText
@@ -63,7 +63,7 @@ internal fun EntryLevelScreen(
     saving: Boolean = false,
     saveFailed: Boolean = false,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
 
     fun text(key: String) = strings.resolve(ContentText(key))
     BackHandler(onBack = onBack)
@@ -187,7 +187,7 @@ internal fun FindMyPlaceSheet(
     onScan: (() -> Unit)? = null,
     scanBeta: Boolean = false,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
 
     fun text(key: String) = strings.resolve(ContentText(key))
     ModalBottomSheet(

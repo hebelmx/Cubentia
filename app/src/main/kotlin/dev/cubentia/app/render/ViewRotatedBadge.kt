@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
 import dev.cubentia.app.content.ContentStrings
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.input.ViewOrbit
 import dev.cubentia.domain.text.Text as ContentText
@@ -53,7 +53,7 @@ internal fun ViewRotatedBadge(
     modifier: Modifier = Modifier,
 ) {
     if (orbit.isHome()) return
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = MaterialTheme.shapes.small
     val rotatedText = strings.resolve(ContentText(Cube3DRenderer.VIEW_ROTATED_KEY))
     val resetText = strings.resolve(ContentText(RESET_VIEW_KEY))

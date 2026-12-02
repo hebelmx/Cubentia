@@ -74,8 +74,8 @@ import dev.cubentia.app.render.RenderStyle
 import dev.cubentia.app.render.StickerGlyph
 import dev.cubentia.app.render.stickerColor
 import dev.cubentia.app.render.stickerGlyphInk
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Radii
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.CubeState
@@ -173,7 +173,7 @@ fun ManualCubeEditor(
         rememberSaveable(initial, fresh, seeded, saver = ManualCubeEditorState.Saver) {
             ManualCubeEditorState(initial, fresh, initialSet, seeded)
         }
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val hapticsEnabled = LocalHaptics.current
     val haptics = LocalHapticFeedback.current
     var cue by remember { mutableStateOf<StickerCue?>(null) }
@@ -463,7 +463,7 @@ private fun FaceDoneLine(
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Text(
             if (args == null) " " else strings.resolve(ContentText("msg.editor.face-done", args)),
-            color = RubikTheme.tokens.inkSecondary,
+            color = CubentiaTheme.tokens.inkSecondary,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             modifier =
@@ -597,7 +597,7 @@ internal fun Swatch(
     val ink = Color(appearance.glyphInk)
     val description = stringResource(colorName(color))
     val shape = RoundedCornerShape(Radii.sm)
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val badge = Spacing.touchMin * LOCK_BADGE_FRACTION
     val hapticsEnabled = LocalHaptics.current
     // Sized to the badge, not the font scale, so the ✓ never overflows its dot at 200%.
@@ -704,7 +704,7 @@ private fun EditorFaceTab(
     strings: ContentStrings,
     onClick: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val description = stringResource(R.string.editor_face_tab, label)
     val states =
         listOfNotNull(
@@ -783,7 +783,7 @@ private fun FaceTab(
     hasProblems: Boolean,
     onClick: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val description = stringResource(R.string.editor_face_tab, label)
     val problemState = stringResource(R.string.editor_face_invalid)
     val shape = RoundedCornerShape(Radii.sm)

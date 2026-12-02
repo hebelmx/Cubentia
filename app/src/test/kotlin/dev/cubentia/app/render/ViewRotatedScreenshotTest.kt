@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.theme.CubentiaTheme
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.domain.input.FaceLabels
 import dev.cubentia.domain.input.ViewOrbit
 import dev.cubentia.domain.input.ViewPose
@@ -77,9 +76,9 @@ class ViewRotatedScreenshotTest {
 
         rule.setContent {
             CubentiaTheme(darkTheme = dark) {
-                surfaceStage = RubikTheme.tokens.surfaceStage
-                inkPrimary = RubikTheme.tokens.inkPrimary
-                inkSecondary = RubikTheme.tokens.inkSecondary
+                surfaceStage = CubentiaTheme.tokens.surfaceStage
+                inkPrimary = CubentiaTheme.tokens.inkPrimary
+                inkSecondary = CubentiaTheme.tokens.inkSecondary
                 val glyphs = rememberFaceLabelGlyphs()
                 boxW = glyphs.boxWidth
                 boxH = glyphs.boxHeight

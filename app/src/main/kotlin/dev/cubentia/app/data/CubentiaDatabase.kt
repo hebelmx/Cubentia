@@ -29,7 +29,7 @@ import androidx.room3.RoomDatabase
         AutoMigration(from = 10, to = 11),
     ],
 )
-abstract class RubikDatabase : RoomDatabase() {
+abstract class CubentiaDatabase : RoomDatabase() {
     abstract fun calibration(): CalibrationDao
 
     abstract fun preferences(): PreferencesDao

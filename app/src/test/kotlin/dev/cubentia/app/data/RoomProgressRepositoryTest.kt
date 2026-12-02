@@ -58,7 +58,7 @@ class RoomProgressRepositoryTest {
         runBlocking {
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             val repo = RoomProgressRepository(db)
@@ -111,7 +111,7 @@ class RoomProgressRepositoryTest {
             val name = "progress-restart.db"
             app.deleteDatabase(name)
 
-            fun open() = Room.databaseBuilder<RubikDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
+            fun open() = Room.databaseBuilder<CubentiaDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
 
             val t0 = Instant.fromEpochMilliseconds(1_000)
             val first = open()

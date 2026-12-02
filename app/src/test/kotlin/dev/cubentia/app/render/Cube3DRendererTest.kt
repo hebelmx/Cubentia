@@ -39,7 +39,6 @@ import dev.cubentia.app.session.allMoves
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.theme.CubeTokens
 import dev.cubentia.app.ui.theme.CubentiaTheme
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.application.preference.AnimationSpeed
 import dev.cubentia.application.preference.Preference
 import dev.cubentia.domain.cube.Axis
@@ -359,7 +358,7 @@ class Cube3DRendererTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
                 CubentiaTheme {
                     label =
-                        rememberTextMeasurer().measure(Notation.format(move), RubikTheme.textStyles.notation).size
+                        rememberTextMeasurer().measure(Notation.format(move), CubentiaTheme.textStyles.notation).size
                     with(LocalDensity.current) {
                         sidePx = 300.dp.toPx()
                         gap = 8.dp.toPx()

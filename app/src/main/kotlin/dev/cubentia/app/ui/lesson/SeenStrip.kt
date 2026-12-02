@@ -26,7 +26,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.ui.editor.FACE_NAMES
 import dev.cubentia.app.ui.editor.colorName
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.session.SessionState
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Face
@@ -69,7 +69,7 @@ fun SeenStrip(
             .toFacelets()
             .colors
     val style = LocalRenderStyle.current
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val differs = strings.resolve(ContentText("msg.quick-check.seen-differs"))
     val outline = if (session.quickCheck?.certainty == Certainty.VERIFIED) tokens.statusVerified else tokens.statusLikely
     Column(modifier.testTag("stage:seen")) {

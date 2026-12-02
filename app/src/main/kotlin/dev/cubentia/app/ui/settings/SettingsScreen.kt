@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
 import dev.cubentia.app.preferences.LocalPreferenceStore
 import dev.cubentia.app.preferences.PreferenceStore
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.preference.AnimationSpeed
 import dev.cubentia.application.preference.Preference
 import dev.cubentia.application.preference.ThemeChoice
@@ -71,7 +71,7 @@ fun SettingsScreen(
     var resetting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     BackHandler(onBack = onClose)
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     // Labels start where the Close settings link text starts (#275): the link's inset is its TextButton content padding.
     val inset = labelInset(LocalLayoutDirection.current)
     CompositionLocalProvider(LocalContentColor provides tokens.inkPrimary) {

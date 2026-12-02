@@ -39,7 +39,7 @@ class SessionEndingTest {
             for (kind in listOf(SessionKind.LESSON, SessionKind.TWO_LOOK, SessionKind.PRACTICE)) {
                 val db =
                     Room
-                        .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                        .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                         .setDriver(AndroidSQLiteDriver())
                         .build()
                 val writer = SerialWriter()
@@ -104,7 +104,7 @@ class SessionEndingTest {
             val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             val writer = SerialWriter()
@@ -150,7 +150,7 @@ class SessionEndingTest {
             val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             val writer = SerialWriter()

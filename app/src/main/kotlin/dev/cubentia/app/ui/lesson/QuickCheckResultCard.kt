@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.cubentia.app.content.ContentStrings
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.session.SessionState
 import dev.cubentia.application.session.SyncState
@@ -52,8 +52,8 @@ internal fun QuickCheckResultCard(
     val check = session.quickCheck ?: return
     Surface(
         modifier = modifier.fillMaxWidth().testTag("quickCheck:result"),
-        color = RubikTheme.tokens.surfaceRaised,
-        contentColor = RubikTheme.tokens.inkPrimary,
+        color = CubentiaTheme.tokens.surfaceRaised,
+        contentColor = CubentiaTheme.tokens.inkPrimary,
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {

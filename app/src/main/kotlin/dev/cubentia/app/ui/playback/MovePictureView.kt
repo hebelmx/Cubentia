@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.playback.MovePicture
 import dev.cubentia.domain.playback.MovePicture.Direction
 import dev.cubentia.domain.playback.MovePicture.Shape
@@ -25,8 +25,8 @@ fun MovePictureView(
     picture: MovePicture,
     modifier: Modifier = Modifier,
 ) {
-    val ink = RubikTheme.tokens.inkPrimary
-    val shading = RubikTheme.tokens.inkSecondary.copy(alpha = 0.35f)
+    val ink = CubentiaTheme.tokens.inkPrimary
+    val shading = CubentiaTheme.tokens.inkSecondary.copy(alpha = 0.35f)
     Canvas(modifier.clearAndSetSemantics {}) {
         val unit = minOf(size.width / 30f, size.height / 24f)
         scale(unit, unit, pivot = Offset.Zero) {

@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.editor.ManualCubeEditor
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.content.Case
 import dev.cubentia.domain.content.Stage
@@ -59,7 +59,7 @@ internal fun PlacementScreen(
     onCanAlreadySolve: () -> Unit = {},
 ) {
     BackHandler { if (!accepting) flow.back() }
-    Surface(modifier = modifier.fillMaxSize(), color = RubikTheme.tokens.surfaceBase, contentColor = RubikTheme.tokens.inkPrimary) {
+    Surface(modifier = modifier.fillMaxSize(), color = CubentiaTheme.tokens.surfaceBase, contentColor = CubentiaTheme.tokens.inkPrimary) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("placement:screen")) {
             if (phase != PlacementPhase.Idle) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("placement:topBar")) {
@@ -163,7 +163,7 @@ private fun PlacementResult(
     onCanAlreadySolve: () -> Unit,
 ) {
     val copy = resultCopy(outcome, strings, cases)
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val alreadyReached = suggestedStage(outcome)?.takeIf(reached)
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),

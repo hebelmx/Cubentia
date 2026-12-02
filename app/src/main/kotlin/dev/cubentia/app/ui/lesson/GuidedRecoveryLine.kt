@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.session.SessionHost
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.session.GuidedRecovery
 import dev.cubentia.application.usecase.PlanRecovery
@@ -64,7 +64,7 @@ internal fun GuidedRecoveryLine(
     content: GuidedRecoveryContent,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Column(
         modifier =
             modifier

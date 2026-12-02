@@ -37,7 +37,7 @@ import dev.cubentia.app.preferences.LocalPreferenceStore
 import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.beta.BetaNote
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.port.FeatureFlag
 import dev.cubentia.application.port.FeatureFlags
@@ -63,7 +63,7 @@ fun WelcomeScreen(
     preferenceStore: PreferenceStore = LocalPreferenceStore.current,
     strings: ContentStrings? = null,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val prefs by preferenceStore.preferences.collectAsState()
 
     Box(
@@ -184,7 +184,7 @@ fun WelcomeScreen(
                     )
                     Text(
                         text = stringResource(R.string.welcome_glyph_order),
-                        style = RubikTheme.textStyles.data,
+                        style = CubentiaTheme.textStyles.data,
                         color = tokens.inkSecondary,
                         modifier = Modifier.testTag("welcome:glyphOrder"),
                     )

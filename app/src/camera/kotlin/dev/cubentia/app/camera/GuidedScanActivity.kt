@@ -44,7 +44,6 @@ import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.app.ui.scan.ScanCoachMarkRecord
 import dev.cubentia.app.ui.scan.ScanReviewScreen
 import dev.cubentia.app.ui.theme.CubentiaTheme
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.isDarkTheme
 import dev.cubentia.application.port.CalibrationLoad
 import dev.cubentia.application.port.CalibrationRepository
@@ -322,7 +321,7 @@ class GuidedScanActivity : ComponentActivity() {
                         }
                     }
                     if (strings == null) {
-                        Surface(Modifier.fillMaxSize(), color = RubikTheme.tokens.surfaceBase) {}
+                        Surface(Modifier.fillMaxSize(), color = CubentiaTheme.tokens.surfaceBase) {}
                         return@CubentiaTheme
                     }
                     LaunchedEffect(scan.caseResult) {

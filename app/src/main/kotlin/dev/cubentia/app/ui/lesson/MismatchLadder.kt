@@ -21,7 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.text.Text as ContentText
 
@@ -47,7 +47,7 @@ fun MismatchLadder(
     modifier: Modifier = Modifier,
     quickCheck: (@Composable () -> Unit)? = null,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = MaterialTheme.shapes.large
 
     Column(

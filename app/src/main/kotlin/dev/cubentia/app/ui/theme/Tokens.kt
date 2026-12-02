@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
  * not change with the theme.
  */
 @Immutable
-data class RubikTokens(
+data class CubentiaTokens(
     val surfaceBase: Color,
     val surfaceRaised: Color,
     val surfaceStage: Color,
@@ -44,7 +44,7 @@ object CubeTokens {
 }
 
 val LightTokens =
-    RubikTokens(
+    CubentiaTokens(
         surfaceBase = Color(0xFFF4F5F7),
         surfaceRaised = Color(0xFFFFFFFF),
         surfaceStage = Color(0xFFE8EBEF),
@@ -61,7 +61,7 @@ val LightTokens =
     )
 
 val DarkTokens =
-    RubikTokens(
+    CubentiaTokens(
         surfaceBase = Color(0xFF111317),
         surfaceRaised = Color(0xFF1A1D22),
         surfaceStage = Color(0xFF0B0C0F),
@@ -78,4 +78,4 @@ val DarkTokens =
     )
 
 /** The full token set of the current theme, including those M3's `ColorScheme` has no slot for. */
-val LocalRubikTokens = staticCompositionLocalOf { LightTokens }
+val LocalCubentiaTokens = staticCompositionLocalOf { LightTokens }

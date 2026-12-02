@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.beta.BetaLabel
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.session.SessionState
 import dev.cubentia.domain.content.TextKey
@@ -61,7 +61,7 @@ internal fun AssistanceLine(
     onUsualHelp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             content.beta?.let { beta ->

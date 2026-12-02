@@ -26,7 +26,7 @@ class RoomCalibrationRepositoryTest {
             val name = "calibration-restart.db"
             app.deleteDatabase(name)
 
-            fun open() = Room.databaseBuilder<RubikDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
+            fun open() = Room.databaseBuilder<CubentiaDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
             val initial = CalibrationCenters(Color.entries.associateWith { Lab(60.0, it.ordinal.toDouble(), 12.0) })
             val replacement = CalibrationCenters(Color.entries.associateWith { Lab(70.0, it.ordinal.toDouble(), 15.0) })
             val first = open()
@@ -75,7 +75,7 @@ class RoomCalibrationRepositoryTest {
             val app = RuntimeEnvironment.getApplication()
             val name = "calibration-torch.db"
             app.deleteDatabase(name)
-            val database = Room.databaseBuilder<RubikDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
+            val database = Room.databaseBuilder<CubentiaDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
             try {
                 val repo = RoomCalibrationRepository(database)
                 val centers = CalibrationCenters(Color.entries.associateWith { Lab(60.0, it.ordinal.toDouble(), 12.0) })

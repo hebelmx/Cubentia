@@ -68,9 +68,9 @@ import dev.cubentia.app.ui.editor.StickerPulsingKey
 import dev.cubentia.app.ui.editor.StickerSelectedRingKey
 import dev.cubentia.app.ui.theme.CubeTokens
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.CubentiaTokens
 import dev.cubentia.app.ui.theme.DarkTokens
 import dev.cubentia.app.ui.theme.LightTokens
-import dev.cubentia.app.ui.theme.RubikTokens
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
@@ -905,7 +905,7 @@ class ScanReviewScreenTest {
 
     private fun assertSecondaryButtonsLegible(
         darkTheme: Boolean,
-        tokens: RubikTokens,
+        tokens: CubentiaTokens,
     ) {
         enterColors = {}
         retake = {}
@@ -916,7 +916,7 @@ class ScanReviewScreenTest {
     /** The pixel just inside the left border is the button's background; the highest-contrast pixel is its label ink. */
     private fun assertLabelOnSurface(
         tag: String,
-        tokens: RubikTokens,
+        tokens: CubentiaTokens,
     ) {
         val node = rule.onNodeWithTag(tag).performScrollTo()
         val inset = with(node.fetchSemanticsNode().layoutInfo.density) { 4.dp.roundToPx() }

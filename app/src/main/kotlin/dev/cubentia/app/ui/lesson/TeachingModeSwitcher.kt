@@ -31,7 +31,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
 import dev.cubentia.app.ui.beta.BetaLabel
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.tutor.TeachingMode
 
@@ -67,7 +67,7 @@ fun TeachingModeSwitcher(
     modifier: Modifier = Modifier,
     beta: ModeBetaBadge? = null,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = MaterialTheme.shapes.medium
     val description = stringResource(R.string.lesson_mode_description)
     val measurer = rememberTextMeasurer()
@@ -123,7 +123,7 @@ private fun Segment(
     modifier: Modifier,
     badge: ModeBetaBadge? = null,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val text = stringResource(label)
     Box(
         modifier =

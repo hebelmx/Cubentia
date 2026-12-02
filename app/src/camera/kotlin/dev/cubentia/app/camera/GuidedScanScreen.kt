@@ -82,7 +82,7 @@ import dev.cubentia.app.preferences.LocalHaptics
 import dev.cubentia.app.render.StickerGlyph
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
-import dev.cubentia.app.ui.theme.LocalRubikTextStyles
+import dev.cubentia.app.ui.theme.LocalCubentiaTextStyles
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.Coaching
@@ -318,7 +318,7 @@ internal fun GuidedScanScreen(
                                 .semantics { liveRegion = LiveRegionMode.Polite }
                                 .testTag("quickScan:counter"),
                             textAlign = TextAlign.End,
-                            style = if (phase.hold > 1) MaterialTheme.typography.titleLarge else LocalRubikTextStyles.current.data,
+                            style = if (phase.hold > 1) MaterialTheme.typography.titleLarge else LocalCubentiaTextStyles.current.data,
                         )
                     }
                 }

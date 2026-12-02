@@ -74,7 +74,7 @@ import dev.cubentia.app.ui.editor.StickerReviewNet
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.editor.currentWindowSizeClass
 import dev.cubentia.app.ui.editor.rememberPaintMode
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
@@ -131,7 +131,7 @@ fun ScanReviewScreen(
     // Paint mode (#249) lives here, not in ReviewMode, so retake mode can end it and still announce "Painting off".
     val paint = rememberPaintMode()
     // The review paints its own `surface-base` and `ink-primary`: its host sets neither, so text would sit on the window (#261).
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Surface(modifier = modifier.fillMaxSize(), color = tokens.surfaceBase, contentColor = tokens.inkPrimary) {
         Box {
             if (retaking && onRetake != null) {
@@ -524,7 +524,7 @@ private fun SecondaryButton(
     label: String,
     tag: String,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     OutlinedButton(
         onClick = onClick,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.inkPrimary),
@@ -545,7 +545,7 @@ private fun ProblemLine(
     onSelect: () -> Unit,
 ) {
     val reason = strings.resolve(shownReason(problem))
-    val color = RubikTheme.tokens.statusInvalid
+    val color = CubentiaTheme.tokens.statusInvalid
     if (number == null) {
         Text(reason, color = color, modifier = Modifier.testTag(tag))
         return
@@ -639,7 +639,7 @@ private fun CoachMark(
     strings: ContentStrings,
     onDismiss: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Surface(
         color = tokens.surfaceRaised,
         contentColor = tokens.inkPrimary,
