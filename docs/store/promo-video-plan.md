@@ -17,6 +17,7 @@ A plan for the videos the store listing, the website and the repository README n
 | File | What it is |
 | --- | --- |
 | `video/cubentia-promo-1920x1080.mp4` | Video 1, 42 s, silent, captions burned in: a 3D Lesson, Solution Playback of a solved-in-21-moves cube, Physical mode, the Library with an Algorithm demonstration, and an end card ("Offline. No account. No ads. No analytics. Quick Scan and Placement are in beta."). |
+| `video/cubentia-promo-voiced-1920x1080.mp4` | Video 1 with the owner's own voice-over, 44.5 s (made 2026-12-02 after the first cut). The captions are the narrator's exact words and appear as each sentence is spoken. The scenes are retimed to the voice: the Lesson, Solution Playback, the Library, and an end card with the last word "Cubentia". `video/cubentia-promo.srt` has the same words as English subtitles for YouTube. |
 | `video/cubentia-vertical-1080x1920.mp4` | Video 2, 12 s vertical cut of the playback scene. |
 | `video/readme-playback.gif` | Video 3, 7 s loop, 356 KB, used in the README. |
 
