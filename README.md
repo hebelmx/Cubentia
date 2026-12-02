@@ -20,10 +20,11 @@ An Android app that teaches complete beginners to solve a 3×3 cube. It is a tut
     <td><img src="docs/store/screenshots/phone/03-solve.png" width="170" alt="The Solve tab with a scrambled virtual cube and the ways to enter your own cube"></td>
     <td><img src="docs/store/screenshots/phone/04-solution-playback.png" width="170" alt="Solution Playback with the 3D cube, the move strip and the speed controls"></td>
     <td><img src="docs/store/screenshots/phone/06-library.png" width="170" alt="The Library of last-layer Algorithms"></td>
+    <td><img src="docs/store/video/readme-playback.gif" width="170" alt="Solution Playback turning the cube move by move"></td>
   </tr>
 </table>
 
-More screenshots, phone and tablet, are in [`docs/store/screenshots/`](docs/store/screenshots/).
+More screenshots, phone and tablet, are in [`docs/store/screenshots/`](docs/store/screenshots/); the promo video cuts are in [`docs/store/video/`](docs/store/video/).
 
 ## What it does
 

@@ -1,0 +1,7 @@
+{"scenes":[
+ {"name":"s1","src":"B-lesson.mp4","ss":0.6,"dur":9,"caption":"Learn with a 3D cube you can turn.","sub":"Seven Stages, from a scrambled cube to your first solve."},
+ {"name":"s2","src":"D-playback.mp4","ss":3.0,"dur":12,"caption":"Put in your cube and watch the solution play back.","sub":"In 3D, move by move, at your speed."},
+ {"name":"s3","src":"G-physical.mp4","ss":1.5,"dur":4.5,"caption":"Follow along with a real cube in your hands."},
+ {"name":"s4","src":"F-library.mp4","ss":2.0,"dur":12,"caption":"78 last-layer algorithms, each with a demonstration."}
+],
+"endcard":{"name":"s5","lines":[["Offline. No account. No ads. No analytics.",52,"white"],["Quick Scan and Placement are in beta.",38,"0xb9b5ff"]],"dur":6}}

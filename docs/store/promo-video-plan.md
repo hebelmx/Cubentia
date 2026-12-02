@@ -1,6 +1,6 @@
 # Cubentia videos: plan (Story 12.5)
 
-A plan for the videos the store listing, the website and the repository README need. Nothing here is recorded yet. Written 2026-12-02; the app is Cubentia 0.11.1 (beta).
+A plan for the videos the store listing, the website and the repository README need. **Status 2026-12-02:** a first cut of videos 1, 2 and 3 is recorded from the Galaxy S24 FE and committed in [`video/`](video/) (see the table below); videos 4 and 5 need the product owner. Nothing is uploaded: the owner approves the cut first. The app is Cubentia 0.11.1 (beta).
 
 ## What each video is for
 
@@ -11,6 +11,16 @@ A plan for the videos the store listing, the website and the repository README n
 | 3 | **README animation** | `README.md` header (an animated image under 5 MB) | 6 to 8 s loop | A cut of the Solution Playback scene |
 | 4 | **Quick Scan beta demo** | Website, beta announcement | 20 to 30 s | A real cube, a hand, a plain cube without a brand mark; recorded by the product owner |
 | 5 | **Developer walkthrough** | Portfolio: how it is built (architecture, tests, CI) | 3 to 5 min | The product owner talks over the repo and a CI run |
+
+## First cut (made 2026-12-02)
+
+| File | What it is |
+| --- | --- |
+| `video/cubentia-promo-1920x1080.mp4` | Video 1, 42 s, silent, captions burned in: a 3D Lesson, Solution Playback of a solved-in-21-moves cube, Physical mode, the Library with an Algorithm demonstration, and an end card ("Offline. No account. No ads. No analytics. Quick Scan and Placement are in beta."). |
+| `video/cubentia-vertical-1080x1920.mp4` | Video 2, 12 s vertical cut of the playback scene. |
+| `video/readme-playback.gif` | Video 3, 7 s loop, 356 KB, used in the README. |
+
+Changes from the shot list below: the Quick Scan and "enter your colors" scenes are not in the cut (the editor screen is a blank face and Quick Scan needs a real plain cube), so the middle scene shows Solution Playback. The recording scripts are in `tools/store-media/`.
 
 ## Rules that apply to every video
 
