@@ -144,8 +144,8 @@ jobs:
           retention-days: 1
 
   # Writes the coverage badge JSON to the `badges` branch. Runs only on a push to main (trusted code), so the
-  # write token never reaches a pull request. It is not part of the gatekeeper below: a badge failure must not
-  # block a merge.
+  # write token never reaches a pull request. The gatekeeper lists it under `needs` (a policy test requires every
+  # job there) but does not check its result: a badge failure must not block a merge.
   coverage-badge:
     name: Publish coverage badge
     needs: [core-checks]
@@ -272,6 +272,7 @@ jobs:
       - static-checks
       - privacy-and-compliance
       - core-checks
+      - coverage-badge
       - app-debug-checks
       - app-release-checks
       - r8-and-release011
