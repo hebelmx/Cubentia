@@ -133,6 +133,41 @@ jobs:
       - name: Spotless, core JVM builds, Kover, and fixture size
         run: ./gradlew spotlessCheck :core:domain:build :core:solver:build :core:application:build :checkFixtureSize
 
+      # The reports feed the README coverage badge (job coverage-badge below, push to main only).
+      - name: Kover XML reports
+        run: ./gradlew :core:domain:koverXmlReport :core:solver:koverXmlReport :core:application:koverXmlReport
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: kover-reports
+          path: core/*/build/reports/kover/report.xml
+          retention-days: 1
+
+  # Writes the coverage badge JSON to the `badges` branch. Runs only on a push to main (trusted code), so the
+  # write token never reaches a pull request. It is not part of the gatekeeper below: a badge failure must not
+  # block a merge.
+  coverage-badge:
+    name: Publish coverage badge
+    needs: [core-checks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: kover-reports
+          path: kover-reports
+      - name: Compute the badge
+        run: python3 .github/scripts/coverage-badge.py $(find kover-reports -name report.xml) > coverage.json
+      - name: Publish the badge to the badges branch
+        run: bash .github/scripts/publish-badge.sh coverage.json
+
   app-debug-checks:
     name: Tier 3 — App debug tests, lint, and androidTest
     needs: [static-checks]
