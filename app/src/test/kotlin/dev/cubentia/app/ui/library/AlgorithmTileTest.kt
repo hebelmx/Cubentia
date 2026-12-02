@@ -24,8 +24,8 @@ import dev.cubentia.app.render.RenderStyle
 import dev.cubentia.app.render.StickerColorKey
 import dev.cubentia.app.render.StickerGlyphInkKey
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.CubentiaTypography
 import dev.cubentia.app.ui.theme.PlexMono
-import dev.cubentia.app.ui.theme.RubikTypography
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.content.Algorithm
@@ -168,7 +168,7 @@ class AlgorithmTileTest {
     @Test
     fun `the Case name uses the label role and the Notation the notation role`() {
         launch()
-        assertEquals(RubikTypography.labelLarge.fontSize, textStyleOf(strings.resolve(case.name)).fontSize)
+        assertEquals(CubentiaTypography.labelLarge.fontSize, textStyleOf(strings.resolve(case.name)).fontSize)
         assertEquals(PlexMono, textStyleOf(tPerm.notation).fontFamily)
     }
 

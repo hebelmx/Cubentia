@@ -5,7 +5,7 @@ import dev.cubentia.application.port.AttemptRepository
 import kotlinx.coroutines.CancellationException
 
 class RoomAttemptRepository(
-    private val database: RubikDatabase,
+    private val database: CubentiaDatabase,
 ) : AttemptRepository {
     override suspend fun all(): AttemptLoad =
         try {

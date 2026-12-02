@@ -92,8 +92,8 @@ import dev.cubentia.app.ui.freecube.MoveKeyBar
 import dev.cubentia.app.ui.freecube.ToolbarButton
 import dev.cubentia.app.ui.freecube.ViewControls
 import dev.cubentia.app.ui.shell.WindowWidthClass
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Radii
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.port.FlagLevel
 import dev.cubentia.application.session.CubeMode
@@ -307,7 +307,7 @@ fun LessonScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(RubikTheme.tokens.surfaceBase)
+                    .background(CubentiaTheme.tokens.surfaceBase)
                     .safeDrawingPadding()
                     .testTag("lesson"),
         ) {
@@ -330,7 +330,7 @@ fun LessonScreen(
                 Text(
                     text = strings.resolve(note),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = RubikTheme.tokens.inkSecondary,
+                    color = CubentiaTheme.tokens.inkSecondary,
                     modifier =
                         Modifier
                             .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
@@ -342,7 +342,7 @@ fun LessonScreen(
                 Text(
                     text = skipCheckInstruction,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = RubikTheme.tokens.inkSecondary,
+                    color = CubentiaTheme.tokens.inkSecondary,
                     modifier =
                         Modifier
                             .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
@@ -458,7 +458,7 @@ private fun LessonTopBar(
     onPhysicalToggle: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     // Close + title and the physical-mode toggle sit on one line at the ends of the bar; when large
     // type leaves no room, the toggle wraps below instead of squeezing the title (UX-DR: 200% type).
     FlowRow(
@@ -931,7 +931,7 @@ private fun LessonBody(
         Text(
             text = physicalInstruction.orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
-            color = RubikTheme.tokens.inkPrimary,
+            color = CubentiaTheme.tokens.inkPrimary,
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -941,7 +941,7 @@ private fun LessonBody(
         )
     }
 
-    val stageColor = RubikTheme.tokens.surfaceStage
+    val stageColor = CubentiaTheme.tokens.surfaceStage
     val stageShape = MaterialTheme.shapes.large
 
     fun Modifier.stageSurface(): Modifier = padding(Spacing.s2).background(stageColor, stageShape)
@@ -982,7 +982,7 @@ private fun LessonBody(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(RubikTheme.tokens.surfaceBase)
+                        .background(CubentiaTheme.tokens.surfaceBase)
                         .safeDrawingPadding()
                         .testTag("lesson:manualEditor"),
             ) {
@@ -1253,7 +1253,7 @@ private fun LearnerStage(
     onDragStart: () -> Unit,
     onMove: (Move) -> Unit = {},
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     var caption by remember { mutableStateOf<String?>(null) }
     StageColumn(
         compactVirtual = compactVirtual,
@@ -1582,7 +1582,7 @@ internal fun FrameLabel(
     verified: Boolean = false,
 ) {
     val isPhysical = syncState != SyncState.VIRTUAL
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val text =
         if (verified) {
             strings.resolve(ContentText("msg.physical.frame-verified"))

@@ -15,7 +15,7 @@ import kotlin.math.pow
 class ThemeTokensTest {
     private fun hex(color: Color) = "#%06X".format(color.toArgb() and 0xFFFFFF)
 
-    private fun RubikTokens.hexes() =
+    private fun CubentiaTokens.hexes() =
         listOf(
             surfaceBase,
             surfaceRaised,
@@ -128,7 +128,7 @@ class ThemeTokensTest {
 
     @Test
     fun `typography uses Plex Sans, with notation and data in Plex Mono`() {
-        val t = RubikTypography
+        val t = CubentiaTypography
         listOf(t.headlineMedium, t.titleLarge, t.bodyLarge, t.labelLarge, t.bodySmall).forEach {
             assertEquals(PlexSans, it.fontFamily)
         }
@@ -138,12 +138,12 @@ class ThemeTokensTest {
         assertEquals(FontWeight.Medium, t.labelLarge.fontWeight)
         assertEquals(FontWeight.Normal, t.bodySmall.fontWeight)
 
-        val notation = RubikExtraTextStyles.notation
+        val notation = CubentiaExtraTextStyles.notation
         assertEquals(PlexMono, notation.fontFamily)
         assertEquals(FontWeight.Medium, notation.fontWeight)
         assertTrue(notation.fontSize > t.labelLarge.fontSize, "notation sits a step above the key label text")
 
-        val data = RubikExtraTextStyles.data
+        val data = CubentiaExtraTextStyles.data
         assertEquals(PlexMono, data.fontFamily)
         assertEquals(FontWeight.Normal, data.fontWeight)
         assertEquals("tnum", data.fontFeatureSettings)
@@ -154,7 +154,7 @@ class ThemeTokensTest {
         val density = Density(1f)
         val size = Size(100f, 100f)
         val radii =
-            listOf(RubikShapes.extraSmall, RubikShapes.small, RubikShapes.medium, RubikShapes.large)
+            listOf(CubentiaShapes.extraSmall, CubentiaShapes.small, CubentiaShapes.medium, CubentiaShapes.large)
                 .map { (it as RoundedCornerShape).topStart.toPx(size, density) }
         assertEquals(listOf(2f, 4f, 8f, 12f), radii)
         assertEquals(

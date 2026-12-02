@@ -27,7 +27,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.ui.shell.WindowWidthClass
 import dev.cubentia.app.ui.theme.CubentiaTheme
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.domain.content.AlgorithmId
 import dev.cubentia.domain.content.AlgorithmStatus
 import dev.cubentia.domain.content.CaseSet
@@ -60,7 +59,7 @@ class LibraryScreenTest {
     ) {
         rule.setContent {
             CubentiaTheme {
-                ink = RubikTheme.tokens.inkPrimary
+                ink = CubentiaTheme.tokens.inkPrimary
                 var filter by remember { mutableStateOf(initial) }
                 LibraryScreen(
                     catalog,
@@ -151,7 +150,7 @@ class LibraryScreenTest {
         var raised = Color.Unspecified
         rule.setContent {
             CubentiaTheme {
-                raised = RubikTheme.tokens.surfaceRaised
+                raised = CubentiaTheme.tokens.surfaceRaised
                 LibraryScreen(
                     CatalogState.Ready(bundle),
                     WindowWidthClass.COMPACT,

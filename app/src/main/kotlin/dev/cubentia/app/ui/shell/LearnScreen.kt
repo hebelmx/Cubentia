@@ -44,7 +44,7 @@ import dev.cubentia.app.R
 import dev.cubentia.app.content.CatalogEntry
 import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.content.ContentStrings
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.app.ui.trend.TrendRow
 import dev.cubentia.application.session.AttemptRecord
@@ -98,7 +98,7 @@ fun LearnScreen(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(RubikTheme.tokens.surfaceBase)
+                .background(CubentiaTheme.tokens.surfaceBase)
                 .testTag("learn"),
     ) {
         when (catalog) {
@@ -241,7 +241,7 @@ private fun StageListContent(
             Text(
                 text = stringResource(R.string.nav_learn),
                 style = MaterialTheme.typography.titleLarge,
-                color = RubikTheme.tokens.inkPrimary,
+                color = CubentiaTheme.tokens.inkPrimary,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             if (onFindMyPlace != null && catalog.bundle.stages.isNotEmpty()) {
@@ -304,15 +304,15 @@ private fun androidx.compose.foundation.layout.ColumnScope.StageListBody(
                             .fillMaxWidth()
                             .heightIn(min = Spacing.touchMin)
                             .clip(MaterialTheme.shapes.medium)
-                            .background(RubikTheme.tokens.surfaceRaised)
+                            .background(CubentiaTheme.tokens.surfaceRaised)
                             .clickable(role = Role.Button) { onOpen(entry.lesson.id) }
                             .testTag("learn:continue")
                             .padding(Spacing.s4),
                     verticalArrangement = Arrangement.spacedBy(Spacing.s1),
                 ) {
-                    Text(stringResource(R.string.learn_continue), color = RubikTheme.tokens.inkPrimary)
-                    Text(catalog.strings.resolve(entry.lesson.objective), color = RubikTheme.tokens.inkPrimary)
-                    Text(catalog.strings.resolve(entry.stage.title), color = RubikTheme.tokens.inkSecondary)
+                    Text(stringResource(R.string.learn_continue), color = CubentiaTheme.tokens.inkPrimary)
+                    Text(catalog.strings.resolve(entry.lesson.objective), color = CubentiaTheme.tokens.inkPrimary)
+                    Text(catalog.strings.resolve(entry.stage.title), color = CubentiaTheme.tokens.inkSecondary)
                 }
             }
             val stages = catalog.bundle.stages
@@ -325,7 +325,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StageListBody(
                     strings = catalog.strings,
                     onSelect = { onSelectStage(stage.id) },
                 )
-                HorizontalDivider(color = RubikTheme.tokens.hairline)
+                HorizontalDivider(color = CubentiaTheme.tokens.hairline)
             }
             if (showFasterLastLayer) {
                 FasterLastLayerRow(twoLookProgress, onTwoLookPractice, catalog.strings)
@@ -338,7 +338,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StageListBody(
                         { onSelectStage(stage.id) },
                     )
                 }
-                HorizontalDivider(color = RubikTheme.tokens.hairline)
+                HorizontalDivider(color = CubentiaTheme.tokens.hairline)
             }
         }
     }
@@ -352,7 +352,7 @@ private fun StageRow(
     strings: ContentStrings,
     onSelect: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val locked = status == StageStatus.LOCKED
     val numberText = number.toString()
     val statusLabel = stringResource(statusTextRes(status))
@@ -373,7 +373,7 @@ private fun StageRow(
     ) {
         Text(
             text = numberText,
-            style = RubikTheme.textStyles.data,
+            style = CubentiaTheme.textStyles.data,
             color = if (locked) tokens.inkDisabled else tokens.inkSecondary,
             modifier =
                 Modifier
@@ -418,7 +418,7 @@ private fun FasterLastLayerRow(
                             .TextKey("msg.learn.faster-last-layer"),
                     ),
                 style = MaterialTheme.typography.titleLarge,
-                color = RubikTheme.tokens.inkPrimary,
+                color = CubentiaTheme.tokens.inkPrimary,
                 modifier = Modifier.weight(1f),
             )
             StageStatusBadge(twoLookProgress.status, "learn:fasterLastLayer:status")
@@ -435,7 +435,7 @@ private fun FasterLastLayerRow(
                     ),
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = RubikTheme.tokens.inkSecondary,
+                color = CubentiaTheme.tokens.inkSecondary,
                 modifier = Modifier.testTag("learn:fasterLastLayer:mastery").padding(horizontal = Spacing.s4),
             )
         }
@@ -456,7 +456,7 @@ private fun TwoLookLockedContent(
     strings: ContentStrings,
     onBack: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Column(
         modifier =
             Modifier
@@ -540,7 +540,7 @@ fun StageDetailScreen(
     abandonedSkipCheckMessage: String? = null,
     courseControls: Boolean = true,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val stageTrend =
         remember(stage, attemptRecords, progressEvents) {
             StageTrendCalculator.evaluate(stage, attemptRecords, progressEvents)
@@ -583,7 +583,7 @@ fun StageDetailScreen(
             ) {
                 Text(
                     text = stageNumber.toString(),
-                    style = RubikTheme.textStyles.data,
+                    style = CubentiaTheme.textStyles.data,
                     color = tokens.inkSecondary,
                 )
                 Text(
@@ -702,7 +702,7 @@ internal fun StageStatusBadge(
     tag: String,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val color = if (status == StageStatus.MASTERED) tokens.accent else tokens.inkSecondary
     val statusLabel = stringResource(statusTextRes(status))
     Row(
@@ -751,7 +751,7 @@ private fun LessonRow(
     completed: Boolean,
     onOpen: (LessonId) -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val stateLabel =
         stringResource(
             when {
@@ -831,7 +831,7 @@ private fun Message(
     Text(
         text = stringResource(text),
         style = MaterialTheme.typography.bodyLarge,
-        color = RubikTheme.tokens.inkSecondary,
+        color = CubentiaTheme.tokens.inkSecondary,
         modifier = Modifier.padding(Spacing.s4).testTag(tag),
     )
 }

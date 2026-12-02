@@ -38,7 +38,7 @@ class TwoLookSessionHostTest {
                     .first()
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             val writer = SerialWriter()

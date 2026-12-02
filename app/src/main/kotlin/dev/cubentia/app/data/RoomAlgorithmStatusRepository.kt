@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 
 class RoomAlgorithmStatusRepository(
-    private val database: RubikDatabase,
+    private val database: CubentiaDatabase,
 ) : AlgorithmStatusRepository {
     override fun statuses() =
         database

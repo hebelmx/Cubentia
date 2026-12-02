@@ -39,8 +39,8 @@ import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.render.RenderStyle
 import dev.cubentia.app.render.StickerGlyph
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Radii
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.appearance.StickerAppearance
 import kotlinx.coroutines.delay
@@ -207,7 +207,7 @@ internal fun PaintInstruction(
             Modifier
                 .size(PAINT_CHIP)
                 .background(Color(appearance.fill), shape)
-                .border(1.dp, RubikTheme.tokens.hairline, shape)
+                .border(1.dp, CubentiaTheme.tokens.hairline, shape)
                 .clearAndSetSemantics {
                     testTag = "$tag:chip"
                     hideFromAccessibility()

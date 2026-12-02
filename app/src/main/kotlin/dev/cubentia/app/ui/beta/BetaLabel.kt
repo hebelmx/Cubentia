@@ -13,8 +13,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Radii
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.Spacing
 
 @Composable
@@ -40,7 +40,7 @@ internal fun BetaNote(
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = RubikTheme.tokens.inkSecondary,
+        color = CubentiaTheme.tokens.inkSecondary,
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

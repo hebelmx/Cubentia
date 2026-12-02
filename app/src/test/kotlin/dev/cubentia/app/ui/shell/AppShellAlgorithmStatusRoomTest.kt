@@ -13,9 +13,9 @@ import androidx.room3.Room
 import androidx.room3.withReadTransaction
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.cubentia.app.content.LessonCatalog
+import dev.cubentia.app.data.CubentiaDatabase
 import dev.cubentia.app.data.RoomAlgorithmStatusRepository
 import dev.cubentia.app.data.RoomProgressRepository
-import dev.cubentia.app.data.RubikDatabase
 import dev.cubentia.app.data.SerialWriter
 import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.session.SessionHost
@@ -52,7 +52,7 @@ class AppShellAlgorithmStatusRoomTest {
     private val loaded = ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded
 
     private fun count(
-        db: RubikDatabase,
+        db: CubentiaDatabase,
         sql: String,
     ): Long =
         runBlocking {
@@ -69,7 +69,7 @@ class AppShellAlgorithmStatusRoomTest {
     @Test fun `detail status reaches the tile through Room and reset appends without deleting`() {
         val db =
             Room
-                .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                 .setDriver(AndroidSQLiteDriver())
                 .build()
         val writer = SerialWriter()
@@ -189,7 +189,7 @@ class AppShellAlgorithmStatusRoomTest {
     @Test fun `a tap made while an earlier write is queued is the final status`() {
         val db =
             Room
-                .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                 .setDriver(AndroidSQLiteDriver())
                 .build()
         val writer = SerialWriter()

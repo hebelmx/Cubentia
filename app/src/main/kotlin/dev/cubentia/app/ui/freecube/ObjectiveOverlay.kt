@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import dev.cubentia.app.R
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.ValidationResult
@@ -57,5 +57,10 @@ private fun Line(
     tag: String,
     text: String,
 ) {
-    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = RubikTheme.tokens.inkPrimary, modifier = Modifier.testTag(tag))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = CubentiaTheme.tokens.inkPrimary,
+        modifier = Modifier.testTag(tag),
+    )
 }

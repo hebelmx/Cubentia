@@ -30,7 +30,7 @@ private val base = Typography()
 private fun TextStyle.sans(weight: FontWeight) = copy(fontFamily = PlexSans, fontWeight = weight)
 
 /** M3 roles: display = Headline Medium, title = Title Large, body = Body Large, label = Label Large, meta = Body Small. */
-val RubikTypography =
+val CubentiaTypography =
     Typography(
         displayLarge = base.displayLarge.sans(FontWeight.SemiBold),
         displayMedium = base.displayMedium.sans(FontWeight.SemiBold),
@@ -51,17 +51,17 @@ val RubikTypography =
 
 /** The two Plex Mono roles M3 has no slot for. */
 @Immutable
-data class RubikTextStyles(
+data class CubentiaTextStyles(
     /** Moves and Algorithms: Mono 500, one M3 step above the surrounding text (here Title Medium over Label Large). */
     val notation: TextStyle,
     /** Counters and timers: Mono 400 with tabular figures. */
     val data: TextStyle,
 )
 
-val RubikExtraTextStyles =
-    RubikTextStyles(
+val CubentiaExtraTextStyles =
+    CubentiaTextStyles(
         notation = base.titleMedium.copy(fontFamily = PlexMono, fontWeight = FontWeight.Medium),
         data = base.bodyMedium.copy(fontFamily = PlexMono, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
     )
 
-val LocalRubikTextStyles = staticCompositionLocalOf { RubikExtraTextStyles }
+val LocalCubentiaTextStyles = staticCompositionLocalOf { CubentiaExtraTextStyles }

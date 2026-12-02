@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import dev.cubentia.app.R
 import dev.cubentia.app.content.CatalogState
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.app.ui.trend.TrendRow
 import dev.cubentia.domain.tutor.Mastery
@@ -43,7 +43,7 @@ fun YouScreen(
     progressEvents: List<ProgressEvent> = emptyList(),
     attemptRecords: List<MasteryAttempt> = emptyList(),
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Column(
         modifier =
             modifier
@@ -132,7 +132,7 @@ fun YouScreen(
                         ) {
                             Text(
                                 text = stageNumber,
-                                style = RubikTheme.textStyles.data,
+                                style = CubentiaTheme.textStyles.data,
                                 color = if (status == StageStatus.LOCKED) tokens.inkDisabled else tokens.inkSecondary,
                                 modifier = Modifier.testTag("you:stage:number:${stage.id.value}"),
                             )

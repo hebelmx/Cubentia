@@ -31,7 +31,7 @@ class RoomAttemptRepositoryTest {
         runBlocking {
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             val repo = RoomSessionSnapshotRepository(db)
@@ -70,7 +70,7 @@ class RoomAttemptRepositoryTest {
         runBlocking {
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             try {

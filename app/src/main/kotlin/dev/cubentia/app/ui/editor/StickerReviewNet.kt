@@ -67,10 +67,10 @@ import dev.cubentia.app.render.stickerColor
 import dev.cubentia.app.render.stickerGlyphInk
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
 import dev.cubentia.app.ui.theme.CubeTokens
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.DarkTokens
 import dev.cubentia.app.ui.theme.PlexSans
 import dev.cubentia.app.ui.theme.Radii
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Facelets
@@ -241,8 +241,8 @@ fun StickerReviewNet(
     val indices = if (face == null) 0 until Facelets.SIZE else face * CELLS_PER_FACE until (face + 1) * CELLS_PER_FACE
     val faceOrigins =
         if (face == null) (0 until FACE_COUNT).map { Net2DRenderer.netCell(it * CELLS_PER_FACE) } else listOf(0 to 0)
-    val body = RubikTheme.tokens.cubieBody
-    val outline = RubikTheme.tokens.hairline
+    val body = CubentiaTheme.tokens.cubieBody
+    val outline = CubentiaTheme.tokens.hairline
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val cell = min(maxWidth.value / columns, maxHeight.value / rows).dp
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -318,7 +318,7 @@ private fun ReviewSticker(
     blankDescriptionKey: String? = null,
 ) {
     val appearance = color?.let(StickerAppearance::of)
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     // A blank is a `surface-stage-dark` well, never a light fill that could read as white.
     val fill = appearance?.let { Color(it.fill) } ?: DarkTokens.surfaceStage
     val ink = appearance?.let { Color(it.glyphInk) } ?: tokens.stickerHighlight
@@ -506,7 +506,7 @@ private fun RetakeFace(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val badge = cell * CHECK_SIZE_FRACTION
     // Sized to the badge, not the font scale, so the ✓ never overflows its dot at 200%.
     val checkSize = with(LocalDensity.current) { (badge * RETAKE_CHECK_TEXT_FRACTION).toSp() }
@@ -564,7 +564,7 @@ internal fun ProblemTag(
     diameter: Dp = 24.dp,
     isConflict: Boolean = true,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = if (isConflict) CircleShape else RoundedCornerShape(Radii.xs)
     Box(
         modifier

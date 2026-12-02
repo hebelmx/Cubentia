@@ -42,7 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.appearance.StickerAppearance
 import kotlin.math.cos
@@ -81,7 +81,7 @@ fun FirstSolveMilestone(
     nextStageLabel: String? = null,
     onNextStage: (() -> Unit)? = null,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     var animationPlayed by rememberSaveable { mutableStateOf(false) }
     val progress = remember { Animatable(if (reduceMotion || animationPlayed) 1f else 0f) }
 

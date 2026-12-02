@@ -44,7 +44,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalPreferenceStore
 import dev.cubentia.app.render.CubeRenderer
 import dev.cubentia.app.render.PresentationItem
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Facelets
@@ -249,8 +249,8 @@ fun PlaybackTransport(
     prominentCounter: Boolean = false,
     segment: String? = null,
 ) {
-    val tokens = RubikTheme.tokens
-    val styles = RubikTheme.textStyles
+    val tokens = CubentiaTheme.tokens
+    val styles = CubentiaTheme.textStyles
     val any = state.size > 0
     val preferences by LocalPreferenceStore.current.preferences.collectAsState()
     Column(
@@ -383,7 +383,7 @@ internal fun PlaybackSegmentLabel(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        color = RubikTheme.tokens.inkSecondary,
+        color = CubentiaTheme.tokens.inkSecondary,
         modifier =
             Modifier
                 .padding(horizontal = Spacing.s4)
@@ -397,7 +397,7 @@ internal fun PlaybackMoveLabel(
     move: Move?,
     pictures: Boolean,
 ) {
-    val style = RubikTheme.textStyles.notation
+    val style = CubentiaTheme.textStyles.notation
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -409,7 +409,7 @@ internal fun PlaybackMoveLabel(
         Text(
             move?.let(Notation::format).orEmpty(),
             style = style,
-            color = RubikTheme.tokens.inkPrimary,
+            color = CubentiaTheme.tokens.inkPrimary,
             modifier = Modifier.testTag("playback:move"),
         )
     }
@@ -433,7 +433,7 @@ private fun TransportButton(
                 .testTag(tag)
                 .semantics { contentDescription = spoken },
     ) {
-        Text(stringResource(glyph), color = if (enabled) RubikTheme.tokens.inkPrimary else RubikTheme.tokens.inkDisabled)
+        Text(stringResource(glyph), color = if (enabled) CubentiaTheme.tokens.inkPrimary else CubentiaTheme.tokens.inkDisabled)
     }
 }
 

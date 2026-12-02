@@ -74,7 +74,7 @@ import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.solve.SolvePhase
 import dev.cubentia.app.ui.solve.SolvePlaybackScreen
 import dev.cubentia.app.ui.solve.SolveScreen
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.welcome.WelcomeScreen
 import dev.cubentia.application.port.AlgorithmStatusLoad
 import dev.cubentia.application.port.FeatureFlag
@@ -346,7 +346,7 @@ private fun ShellContent(
         }
     }
     if (welcome == null) {
-        Box(modifier.fillMaxSize().background(RubikTheme.tokens.surfaceBase))
+        Box(modifier.fillMaxSize().background(CubentiaTheme.tokens.surfaceBase))
         return
     }
     val ready = content as? CatalogState.Ready
@@ -979,7 +979,7 @@ private fun ShellContent(
                         {
                             openAlgorithm = null
                         },
-                        destinationModifier.background(RubikTheme.tokens.surfaceBase).safeDrawingPadding(),
+                        destinationModifier.background(CubentiaTheme.tokens.surfaceBase).safeDrawingPadding(),
                         status =
                             requestedStatus.shown(
                                 algorithmStatuses[algorithm.id] ?: AlgorithmStatus.NOT_STARTED,
@@ -1004,7 +1004,7 @@ private fun ShellContent(
                             autoPlayAlgorithm = autoPlay
                             openAlgorithm = id.value
                         },
-                        modifier = destinationModifier.background(RubikTheme.tokens.surfaceBase).safeDrawingPadding(),
+                        modifier = destinationModifier.background(CubentiaTheme.tokens.surfaceBase).safeDrawingPadding(),
                     )
                 } else {
                     LibraryScreen(
@@ -1021,7 +1021,7 @@ private fun ShellContent(
                         },
                         destinationModifier
                             .background(
-                                RubikTheme.tokens.surfaceBase,
+                                CubentiaTheme.tokens.surfaceBase,
                             ).safeDrawingPadding(),
                         statuses = algorithmStatuses,
                         familyChipsScroll = libraryFamilyChips,
@@ -1102,7 +1102,7 @@ private fun ShellContent(
                     scrollState = learnScroll,
                     onFindMyPlace = { findMyPlace = true }.takeIf { ready != null },
                     // The inset area takes surfaceBase too, not the window background.
-                    modifier = destinationModifier.background(RubikTheme.tokens.surfaceBase).safeDrawingPadding(),
+                    modifier = destinationModifier.background(CubentiaTheme.tokens.surfaceBase).safeDrawingPadding(),
                 )
                 if (findMyPlace && ready != null && selectedStage == null) {
                     FindMyPlaceSheet(
@@ -1142,7 +1142,7 @@ private fun ShellContent(
                         },
                         onSolved = solveOnSolved,
                         // Edge-to-edge: the themed surface fills the bar area while controls sit inside the safe area.
-                        modifier = destinationModifier.background(RubikTheme.tokens.surfaceBase).safeDrawingPadding(),
+                        modifier = destinationModifier.background(CubentiaTheme.tokens.surfaceBase).safeDrawingPadding(),
                     )
                 } else {
                     // The solve flow needs content copy; until it loads (or if it fails) the free cube stays usable.
@@ -1162,9 +1162,9 @@ private fun ShellContent(
         val widthClass = WindowWidthClass.of(maxWidth.value)
         if (widthClass == WindowWidthClass.COMPACT) {
             Scaffold(
-                containerColor = RubikTheme.tokens.surfaceBase,
+                containerColor = CubentiaTheme.tokens.surfaceBase,
                 bottomBar = {
-                    NavigationBar(containerColor = RubikTheme.tokens.surfaceRaised, modifier = Modifier.testTag("nav:bar")) {
+                    NavigationBar(containerColor = CubentiaTheme.tokens.surfaceRaised, modifier = Modifier.testTag("nav:bar")) {
                         Tab.entries.forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
@@ -1183,7 +1183,10 @@ private fun ShellContent(
             }
         } else {
             Row(Modifier.fillMaxSize()) {
-                NavigationRail(containerColor = RubikTheme.tokens.surfaceRaised, modifier = Modifier.fillMaxHeight().testTag("nav:rail")) {
+                NavigationRail(
+                    containerColor = CubentiaTheme.tokens.surfaceRaised,
+                    modifier = Modifier.fillMaxHeight().testTag("nav:rail"),
+                ) {
                     Tab.entries.forEach { item ->
                         NavigationRailItem(
                             selected = tab == item,
@@ -1196,8 +1199,8 @@ private fun ShellContent(
                 }
                 Surface(
                     Modifier.weight(1f).fillMaxHeight(),
-                    color = RubikTheme.tokens.surfaceBase,
-                    contentColor = RubikTheme.tokens.inkPrimary,
+                    color = CubentiaTheme.tokens.surfaceBase,
+                    contentColor = CubentiaTheme.tokens.inkPrimary,
                 ) {
                     destination(Modifier.fillMaxSize(), widthClass)
                 }

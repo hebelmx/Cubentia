@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.cube.Notation
@@ -68,7 +68,7 @@ fun MoveStrip(
             }
         }
     }
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = MaterialTheme.shapes.small
     val currentSpoken = remember(strings) { strings.resolve(ContentText("msg.playback.move-chip-current")) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -119,7 +119,7 @@ fun MoveStrip(
                             Modifier.size(width = 30.dp, height = 24.dp).testTag("playback:chipPicture:$index"),
                         )
                     }
-                    Text(notation, style = RubikTheme.textStyles.notation, color = tokens.inkPrimary)
+                    Text(notation, style = CubentiaTheme.textStyles.notation, color = tokens.inkPrimary)
                 }
             }
         }

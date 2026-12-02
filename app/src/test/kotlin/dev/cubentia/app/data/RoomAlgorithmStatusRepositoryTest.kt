@@ -35,7 +35,7 @@ class RoomAlgorithmStatusRepositoryTest {
     private val at = Instant.fromEpochMilliseconds(0)
 
     private suspend fun scalar(
-        db: RubikDatabase,
+        db: CubentiaDatabase,
         sql: String,
     ): Long =
         db.withReadTransaction {
@@ -51,7 +51,7 @@ class RoomAlgorithmStatusRepositoryTest {
             val name = "algorithm-status-restart.db"
             app.deleteDatabase(name)
 
-            fun open() = Room.databaseBuilder<RubikDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
+            fun open() = Room.databaseBuilder<CubentiaDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
             val first = open()
             try {
                 val set = SetAlgorithmStatus(RoomAlgorithmStatusRepository(first))
@@ -96,7 +96,7 @@ class RoomAlgorithmStatusRepositoryTest {
         runBlocking {
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             try {
@@ -124,7 +124,7 @@ class RoomAlgorithmStatusRepositoryTest {
         runBlocking {
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             try {
@@ -178,7 +178,7 @@ class RoomAlgorithmStatusRepositoryTest {
         runBlocking {
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             try {

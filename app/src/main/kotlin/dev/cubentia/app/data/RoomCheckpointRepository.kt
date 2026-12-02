@@ -8,7 +8,7 @@ import dev.cubentia.application.session.SessionKind
 import kotlinx.coroutines.CancellationException
 
 class RoomCheckpointRepository(
-    private val database: RubikDatabase,
+    private val database: CubentiaDatabase,
 ) : CheckpointRepository {
     override suspend fun save(checkpoint: Checkpoint): CheckpointSave =
         try {

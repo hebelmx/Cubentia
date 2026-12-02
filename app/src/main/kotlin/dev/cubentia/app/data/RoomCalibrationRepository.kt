@@ -7,7 +7,7 @@ import dev.cubentia.domain.recognition.CalibrationCenters
 import kotlinx.coroutines.CancellationException
 
 class RoomCalibrationRepository(
-    private val database: RubikDatabase,
+    private val database: CubentiaDatabase,
 ) : CalibrationRepository {
     override suspend fun load(): CalibrationLoad =
         try {

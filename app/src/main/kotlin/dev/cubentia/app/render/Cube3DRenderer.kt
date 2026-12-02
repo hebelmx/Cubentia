@@ -76,7 +76,7 @@ import dev.cubentia.app.render.gl.StickerDraw
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.freecube.movePlainName
 import dev.cubentia.app.ui.theme.CubeTokens
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.Facelets
@@ -408,7 +408,7 @@ class Cube3DRenderer(
             }
         }
         val stage =
-            RubikTheme.tokens.surfaceStage
+            CubentiaTheme.tokens.surfaceStage
                 .toArgb()
                 .toLong() and 0xFFFFFFFFL
         val context = LocalContext.current
@@ -662,7 +662,7 @@ class Cube3DRenderer(
                     val label =
                         measurer.measure(
                             Notation.format(overlayMove),
-                            RubikTheme.textStyles.notation.copy(color = labelColor),
+                            CubentiaTheme.textStyles.notation.copy(color = labelColor),
                         )
                     Canvas(Modifier.matchParentSize()) {
                         val pose = pose(size.width.toInt(), size.height.toInt())
@@ -977,7 +977,7 @@ internal class FaceLabelGlyphs(
 @Composable
 internal fun rememberFaceLabelGlyphs(): FaceLabelGlyphs {
     val measurer = rememberTextMeasurer()
-    val style = RubikTheme.textStyles.notation.copy(color = RubikTheme.tokens.inkSecondary)
+    val style = CubentiaTheme.textStyles.notation.copy(color = CubentiaTheme.tokens.inkSecondary)
     val layouts = Face.entries.associateWith { face -> measurer.measure(face.name, style) }
     val boxWidth = layouts.values.maxOf { it.size.width }
     val boxHeight = layouts.values.maxOf { it.size.height }

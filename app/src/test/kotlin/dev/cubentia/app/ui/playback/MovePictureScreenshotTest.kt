@@ -22,7 +22,6 @@ import dev.cubentia.app.preferences.PreferenceProvider
 import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.render.Net2DRenderer
 import dev.cubentia.app.ui.theme.CubentiaTheme
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.application.preference.Preference
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
@@ -59,8 +58,8 @@ class MovePictureScreenshotTest {
         var surface = Color.Unspecified
         rule.setContent {
             CubentiaTheme(darkTheme = dark) {
-                ink = RubikTheme.tokens.inkPrimary
-                surface = RubikTheme.tokens.surfaceBase
+                ink = CubentiaTheme.tokens.inkPrimary
+                surface = CubentiaTheme.tokens.surfaceBase
                 Column(Modifier.background(surface)) {
                     samples.chunked(3).forEach { row ->
                         Row {
@@ -120,7 +119,7 @@ class MovePictureScreenshotTest {
         var ink = Color.Unspecified
         rule.setContent {
             CubentiaTheme {
-                ink = RubikTheme.tokens.inkPrimary
+                ink = CubentiaTheme.tokens.inkPrimary
                 PreferenceProvider(store) {
                     PlaybackTransport(state, strings, onScrub = state::scrubTo, modifier = Modifier.testTag("transport"))
                 }

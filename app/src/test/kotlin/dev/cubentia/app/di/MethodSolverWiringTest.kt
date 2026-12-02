@@ -3,8 +3,8 @@ package dev.cubentia.app.di
 import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.cubentia.app.data.CubentiaDatabase
 import dev.cubentia.app.data.RoomAlgorithmStatusRepository
-import dev.cubentia.app.data.RubikDatabase
 import dev.cubentia.app.solver.SolveDeadline
 import dev.cubentia.application.session.Effect
 import dev.cubentia.application.usecase.MethodSolveOutcome
@@ -63,7 +63,7 @@ class MethodSolverWiringTest {
     @Test fun learningAlgorithmsInRoomWinOverAShorterOne() {
         val db =
             Room
-                .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                 .setDriver(AndroidSQLiteDriver())
                 .build()
         try {

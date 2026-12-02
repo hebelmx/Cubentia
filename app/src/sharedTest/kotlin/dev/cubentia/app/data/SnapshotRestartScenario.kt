@@ -38,7 +38,7 @@ internal suspend fun snapshotRestartScenario(
             .first()
     val name = "snapshot-${UUID.randomUUID()}.db"
 
-    fun database() = Room.databaseBuilder<RubikDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
+    fun database() = Room.databaseBuilder<CubentiaDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
     var db = database()
     var writer = SerialWriter()
     try {

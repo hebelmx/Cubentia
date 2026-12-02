@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 
 /**
@@ -34,7 +34,7 @@ fun TrendRow(
     attemptsTag: String = "trend:attempts",
     sparklineTag: String = "trend:sparkline",
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val description =
         if (hintCounts.isNotEmpty()) {
             stringResource(R.string.trend_description, attemptsCount, hintCounts.last())
@@ -69,7 +69,7 @@ fun TrendRow(
         )
         Text(
             text = attemptsCount.toString(),
-            style = RubikTheme.textStyles.data,
+            style = CubentiaTheme.textStyles.data,
             color = tokens.inkPrimary,
             modifier = Modifier.testTag(attemptsTag),
         )

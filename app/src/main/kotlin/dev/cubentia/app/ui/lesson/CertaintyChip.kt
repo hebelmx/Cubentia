@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.tutor.Certainty
 
@@ -32,7 +32,7 @@ fun CertaintyChip(
     certainty: Certainty,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val (icon, labelRes, color) =
         when (certainty) {
             Certainty.VERIFIED -> Triple("✓", R.string.certainty_verified, tokens.statusVerified)

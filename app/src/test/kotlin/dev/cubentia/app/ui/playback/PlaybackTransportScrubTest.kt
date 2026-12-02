@@ -13,7 +13,6 @@ import androidx.compose.ui.text.TextStyle
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.render.Cube3DRenderer
 import dev.cubentia.app.ui.theme.CubentiaTheme
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
@@ -44,7 +43,7 @@ class PlaybackTransportScrubTest {
         var expectedStyle = TextStyle.Default
         rule.setContent {
             CubentiaTheme {
-                expectedStyle = RubikTheme.textStyles.data.copy(color = RubikTheme.tokens.inkSecondary)
+                expectedStyle = CubentiaTheme.textStyles.data.copy(color = CubentiaTheme.tokens.inkSecondary)
                 PlaybackTransport(state, ContentStrings(emptyMap()))
             }
         }

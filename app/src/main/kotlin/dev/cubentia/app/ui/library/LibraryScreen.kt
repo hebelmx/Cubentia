@@ -46,7 +46,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.beta.BetaNote
 import dev.cubentia.app.ui.shell.WindowWidthClass
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.content.AlgorithmId
 import dev.cubentia.domain.content.AlgorithmLibrary
 import dev.cubentia.domain.content.AlgorithmStatus
@@ -91,7 +91,7 @@ fun LibraryScreen(
     onRecognize: (() -> Unit)? = null,
     recognizeBeta: Boolean = false,
 ) {
-    val ink = RubikTheme.tokens.inkPrimary
+    val ink = CubentiaTheme.tokens.inkPrimary
     when (catalog) {
         CatalogState.Loading -> {
             Unit
@@ -158,7 +158,7 @@ fun LibraryScreen(
                             },
                             colors =
                                 InputChipDefaults.inputChipColors(
-                                    selectedContainerColor = RubikTheme.tokens.surfaceRaised,
+                                    selectedContainerColor = CubentiaTheme.tokens.surfaceRaised,
                                     selectedLabelColor = ink,
                                     selectedTrailingIconColor = ink,
                                 ),
@@ -254,7 +254,7 @@ internal fun LibraryChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, color = RubikTheme.tokens.inkPrimary) },
+        label = { Text(label, color = CubentiaTheme.tokens.inkPrimary) },
         modifier = Modifier.testTag(tag),
         leadingIcon =
             if (selected) {
@@ -270,9 +270,9 @@ internal fun LibraryChip(
             },
         colors =
             FilterChipDefaults.filterChipColors(
-                selectedContainerColor = RubikTheme.tokens.surfaceRaised,
-                selectedLabelColor = RubikTheme.tokens.inkPrimary,
-                selectedLeadingIconColor = RubikTheme.tokens.inkPrimary,
+                selectedContainerColor = CubentiaTheme.tokens.surfaceRaised,
+                selectedLabelColor = CubentiaTheme.tokens.inkPrimary,
+                selectedLeadingIconColor = CubentiaTheme.tokens.inkPrimary,
             ),
     )
 }

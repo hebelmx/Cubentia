@@ -55,7 +55,7 @@ class SessionHostProgressTest {
             val stage7 = bundle.stages[6]
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             val writer = SerialWriter()
@@ -161,7 +161,7 @@ class SessionHostProgressTest {
     private inner class Process(
         name: String,
     ) {
-        val db = Room.databaseBuilder<RubikDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
+        val db = Room.databaseBuilder<CubentiaDatabase>(context, name).setDriver(AndroidSQLiteDriver()).build()
         val writer = SerialWriter()
         val progress = RoomProgressRepository(db)
         val host =

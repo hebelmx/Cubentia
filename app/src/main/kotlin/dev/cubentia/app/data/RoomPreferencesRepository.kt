@@ -6,7 +6,7 @@ import dev.cubentia.application.preference.Preferences
 import kotlinx.coroutines.CancellationException
 
 class RoomPreferencesRepository(
-    private val database: RubikDatabase,
+    private val database: CubentiaDatabase,
 ) : PreferencesRepository {
     override suspend fun load(): PreferencesLoad =
         try {

@@ -307,7 +307,7 @@ class DurableSessionEndTest {
             }
         }
 
-    private suspend fun count(db: RubikDatabase): Long =
+    private suspend fun count(db: CubentiaDatabase): Long =
         db.withReadTransaction {
             usePrepared("SELECT COUNT(*) FROM session_snapshot") { statement ->
                 statement.step()
@@ -315,8 +315,13 @@ class DurableSessionEndTest {
             }
         }
 
-    private suspend fun fixture(block: suspend (RubikDatabase, SerialWriter, RoomSessionSnapshotRepository) -> Unit) {
-        val db = Room.inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication()).setDriver(AndroidSQLiteDriver()).build()
+    private suspend fun fixture(block: suspend (CubentiaDatabase, SerialWriter, RoomSessionSnapshotRepository) -> Unit) {
+        val db =
+            Room
+                .inMemoryDatabaseBuilder<CubentiaDatabase>(
+                    RuntimeEnvironment.getApplication(),
+                ).setDriver(AndroidSQLiteDriver())
+                .build()
         val writer = SerialWriter()
         try {
             block(db, writer, RoomSessionSnapshotRepository(db))

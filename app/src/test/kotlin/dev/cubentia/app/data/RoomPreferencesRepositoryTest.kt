@@ -30,7 +30,7 @@ class RoomPreferencesRepositoryTest {
             val name = "preferences-restart.db"
             app.deleteDatabase(name)
 
-            fun open() = Room.databaseBuilder<RubikDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
+            fun open() = Room.databaseBuilder<CubentiaDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
             val chosen =
                 Preferences(
                     ThemeChoice.LIGHT,
@@ -78,7 +78,7 @@ class RoomPreferencesRepositoryTest {
         runBlocking {
             val db =
                 Room
-                    .inMemoryDatabaseBuilder<RubikDatabase>(RuntimeEnvironment.getApplication())
+                    .inMemoryDatabaseBuilder<CubentiaDatabase>(RuntimeEnvironment.getApplication())
                     .setDriver(AndroidSQLiteDriver())
                     .build()
             val writer = SerialWriter()

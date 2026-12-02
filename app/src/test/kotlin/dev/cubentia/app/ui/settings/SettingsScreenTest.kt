@@ -30,7 +30,6 @@ import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.shell.AppShell
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.DarkTokens
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.isDarkTheme
 import dev.cubentia.application.preference.AnimationSpeed
 import dev.cubentia.application.preference.Preferences
@@ -72,7 +71,7 @@ class SettingsScreenTest {
         restoration.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             PreferredTheme(store) {
-                dark = RubikTheme.tokens == DarkTokens
+                dark = CubentiaTheme.tokens == DarkTokens
                 AppShell(host, catalog, cube, false, testFlags(true), preferenceStore = store)
             }
         }

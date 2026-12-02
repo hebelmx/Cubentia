@@ -51,7 +51,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.ui.beta.BetaNote
 import dev.cubentia.app.ui.library.RecognitionDiagramView
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.session.SyncState
 import dev.cubentia.domain.content.AlgorithmId
@@ -157,7 +157,7 @@ internal fun LessonPanel(
     quickCheck: (@Composable () -> Unit)? = null,
     onConfirmScan: (() -> Unit)? = null,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Column(
         modifier =
             modifier
@@ -210,7 +210,7 @@ internal fun LessonPanel(
             Text(
                 twoLookResult,
                 style = MaterialTheme.typography.bodyMedium,
-                color = RubikTheme.tokens.inkPrimary,
+                color = CubentiaTheme.tokens.inkPrimary,
                 modifier = Modifier.testTag("lesson:twoLookResult").semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
@@ -399,7 +399,7 @@ private fun StepCard(
     onRecovery: (RecoveryOffer) -> Unit,
     modifier: Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = MaterialTheme.shapes.large
     Column(
         modifier =
@@ -415,7 +415,7 @@ private fun StepCard(
             if (!step.isPractice) {
                 Text(
                     text = stringResource(R.string.lesson_step, step.number, step.count),
-                    style = RubikTheme.textStyles.data,
+                    style = CubentiaTheme.textStyles.data,
                     color = tokens.inkSecondary,
                     modifier = Modifier.testTag("lesson:stepNumber"),
                 )
@@ -480,7 +480,7 @@ private fun Field(
     showLabel: Boolean = true,
 ) {
     if (text.isEmpty()) return
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Column(modifier = Modifier.semantics(mergeDescendants = true) {}.testTag(tag)) {
         if (showLabel) {
             Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
@@ -498,7 +498,7 @@ private fun Feedback(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
-        color = RubikTheme.tokens.inkPrimary,
+        color = CubentiaTheme.tokens.inkPrimary,
         modifier = Modifier.testTag("lesson:feedback").semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
@@ -514,7 +514,7 @@ private fun MovesRow(
     showMoveControl: Boolean,
     onShowMove: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     Column(modifier = Modifier.testTag("lesson:moves")) {
         Text(stringResource(R.string.lesson_moves), style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
         if (moves == null && !showMoveControl) {
@@ -548,7 +548,7 @@ internal fun NotationChip(
     move: Move,
     current: Boolean = false,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = MaterialTheme.shapes.small
     val token = Notation.format(move)
     Box(
@@ -562,7 +562,7 @@ internal fun NotationChip(
                 .padding(horizontal = Spacing.s2),
         contentAlignment = Alignment.Center,
     ) {
-        Text(token, style = RubikTheme.textStyles.notation, color = tokens.inkPrimary)
+        Text(token, style = CubentiaTheme.textStyles.notation, color = tokens.inkPrimary)
     }
 }
 

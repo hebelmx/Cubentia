@@ -11,9 +11,9 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.dp
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.cubentia.app.data.CubentiaDatabase
 import dev.cubentia.app.data.RoomCheckpointRepository
 import dev.cubentia.app.data.RoomSessionSnapshotRepository
-import dev.cubentia.app.data.RubikDatabase
 import dev.cubentia.app.data.SerialWriter
 import dev.cubentia.app.render.Cube3DRenderer
 import dev.cubentia.app.render.Net2DRenderer
@@ -60,7 +60,7 @@ internal suspend fun endToEndSyncScenario(
             .first()
     val dbName = "sync-e2e-${UUID.randomUUID()}.db"
 
-    fun database() = Room.databaseBuilder<RubikDatabase>(context, dbName).setDriver(AndroidSQLiteDriver()).build()
+    fun database() = Room.databaseBuilder<CubentiaDatabase>(context, dbName).setDriver(AndroidSQLiteDriver()).build()
 
     var db = database()
     var writer = SerialWriter()

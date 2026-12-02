@@ -64,7 +64,7 @@ import dev.cubentia.app.ui.playback.PlaybackSegmentLabel
 import dev.cubentia.app.ui.playback.PlaybackTransport
 import dev.cubentia.app.ui.playback.PlaybackTransportState
 import dev.cubentia.app.ui.playback.playbackControlsScroll
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.preference.PlaybackView
 import dev.cubentia.application.preference.Preference
@@ -399,7 +399,7 @@ fun SolutionPlayback(
         state.showView(preferences.playbackView ?: defaultPlaybackView(state.session))
     }
     PlaybackFrameLoop(state)
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val segment = state.segmentOf(segments)?.let(strings::resolve)
 
     Column(
@@ -604,8 +604,8 @@ private fun PhysicalPlaybackControls(
     segment: String?,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = RubikTheme.tokens
-    val styles = RubikTheme.textStyles
+    val tokens = CubentiaTheme.tokens
+    val styles = CubentiaTheme.textStyles
 
     Column(
         modifier = modifier,

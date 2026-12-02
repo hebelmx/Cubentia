@@ -40,7 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
 import dev.cubentia.app.preferences.LocalHaptics
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.Axis
 import dev.cubentia.domain.cube.CubeRotation
@@ -94,8 +94,8 @@ fun MoveKeyBar(
             val description = stringResource(R.string.move_group_rotations_description)
             Text(
                 text = stringResource(R.string.move_group_rotations),
-                style = RubikTheme.textStyles.notation,
-                color = RubikTheme.tokens.inkSecondary,
+                style = CubentiaTheme.textStyles.notation,
+                color = CubentiaTheme.tokens.inkSecondary,
                 modifier = Modifier.semantics { contentDescription = description },
             )
             val toggleDescription = stringResource(if (more) R.string.move_less_description else R.string.move_more_description)
@@ -165,7 +165,7 @@ private fun Key(
     onLongClick: () -> Unit,
     labelStyleIsNotation: Boolean = true,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val shape = MaterialTheme.shapes.small
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -190,7 +190,7 @@ private fun Key(
     ) {
         Text(
             text = label,
-            style = if (labelStyleIsNotation) RubikTheme.textStyles.notation else MaterialTheme.typography.labelLarge,
+            style = if (labelStyleIsNotation) CubentiaTheme.textStyles.notation else MaterialTheme.typography.labelLarge,
             color = if (pressed) tokens.surfaceRaised else tokens.inkPrimary,
             modifier = Modifier.padding(horizontal = Spacing.s2).clearAndSetSemantics {},
         )

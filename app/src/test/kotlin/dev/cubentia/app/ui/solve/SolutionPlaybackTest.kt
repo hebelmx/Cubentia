@@ -58,7 +58,6 @@ import dev.cubentia.app.ui.lesson.quickCheckPartial
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.DarkTokens
 import dev.cubentia.app.ui.theme.LightTokens
-import dev.cubentia.app.ui.theme.RubikTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.preference.PlaybackView
 import dev.cubentia.application.preference.Preference
@@ -1057,7 +1056,7 @@ class SolutionPlaybackTest {
         var notationSize = TextUnit.Unspecified
         rule.setContent {
             CubentiaTheme(darkTheme = darkTheme) {
-                notationSize = RubikTheme.textStyles.notation.fontSize
+                notationSize = CubentiaTheme.textStyles.notation.fontSize
                 PreferenceProvider(store) {
                     SolvePlaybackScreen(current, strings, { current = reduce(current, it).state }, {}, {})
                 }

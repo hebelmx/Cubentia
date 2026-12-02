@@ -12,7 +12,7 @@ object Radii {
     val lg = 12.dp
 }
 
-val RubikShapes =
+val CubentiaShapes =
     Shapes(
         extraSmall = RoundedCornerShape(Radii.xs),
         small = RoundedCornerShape(Radii.sm),

@@ -53,7 +53,7 @@ import dev.cubentia.app.ui.lesson.NotationChip
 import dev.cubentia.app.ui.lesson.rememberDemonstrationPlayerState
 import dev.cubentia.app.ui.playback.PlaybackFrameLoop
 import dev.cubentia.app.ui.playback.PlaybackTransport
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.content.Algorithm
 import dev.cubentia.domain.content.AlgorithmStatus
@@ -109,7 +109,7 @@ fun AlgorithmDetailScreen(
     pausesLesson: Boolean = false,
 ) {
     val result = remember(algorithm) { Demonstration.ofCase(algorithm) }
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val style = LocalRenderStyle.current
     val name = strings.resolve(case.name)
     val title: @Composable () -> Unit = {
@@ -264,7 +264,7 @@ internal fun PracticeChoiceSheet(
     onDismiss: () -> Unit,
     pausesLesson: Boolean = false,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
 
     fun text(key: String) = strings.resolve(ContentText(key))
     ModalBottomSheet(

@@ -57,7 +57,7 @@ import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.render.ViewRotatedBadge
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
-import dev.cubentia.app.ui.theme.RubikTheme
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.preference.Preference
 import dev.cubentia.domain.cube.Color
@@ -81,7 +81,7 @@ fun FreeCubeScreen(
 ) {
     val preferenceStore = LocalPreferenceStore.current
     val hapticsEnabled = LocalHaptics.current
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     var caption by rememberSaveable { mutableStateOf<String?>(null) }
     var front by remember { mutableStateOf<Color?>(null) }
     var notice by remember { mutableStateOf(0) }
@@ -163,7 +163,7 @@ private fun CubeStage(
     onClearCaption: () -> Unit,
     modifier: Modifier,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     val history = viewModel.history
     val frameLabel =
         if (front == null) {
@@ -272,7 +272,7 @@ internal fun ToolbarButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val tokens = RubikTheme.tokens
+    val tokens = CubentiaTheme.tokens
     IconButton(
         onClick = onClick,
         enabled = enabled,
@@ -303,7 +303,7 @@ private fun DebugToggles(viewModel: FreeCubeViewModel) {
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchMin).testTag("debug:scramble"),
     ) {
-        Text(text = stringResource(R.string.debug_scramble), color = RubikTheme.tokens.inkPrimary)
+        Text(text = stringResource(R.string.debug_scramble), color = CubentiaTheme.tokens.inkPrimary)
     }
     if (objective) {
         ObjectiveOverlay(viewModel, Modifier.fillMaxWidth())
@@ -329,7 +329,7 @@ private fun LabelledSwitch(
         Text(
             text = stringResource(label),
             style = MaterialTheme.typography.bodyLarge,
-            color = RubikTheme.tokens.inkPrimary,
+            color = CubentiaTheme.tokens.inkPrimary,
             modifier = Modifier.weight(1f),
         )
         Switch(checked = checked, onCheckedChange = null)

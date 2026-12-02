@@ -7,7 +7,7 @@ import dev.cubentia.application.port.ProgressSave
 import kotlinx.coroutines.CancellationException
 
 class RoomProgressRepository(
-    private val database: RubikDatabase,
+    private val database: CubentiaDatabase,
 ) : ProgressRepository {
     override suspend fun all(): ProgressLoad =
         try {
