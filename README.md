@@ -1,6 +1,8 @@
 # Cubentia
 
 [![CI](https://github.com/hebelmx/Cubentia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hebelmx/Cubentia/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhebelmx%2FCubentia%2Fbadges%2Fcoverage.json)](#quality-gates)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)
 ![Offline](https://img.shields.io/badge/works-offline-blue)
@@ -54,7 +56,7 @@ Every pull request runs these checks in [CI](.github/workflows/ci.yml), and `mai
 
 - Spotless and ktlint formatting, Android lint (including accessibility), and the unit tests.
 - Property-based tests for the cube mathematics (a move followed by its inverse restores the state, and so on) and verification of all 78 Algorithms.
-- Line coverage gates with Kover: at least 80% on the pure modules and 90% on the cube package.
+- Line coverage gates with Kover: at least 80% on the pure modules and 90% on the cube package. The coverage badge above is the combined line coverage of `:core:domain`, `:core:solver` and `:core:application`, updated on every push to `main`.
 - Build rules for module boundaries, the manifest (no `INTERNET` permission, no backup) and a denylist of analytics, ads and crash SDKs.
 - R8 release build checks and an APK size budget. Frame-timing benchmarks (Macrobenchmark) and device tests run on demand on real phones and tablets.
 - Conventional Commits history.
@@ -74,3 +76,7 @@ export JAVA_HOME=/path/to/jdk-25 ANDROID_HOME=$HOME/Android/Sdk
 Cubentia is in beta and is released through Google Play testing tracks (version 0.11.x). Quick Scan and Placement are marked beta in the app. Releases are signed `vX.Y.Z` tags built by [`release.yml`](.github/workflows/release.yml); the runbook is in [`docs/release.md`](docs/release.md).
 
 The product requirements, architecture decisions and epics were developed with the [BMAD Method](https://github.com/bmad-code-org/bmad-method); their outputs are in `_bmad-output/`. They keep the early codename "RubikXplorer" as a historical record.
+
+## License
+
+Cubentia is free software, licensed under the [GNU General Public License v3.0](LICENSE). Third-party libraries keep their own licenses. The solver in `:core:solver` is a clean-room implementation.
