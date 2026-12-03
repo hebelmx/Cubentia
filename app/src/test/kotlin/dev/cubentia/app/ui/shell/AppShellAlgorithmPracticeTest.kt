@@ -578,6 +578,12 @@ class AppShellAlgorithmPracticeTest {
         practice(fromSetUp = true)
         done(setUp.algorithmStart + 1)
         val position = setUp.algorithmStart + 1
+        // In sync a Lesson would act on this report; a practice does not.
+        assertNotEquals(SyncState.PHYSICAL_MISMATCH, host.state.value.syncState)
+        val inSync = host.state.value
+        runBlocking { host.dispatch { SessionEvent.MismatchReported(it) } }
+        rule.waitForIdle()
+        assertEquals(inSync, host.state.value)
         observePartial(
             host.state.value.expected
                 .apply(FaceTurn(Face.U, Turn.CLOCKWISE)),

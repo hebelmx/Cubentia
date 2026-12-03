@@ -678,6 +678,20 @@ class SessionHostCheckpointTest {
             assertSame(before, host.state.value)
         }
 
+    @Test fun aLessonPlacedPastIsNotResumed() =
+        withStore { store, bundle ->
+            val host = store.newHost(bundle)
+            host.openPhysical(bundle.stages[0].lessons.first(), bundle)
+
+            assertTrue(host.placeFromScan(bundle.stages[2].id, bundle.stages))
+
+            assertTrue(store.records.any { (it.event as? ProgressEvent.StageSkippedByPlacement)?.stageId == bundle.stages[0].id })
+            assertEquals(bundle.stages[0].id.value, store.checkpoint?.stageId)
+            val next = store.newHost(bundle)
+            next.endSolve(bundle)
+            assertNull(next.state.value.kind)
+        }
+
     @Test fun aLessonRevisitedAfterItsStageWasSkippedIsResumedAgain() =
         withStore { store, bundle ->
             val lesson = bundle.stages[0].lessons.first()

@@ -92,7 +92,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -144,12 +145,23 @@ class AppShellSolveTest {
                 return CheckpointLoad.Found(saved)
             }
         }
+
+    /** The Learner's Algorithm Statuses, read by both the shell and the method solve. */
+    private val learning = MutableStateFlow<Map<AlgorithmId, AlgorithmStatus>>(emptyMap())
+    private val statusRepository =
+        object : AlgorithmStatusRepository {
+            override fun statuses() = learning.map { AlgorithmStatusLoad.Loaded(it) }
+
+            override suspend fun append(record: AlgorithmStatusRecord) = AlgorithmStatusSave.Saved
+        }
+
     private var host =
         SessionHost(
             TickingClock(),
             Dispatchers.Default.limitedParallelism(1),
             writer = writer,
             checkpoints = checkpoints,
+            algorithmStatusRepository = statusRepository,
         )
     private var solver: CubeSolver = CubeSolver { SolveResult.Solved(emptyList()) }
     private var allowSolverLoad = true
@@ -233,15 +245,6 @@ class AppShellSolveTest {
         }
         rule.waitForIdle()
     }
-
-    /** The Learner's Algorithm Statuses the method solve reads. */
-    @Volatile private var learning: Map<AlgorithmId, AlgorithmStatus> = emptyMap()
-    private val statusRepository =
-        object : AlgorithmStatusRepository {
-            override fun statuses() = flow { emit(AlgorithmStatusLoad.Loaded(learning)) }
-
-            override suspend fun append(record: AlgorithmStatusRecord) = AlgorithmStatusSave.Saved
-        }
 
     /** While held, a method search runs until it is cancelled or released. */
     private val searchHeld = AtomicBoolean(false)
@@ -1386,7 +1389,7 @@ class AppShellSolveTest {
     ): List<FaceTurn> = turns(notation).map { it as FaceTurn }.also { assertTrue(cube.apply(it).isSolved) }
 
     @Test fun thePreferredCasesPlayWhenTheirAlgorithmsAreLearning() {
-        learning =
+        learning.value =
             mapOf(
                 AlgorithmId("alg-oll-45-a") to AlgorithmStatus.LEARNING,
                 AlgorithmId("alg-oll-44-a") to AlgorithmStatus.LEARNING,
@@ -1403,6 +1406,60 @@ class AppShellSolveTest {
                 .mapNotNull { (it.tag as? SegmentTag.OfCase)?.caseId?.value }
         assertEquals(listOf("case-oll-45", "case-oll-44"), cases.take(2))
         assertTrue(cube.apply(host.state.value.solution).isSolved)
+    }
+
+    @Test fun aStatusChangedAfterAMethodWasBuiltBuildsItAgainWithThePreferredCases() {
+        val cube = lastLayerCube(dot)
+        val solverTurns = faceTurns(cube, dotTurns)
+        show()
+        startPlaybackFromTheEditor(cube, solverTurns)
+
+        fun playTwoLook(): List<String> {
+            click("solutionStyle:TWO_LOOK")
+            rule.waitUntil(10000) { host.state.value.solution != solverTurns }
+            rule.waitForIdle()
+            return styles.state.value.segments
+                .mapNotNull { (it.tag as? SegmentTag.OfCase)?.caseId?.value }
+        }
+        val before = playTwoLook()
+        assertEquals(1, searches.get())
+        learning.value =
+            mapOf(
+                AlgorithmId("alg-oll-45-a") to AlgorithmStatus.LEARNING,
+                AlgorithmId("alg-oll-44-a") to AlgorithmStatus.LEARNING,
+            )
+        click("solutionStyle:SHORTEST")
+        rule.waitUntil(10000) { host.state.value.solution == solverTurns }
+        rule.waitForIdle()
+
+        val after = playTwoLook()
+        assertEquals(2, searches.get())
+        assertNotEquals(before, after)
+        assertEquals(listOf("case-oll-45", "case-oll-44"), after.take(2))
+    }
+
+    @Test fun aPhysicalHistoryThatBeganMidSolutionLocksTheStylesWithNoStepBackToTheStart() {
+        val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
+        show()
+        startPlaybackFromTheEditor(cube, shortest)
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+        click("playback:done")
+        rule.waitUntil(10000) { host.state.value.expected != cube }
+        rule.onNodeWithText("Physical mode", useUnmergedTree = true).performTouchInput { click() }
+        rule.waitUntil(10000) { !host.state.value.isPhysical }
+        rule.waitForIdle()
+
+        // Following again starts a new physical history one Move in: its Back cannot reach the start.
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+        assertNotEquals(cube, host.state.value.expected)
+
+        dev.cubentia.app.ui.solve.SolutionStyle.entries
+            .forEach { chip(it).assertIsNotEnabled() }
+        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Close and solve your cube again to change style")
     }
 
     @Test fun aTwoLookSolutionPlaysEveryRotationWideAndSliceMoveOnTheRealCube() {

@@ -192,7 +192,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: app-debug-test-results
+          name: app-debug-test-results-${{ github.run_attempt }}
           path: |
             app/build/test-results
             app/build/reports/tests

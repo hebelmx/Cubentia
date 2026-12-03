@@ -365,6 +365,34 @@ class SolutionStyleViewModelTest {
         assertEquals(2, searches.get())
     }
 
+    @Test fun aRestartQueuedBeforeAnotherPlaybackOpensOrThisOneIsLeftNeverRuns() {
+        val leavers =
+            listOf<SolutionStyleViewModel.() -> Unit>(
+                { opened(CubeState.SOLVED.apply(FaceTurn(Face.U, Turn.CLOCKWISE)), shortest, fromAcceptedScan = false) },
+                { left() },
+            )
+        for (leave in leavers) {
+            val gate = CompletableDeferred<Unit>()
+            val log: MutableList<String> = Collections.synchronizedList(mutableListOf())
+            val vm = viewModel()
+            vm.tap(SolutionStyle.BEGINNER) {
+                log += "first in"
+                gate.await()
+                log += "first out"
+            }
+            vm.awaitPlaying(SolutionStyle.BEGINNER)
+            runBlocking { withTimeout(10_000) { while (log.isEmpty()) delay(5) } }
+            vm.tap(SolutionStyle.SHORTEST) { log += "second" }
+
+            vm.leave()
+            gate.complete(Unit)
+
+            runBlocking { withTimeout(10_000) { while (log.size < 2) delay(5) } }
+            Thread.sleep(100)
+            assertEquals(listOf("first in", "first out"), log.toList())
+        }
+    }
+
     @Test fun aUseMyCubeReSolveResetsTheStyleCancelsABuildAndClearsMessages() {
         val vm = viewModel()
         vm.tap(SolutionStyle.BEGINNER)
