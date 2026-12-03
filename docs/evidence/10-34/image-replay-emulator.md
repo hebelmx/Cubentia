@@ -8,7 +8,8 @@ comparison, not from the model. The test was not changed to make it pass.
 
 - 2026-12-03, emulator `GalaxyS24FE_API36` (API 36, x86_64), headless, serial `emulator-5580`. No physical device.
 - `ContinuousImageReplayDeviceTest`, run with `am instrument`, one pushed session per run, debug build of branch
-  `test/issue-497-quickscan-test-gaps`.
+  `test/issue-497-quickscan-test-gaps`: baseline `cc634b31` plus this issue's changes, built before they were committed
+  (then committed as `9c01d81b`; later review fixes were not replayed).
 - Sessions: every recorded session with images in the two local capture folders (35: 10 recorded 2026-11-28 with build
   `b7db0fe5`; 25 recorded 2026-12-01 with builds `b790ea56` and `ecb894a9`; Lenovo TB128XU and Galaxy S24 FE). The
   recordings are not in the repository. All name the bundled model (SHA-256 `d18fb2c2fe2b…`).
