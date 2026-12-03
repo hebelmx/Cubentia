@@ -348,7 +348,7 @@ class ContentLoaderTest {
     }
 
     @Test
-    fun `a tutor config with maxDepth outside 1 to 3, recoveryMaxDepth outside 1 to 8 or an invalid or empty moveSet does not load`() {
+    fun `a tutor config with maxDepth outside 1 to 2, recoveryMaxDepth outside 1 to 8 or a bad moveSet does not load`() {
         val valid = fixture("valid")
 
         fun withConfig(config: String) =
@@ -360,26 +360,27 @@ class ContentLoaderTest {
         val mastery = ContentValidator.MASTERY_FIELD
         val cases =
             mapOf(
-                """{"maxDepth":0,"moveSet":"U","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to depth,
-                """{"maxDepth":4,"moveSet":"U","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to depth,
-                """{"maxDepth":2,"moveSet":"U Q","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to moveSet,
+                """{"maxDepth":2,"moveSet":"U U' U2 R","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to moveSet,
+                """{"maxDepth":0,"moveSet":"U U' U2","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to depth,
+                """{"maxDepth":3,"moveSet":"U U' U2","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to depth,
+                """{"maxDepth":2,"moveSet":"U U' U2 Q","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to moveSet,
                 """{"maxDepth":2,"moveSet":"  ","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""" to moveSet,
-                """{"maxDepth":2,"moveSet":"U","recoveryMaxDepth":0,$ADAPTIVE_JSON,$MASTERY_JSON}""" to recovery,
-                """{"maxDepth":2,"moveSet":"U","recoveryMaxDepth":9,$ADAPTIVE_JSON,$MASTERY_JSON}""" to recovery,
-                """{"maxDepth":2,"moveSet":"U","recoveryMaxDepth":5,${ADAPTIVE_JSON.replace(
+                """{"maxDepth":2,"moveSet":"U U' U2","recoveryMaxDepth":0,$ADAPTIVE_JSON,$MASTERY_JSON}""" to recovery,
+                """{"maxDepth":2,"moveSet":"U U' U2","recoveryMaxDepth":9,$ADAPTIVE_JSON,$MASTERY_JSON}""" to recovery,
+                """{"maxDepth":2,"moveSet":"U U' U2","recoveryMaxDepth":5,${ADAPTIVE_JSON.replace(
                     "\"guideAfterMistakes\":3",
                     "\"guideAfterMistakes\":11",
                 )},$MASTERY_JSON}""" to
                     "adaptive.guideAfterMistakes",
-                """{"maxDepth":2,"moveSet":"U","recoveryMaxDepth":5,${ADAPTIVE_JSON.replace(
+                """{"maxDepth":2,"moveSet":"U U' U2","recoveryMaxDepth":5,${ADAPTIVE_JSON.replace(
                     "\"demonstrateAfterMistakes\":2",
                     "\"demonstrateAfterMistakes\":1",
                 )},$MASTERY_JSON}""" to
                     ContentValidator.ADAPTIVE_FIELD,
-                """{"maxDepth":2,"moveSet":"U","recoveryMaxDepth":5,$ADAPTIVE_JSON,""" +
+                """{"maxDepth":2,"moveSet":"U U' U2","recoveryMaxDepth":5,$ADAPTIVE_JSON,""" +
                     """"mastery":{"solvesRequired":0,"reducedHelpRequired":0}}""" to
                     "mastery.solvesRequired",
-                """{"maxDepth":2,"moveSet":"U","recoveryMaxDepth":5,$ADAPTIVE_JSON,""" +
+                """{"maxDepth":2,"moveSet":"U U' U2","recoveryMaxDepth":5,$ADAPTIVE_JSON,""" +
                     """"mastery":{"solvesRequired":2,"reducedHelpRequired":3}}""" to
                     mastery,
             )
@@ -392,8 +393,12 @@ class ContentLoaderTest {
         }
         listOf(
             1,
-            3,
-        ).forEach { loaded(withConfig("""{"maxDepth":$it,"moveSet":"U R","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}""")) }
+            2,
+        ).forEach {
+            loaded(
+                withConfig("""{"maxDepth":$it,"moveSet":"U U' U2 R R' R2","recoveryMaxDepth":5,$ADAPTIVE_JSON,$MASTERY_JSON}"""),
+            )
+        }
     }
 
     /** The valid fixture with a manifest listing [files] (`path to JSON`), and strings naming `case-oll-45` and `case-oll-46`. */

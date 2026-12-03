@@ -6,6 +6,7 @@ import dev.cubentia.domain.content.ContentProblem.InvalidTutorConfig.Detail.NOT_
 import dev.cubentia.domain.content.ContentProblem.InvalidTutorConfig.Detail.NOT_INCREASING
 import dev.cubentia.domain.content.ContentProblem.InvalidTutorConfig.Detail.NO_MOVES
 import dev.cubentia.domain.content.ContentProblem.InvalidTutorConfig.Detail.OUT_OF_RANGE
+import dev.cubentia.domain.content.ContentProblem.InvalidTutorConfig.Detail.PARTIAL_FACE
 import dev.cubentia.domain.content.ContentProblem.InvalidTutorConfig.Detail.REDUCED_EXCEEDS_SOLVES
 import dev.cubentia.domain.cube.NotationError
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -181,10 +182,15 @@ class ContentValidatorTest {
     }
 
     @Test
-    fun `the tutor config needs maxDepth in 1 to 3 and a non-empty valid moveSet`() {
+    fun `the tutor config needs maxDepth in 1 to 2 and a non-empty valid moveSet`() {
         fun problems(config: TutorConfig) = ContentValidator.validate(valid.copy(tutorConfig = config))
-        assertEquals(emptyList<ContentProblem>(), problems(TutorConfig(1, "U", 1, ADAPTIVE, MASTERY)))
-        assertEquals(emptyList<ContentProblem>(), problems(TutorConfig(3, "U R", 8, ADAPTIVE, MASTERY)))
+        assertEquals(emptyList<ContentProblem>(), problems(TutorConfig(1, "U U' U2", 1, ADAPTIVE, MASTERY)))
+        assertEquals(emptyList<ContentProblem>(), problems(TutorConfig(2, "U U' U2 R R' R2", 8, ADAPTIVE, MASTERY)))
+        assertEquals(
+            listOf(ContentProblem.InvalidTutorConfig(ContentValidator.MAX_DEPTH_FIELD, OUT_OF_RANGE)),
+            problems(TutorConfig(3, "U U' U2", 5, ADAPTIVE, MASTERY)),
+        )
+        assertEquals(1..2, ContentValidator.MAX_DEPTH_RANGE)
         assertEquals(
             listOf(
                 ContentProblem.InvalidTutorConfig(ContentValidator.MAX_DEPTH_FIELD, OUT_OF_RANGE),
@@ -197,13 +203,14 @@ class ContentValidatorTest {
                 ContentProblem.InvalidTutorConfig(ContentValidator.MAX_DEPTH_FIELD, OUT_OF_RANGE),
                 ContentProblem.InvalidTutorConfig(ContentValidator.MOVE_SET_FIELD, BAD_NOTATION),
             ),
-            problems(TutorConfig(4, "U Q", 5, ADAPTIVE, MASTERY)),
+            problems(TutorConfig(4, "U U' U2 Q", 5, ADAPTIVE, MASTERY)),
         )
     }
 
     @Test
     fun `the tutor config needs recoveryMaxDepth in 1 to 8`() {
-        fun problems(depth: Int) = ContentValidator.validate(valid.copy(tutorConfig = TutorConfig(2, "U R", depth, ADAPTIVE, MASTERY)))
+        fun problems(depth: Int) =
+            ContentValidator.validate(valid.copy(tutorConfig = TutorConfig(2, "U U' U2 R R' R2", depth, ADAPTIVE, MASTERY)))
         listOf(0, 9, -1).forEach { depth ->
             assertEquals(
                 listOf(ContentProblem.InvalidTutorConfig(ContentValidator.RECOVERY_MAX_DEPTH_FIELD, OUT_OF_RANGE)),
@@ -216,7 +223,7 @@ class ContentValidatorTest {
 
     @Test
     fun `the tutor move set holds only face turns`() {
-        listOf("U r", "U M", "U x").forEach { moves ->
+        listOf("U U' U2 r", "U U' U2 M", "U U' U2 x").forEach { moves ->
             assertEquals(
                 listOf(ContentProblem.InvalidTutorConfig(ContentValidator.MOVE_SET_FIELD, NOT_FACE_TURN)),
                 ContentValidator.validate(valid.copy(tutorConfig = TutorConfig(2, moves, 5, ADAPTIVE, MASTERY))),
@@ -227,13 +234,27 @@ class ContentValidatorTest {
 
     @Test
     fun `the tutor move set lists each Move once, compared after parsing`() {
-        listOf("U U R", "R2 R2'").forEach { moves ->
+        listOf("U U' U2 U", "R R' R2 R2'").forEach { moves ->
             assertEquals(
                 listOf(ContentProblem.InvalidTutorConfig(ContentValidator.MOVE_SET_FIELD, DUPLICATE_MOVE)),
                 ContentValidator.validate(valid.copy(tutorConfig = TutorConfig(2, moves, 5, ADAPTIVE, MASTERY))),
                 moves,
             )
         }
+    }
+
+    @Test
+    fun `the tutor move set holds all three turns of every face it names`() {
+        fun problems(moves: String) = ContentValidator.validate(valid.copy(tutorConfig = TutorConfig(2, moves, 5, ADAPTIVE, MASTERY)))
+        listOf("U", "U U'", "U' U2", "U U' U2 R R2").forEach { moves ->
+            assertEquals(
+                listOf(ContentProblem.InvalidTutorConfig(ContentValidator.MOVE_SET_FIELD, PARTIAL_FACE)),
+                problems(moves),
+                moves,
+            )
+        }
+        // Whole faces only, not necessarily all six.
+        listOf("F2 F F'", "U U' U2 R R' R2").forEach { moves -> assertEquals(emptyList<ContentProblem>(), problems(moves), moves) }
     }
 
     @Test

@@ -317,6 +317,10 @@ class TransitionsTableTest {
                 )
             }
 
+            is SessionEvent.StepDemonstrated -> {
+                listOf(SessionState.IDLE, playback, fresh, b, explained, explained.after(sample)).map { it to sample }
+            }
+
             is SessionEvent.PhysicalSolveConfirmed -> {
                 val physicalAwaiting = crossed.after(SessionEvent.ModeSwitched(CubeMode.PHYSICAL, sample.at))
                 val physicalPredicted = physicalAwaiting.after(SessionEvent.PhysicalConfirmed(null, sample.at))
@@ -442,6 +446,7 @@ class TransitionsTableTest {
             hint,
             usualHelp,
             stepAdvanced,
+            SessionEvent.StepDemonstrated(0, lessonStarted(other).at),
             retry,
             guideBack,
             planEffect.planned(listOf(R_PRIME)),
@@ -485,6 +490,7 @@ class TransitionsTableTest {
                     s.cleanCredited,
                     s.stepHelped,
                     s.assistanceDismissed,
+                    s.demonstratedSteps,
                     s.physicalSolveConfirmed,
                     s.physicalSolveUnconfirmed,
                 )
@@ -498,7 +504,7 @@ class TransitionsTableTest {
         assertEquals(names.size, names.toSet().size, "duplicate rows: $names")
         assertEquals(eventTypes, names.toSet())
         assertEquals(eventTypes, samples.keys)
-        assertEquals(35, eventTypes.size)
+        assertEquals(36, eventTypes.size)
     }
 
     @Test

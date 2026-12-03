@@ -220,6 +220,16 @@ sealed interface SessionEvent {
         override val at: Instant,
     ) : SessionEvent
 
+    /**
+     * The screen started the demonstration adaptive assistance plays when [step] (0-based) escalates to it
+     * (FR-13). Records the step in [SessionState.demonstratedSteps], so it is not played again after the screen
+     * is reopened, and changes nothing else.
+     */
+    data class StepDemonstrated(
+        val step: Int,
+        override val at: Instant,
+    ) : SessionEvent
+
     /** The Learner moved on past a completed step's Notice; applies only while one is shown and the Lesson is not complete. */
     data class StepAdvanced(
         override val at: Instant,

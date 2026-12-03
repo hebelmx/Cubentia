@@ -10,7 +10,7 @@ Columns:
   tutor configuration or its Solution, its `adaptiveAssistance` flag, and its entry state),
   `virtual` (the current Cube State), `pending` (the reset confirmation awaiting the Learner) and
   `tutor` (`teachingMode`, `noticeStep`, `revealRequested`, `hintRung`, `hintsUsed`, `attemptOpen`, `attemptAssistance`, `lastMoveFeedback`,
-  `lastDiagnosis`, `guidedRecovery`, `stepMistakes`, `cleanSteps`, `cleanCredited`, `stepHelped`, `assistanceDismissed`, `physicalSolveConfirmed`, `physicalSolveUnconfirmed`) and `checkpoint` (the Checkpoint history *Try again* returns to); `—` for none. Any
+  `lastDiagnosis`, `guidedRecovery`, `stepMistakes`, `cleanSteps`, `cleanCredited`, `stepHelped`, `assistanceDismissed`, `demonstratedSteps`, `physicalSolveConfirmed`, `physicalSolveUnconfirmed`) and `checkpoint` (the Checkpoint history *Try again* returns to); `—` for none. Any
   change of `session`, `virtual` or the undo/redo history advances `revision` by exactly 1 and
   cancels a pending confirmation; a change of `pending`, `tutor` or `checkpoint` alone does not advance it.
 - **Undoable** — `yes` when the event pushes a Move onto the undo history, so a following `Undo`
@@ -46,6 +46,7 @@ steps remain.
 | HintRequested | tutor | no | no |
 | UsualHelpRequested | tutor | no | no |
 | StepAdvanced | tutor | no | no |
+| StepDemonstrated | tutor | no | no |
 | RetryRequested | virtual, pending, tutor | no | yes |
 | GuidedRecoveryRequested | tutor | no | no |
 | RecoveryPlanned | tutor | no | no |
@@ -211,9 +212,17 @@ Ladder: `shownRung` is `hintRung` held within them, the decision reveals from `s
 (`TARGET` when `REDUCED`). `UsualHelpRequested` sets `assistanceDismissed[stepIndex]` to the current
 level when it is not `USUAL` and otherwise changes nothing (beyond the generic clear); a later rise to
 a different level shows again. No level, and no adaptive event, ever changes `teachingMode`, plays a
-Demonstration in `reduce` or applies a Move, and none of these fields advances `revision`. (The app
-plays the shown step's Moves once on the net when the step escalates to `DEMONSTRATE`; it dispatches
-nothing and any session interaction cancels it.)
+Demonstration in `reduce` or applies a Move, and none of these fields advances `revision`. A
+`MoveCommitted` or `PhysicalConfirmed(move)` equal to the next Move of a `Planned` Guided recovery is
+never a mistake, whatever `Assess.classify` says of it: it adds nothing to `stepMistakes` and does not
+set `cleanSteps` to 0 for being Harmful.
+
+The app plays the shown step's Moves once on the net when the step escalates to `DEMONSTRATE` (any
+session interaction cancels it) and records that with `StepDemonstrated(step)`. In a Lesson or Practice
+session it adds a step of the Lesson to `demonstratedSteps` and changes nothing else: no `revision`,
+and the last Move's feedback, the Diagnosis, `guidedRecovery` and `restoreNote` all stay. The field is
+snapshotted, so the demonstration is not replayed after the screen or the process is reopened;
+`LessonStarted`, `PracticeStarted`, `SolvePlaybackStarted` and an applied `CheckpointRestored` empty it.
 
 `PersistCheckpoint` is appended after Lesson transitions when the Checkpoint changes, on every
 `LessonStarted`, on an applied `CheckpointRestored`, and on every accepted `ModeSwitched` in a Lesson (in both

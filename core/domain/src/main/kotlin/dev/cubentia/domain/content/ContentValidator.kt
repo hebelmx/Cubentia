@@ -5,6 +5,7 @@ import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
+import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.cube.ValidationResult
 
 /**
@@ -22,7 +23,7 @@ object ContentValidator {
     const val MOVE_SET_FIELD = "moveSet"
 
     /** The enumeration depths the tutor supports: deeper sequences are not bounded work for the reducer. */
-    val MAX_DEPTH_RANGE: IntRange = 1..3
+    val MAX_DEPTH_RANGE: IntRange = 1..2
 
     /** The `tutor-config.json` field naming the Guided recovery search bound, as reported by [ContentProblem.InvalidTutorConfig]. */
     const val RECOVERY_MAX_DEPTH_FIELD = "recoveryMaxDepth"
@@ -133,7 +134,9 @@ object ContentValidator {
 
     /**
      * [config]'s `maxDepth` must lie in [MAX_DEPTH_RANGE] and its `recoveryMaxDepth` in
-     * [RECOVERY_MAX_DEPTH_RANGE]; its `moveSet` must be valid, non-empty Notation of distinct face turns;
+     * [RECOVERY_MAX_DEPTH_RANGE]; its `moveSet` must be valid, non-empty Notation of distinct face turns,
+     * holding all three turns of every face it names (the `RecoveryPlanner` never turns a face twice in a row,
+     * so a missing turn could not be composed from the others);
      * each `adaptive` threshold must lie in [ADAPTIVE_THRESHOLD_RANGE], and its mistake thresholds must
      * rise strictly (explain < demonstrate < guide).
      */
@@ -165,6 +168,11 @@ object ContentValidator {
                 if (parsed.moves.toSet().size != parsed.moves.size) {
                     problems +=
                         ContentProblem.InvalidTutorConfig(MOVE_SET_FIELD, ContentProblem.InvalidTutorConfig.Detail.DUPLICATE_MOVE)
+                }
+                val turnsByFace = parsed.moves.filterIsInstance<FaceTurn>().groupBy({ it.face }, { it.turn })
+                if (turnsByFace.values.any { it.toSet().size < Turn.entries.size }) {
+                    problems +=
+                        ContentProblem.InvalidTutorConfig(MOVE_SET_FIELD, ContentProblem.InvalidTutorConfig.Detail.PARTIAL_FACE)
                 }
             }
         }
