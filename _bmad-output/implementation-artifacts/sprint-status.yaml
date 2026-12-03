@@ -4054,3 +4054,27 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+  - id: "issue-507-deferred-demo-movenote-not-announced"
+    epic: 12
+    action: "The Lesson Demonstration MoveNote is below the fold on a phone and TalkBack stays silent (0 of 6 steps, emulator); needs a design decision and fix (medium; found by the #507 run)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
+  - id: "issue-507-deferred-compact-move-keys-squeezed-200pct"
+    epic: 12
+    action: "At 200% font with a rotated view the compact Lesson Move key bar is squeezed to a sliver (second row clipped at 100%) (medium; found by the #507 run)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
+  - id: "issue-507-deferred-style-memory-null-input"
+    epic: 12
+    action: "SolutionStyles onCleared writes memory.open even when input is null, so destroying a second Activity with no playback would erase a kept playback; no test through AppShell recreation (low; #507 gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
+  - id: "issue-507-deferred-suggested-badge-wrap-200dp"
+    epic: 12
+    action: "At 200 dp width and 200% font the Suggested badge breaks letter by letter in Solution Playback (low; #507 gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
