@@ -18,7 +18,7 @@ Story 12.5 (store listing and public portfolio repo) is **in progress**. Much of
 | Promo video | Recorded from the app, voiced by the product owner and uploaded to YouTube on 2026-12-02: <https://www.youtube.com/watch?v=Ik1KcAefNMU>. | [`promo-video-plan.md`](../../store/promo-video-plan.md), PRs #516 and #517 |
 | README for reviewers | Screenshots, animation, architecture link, CI and coverage badges, GPLv3 licence. | `README.md`, PRs #511 and #512 |
 | Repository rename | The GitHub repository is `hebelmx/Cubentia`; the site's `APP_REPO` variable and source links were updated. | PR #510, cubentia-site PR #12 |
-| Screenshots and video on the website | Pull request opened 2026-12-02; live once it is merged. | cubentia-site PR #13 |
+| Screenshots and video on the website | Merged and deployed 2026-12-02; the live page serves them. | cubentia-site PR #13 |
 
 The trademark search is a quick first-pass search in one registry. It is not a legal opinion.
 
@@ -26,6 +26,5 @@ The trademark search is a quick first-pass search in one registry. It is not a l
 
 - **Play Console main store listing.** Paste the 0.11.1 text, screenshots and the promo video link (turn ads and monetisation off for the video). Not confirmed as done.
 - **Local working folder rename** to Cubentia (the product owner's step).
-- **Website.** Merge cubentia-site PR #13 and check that the Pages deploy passes.
 - **Promotion from closed testing to production** with a `v1.0.0` tag, after every gate passes (Story 12.4). The open gate items are in `sprint-status.yaml`: `epic-12-deferred-12.3-play-vitals-review`, `epic-12-deferred-12.4-green-release-device-run`, `epic-12-deferred-12.4-pilot-sm-baselines`, `scp-2026-11-24-release-gates-on-camera-build`, `scp-2026-11-24-redo-12-3-po-items-camera-build` and `retire-v1-1-camera-flow-passes`.
 - Optional: videos 4 and 5 in the video plan.
