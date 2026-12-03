@@ -19,12 +19,22 @@ Story 12.5 (store listing and public portfolio repo) is **in progress**. Much of
 | README for reviewers | Screenshots, animation, architecture link, CI and coverage badges, GPLv3 licence. | `README.md`, PRs #511 and #512 |
 | Repository rename | The GitHub repository is `hebelmx/Cubentia`; the site's `APP_REPO` variable and source links were updated. | PR #510, cubentia-site PR #12 |
 | Screenshots and video on the website | Merged and deployed 2026-12-02; the live page serves them. | cubentia-site PR #13 |
+| Local working folder rename | The local folder was renamed to `Cubentia` on 2026-12-02. | Product owner |
+| Target audience | The product owner confirmed on 2026-12-02 that Play Console declares every age group: 5 and under, 6-8, 9-12, 13-15, 16-17, 18 and over. The promo video is marked Made for Kids on YouTube. | Product owner (Play Console, App content) |
+
+## Decision: keep every age group (2026-12-02)
+
+The product owner keeps all age groups, including 5 and under: children start solving cubes and reading from about 4 years old, and the owner does not want the app used by young children without declaring it. A recommendation to untick "5 and under" (the lessons rely on reading and move notation) was considered and not taken.
+
+The Google Play Families policy therefore applies. A first check against the app's privacy facts found no ads, analytics, account, internet permission or location or phone permissions, and the privacy policy has a "Learners of any age" section. The full dependency tree has not been audited for use in child-directed apps, and this is not a legal opinion. Recheck before adding any library, ads or data collection.
+
+No child has been observed using the app. The test is tracked in #520, with no date.
 
 The trademark search is a quick first-pass search in one registry. It is not a legal opinion.
 
 ## Still open
 
-- **Play Console main store listing.** Paste the 0.11.1 text, screenshots and the promo video link (turn ads and monetisation off for the video). Not confirmed as done.
-- **Local working folder rename** to Cubentia (the product owner's step).
+- **Play Console main store listing.** Check the 0.11.1 text, screenshots, feature graphic and promo video link against [`listing-0.11.1.md`](../../store/listing-0.11.1.md). The video link was sent for review on 2026-12-02 as the product owner reported; approval and the other fields are not confirmed.
+- **Beginner pilot (gate 4).** The product owner reports that recruiting even adult testers is hard, so no pilot data is expected soon. The gate stays open and blocks production until the pilot runs or the owner decides otherwise.
 - **Promotion from closed testing to production** with a `v1.0.0` tag, after every gate passes (Story 12.4). The open gate items are in `sprint-status.yaml`: `epic-12-deferred-12.3-play-vitals-review`, `epic-12-deferred-12.4-green-release-device-run`, `epic-12-deferred-12.4-pilot-sm-baselines`, `scp-2026-11-24-release-gates-on-camera-build`, `scp-2026-11-24-redo-12-3-po-items-camera-build` and `retire-v1-1-camera-flow-passes`.
 - Optional: videos 4 and 5 in the video plan.
