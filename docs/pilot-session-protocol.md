@@ -1,6 +1,6 @@
 # Cubentia beginner pilot session
 
-Recruit approximately eight beginners. Arrange sessions early enough to fix usability issues before production. The facilitator records observations outside the app; Cubentia remains offline with no telemetry, analytics or accounts (NFR-8). From 0.11.0 its only permission is the camera, asked for when the Learner chooses to scan; frames are read on the device and never saved or sent.
+Recruit approximately eight beginners. (Product owner, 2026-12-02: adults only, and the release goes ahead with the testers actually recruited, even if fewer.) Arrange sessions early enough to fix usability issues before production. The facilitator records observations outside the app; Cubentia remains offline with no telemetry, analytics or accounts (NFR-8). From 0.11.0 its only permission is the camera, asked for when the Learner chooses to scan; frames are read on the device and never saved or sent.
 
 ## Consent and setup
 
