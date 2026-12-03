@@ -3,7 +3,6 @@ package dev.cubentia.app
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -107,7 +106,7 @@ class PlacementFromScanRouteTest {
 
     @Test fun acceptedScanFromWelcomeShowsThePlacementResult() =
         placementScan(ScanOutcome.Accepted(CubeState.SOLVED)) { main ->
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("placement:prompt").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("placement:prompt").fetchSemanticsNodes().isNotEmpty() }
             rule
                 .onNodeWithTag("placement:prompt")
                 .assertTextContains("Your cube is solved.")
@@ -131,7 +130,7 @@ class PlacementFromScanRouteTest {
 
     @Test fun aFallbackWithScannedStickersOpensTheBlankPlacementEditorWithTheOldNote() =
         placementScan(ScanOutcome.FellBackToEditor(CubeState.SOLVED.toFacelets().colors)) { main ->
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("placement:editorNote").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("placement:editorNote").fetchSemanticsNodes().isNotEmpty() }
             rule
                 .onNodeWithTag("placement:editorNote")
                 .assertTextContains("No scan this time. Enter your cube's colors here.")
@@ -141,17 +140,16 @@ class PlacementFromScanRouteTest {
     @Test fun reviewCloseWithNoChangeFromAPlacementScanOpensTheBlankPlacementEditor() {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:startFromCube").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("welcome:startFromCube").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("welcome:startFromCube").performClick()
             val activity = shadowOf(main.get())
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 activity.peekNextStartedActivityForResult() != null
             }
             val started = activity.nextStartedActivityForResult.intent
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, started).setup()
+            val scan = setupScan(started)
             try {
-                rule.awaitScanCamera { camera.starts > 0 }
+                rule.awaitSynced { camera.starts > 0 }
                 rule.waitForIdle()
                 val viewModel = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
                 val colors = CubeState.SOLVED.toFacelets().colors
@@ -174,8 +172,7 @@ class PlacementFromScanRouteTest {
             } finally {
                 if (scan.get().lifecycle.currentState != Lifecycle.State.DESTROYED) scan.pause().stop().destroy()
             }
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 rule.onAllNodesWithTag("placement:editorNote").fetchSemanticsNodes().isNotEmpty()
             }
             // Placement ignores the stickers: its Editor opens blank with the old note.
@@ -193,10 +190,9 @@ class PlacementFromScanRouteTest {
         denied = true
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:startFromCube").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("welcome:startFromCube").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("welcome:startFromCube").performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 rule.onAllNodesWithTag("placement:editorNote").fetchSemanticsNodes().isNotEmpty()
             }
             rule
@@ -220,11 +216,10 @@ class PlacementFromScanRouteTest {
     ) {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:startFromCube").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("welcome:startFromCube").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("welcome:startFromCube").performClick()
             val activity = shadowOf(main.get())
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 activity.peekNextStartedActivityForResult() != null
             }
             val started = activity.nextStartedActivityForResult.intent

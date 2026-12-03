@@ -193,8 +193,7 @@ class GuidedScanCloseRouteTest {
             }
         }
         val activity = shadowOf(main)
-        rule.waitUntil(10_000) {
-            shadowOf(Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             activity.peekNextStartedActivityForResult() != null
         }
         val started = activity.nextStartedActivityForResult.intent
@@ -279,8 +278,7 @@ class GuidedScanCloseRouteTest {
                 // The clock stops, so the screen cannot end the freeze by itself.
                 rule.mainClock.autoAdvance = false
                 feedNextFace(scan)
-                rule.waitUntil(10_000) {
-                    shadowOf(Looper.getMainLooper()).idle()
+                rule.awaitSynced {
                     vm.resultHeld
                 }
                 val frozen = checkNotNull(vm.frozen)
@@ -312,8 +310,7 @@ class GuidedScanCloseRouteTest {
                 val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
                 rule.mainClock.autoAdvance = false
                 feedNextFace(scan)
-                rule.waitUntil(10_000) {
-                    shadowOf(Looper.getMainLooper()).idle()
+                rule.awaitSynced {
                     vm.frozen != null
                 }
                 rule.mainClock.advanceTimeByFrame()
@@ -523,9 +520,9 @@ class GuidedScanCloseRouteTest {
         body: (ActivityController<GuidedScanActivity>) -> Unit,
     ) {
         val starts = camera.starts
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+        val scan = setupScan(intent)
         try {
-            rule.awaitScanCamera { camera.starts > starts }
+            rule.awaitSynced { camera.starts > starts }
             rule.waitForIdle()
             body(scan)
         } finally {
@@ -535,11 +532,10 @@ class GuidedScanCloseRouteTest {
     }
 
     /** Waits until the camera runs again (after a recreate). */
-    private fun awaitCamera() = rule.awaitScanCamera { camera.running }
+    private fun awaitCamera() = rule.awaitSynced { camera.running }
 
     private fun waitFor(tag: String) {
-        rule.waitUntil(10_000) {
-            shadowOf(Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         }
     }

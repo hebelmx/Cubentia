@@ -10,6 +10,9 @@ import dev.cubentia.domain.recognition.continuous.session.SessionObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.SyntheticSessionGenerator
+import dev.cubentia.domain.recognition.continuous.session.readFrames
+import dev.cubentia.domain.recognition.continuous.session.readLabels
+import dev.cubentia.domain.recognition.continuous.session.readManifest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull

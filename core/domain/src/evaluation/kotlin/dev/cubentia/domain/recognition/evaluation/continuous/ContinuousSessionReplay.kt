@@ -10,6 +10,12 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionManif
 import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
+import dev.cubentia.domain.recognition.continuous.session.isComplete
+import dev.cubentia.domain.recognition.continuous.session.readFrames
+import dev.cubentia.domain.recognition.continuous.session.readLabels
+import dev.cubentia.domain.recognition.continuous.session.readManifest
+import dev.cubentia.domain.recognition.continuous.session.readSnapshots
+import dev.cubentia.domain.recognition.continuous.session.sessions
 import java.io.File
 
 /**

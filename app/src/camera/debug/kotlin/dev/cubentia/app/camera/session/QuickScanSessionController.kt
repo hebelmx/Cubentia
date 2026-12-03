@@ -217,9 +217,14 @@ internal class QuickScanSessionController(
 
     @Volatile private var holdsAnalysisFlag = false
 
+    /** The capture of the running recording, as the analyzer thread sees it. */
+    @Volatile private var recordingCapture: ContinuousSessionCapture? = null
+
     // ---- QuickScanSession ----
 
     override val holdsAnalysis: Boolean get() = holdsAnalysisFlag
+
+    override val captureEnded: Boolean get() = recordingCapture?.recording == false
 
     override val holdsHandOff: Boolean get() = handOffHeld
 
@@ -691,11 +696,23 @@ internal class QuickScanSessionController(
         sync()
     }
 
-    /** Once per stopped session, with the sheet on the live scan: its derived outcome from the engine's export (W3). */
+    /**
+     * Once per stopped session, with the sheet on the live scan and every queued frame handled by the writer (a queued frame
+     * can still trip the size cap): its derived outcome (W3), from the engine's export, or for a cap-stopped session from
+     * its last written snapshot (GH #497).
+     */
     private fun askOutcome(capture: ContinuousSessionCapture) {
         if (outcomeAsked === capture || !sheetShown) return
+        val writer = capture as? ContinuousSessionWriter
+        // Asked again on the next tick while frames are still queued.
+        if (writer?.drained == false) return
+        if (writer?.capStopped == true) {
+            outcomeAsked = capture
+            outcome = writer.writtenOutcome()
+            return
+        }
         outcomeAsked = capture
-        val last = (capture as? ContinuousSessionWriter)?.lastSnapshot
+        val last = writer?.lastSnapshot
         val asked =
             host.export { export ->
                 if ((phase as? SessionPhase.Stopped)?.capture ===
@@ -778,6 +795,8 @@ internal class QuickScanSessionController(
 
     /** Mirrors what the analyzer thread reads. */
     private fun sync() {
+        // GH #497: the hold is published before the capture is dropped, and the camera reads them in the opposite order, so
+        // the analyzer thread never sees both open as a recording stops.
         holdsAnalysisFlag =
             when (phase) {
                 is SessionPhase.Stopped, is SessionPhase.Busy, SessionPhase.Starting -> true
@@ -787,6 +806,7 @@ internal class QuickScanSessionController(
 
                 else -> labeller != null || handOffHeld
             }
+        recordingCapture = (phase as? SessionPhase.Recording)?.capture
     }
 
     companion object {

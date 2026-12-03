@@ -22,6 +22,8 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.SessionGeometry
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
+import dev.cubentia.domain.recognition.continuous.session.readFrames
+import dev.cubentia.domain.recognition.continuous.session.readManifest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

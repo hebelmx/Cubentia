@@ -86,6 +86,8 @@ tasks.named("check") {
 
 // Offline evaluation tooling never enters the shipped main jar or Kover denominator.
 val evaluation: SourceSet by sourceSets.creating
+// GH #497: the session directory readers; the app compiles the same directory into its debug test source sets.
+kotlin.sourceSets.named(evaluation.name) { kotlin.srcDir("src/sessionFiles/kotlin") }
 evaluation.compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
 evaluation.runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
 dependencies { testImplementation(evaluation.output) }

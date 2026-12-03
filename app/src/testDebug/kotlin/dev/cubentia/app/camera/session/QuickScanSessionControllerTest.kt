@@ -11,6 +11,8 @@ import dev.cubentia.app.camera.ContinuousSessionWriterFactory
 import dev.cubentia.app.camera.QuickScanLeave
 import dev.cubentia.app.camera.QuickScanSessionHost
 import dev.cubentia.app.camera.StickerCenterDetection
+import dev.cubentia.app.camera.StickerCenterPeak
+import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
@@ -27,6 +29,9 @@ import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
+import dev.cubentia.domain.recognition.continuous.session.isComplete
+import dev.cubentia.domain.recognition.continuous.session.readLabels
+import dev.cubentia.domain.recognition.continuous.session.readManifest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -38,7 +43,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.ThreadFactory
 
 /**
  * Story 10.34: the Quick Scan session controller against a fake screen, with the real writer under a temp root and inline
@@ -121,12 +128,21 @@ class QuickScanSessionControllerTest {
     private inner class Writers(
         private val frameCap: Int = ContinuousSessionFormat.FRAME_CAP,
         private val sizeCap: Long = ContinuousSessionFormat.SIZE_CAP_BYTES,
+        private val threads: ThreadFactory = ThreadFactory { Thread(it) },
     ) : ContinuousSessionWriterFactory {
         val made = mutableListOf<ContinuousSessionWriter>()
         private val files = DebugContinuousSessionWriterFactory({ root }, "c".repeat(40), "2.3.2")
 
         override fun create(setup: ContinuousSessionSetup): ContinuousSessionCapture =
-            ContinuousSessionWriter(root, setup, "c".repeat(40), "2.3.2", frameCap = frameCap, sizeCapBytes = sizeCap).also { made += it }
+            ContinuousSessionWriter(
+                root,
+                setup,
+                "c".repeat(40),
+                "2.3.2",
+                frameCap = frameCap,
+                sizeCapBytes = sizeCap,
+                threadFactory = threads,
+            ).also { made += it }
 
         override fun baseline(deviceModel: String) = files.baseline(deviceModel)
 
@@ -401,6 +417,155 @@ class QuickScanSessionControllerTest {
         frames(30)
         c.tick()
         assertEquals("Stopped: size cap", QuickScanSessionController.stopLine((c.phase as SessionPhase.Stopped).reason))
+    }
+
+    @Test
+    fun `the frame that reaches the cap is still shown but the camera reads no further one`() {
+        val c = recording(controller(Writers(frameCap = 5)))
+        frames(4)
+        assertFalse(c.captureEnded)
+        frames(1, from = 4)
+        // Before any tick: the camera stops, and the screen's own hold does not yet drop the cap frame.
+        assertTrue(c.captureEnded)
+        assertFalse(c.holdsAnalysis)
+        c.tick()
+        assertTrue(c.phase is SessionPhase.Stopped)
+        assertFalse(c.captureEnded)
+        assertTrue(c.holdsAnalysis)
+    }
+
+    @Test
+    fun `a cap-stopped session is judged by its last written snapshot, not by an engine that read on`() {
+        // The engine is ahead of the data: it exports a completed scan the written frames never reached.
+        host.export = complete
+        val c = recording(controller(Writers(frameCap = 5)))
+        frames(7)
+        c.tick()
+        c.tick()
+        assertEquals(SessionOutcome.PARTIAL, c.outcome)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.PARTIAL, saved.outcome)
+        assertEquals(List(54) { null }, saved.net)
+        val manifest = ContinuousSessionJson.readManifest(File(saved.path))
+        assertEquals(SessionStopReason.FRAME_CAP, manifest.stopReason)
+        assertEquals(SessionOutcome.PARTIAL, manifest.outcome)
+    }
+
+    @Test
+    fun `a size-capped session is judged by its last written snapshot too`() {
+        host.export = complete
+        val c = recording(controller(Writers(sizeCap = ContinuousSessionWriter.MANIFEST_RESERVE_BYTES + 2_000)))
+        frames(30)
+        c.tick()
+        c.tick()
+        assertEquals(SessionOutcome.PARTIAL, c.outcome)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.PARTIAL, saved.outcome)
+        assertEquals(List(54) { null }, saved.net)
+    }
+
+    @Test
+    fun `a cap on the completing frame keeps the written scan's completion and canonical net`() {
+        val c = recording(controller(Writers(frameCap = 1)))
+        val tap = checkNotNull(host.tap)
+        val solved = CubeState.SOLVED.toFacelets().colors
+        val done =
+            ContinuousScanSnapshot.Complete(
+                0,
+                CubeState.SOLVED,
+                Face.entries.associateWith { List(9) { null } },
+                emptyList(),
+                emptyList(),
+                ContinuousScanCue.AllVerified,
+                54,
+                6,
+                0,
+            )
+        tap.onFrame(0, emptyList(), done, detection, false)
+        tap.frameDone(0L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+        c.tick()
+        c.capture.awaitWritten()
+        c.tick()
+        assertEquals(SessionOutcome.COMPLETE, c.outcome)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.COMPLETE, saved.outcome)
+        assertEquals(solved, saved.net)
+    }
+
+    private fun completeSnapshot(index: Int) =
+        ContinuousScanSnapshot.Complete(
+            index,
+            CubeState.SOLVED,
+            Face.entries.associateWith { List(9) { null } },
+            emptyList(),
+            emptyList(),
+            ContinuousScanCue.AllVerified,
+            54,
+            6,
+            0,
+        )
+
+    /** One frame to the recording tap, without waiting for the writer. */
+    private fun offer(
+        index: Int,
+        shown: ContinuousScanSnapshot,
+        detected: StickerCenterDetection = detection,
+    ) {
+        val tap = checkNotNull(host.tap)
+        tap.onFrame(index, emptyList(), shown, detected, false)
+        tap.frameDone(index * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+    }
+
+    @Test
+    fun `the sheet's outcome waits until the writer has handled the queued frames`() {
+        val gate = CountDownLatch(1)
+        val gated =
+            ThreadFactory { work ->
+                Thread {
+                    gate.await()
+                    work.run()
+                }
+            }
+        val c = recording(controller(Writers(frameCap = 1, threads = gated)))
+        try {
+            offer(0, completeSnapshot(0))
+            c.tick()
+            c.tick()
+            assertTrue(c.phase is SessionPhase.Stopped)
+            assertNull(c.outcome)
+        } finally {
+            gate.countDown()
+        }
+        c.capture.awaitWritten()
+        c.tick()
+        assertEquals(SessionOutcome.COMPLETE, c.outcome)
+    }
+
+    @Test
+    fun `a size-capped session takes outcome and net from the last written snapshot, not the last staged one`() {
+        host.export = complete
+        val c = recording(controller(Writers(sizeCap = ContinuousSessionWriter.MANIFEST_RESERVE_BYTES + 20_000)))
+        val face = listOf(Color.RED, Color.GREEN, Color.BLUE) + List(6) { null }
+        val written = Face.entries.associateWith { if (it == Face.F) face else List(9) { null } }
+        repeat(2) { offer(it, snapshot(it).copy(net = written)) }
+        c.capture.awaitWritten()
+        assertTrue(c.capture.recording)
+        // The completing frame is staged but its line alone is past the cap, so it is never written.
+        val peaks = List(2_000) { StickerCenterPeak(100.0, 200.0, 0.9f, 0.5, 0.5) }
+        offer(2, completeSnapshot(2), detection.copy(peaks = peaks))
+        c.capture.awaitWritten()
+        c.tick()
+        c.tick()
+        assertEquals(SessionStopReason.SIZE_CAP, (c.phase as SessionPhase.Stopped).reason)
+        assertEquals(SessionOutcome.PARTIAL, c.outcome)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.PARTIAL, saved.outcome)
+        assertEquals(Face.entries.flatMap { written.getValue(it) }, saved.net)
+        assertEquals(2, ContinuousSessionJson.readManifest(File(saved.path)).frameCount)
     }
 
     @Test

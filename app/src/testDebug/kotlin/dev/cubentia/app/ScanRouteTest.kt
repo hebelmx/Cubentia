@@ -157,22 +157,22 @@ class ScanRouteTest {
     @Test fun scanCalibrationRescanSolvesWithCorrectedStickers() {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         rule.waitForIdle()
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+        rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("welcome:imNew").performClick()
         rule.onNodeWithTag("nav:solve").performClick()
         rule.onNodeWithTag("solve:scan").performClick()
         rule.waitForIdle()
-        rule.waitUntil(10_000) {
+        rule.awaitSynced {
             // The denial check runs on Dispatchers.IO and posts its continuation to the Android main looper.
             shadowOf(android.os.Looper.getMainLooper()).idle()
             shadowOf(main.get()).peekNextStartedActivityForResult() != null
         }
         val started = shadowOf(main.get()).nextStartedActivityForResult
         assertEquals(GuidedScanActivity::class.java.name, started.intent.component!!.className)
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, started.intent).setup()
+        val scan = setupScan(started.intent)
         rule.waitForIdle()
         val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
-        rule.awaitScanCamera { source.starts > 0 }
+        rule.awaitSynced { source.starts > 0 }
         rule.waitForIdle()
         assertEquals(1, source.starts)
 
@@ -217,8 +217,7 @@ class ScanRouteTest {
             rule.waitForIdle()
         }
         rule.onNodeWithTag("calibration:save").performClick()
-        rule.waitUntil(10_000) {
-            shadowOf(android.os.Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             !vm.saving
         }
         rule.waitForIdle()
@@ -237,8 +236,7 @@ class ScanRouteTest {
         shadowOf(main.get()).receiveResult(started.intent, result.resultCode, result.resultIntent)
         scan.pause().stop().destroy()
         rule.waitForIdle()
-        rule.waitUntil(10_000) {
-            shadowOf(android.os.Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             main
                 .get()
                 .sessionHost.state.value.kind == SessionKind.SOLVE_PLAYBACK
@@ -278,13 +276,12 @@ class ScanRouteTest {
         denied = true
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         rule.waitForIdle()
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+        rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("welcome:imNew").performClick()
         rule.onNodeWithTag("nav:solve").performClick()
         rule.onNodeWithTag("solve:scan").performClick()
         val flow = ViewModelProvider(main.get())[SolveFlowViewModel::class.java]
-        rule.waitUntil(10_000) {
-            shadowOf(android.os.Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             flow.phase.value is SolvePhase.Editing
         }
         rule.waitForIdle()
@@ -297,7 +294,7 @@ class ScanRouteTest {
     @Test fun repeatedTapsStartOneScanAndACancelledScanCanBeStartedAgain() {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         rule.waitForIdle()
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+        rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("welcome:imNew").performClick()
         rule.onNodeWithTag("nav:solve").performClick()
         val activity = shadowOf(main.get())
@@ -305,8 +302,7 @@ class ScanRouteTest {
         fun tapTwiceAndTakeTheScan(): Intent {
             rule.onNodeWithTag("solve:scan").performClick()
             rule.onNodeWithTag("solve:scan").performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(android.os.Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 activity.peekNextStartedActivityForResult() != null
             }
             val started = activity.nextStartedActivityForResult
@@ -320,9 +316,9 @@ class ScanRouteTest {
         }
 
         val first = tapTwiceAndTakeTheScan()
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, first).setup()
+        val scan = setupScan(first)
         rule.waitForIdle()
-        rule.awaitScanCamera { source.starts > 0 }
+        rule.awaitSynced { source.starts > 0 }
         ShadowLog.clear()
         scan.get().onBackPressedDispatcher.onBackPressed()
         rule.waitForIdle()
@@ -372,10 +368,10 @@ class ScanRouteTest {
     }
 
     @Test fun cameraStopsInReviewAndStaysStoppedAfterRotation() {
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java).setup()
+        val scan = setupScan()
         try {
             rule.waitForIdle()
-            rule.awaitScanCamera { source.running }
+            rule.awaitSynced { source.running }
             val starts = source.starts
             val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
             captureFaces(vm, logo = false)
@@ -454,16 +450,18 @@ class ScanRouteTest {
             .clear()
             .commit()
         withScan { _, vm ->
+            // The coach-mark read runs beside the camera start (GH #497): wait for it before the review opens.
+            rule.awaitSynced { vm.coachMarkPending }
             captureFaces(vm, logo = true)
             rule.onNodeWithTag("review:coach").performScrollTo().assertIsDisplayed()
         }
         assertTrue(ScanCoachMarkRecord.pending(context))
 
         withScan { _, vm ->
+            rule.awaitSynced { vm.coachMarkPending }
             captureFaces(vm, logo = true)
             rule.onNodeWithTag("review:coach").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 !ScanCoachMarkRecord.pending(context)
             }
         }
@@ -512,8 +510,7 @@ class ScanRouteTest {
             rule.onNodeWithTag("review:retakeFaces").performScrollTo().performClick()
             rule.onNodeWithTag("reviewNet:face:${Face.F.ordinal}").performClick()
             rule.onNodeWithTag("review:retake:start").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 vm.phase is GuidedScanPhase.Viewfinder
             }
             val phase = vm.phase as GuidedScanPhase.Viewfinder
@@ -550,8 +547,7 @@ class ScanRouteTest {
             val review = startRetakeOfFront(vm)
             val colors = cube.toFacelets().colors
             captureFace(vm, GuidedScanPlan.steps.first { it.face == Face.F }) { index -> labs.getValue(colors[index]) }
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 vm.phase is GuidedScanPhase.Review
             }
             val after = vm.phase as GuidedScanPhase.Review
@@ -596,19 +592,18 @@ class ScanRouteTest {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
             rule.waitForIdle()
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("welcome:imNew").performClick()
             rule.onNodeWithTag("stageDetail:back").performClick()
             rule.onNodeWithTag("learn:findMyPlace").performClick()
             rule.onNodeWithTag("findMyPlace:scan").performClick()
             val mainShadow = shadowOf(main.get())
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 mainShadow.peekNextStartedActivityForResult() != null
             }
             val started = mainShadow.nextStartedActivityForResult
             assertEquals(GuidedScanActivity::class.java.name, started.intent.component?.className)
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, started.intent).setup()
+            val scan = setupScan(started.intent)
             try {
                 awaitCameraStart { true }
                 captureFaces(ViewModelProvider(scan.get())[GuidedScanViewModel::class.java], logo = false)
@@ -733,8 +728,7 @@ class ScanRouteTest {
             }
             awaitCameraStart { source.torchApplied() == true }
             rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 vm.calibrationFinished
             }
         }
@@ -777,8 +771,7 @@ class ScanRouteTest {
             }
             assertEquals(true, vm.hasFlash)
             rule.onNodeWithTag("calibration:save").performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 !vm.saving && vm.phase is GuidedScanPhase.Viewfinder
             }
             val stored = checkNotNull(loaded())
@@ -808,8 +801,7 @@ class ScanRouteTest {
         }
         rule.waitForIdle()
         rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
-        rule.waitUntil(10_000) {
-            shadowOf(Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             !vm.saving && vm.phase is GuidedScanPhase.Viewfinder
         }
     }
@@ -841,7 +833,7 @@ class ScanRouteTest {
     ) {
         val intent = Intent(RuntimeEnvironment.getApplication(), GuidedScanActivity::class.java)
         extras?.let(intent::putExtras)
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+        val scan = setupScan(intent)
         try {
             rule.waitForIdle()
             // The calibration load and controller hand back to main from other threads before the camera can start.
@@ -854,7 +846,7 @@ class ScanRouteTest {
     }
 
     /** Waits until the camera runs and [phase] holds. */
-    private fun awaitCameraStart(phase: () -> Boolean) = rule.awaitScanCamera { phase() && source.running }
+    private fun awaitCameraStart(phase: () -> Boolean) = rule.awaitSynced { phase() && source.running }
 
     // [misread] reads that facelet as another clear color, so only the Learner's carried correction can fix it.
     private fun captureFaces(

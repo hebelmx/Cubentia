@@ -4,6 +4,11 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionForma
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
+import dev.cubentia.domain.recognition.continuous.session.readFrames
+import dev.cubentia.domain.recognition.continuous.session.readLabels
+import dev.cubentia.domain.recognition.continuous.session.readManifest
+import dev.cubentia.domain.recognition.continuous.session.readSnapshots
+import dev.cubentia.domain.recognition.continuous.session.sessions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean

@@ -63,11 +63,18 @@ internal interface QuickScanSessionHost {
 
 /**
  * The debug Quick Scan session recording of one Quick Scan screen. Hooks return whether the session took the action over
- * (the screen then does nothing more); they and [Overlay] run on main, [holdsAnalysis] is read on the analyzer thread too.
+ * (the screen then does nothing more); they and [Overlay] run on main, [holdsAnalysis] and [captureEnded] are read on the
+ * analyzer thread too.
  */
 internal interface QuickScanSession {
     /** True while the sheet, its discard question, the labeller or a held hand-off is up: no frame is analysed. */
     val holdsAnalysis: Boolean
+
+    /**
+     * True once a recording's capture ended by itself (a cap) and the session has not yet noticed: the camera analyses no
+     * further frame, while the frame that ended it is still shown (GH #497).
+     */
+    val captureEnded: Boolean
 
     /** True while the Scan Review hand-off of a completed scan waits for the session (sheet, notice or labeller). */
     val holdsHandOff: Boolean

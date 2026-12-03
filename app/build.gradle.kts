@@ -45,6 +45,11 @@ android {
         sourceSets.getByName(buildType).kotlin.directories += "src/corpusRunner/kotlin"
     }
 
+    // GH #497: the continuous session directory readers, kept out of the shipped :core:domain jar.
+    listOf("testDebug", "androidTestDebug").forEach {
+        sourceSets.getByName(it).kotlin.directories += "../core/domain/src/sessionFiles/kotlin"
+    }
+
     // Robolectric reads debug assets; Android unit-test source-set assets are not merged by AGP.
     sourceSets.getByName("debug").assets.directories += "schemas"
     sourceSets.getByName("androidTest").assets.directories += "schemas"
@@ -125,7 +130,14 @@ tasks.withType<Test>().configureEach {
         .dir(rootProject.layout.projectDirectory.dir("docs/evidence/quick-scan-2026-11-22/bursts"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("quickScanBursts")
+    // GH #497: the engine wiring test feeds a checked-in synthetic session.
+    inputs
+        .dir(rootProject.layout.projectDirectory.dir("Fixtures/continuous/synthetic-complete-v1"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("syntheticContinuousSession")
     systemProperty("robolectric.offline", "true")
+    // GH #497: opt-in random delays in the scan route tests (ScanScheduleFuzz); without the property nothing is delayed.
+    providers.gradleProperty("cubentia.scheduleFuzzMs").orNull?.let { systemProperty("cubentia.scheduleFuzzMs", it) }
     // 1,600+ Robolectric + Compose UI tests exhaust Gradle's 512m default heap and enter GC/looper hangs on CI.
     maxHeapSize = "1536m"
     forkEvery = 100
