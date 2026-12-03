@@ -137,4 +137,6 @@ Status: done
 
 **Verification:** `./gradlew --no-daemon spotlessCheck build` succeeded after the patches; `NarrowPortraitWordBreakTest` 8/8. The implementation run reported that 3 of the 8 fail with the two screen files reverted. Emulator screenshots on GalaxyS24FE_API36 at font_scale 2.0, portrait and landscape.
 
+Physical check after commit `9073f556` (benchmark APK, `adb install -r`): Galaxy S24 FE portrait and landscape and Lenovo TB128XU portrait at font scale 2.0, see `docs/evidence/gh-494/device/`.
+
 **Residual risks:** the Learn list and You tab Stage rows still break the same title (deferred).

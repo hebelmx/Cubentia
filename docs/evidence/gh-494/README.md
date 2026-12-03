@@ -14,4 +14,6 @@ The before and after images for portrait Learn, landscape Learn and landscape St
 
 Not covered by this fix: the Stage **list** row for *Cube fundamentals* still breaks inside the word in portrait (visible in both `*-portrait-learn.png` images). The spec excludes the Stage list rows.
 
+Physical-device check (adb): see [device/README.md](device/README.md).
+
 JVM coverage: `NarrowPortraitWordBreakTest` (every Course and 2-look Stage header in every status, the locked 2-look header, the Library title with and without *Recognize case* and BETA, the Learn top bar and tab row, and the side-by-side cases at font 1.0 and in landscape).
