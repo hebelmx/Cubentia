@@ -2,6 +2,7 @@ package dev.cubentia.app.data
 
 import android.app.Application
 import androidx.room3.Room
+import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.cubentia.application.port.CalibrationLoad
 import dev.cubentia.application.port.CalibrationWrite
@@ -65,9 +66,99 @@ class RoomCalibrationRepositoryTest {
                 app.deleteDatabase(name)
             }
             assertEquals(CalibrationLoad.Failed, repo.load())
+            assertEquals(CalibrationLoad.Failed, repo.loadTorchless())
             assertEquals(CalibrationWrite.Failed, repo.save(initial))
             assertEquals(CalibrationWrite.Failed, repo.reset())
         }
+
+    @Test fun aTorchOnSaveKeepsTheTorchOffCalibrationItReplaces() =
+        withRepository("calibration-kept.db") { _, repo ->
+            // GH #501: both torch-off and untagged count as torch-less.
+            listOf(false, null).forEach { tag ->
+                val torchless = centers(60.0).copy(torchOn = tag)
+                val lit = centers(70.0).copy(torchOn = true)
+                val relit = centers(80.0).copy(torchOn = true)
+                assertEquals(CalibrationWrite.Saved, repo.save(torchless))
+                assertEquals(CalibrationLoad.Loaded(torchless), repo.loadTorchless())
+                assertEquals(CalibrationWrite.Saved, repo.save(lit))
+                assertEquals(CalibrationLoad.Loaded(lit), repo.load())
+                assertEquals(CalibrationLoad.Loaded(torchless), repo.loadTorchless())
+                // A torch-on save over a torch-on one keeps the torch-off one.
+                assertEquals(CalibrationWrite.Saved, repo.save(relit))
+                assertEquals(CalibrationLoad.Loaded(relit), repo.load())
+                assertEquals(CalibrationLoad.Loaded(torchless), repo.loadTorchless())
+            }
+            // A torch-less save is both: the older kept one is never read behind it, and the next torch-on save over it
+            // overwrites that one.
+            listOf(false to 90.0, null to 95.0).forEach { (tag, lightness) ->
+                val newer = centers(lightness).copy(torchOn = tag)
+                assertEquals(CalibrationWrite.Saved, repo.save(newer))
+                assertEquals(CalibrationLoad.Loaded(newer), repo.load())
+                assertEquals(CalibrationLoad.Loaded(newer), repo.loadTorchless())
+                val lit = centers(70.0).copy(torchOn = true)
+                assertEquals(CalibrationWrite.Saved, repo.save(lit))
+                assertEquals(CalibrationLoad.Loaded(lit), repo.load())
+                assertEquals(CalibrationLoad.Loaded(newer), repo.loadTorchless())
+            }
+        }
+
+    @Test fun onlyTorchOnSavesReadAsNoTorchlessCalibrationAndResetErasesBoth() =
+        withRepository("calibration-torch-only.db") { _, repo ->
+            assertEquals(CalibrationLoad.Loaded(null), repo.loadTorchless())
+            assertEquals(CalibrationWrite.Saved, repo.save(centers(70.0).copy(torchOn = true)))
+            assertEquals(CalibrationWrite.Saved, repo.save(centers(80.0).copy(torchOn = true)))
+            assertEquals(CalibrationLoad.Loaded(null), repo.loadTorchless())
+            assertEquals(CalibrationWrite.Saved, repo.save(centers(60.0)))
+            assertEquals(CalibrationWrite.Saved, repo.save(centers(70.0).copy(torchOn = true)))
+            assertEquals(CalibrationWrite.Saved, repo.reset())
+            assertEquals(CalibrationLoad.Loaded(null), repo.load())
+            assertEquals(CalibrationLoad.Loaded(null), repo.loadTorchless())
+        }
+
+    @Test fun aFailedSaveChangesNeitherRow() =
+        withRepository("calibration-atomic.db") { database, repo ->
+            val torchless = centers(60.0)
+            val lit = centers(70.0).copy(torchOn = true)
+            assertEquals(CalibrationWrite.Saved, repo.save(torchless))
+            assertEquals(CalibrationWrite.Saved, repo.save(lit))
+            val newer = centers(80.0)
+            assertEquals(CalibrationWrite.Saved, repo.save(newer))
+            // The write of the latest row fails, after the kept row has already been overwritten in the same save.
+            database.execute(
+                "CREATE TRIGGER refuse BEFORE INSERT ON color_calibration WHEN NEW.id = 1 BEGIN SELECT RAISE(ABORT, 'refused'); END",
+            )
+            assertEquals(CalibrationWrite.Failed, repo.save(centers(90.0).copy(torchOn = true)))
+            assertEquals(CalibrationLoad.Loaded(newer), repo.load())
+            assertEquals(60.0, database.keptLightness(), 0.0)
+        }
+
+    /** The kept row's white lightness, read directly: no repository read reaches it while the latest one is torch-less. */
+    private suspend fun CubentiaDatabase.keptLightness(): Double =
+        useWriterConnection {
+            it.usePrepared("SELECT white_l FROM color_calibration WHERE id = 2") { row ->
+                check(row.step())
+                row.getDouble(0)
+            }
+        }
+
+    private suspend fun CubentiaDatabase.execute(sql: String) = useWriterConnection { it.usePrepared(sql) { row -> row.step() } }
+
+    private fun centers(lightness: Double) = CalibrationCenters(Color.entries.associateWith { Lab(lightness, it.ordinal.toDouble(), 12.0) })
+
+    private fun withRepository(
+        name: String,
+        test: suspend (CubentiaDatabase, RoomCalibrationRepository) -> Unit,
+    ) = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        app.deleteDatabase(name)
+        val database = Room.databaseBuilder<CubentiaDatabase>(app, name).setDriver(AndroidSQLiteDriver()).build()
+        try {
+            test(database, RoomCalibrationRepository(database))
+        } finally {
+            database.close()
+            app.deleteDatabase(name)
+        }
+    }
 
     @Test fun theTorchTagRoundTripsAndAnUntaggedCalibrationStaysUntagged() =
         runBlocking {

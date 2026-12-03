@@ -18,6 +18,8 @@ class CalibrationTest {
 
         override suspend fun load(): CalibrationLoad = if (failed) CalibrationLoad.Failed else CalibrationLoad.Loaded(value)
 
+        override suspend fun loadTorchless(): CalibrationLoad = error("not read here")
+
         override suspend fun save(calibration: CalibrationCenters): CalibrationWrite {
             writes++
             if (failed) return CalibrationWrite.Failed

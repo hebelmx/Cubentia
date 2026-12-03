@@ -46,6 +46,12 @@ internal class PipelineEngine(
     override val detectorUnavailable get() = pipeline.detectorUnavailable
 
     private var frameIndex = 0
+    private var open = true
+
+    init {
+        // GH #404: a detector closed after the last scan opens again for this one.
+        pipeline.retainDetector()
+    }
 
     override fun processFrame(
         frame: YuvFrame,
@@ -127,4 +133,10 @@ internal class PipelineEngine(
     override fun analyzerEnd() = pipeline.analyzerEnd()
 
     override fun countFailedFrame() = pipeline.countFailedFrame()
+
+    override fun close() {
+        if (!open) return
+        open = false
+        pipeline.releaseDetector()
+    }
 }

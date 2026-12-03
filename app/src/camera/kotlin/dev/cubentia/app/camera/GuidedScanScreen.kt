@@ -144,7 +144,7 @@ internal sealed interface GuidedScanPhase {
     data object Continuous : QuickScan
 
     /**
-     * The sticker detector cannot run in this app process (GH #390): a card in place of the live scan, with *Scan face by
+     * The sticker detector cannot run (GH #390): a card in place of the live scan, with *Scan face by
      * face* and *Enter colors instead*. No camera, no torch; the map built so far is kept for both actions.
      */
     data object QuickScanUnavailable : QuickScan

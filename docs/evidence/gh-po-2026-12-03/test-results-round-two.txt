@@ -1,0 +1,15 @@
+JUnit result XML, :app:testDebugUnitTest and :core:* (tests, failures+errors, skipped)
+total 3663 failed 0 skipped 7
+RoomCalibrationRepositoryTest [5, 0, 0]
+CalibrationTest [2, 0, 0]
+CalibrationViewModelTest [3, 0, 0]
+ScanRouteTest [28, 0, 0]
+QuickCheckRouteTest [10, 0, 0]
+ContinuousQuickScanRouteTest [71, 0, 0]
+CaseRecognitionRouteTest [7, 0, 0]
+DetectorFailedRunAndCloseTest [12, 0, 0]
+LiteRtStickerCenterDetectorFailureTest [17, 0, 0]
+ContinuousScanEngineModuleTest [7, 0, 0]
+CaseCaptureControllerTest [13, 0, 0]
+GuidedScanFlowTest [49, 0, 0]
+SessionDatabaseMigrationTest [10, 0, 0]

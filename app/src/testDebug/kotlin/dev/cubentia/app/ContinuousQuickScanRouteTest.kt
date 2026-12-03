@@ -46,6 +46,9 @@ import dev.cubentia.app.camera.ScanNetFaceCaptured
 import dev.cubentia.app.camera.ShutterSound
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.continuous.ContinuousScanEngineModule
+import dev.cubentia.app.camera.continuous.CountingStickerCenterSession
+import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
+import dev.cubentia.app.camera.continuous.makeBlankYuv
 import dev.cubentia.app.camera.session.QuickScanSessionController
 import dev.cubentia.app.camera.session.SessionPhase
 import dev.cubentia.app.camera.testHandoff
@@ -139,16 +142,22 @@ class ContinuousQuickScanRouteTest {
 
     @Volatile private var engineResets = 0
 
+    /** GH #404: the engines closed, in order. */
+    private val closedEngines = java.util.concurrent.CopyOnWriteArrayList<ContinuousScanEngine>()
+
     /**
      * When set, the engine's export waits on the analyzer thread until it opens: an export the analyzer finishes before
      * main suspends on it completes inside the tap, so a test that needs one in flight holds it here.
      */
     @Volatile private var exportGate: java.util.concurrent.CountDownLatch? = null
 
+    /** When set, the factory makes these engines instead of the fake: the module's real ones. */
+    private var realEngines: ContinuousScanEngineFactory? = null
+
     @BindValue internal val engines: ContinuousScanEngineFactory =
         ContinuousScanEngineFactory {
             enginesCreated++
-            object : ContinuousScanEngine {
+            realEngines?.create() ?: object : ContinuousScanEngine {
                 override val detectorUnavailable get() = unavailable
 
                 override fun processFrame(
@@ -198,6 +207,11 @@ class ContinuousQuickScanRouteTest {
                         cropRight,
                         cropBottom,
                     )
+                }
+
+                override fun close() {
+                    assertTrue(Thread.currentThread() !== Looper.getMainLooper().thread)
+                    closedEngines += this
                 }
 
                 /** GH #406: a fixed per-stage timing body, as the debug pipeline engine reports at finish. */
@@ -826,6 +840,194 @@ class ContinuousQuickScanRouteTest {
             settle(model)
             assertUnavailableCard(model)
             assertEquals(before, model.continuous)
+        }
+    }
+
+    /** GH #390 (PO decision 2026-12-03): the real detector, over a fake inference session, behind the real engine factory. */
+    @Test fun quickScanOpenedAgainAfterTheCardForThirtyFailedFramesRunsTheLiveScan() {
+        val session = CountingStickerCenterSession()
+        realEngines = ContinuousScanEngineModule.factory(session.detector)
+        val valid = makeBlankYuv(64, 48)
+        // Fails conversion inside the detector.
+        val short = makeBlankYuv(64, 48).apply { y.buffer.limit(1) }
+
+        /** As the camera does: the bound engine reads [yuv] on the analyzer thread and the frame is delivered. */
+        fun analyse(
+            model: GuidedScanViewModel,
+            yuv: YuvFrame,
+            times: Int,
+        ) {
+            val engine = checkNotNull(camera.engine)
+            lateinit var frame: ContinuousFrame
+            model.analyzerExecutor.submit { repeat(times) { frame = engine.processFrame(yuv, 0, 64, 48) } }.get()
+            camera.feed(ScanFrame(stats(Color.WHITE), 0, continuous = frame))
+            settle(model)
+        }
+        lateinit var first: GuidedScanViewModel
+        quickScanActivity { scan, model ->
+            first = model
+            analyse(model, valid, 1)
+            analyse(model, short, LiteRtStickerCenterDetector.FAILED_FRAMES_LIMIT)
+            waitForUnavailableCard()
+            assertUnavailableCard(model)
+            assertEquals(1, session.closes)
+            rule.onNodeWithTag("scanClose").performClick()
+            assertTrue(scan.get().isFinishing)
+        }
+        assertEquals(1, session.opens)
+        // The next Quick Scan screen, opened from the same launcher intent.
+        val next =
+            Robolectric
+                .buildActivity(GuidedScanActivity::class.java, launcher.quickScanIntent(RuntimeEnvironment.getApplication()))
+                .setup()
+        try {
+            waitForCamera(continuous = true)
+            val model = ViewModelProvider(next.get())[GuidedScanViewModel::class.java]
+            assertTrue(model !== first)
+            assertEquals(GuidedScanPhase.Continuous, model.phase)
+            analyse(model, valid, 1)
+            assertEquals(GuidedScanPhase.Continuous, model.phase)
+            rule.onNodeWithTag("quickScanUnavailable").assertDoesNotExist()
+            assertEquals(2, session.opens)
+            assertEquals(2, session.runs)
+        } finally {
+            next.pause().stop().destroy()
+        }
+    }
+
+    /** GH #404 (PO decision 2026-12-03): the engine is closed when the scan screen is gone for good, not on a rotation. */
+    @Test fun theEngineIsClosedWhenTheScanIsGoneAndNotOnARotation() {
+        lateinit var gone: GuidedScanViewModel
+        quickScanActivity { scan, model ->
+            gone = model
+            val engine = model.engine
+            show(listOf(Face.U))
+            scan.recreate()
+            waitForCamera(continuous = true)
+            settle(model)
+            assertTrue(model.engine === engine)
+            assertTrue(closedEngines.isEmpty())
+        }
+        assertTrue(gone.analyzerExecutor.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(listOf(gone.engine), closedEngines.toList())
+    }
+
+    /** GH #404: the engine, and its hold on the detector, is made once even when the Activity is recreated mid-load. */
+    @Test fun aRecreationBeforeTheCalibrationHasLoadedKeepsOneEngineAndClosesIt() {
+        val scan =
+            Robolectric.buildActivity(
+                GuidedScanActivity::class.java,
+                launcher.quickScanIntent(RuntimeEnvironment.getApplication()),
+            )
+        scan.create()
+        val model = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+        // The load ends on the analyzer thread; held there, it is still suspended across the recreation.
+        val gate = java.util.concurrent.CountDownLatch(1)
+        model.analyzerExecutor.submit { gate.await() }
+        try {
+            scan
+                .start()
+                .postCreate(null)
+                .resume()
+                .visible()
+            scan.recreate()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(!model.calibrationLoaded)
+            assertTrue(ViewModelProvider(scan.get())[GuidedScanViewModel::class.java] === model)
+            gate.countDown()
+            waitForCamera(continuous = true)
+        } finally {
+            gate.countDown()
+            scan.pause().stop().destroy()
+        }
+        assertTrue(model.analyzerExecutor.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(1, enginesCreated)
+        assertEquals(listOf(model.engine), closedEngines.toList())
+    }
+
+    @Test fun theBaselineEngineIsClosedWhenItsRunEnds() {
+        quickScanActivity { _, model ->
+            val (pending, _) = startBaselineRun(model)
+            val baseline = model.engine
+            assertTrue(baseline !== pending)
+            assertTrue(closedEngines.isEmpty())
+            rule.runOnIdle { model.endBaseline {} }
+            settle(model)
+            assertTrue(model.engine === pending)
+            assertEquals(listOf(baseline), closedEngines.toList())
+        }
+    }
+
+    @Test fun aScanClosedDuringTheBaselineRunClosesBothEngines() {
+        lateinit var gone: GuidedScanViewModel
+        var both = emptySet<ContinuousScanEngine?>()
+        quickScanActivity { _, model ->
+            gone = model
+            val (pending, _) = startBaselineRun(model)
+            both = setOf(pending, model.engine)
+        }
+        assertTrue(gone.analyzerExecutor.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(both, closedEngines.toSet())
+        assertEquals(2, closedEngines.size)
+    }
+
+    /** GH #390: every frame failed before the detector, so the camera has no snapshot to deliver, only the notice. */
+    @Test fun aFailedFrameNoticeWithAnUnavailableDetectorShowsTheCard() {
+        quickScanActivity { _, model ->
+            showThreeFullyReadFaces()
+            val before = model.continuous
+            unavailable = true
+            camera.feed(ScanFrame(stats(Color.WHITE), 0, detectorFailed = true))
+            settle(model)
+            assertUnavailableCard(model)
+            assertEquals(before, model.continuous)
+        }
+    }
+
+    /** GH #390: a notice still on its way when the Learner left the live scan is no frame of the viewfinder. */
+    @Test fun aFailedFrameNoticeOutsideTheLiveScanIsIgnored() {
+        quickScanActivity { _, model ->
+            showThreeFullyReadFaces()
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            waitForCamera(continuous = false)
+            val phase = model.phase
+            assertTrue(phase is GuidedScanPhase.Viewfinder)
+            val meters = camera.meterCalls.size
+            unavailable = true
+            // Over long enough for a steady face to be captured, were the notice read as one.
+            repeat(8) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+                camera.feed(ScanFrame(stats(Color.BLUE), 0, detectorFailed = true))
+                settle(model)
+            }
+            assertEquals(phase, model.phase)
+            assertEquals(meters, camera.meterCalls.size)
+            assertNull(model.frozen)
+            rule.onNodeWithTag("scanProgress").assertTextEquals("Face 1 of 3")
+        }
+    }
+
+    /** GH #501: Quick Scan keeps reading a torch-on calibration, its face-by-face hand-over included. */
+    @Test fun quickScanAndItsHandOverStillReadATorchOnCalibration() {
+        val stored = CalibrationCenters(ScanRouteTest.labs, torchOn = true)
+        // A torch-off one is kept beside it for the torch-less scans; Quick Scan still reads the latest.
+        val torchless = CalibrationCenters(ScanRouteTest.labs.mapValues { (_, lab) -> Lab(lab.l - 5.0, lab.a, lab.b) }, torchOn = false)
+        runBlocking {
+            repository.save(torchless)
+            repository.save(stored)
+        }
+        quickScanActivity { _, model ->
+            rule.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                model.calibrationLoaded
+            }
+            assertEquals(stored.centers, camera.savedCalibration()?.centers)
+            assertEquals(true, camera.savedCalibration()?.torchOn)
+            showThreeFullyReadFaces()
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            assertEquals(true, model.saved?.torchOn)
         }
     }
 

@@ -265,10 +265,11 @@ class MainActivity : ComponentActivity() {
                     if (quickInFlight == null) {
                         quickInFlight = effect
                         lifecycleScope.launch {
+                            // GH #501: a partial Quick Check never lights the torch, so it reads the torch-less calibration.
                             val saved =
                                 withContext(
                                     Dispatchers.IO,
-                                ) { (calibrationRepository.load() as? CalibrationLoad.Loaded)?.calibration }
+                                ) { (calibrationRepository.loadTorchless() as? CalibrationLoad.Loaded)?.calibration }
                             try {
                                 result.launch(
                                     dev.cubentia.app.scan

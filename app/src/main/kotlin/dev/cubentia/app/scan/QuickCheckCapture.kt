@@ -16,7 +16,10 @@ fun interface QuickCheckCapture {
 }
 
 sealed interface QuickCheckOutcome {
-    /** [runScanColors]: a full scan's measured centers when no calibration was saved (GH #172), else null. */
+    /**
+     * [runScanColors]: a full scan's measured centers when it read without a saved calibration (none saved, or only a
+     * torch-on one, GH #501) (GH #172), else null.
+     */
     data class Observed(
         val observation: PhysicalObservation,
         val runScanColors: CalibrationCenters? = null,
@@ -28,8 +31,9 @@ sealed interface QuickCheckOutcome {
 data class QuickCheckInput(
     val faces: Set<Face>,
     val fullScan: Boolean = false,
+    /** Whether a torch-less calibration is saved (GH #501): a torch-on one alone reads as none. */
     val hasCalibration: Boolean = false,
-    /** The run's start-scan centers (GH #172); used only when no calibration is saved. */
+    /** The run's start-scan centers (GH #172); used only when no torch-less calibration is saved. */
     val runScanColors: CalibrationCenters? = null,
 )
 

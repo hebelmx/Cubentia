@@ -1,0 +1,13 @@
+JUnit result XML, :app:testDebugUnitTest and :core:* (tests, failures+errors, skipped)
+total 3593 failed 0 skipped 7
+CalibrationViewModelTest [3, 0, 0]
+CameraXFrameSourceTest [11, 0, 0]
+ContinuousScanEngineModuleTest [7, 0, 0]
+ContinuousScanPipelineShortFrameTest [6, 0, 0]
+DetectorFailedRunAndCloseTest [8, 0, 0]
+LiteRtStickerCenterDetectorFailureTest [17, 0, 0]
+GuidedScanFlowTest [49, 0, 0]
+CaseRecognitionRouteTest [7, 0, 0]
+ContinuousQuickScanRouteTest [70, 0, 0]
+ScanRouteTest [21, 0, 0]
+CaseCaptureControllerTest [9, 0, 0]

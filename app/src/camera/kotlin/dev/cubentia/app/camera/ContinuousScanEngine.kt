@@ -92,7 +92,7 @@ internal class ModelInputThumbnail(
 
 /** Session-scoped mapper. Frame processing, reset and export belong to the scan's single analyzer executor. */
 internal interface ContinuousScanEngine {
-    /** Process-wide detector failure, readable on any thread without starting analysis. */
+    /** The detector cannot run ([StickerCenterDetector.unavailable]), readable on any thread without starting analysis. */
     val detectorUnavailable: Boolean
 
     /**
@@ -138,6 +138,12 @@ internal interface ContinuousScanEngine {
      * pipeline exception). Counted with the detector's failed frames; never throws.
      */
     fun countFailedFrame() = Unit
+
+    /**
+     * GH #404: ends this engine's use of the detector; the last open engine's close frees the model session. Analyzer
+     * thread, after its last frame; a second close does nothing.
+     */
+    fun close() = Unit
 
     /**
      * Story 10.34: a new scan (as [reset]: empty map, frame index 0) whose every frame [tap] sees; null records nothing.

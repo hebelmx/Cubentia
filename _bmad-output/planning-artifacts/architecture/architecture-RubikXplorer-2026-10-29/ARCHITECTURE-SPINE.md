@@ -7,7 +7,7 @@ paradigm: 'hexagonal (ports & adapters) + functional core / imperative shell'
 scope: 'RubikXplorer Android app MVP — whole system (FR-1..FR-28, NFR-1..NFR-13); FR-21..FR-28 in progress for v1.0, flag-gated (SCP 2026-11-14; v1.1 retired by SCP 2026-11-25 retire-v1-1); FR-29 (P1) deferred; FR-30 method-aware solutions and FR-21..FR-27 move into v1.0 (SCP 2026-11-20)'
 status: final
 created: '2026-10-29'
-updated: 2026-11-22
+updated: 2026-12-03
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-30, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7, NFR-8, NFR-9, NFR-10, NFR-11, NFR-12, NFR-13]
 sources:
   - _bmad-output/planning-artifacts/prds/prd-RubikXplorer-2026-10-29/prd.md
@@ -296,7 +296,10 @@ stateDiagram-v2
     - **Only add, never downgrade (SCP 2026-11-20, #252):** `PlaceFromScan` and `ChooseEntryLevel` may run on any existing progress. They append `StageSkippedBy…` only for earlier Stages that are `LOCKED` or `IN_PROGRESS`, and `StageUnlocked` only for a target that is not yet unlocked. They never write `ProgressReset`, never re-lock a Stage, and never touch Lesson completions, Checkpoints, attempts or Algorithm Statuses.
     - `algorithm_status_event` is keyed by `algorithmId` and written only by `SetAlgorithmStatus`.
   - **Preferences:** written only by `UpdatePreference`.
-  - **Changes and deletes:** rows are never updated. The only deletes are the Learner's scoped resets (progress, calibration, preferences). *Reset progress* also ends the live session and deletes its snapshot (SCP 2026-11-10).
+  - **Changes and deletes:** append-only log rows are never updated. The only deletes are the Learner's scoped resets (progress, calibration, preferences). *Reset progress* also ends the live session and deletes its snapshot (SCP 2026-11-10).
+  - **Color Calibration rows (PO decision 2026-12-03, `#501`: keep both):** the calibration table holds up to two rows, by primary key, with no schema change. Id 1 is the latest saved calibration. A torch-on save over a torch-off (or untagged) id 1 first copies it to id 2, in the same transaction. A save replaces rows in place and never deletes; the calibration reset erases both. So id 2 may hold an older calibration, which is not read while id 1 is torch-off or untagged. Only `CalibrationRepository` keeps and selects the rows, through two reads:
+    - `loadTorchless()`, used by the Guided 6-face Scan (a full Quick Check included) and the partial Quick Check: id 1 unless it is tagged torch-on, else id 2, else no calibration. These readers never use a torch-on calibration.
+    - `load()`, used by every other reader (Quick Scan and its face-by-face hand-over, calibration, Case capture): id 1.
   - **Ending a session (SCP 2026-11-10, session-end deferrals):** an ordinary end (closing practice, finishing a Lesson) deletes nothing. It writes an *ended* snapshot for that session through the revision-conditional snapshot write; restore treats it as no snapshot. A failed end write stays pending and is retried until it is saved or a later snapshot write supersedes it.
   - **Room:** each Room schema change ships with a migration and a migration test. Color Calibration arrives as a Room table in schema 8 (migration 7→8, Story 10.4); its reset is the Learner-scoped delete above.
 
@@ -530,7 +533,7 @@ erDiagram
   LEARNER_PROFILE ||--o{ ALGORITHM_STATUS_EVENT : logs
   LEARNER_PROFILE ||--o{ CHECKPOINT : "one per SessionKind"
   LEARNER_PROFILE ||--o{ SESSION_SNAPSHOT : "one per SessionKind"
-  LEARNER_PROFILE ||--o| COLOR_CALIBRATION : has
+  LEARNER_PROFILE ||--o{ COLOR_CALIBRATION : "has up to two: latest, kept torch-off"
   LEARNER_PROFILE ||--o| PREFERENCES : has
 ```
 

@@ -62,10 +62,11 @@ internal data class StickerCenterDetection(
  */
 internal interface StickerCenterDetector {
     /**
-     * Whether the detector cannot run (GH #390): true from the moment the model failed to load, did not match the tensor
-     * contract, an inference failed or the detector was closed (GH #404), and for the rest of the app process (nothing
-     * retries). A state of its own, never an empty detection: a skipped frame, a degenerate crop and a frame with no
-     * cube leave it false. Safe to read from any thread, with or without a frame.
+     * Whether the detector cannot run (GH #390). True from the moment the model failed to load, did not match the tensor
+     * contract or an inference failed, and then for the rest of the app process (nothing retries). True also after too
+     * many frames in a row failed ([countFailedFrame]), and while the detector is closed (GH #404), both only until the
+     * next [retain]. A state of its own, never an empty detection: a single skipped frame, a degenerate crop and a frame
+     * with no cube leave it false. Safe to read from any thread, with or without a frame.
      */
     val unavailable: Boolean
 
@@ -88,9 +89,26 @@ internal interface StickerCenterDetector {
     fun copyModelInput(into: ByteArray): Boolean = false
 
     /**
-     * GH #397: a frame read past [detect] that the pipeline could not sample (a plane short in rows the model input never
-     * read). Counted with the detector's own bad frames, so one failed-frame count covers both. Same thread as [detect];
-     * never throws.
+     * A frame that failed outside [detect]: the pipeline could not sample it (GH #397: a plane short in rows the model
+     * input never read), or the analyzer could not convert or process it (GH #438). Counted with the detector's own bad
+     * frames, so one failed-frame count covers all; enough in a row make the detector [unavailable] (GH #390). Same thread
+     * as [detect]; never throws.
      */
     fun countFailedFrame() = Unit
+
+    /** GH #390: a frame was read all the way (detected, sampled and mapped), so no run of failed frames goes on. */
+    fun countGoodFrame() = Unit
+
+    /**
+     * GH #404: one more engine uses the detector, and starts a new run of failed frames. A closed detector, or one made
+     * [unavailable] by such a run (GH #390), opens again, unless a load, contract or inference failure made it
+     * [unavailable].
+     */
+    fun retain() = Unit
+
+    /**
+     * GH #404: an engine that called [retain] is done. The last release closes the model session. Safe against a
+     * concurrent [detect]; never throws.
+     */
+    fun release() = Unit
 }

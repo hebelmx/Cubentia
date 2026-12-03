@@ -156,6 +156,12 @@ internal class ContinuousScanPipeline(
     /** GH #438: counts a frame that failed conversion or processing before or outside [StickerCenterDetector.detect]. */
     fun countFailedFrame() = detector.countFailedFrame()
 
+    /** GH #404: this pipeline's engine starts using the detector. */
+    fun retainDetector() = detector.retain()
+
+    /** GH #404: this pipeline's engine is done with the detector. */
+    fun releaseDetector() = detector.release()
+
     private fun resetStageTimings() {
         detectorNs = -1L
         inferenceNs = -1L
@@ -315,15 +321,19 @@ internal class ContinuousScanPipeline(
             } else {
                 null
             }
-        return ContinuousPipelineFrame(
-            snapshot = snapshot,
-            detection = detection,
-            fittedFaces = fittedFaces,
-            viewOverlays = overlays,
-            debug = debug,
-            cubeSpacingPx = cubeSpacingPx,
-            cubeRegion = cubeRegion(fittedFaces, frame, rotationDegrees),
-        )
+        val result =
+            ContinuousPipelineFrame(
+                snapshot = snapshot,
+                detection = detection,
+                fittedFaces = fittedFaces,
+                viewOverlays = overlays,
+                debug = debug,
+                cubeSpacingPx = cubeSpacingPx,
+                cubeRegion = cubeRegion(fittedFaces, frame, rotationDegrees),
+            )
+        // GH #390: only a frame read to the end breaks a run of failed frames; a failed sample or a throw above does not.
+        detector.countGoodFrame()
+        return result
     }
 
     /**

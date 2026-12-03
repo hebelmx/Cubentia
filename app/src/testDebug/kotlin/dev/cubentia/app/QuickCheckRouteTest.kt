@@ -255,7 +255,84 @@ class QuickCheckRouteTest {
         }
     }
 
-    @Test fun uncalibratedRunReusesTheStartScanColorsForASubsetQuickCheck() {
+    @Test fun uncalibratedRunReusesTheStartScanColorsForASubsetQuickCheck() = aSubsetQuickCheckReusesTheStartScanColors()
+
+    /** GH #501 (PO decision 2026-12-03): a partial Quick Check ignores a torch-on calibration, as with none saved. */
+    @Test fun aSubsetQuickCheckWithOnlyATorchOnCalibrationReusesTheStartScanColors() {
+        runBlocking { repository.save(litCalibration()) }
+        aSubsetQuickCheckReusesTheStartScanColors()
+    }
+
+    @Test fun aSubsetQuickCheckWithOnlyATorchOnCalibrationAndNoStartScanColorsScansAllSixFaces() {
+        runBlocking { repository.save(litCalibration()) }
+        withTutorQuickCheck { _, intent ->
+            assertTrue(intent.getBooleanExtra(QuickCheckContract.EXTRA_FULL_QUICK_CHECK, false))
+            assertFalse(intent.hasExtra(QuickCheckContract.EXTRA_FACES))
+        }
+    }
+
+    @Test fun aSubsetQuickCheckReadsTheTorchOffCalibrationKeptBesideATorchOnOne() {
+        val torchless =
+            dev.cubentia.domain.recognition
+                .CalibrationCenters(labs, torchOn = false)
+        runBlocking {
+            repository.save(torchless)
+            repository.save(litCalibration())
+        }
+        withTutorQuickCheck { pending, intent ->
+            assertEquals(
+                pending,
+                intent
+                    .getStringArrayExtra(QuickCheckContract.EXTRA_FACES)!!
+                    .map(Face::valueOf)
+                    .toSet(),
+            )
+            assertFalse(intent.hasExtra(QuickCheckContract.EXTRA_RUN_SCAN_COLORS))
+            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            try {
+                rule.awaitScanCamera { source.starts > 0 }
+                val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+                assertEquals(pending, vm.quickFaces)
+                assertEquals(torchless, vm.saved)
+            } finally {
+                scan.pause().stop().destroy()
+            }
+        }
+    }
+
+    private fun litCalibration() =
+        dev.cubentia.domain.recognition
+            .CalibrationCenters(labs.mapValues { (_, lab) -> Lab(lab.l - 5.0, lab.a, lab.b) }, torchOn = true)
+
+    /** The tutor's mismatch Quick Check on a run that never scanned: [test] gets the asked faces and the capture intent. */
+    private fun withTutorQuickCheck(test: (Set<Face>, android.content.Intent) -> Unit) {
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            physicalLesson(main)
+            rule.onNodeWithTag("confirmCube:matches").performScrollTo().performClick()
+            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
+            val original = host.state.value.expected
+            runBlocking {
+                host.dispatch { SessionEvent.EditorEntered(original, it) }
+                host.dispatch { SessionEvent.PhysicalConfirmed(FaceTurn(Face.R, Turn.CLOCKWISE), it) }
+            }
+            rule.waitForIdle()
+            rule.onNodeWithTag("lesson:overflowMenu").performScrollTo().performClick()
+            rule.onNodeWithTag("lesson:menuMismatch").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithTag("lesson:quickCheck").performScrollTo().performClick()
+            awaitStarted(main)
+            val pending =
+                host.state.value.pendingQuickCheck!!
+                    .faces
+            assertTrue(pending.size < Face.entries.size)
+            test(pending, shadowOf(main.get()).nextStartedActivityForResult.intent)
+        } finally {
+            main.pause().stop().destroy()
+        }
+    }
+
+    private fun aSubsetQuickCheckReusesTheStartScanColors() {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
             physicalLesson(main)

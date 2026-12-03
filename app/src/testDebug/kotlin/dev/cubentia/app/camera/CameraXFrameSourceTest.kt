@@ -12,6 +12,8 @@ import androidx.camera.core.impl.TagBundle
 import androidx.camera.core.impl.utils.ExifData
 import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.camera.FrameReader.asYuvFrame
+import dev.cubentia.app.camera.continuous.ContinuousScanEngineModule
+import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
 import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.CaptureQuality
 import dev.cubentia.domain.recognition.FrameCheck
@@ -180,6 +182,35 @@ class CameraXFrameSourceTest {
             assertEquals(1, delivered.size)
             assertEquals(snap, delivered.single().continuous?.snapshot)
             assertEquals(listOf("start", "failed", "end", "start", "failed", "end", "start", "process", "end"), calls)
+        } finally {
+            source.stop()
+            executor.shutdownNow()
+            activity.pause().stop().destroy()
+        }
+    }
+
+    /** GH #390 (PO decision 2026-12-03): a camera whose every frame fails to convert still gets the unavailable card. */
+    @Test fun aRunOfFramesThatAllFailToConvertEndsWithADetectorFailedNotice() {
+        val source = CameraXFrameSource()
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val executor = Executors.newSingleThreadExecutor()
+        val delivered = mutableListOf<ScanFrame>()
+        val engine =
+            ContinuousScanEngineModule.factory(LiteRtStickerCenterDetector { error("never loaded: no frame gets that far") }).create()
+        val recycledImage =
+            object : ImageProxy by dimFace() {
+                override fun getPlanes(): Array<ImageProxy.PlaneProxy> = throw IllegalStateException("Image is already closed")
+            }
+        try {
+            source.start(activity.get(), executor, { delivered.add(it) }, {})
+            source.continuousMode(engine) { true }
+            repeat(LiteRtStickerCenterDetector.FAILED_FRAMES_LIMIT - 1) { executor.submit { source.read(recycledImage) }.get() }
+            assertTrue(delivered.isEmpty())
+            assertTrue(!engine.detectorUnavailable)
+            executor.submit { source.read(recycledImage) }.get()
+            assertTrue(engine.detectorUnavailable)
+            assertTrue(delivered.single().detectorFailed)
+            assertEquals(null, delivered.single().continuous)
         } finally {
             source.stop()
             executor.shutdownNow()

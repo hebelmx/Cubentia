@@ -1,0 +1,16 @@
+adb -s emulator-5590 shell am instrument -w -e class <the two tests below> com.exxerpro.cubentia.test/androidx.test.runner.AndroidJUnitRunner
+AVD GalaxyS24FE_API35 (API 35, x86_64), 2026-12-03
+
+LiteRtStickerCenterDetectorDeviceTest#aReleasedDetectorReopensANewNativeSessionForTheNextScan
+LiteRtStickerCenterDetectorDeviceTest#copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb
+
+dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest:..
+
+Time: 0.325
+
+OK (2 tests)
+
+
+--------- beginning of main
+12-03 02:46:04.179  3337  3441 I LiteRtCenterDeviceTest: REOPEN model=sdk_gphone64_x86_64 cycles=5 peaks=0
+35

@@ -170,6 +170,32 @@ class ContinuousScanPipelineShortFrameTest {
         assertEquals(controlLast.snapshot, frame3.snapshot)
     }
 
+    /** GH #390 (PO decision 2026-12-03): detection succeeding does not break a run of frames that cannot be sampled. */
+    @Test
+    fun `30 sampling failures in a row make the detector unavailable, and a frame mapped to the end restarts the run`() {
+        val real = CountingStickerCenterSession().detector
+        val peaks = CountingDetector(face)
+        val detector =
+            object : StickerCenterDetector by real {
+                override fun detect(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                ) = peaks.detect(frame, rotationDegrees, viewWidth, viewHeight)
+            }
+        val pipeline = ContinuousScanPipeline(detector)
+        val limit = LiteRtStickerCenterDetector.FAILED_FRAMES_LIMIT
+        var index = 0
+        repeat(limit - 1) { pipeline.processFrame(index++, shortFrame(), rotationDegrees = 0) }
+        pipeline.processFrame(index++, goodFrame(), rotationDegrees = 0)
+        repeat(limit - 1) { pipeline.processFrame(index++, shortFrame(), rotationDegrees = 0) }
+        assertFalse(pipeline.detectorUnavailable)
+        pipeline.processFrame(index, shortFrame(), rotationDegrees = 0)
+        assertTrue(pipeline.detectorUnavailable)
+        assertEquals(2 * limit - 1, real.failedFrames)
+    }
+
     @Test
     fun `the saved calibration and the torch state of each frame reach the mapper`() {
         // Story 10.37 E9: the pipeline hands both to ContinuousFaceletMapper.processFrame with the frame, on the timed
