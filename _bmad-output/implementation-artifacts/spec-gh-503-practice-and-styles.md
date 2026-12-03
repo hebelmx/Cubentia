@@ -2,12 +2,61 @@
 title: 'GH #503: practice, Quick Check, entry level and solution style small fixes and missing tests'
 type: 'bugfix'
 created: '2026-12-03'
-status: 'in-progress'
+status: 'done'
 review_loop_iteration: 0
 followup_review_recommended: false
 context: ['{project-root}/AGENTS.md']
 warnings: ['multiple-goals', 'oversized']
-deferred: []
+deferred:
+  - summary: >-
+      The Learn picker check and level choice give no warning when they replace a live practice or end a live 2-look Lesson.
+    evidence: |-
+      Practice replacement predates this change.
+    location: >-
+      AppShell.kt EntryLevelScreen wiring
+    severity: low
+  - summary: >-
+      Per-Stage skip checks do not restore the Lesson they replace, and check exit writes run in the composition scope.
+    evidence: |-
+      Both predate this change.
+    location: >-
+      AppShell.kt skip check exits
+    severity: low
+  - summary: >-
+      Solution Playback and Algorithm practice Quick Check controls stay tappable with no feedback while a capture is pending.
+    evidence: |-
+      Same defect as the Lesson item, outside its wording.
+    location: >-
+      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt:496
+    severity: low
+  - summary: >-
+      The Faster last layer badge reads In progress when one 2-look Stage is completed and the other skipped.
+    evidence: |-
+      Needs a product choice of badge for the mixed state.
+    location: >-
+      core/domain/src/main/kotlin/dev/cubentia/domain/tutor/TwoLookMastery.kt
+    severity: low
+  - summary: >-
+      A failed save of a passed skip-ahead check is not shown to the Learner.
+    evidence: |-
+      The baseline also ignored the passSkipCheck result.
+    location: >-
+      SessionHost.endCheck
+    severity: low
+  - summary: >-
+      Solution Playback and Algorithm practice have no I did something else control or mismatch ladder although retro item 226 and Story 14.2 AC2 mention them.
+    evidence: |-
+      PhysicalPlaybackControls has neither and the reducer rejects MismatchReported for SOLVE_PLAYBACK.
+    location: >-
+      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt
+    severity: low
+  - summary: >-
+      A Quick Check requested during a solution style build does not cancel the build, and the playback restart on load drops the pending capture or its result.
+    evidence: |-
+      quickRequested does not bump the session revision.
+    location: >-
+      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionStyles.kt
+    severity: medium
 baseline_revision: '06125a1f5d0007413f078f0d01730023d43a915b'
 ---
 
@@ -98,6 +147,48 @@ Product owner answers kept: Story 15.3 answer 9 (switching to virtual does not u
 
 ## Review Triage Log
 
+### 2026-12-03 — Review pass
+- verdicts: 38 findings — high 0, medium 2, low 32, false 3, maybe-false 1
+- findings:
+  - `[low]` `[reject]` BH: a failed solver status read can cache a no-preference result under the preferred key — real, but needs the UI status load to succeed and the solver read to fail; Room reports both from one table; fixing needs new surface on the solve result
+  - `[low]` `[reject]` BH: a cold start can restore a live Lesson in a skipped Stage if the process dies between the append and endSession — millisecond window; closing it needs another restore guard
+  - `[low]` `[defer]` BH: no warning when the picker check replaces a live practice, or when choosing a level ends a live 2-look Lesson — practice replacement is pre-existing and not a Lesson; ending on level choice is what retro item 227 asks
+  - `[low]` `[defer]` BH: per-Stage skip checks do not restore the replaced Lesson, and exit writes run in the composition scope — pre-existing paths outside the Learn picker item
+  - `[low]` `[reject]` BH: practiceStarting is lost on recreation and the hold has no BackHandler — the two-dispatch cancel hazard is unchanged from baseline and lasts milliseconds
+  - `[low]` `[reject]` BH: style restarts have no hold and a queued restart does not re-check progress — needs a Done inside the dispatch window of a queued restart; baseline restarts were untracked; fix adds guards
+  - `[low]` `[defer]` BH: playback and practice Quick Check icon and Scan all stay tappable while pending — pre-existing in SolutionPlayback.kt; the item names the Lesson icon
+  - `[low]` `[reject]` BH: a broken preferred Algorithm skips other preferred ones; 2-look looks still fail on a parse error — content errors only (validator rejects them); the item concerns the full method falling back to a usable Algorithm
+  - `[low]` `[reject]` BH: choose() defaults expected to null and re-issue is unbounded — the shell passes expected; revision bumps need Learner actions so the retry is bounded by them
+  - `[low]` `[patch]` BH: fixed CI artifact name can conflict on a re-run — name now includes github.run_attempt
+  - `[low]` `[reject]` BH: emulator evidence does not tell 2-look from Full apart and covers only styles — for this cube both methods use OLL 2 and H perm; behaviour is proven by JVM/Robolectric tests; the item asks for one emulator run
+  - `[low]` `[patch]` VG: solve-again hint for a physical history that began mid-solution untested — shell test added
+  - `[medium]` `[patch]` VG: nothing checks the shell passes Algorithm Statuses into the style cache — shell test with a changeable status repository added
+  - `[low]` `[patch]` VG: Checkpoint made stale by a Placement skip untested — host test added
+  - `[low]` `[patch]` VG: dropping a queued restart after opened()/left() untested — ViewModel test added
+  - `[low]` `[reject]` VG other: failed status read leaves a non-preferred solution cached — same as the first BH row
+  - `[low]` `[reject]` EC: solver status read differs from the cache key — same as the first BH row
+  - `[low]` `[reject]` EC: equal-depth tie under an earlier U pre-turn still goes to the non-preferred Algorithm — spec 15.2 orders ties by pre-turn then Algorithm; the item asks for preferred-first sorting; unreachable with shipped content
+  - `[low]` `[defer]` EC: one 2-look Stage completed and the other skipped still reads In progress — the item covers every 2-look Stage skipped; the mixed state needs a product choice of badge
+  - `[low]` `[reject]` EC: leaving a check resumes an older Course Checkpoint even when no Lesson was live — same rule as endSolve and cold start
+  - `[low]` `[reject]` EC: a live Lesson already skipped by placement ends without the warning — very narrow state; fix adds a Checkpoint probe
+  - `[low]` `[defer]` EC: a failed passSkipCheck save is not surfaced — baseline also ignored the result
+  - `[low]` `[reject]` EC: ViewModel cleared with a restart queued leaves chips naming an unloaded style — needs the Activity to finish within a dispatch window
+  - `[low]` `[defer]` IA: retro item 226 asks for I did something else, which playback does not have — control absent at baseline; reported as a gap needing a product decision
+  - `[low]` `[patch]` IA: MismatchReported no-op assertion did not discriminate — also dispatched while in sync
+  - `[low]` `[reject]` IA: the 2-look method was loaded but not played on the emulator — both methods are played in AppShellSolveTest; for this cube the moves coincide
+  - `[low]` `[reject]` IA: TWO_LOOK is warned, not restored, and only the text is tested — the item allows warning; replacement itself is baseline behaviour
+  - `[low]` `[reject]` IA: skippedSince affects every resume path and all skip kinds — intended: a skipped Stage Lesson is not offered again
+  - `[false]` `[reject]` IA: the solve-again hint shows where switching back and pressing Back could reach step 1 — a locked virtual history starts at the moved Expected State, so physical history cannot start at the input
+  - `[low]` `[reject]` IA: cache statuses and solver statuses can differ — same as the first BH row
+  - `[medium]` `[defer]` IA: no test pins a Quick Check during a pending build, and the later restart drops it — pre-existing: Quick Check does not bump the revision and baseline restart did the same
+  - `[low]` `[reject]` IA: preferred-play test asserts Case order, not alternative Algorithm ids — shipped content has no alternative Algorithm per Case
+  - `[false]` `[reject]` IA: recreation test keeps the same ViewModel — Activity recreation retains the ViewModel
+  - `[low]` `[reject]` IA: practice hold is not saved across recreation — same as the BH practiceStarting row
+  - `[low]` `[reject]` IA: CI upload proven only by YAML test — an upload can only be observed on a failing workflow run; reported as a gap
+  - `[maybe-false]` `[reject]` IA: oracle independence rests on the file header — would need a second hand transcription from the sheets; if true it is low
+  - `[false]` `[reject]` IA: placement badge distinction and disabled colours are additions — both are needed to match the Stage rows and to draw the disabled state
+  - `[low]` `[reject]` IA: product choices taken instead of reported — each is an alternative the item text allows; surfaced in the run report for the product owner
+
 ## Verification
 
 **Commands:**
@@ -106,3 +197,17 @@ Product owner answers kept: Story 15.3 answer 9 (switching to virtual does not u
 
 **Manual checks (if no CLI):**
 - Emulator (port 5580, e.g. `emulator -avd GalaxyS24FE_API36 -port 5580`, see docs/emulators.md; shut it down after; target only emulator-5580 with adb -s): enter via Solve > Enter colors the cube U=WWWWWWWWW R=RRRRRRYYY F=GGGGGGYYR D=ORGBYGOOB L=OOOOOOBYG B=BBBBBBRYY, Accept, follow on my cube, choose 2-look then Full OLL+PLL, tap Done to the end; save screenshots and a short README under docs/evidence/gh-503/. Real-cube check stays an open gap.
+
+## Auto Run Result
+
+Status: done
+
+**Summary:** the listed GH #503 items (except AppShell extraction) are fixed or pinned by tests. Gaps: no real-cube run; Solution Playback has no "I did something else" control to drive (retro item 226, parity test only); the CI upload is only observable on a failing workflow run.
+
+**Files changed:** SessionHost.kt (check restore, skipped-Lesson end), AppShell.kt (practice hold, entry write, check exits, style wiring), PlacementFlowViewModel.kt (entry write state), EntryLevelScreen.kt (warning), LessonScreen.kt and QuickCheckButton.kt (held card, disabled while pending), SolutionStyles.kt, SolvePlaybackScreen.kt and MethodSolverFactory.kt (restart chaining, re-issue, hint, cache key), ChooseEntryLevel.kt and PersistenceModule.kt (fresh mastery), SolveByMethod.kt, FasterLastLayer.kt, TwoLookMastery.kt, en.json (two strings), ci.yml (result upload), tests and the Case identity oracle, docs/evidence/gh-503/.
+
+**Review:** 38 findings; patched 6 entries (1 medium, 5 low), 7 deferred (see frontmatter), the rest rejected with reasons in the triage log. Follow-up review recommended: false.
+
+**Verification:** after the patches, `./gradlew --no-daemon spotlessCheck build` and `-p build-logic test` succeeded (3850 tests, 0 failures, 7 skipped). Emulator run on port 5580: docs/evidence/gh-503/README.md.
+
+**Residual risks:** real-cube playback unproven; product owner should confirm the choices listed in Design Notes plus the two new Learner strings.

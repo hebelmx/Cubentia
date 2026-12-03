@@ -26,3 +26,13 @@ Moves played with *Done* in *Full OLL + PLL*: z2, then OLL 2 `F R U R' U' F' f R
 ## Open gap
 
 The sequence was not performed on a real cube. The solved end state above is the app's own model of the cube.
+
+## Automated checks
+
+At the final code, `./gradlew --no-daemon spotlessCheck build` and `./gradlew --no-daemon -p build-logic test` succeeded: 3850 tests, 0 failures, 7 skipped. The screenshots above were taken at 44eaf428; later commits changed only tests, the CI artifact name and records.
+
+## Open points
+
+- Real-cube playback of a 2-look or Full OLL + PLL solution (Lenovo, S24 FE).
+- `epic-14-retro-item-226`: Solution Playback and Algorithm practice have no *I did something else* control or mismatch ladder; the test pins the behaviour that exists.
+- The CI result upload can only be seen on a failing workflow run.
