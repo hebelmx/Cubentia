@@ -1,0 +1,19 @@
+12-03 09:15:15.194 I/TestRunner( 5107): run started: 4 tests
+12-03 09:15:15.195 I/TestRunner( 5107): started: endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:15:32.725 I/LiteRtCenterDeviceTest( 5107): BENCHMARK model=sdk_gphone64_x86_64 size=640x480 posFrames=60 posE2eP50Ms=24.38 posE2eP90Ms=46.59 posE2eMinMs=20.29 posE2eMaxMs=88.27 posDetP50Ms=10.55 negE2eP50Ms=15.30 posWithFaces=60/60 negClean=15/15 overlaysChecked=154
+12-03 09:16:30.782 I/LiteRtCenterDeviceTest( 5107): BENCHMARK model=sdk_gphone64_x86_64 size=1280x960 posFrames=60 posE2eP50Ms=24.76 posE2eP90Ms=44.23 posE2eMinMs=20.06 posE2eMaxMs=72.98 posDetP50Ms=10.69 negE2eP50Ms=15.18 posWithFaces=60/60 negClean=15/15 overlaysChecked=156
+12-03 09:16:30.783 I/TestRunner( 5107): finished: endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:16:30.784 I/TestRunner( 5107): started: pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:16:30.841 I/LiteRtCenterDeviceTest( 5107): PARITY RGB id=lenovo-tb128xu_stka_bar-warm/corner-1 size=206x206 pcPeaks=27 androidPeaks=27 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3 detMs=10.64
+12-03 09:16:30.888 I/LiteRtCenterDeviceTest( 5107): PARITY YUV id=lenovo-tb128xu_stka_bar-warm/corner-1 androidPeaks=28 faces=3/3 sharedEdges=3/3 detMs=10.22
+12-03 09:16:30.945 I/LiteRtCenterDeviceTest( 5107): PARITY RGB id=lenovo-tb128xu_stlb_bar-warm/corner-1 size=206x206 pcPeaks=27 androidPeaks=27 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3 detMs=10.59
+12-03 09:16:30.999 I/LiteRtCenterDeviceTest( 5107): PARITY YUV id=lenovo-tb128xu_stlb_bar-warm/corner-1 androidPeaks=28 faces=3/3 sharedEdges=3/3 detMs=10.11
+12-03 09:16:31.063 I/LiteRtCenterDeviceTest( 5107): PARITY RGB id=sm-s721u1_stla_bar-cool-2/corner-2 size=422x422 pcPeaks=28 androidPeaks=28 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3 detMs=10.35
+12-03 09:16:31.130 I/LiteRtCenterDeviceTest( 5107): PARITY YUV id=sm-s721u1_stla_bar-cool-2/corner-2 androidPeaks=29 faces=3/3 sharedEdges=3/3 detMs=10.98
+12-03 09:16:31.130 I/TestRunner( 5107): finished: pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:16:31.131 I/TestRunner( 5107): started: aReleasedDetectorReopensANewNativeSessionForTheNextScan(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:16:31.212 I/LiteRtCenterDeviceTest( 5107): REOPEN model=sdk_gphone64_x86_64 cycles=5 peaks=0
+12-03 09:16:31.212 I/TestRunner( 5107): finished: aReleasedDetectorReopensANewNativeSessionForTheNextScan(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:16:31.213 I/TestRunner( 5107): started: copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:16:31.238 I/TestRunner( 5107): finished: copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:16:31.240 I/TestRunner( 5107): run finished: 4 tests, 0 failed, 0 ignored

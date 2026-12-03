@@ -1,0 +1,14 @@
+$ python3 -m unittest discover -s tools/center-model -p 'test_*.py' -v
+test_committed_model_and_card_pass_provenance_and_holdout_disjointness (test_holdout_disjointness.CenterModelProvenanceTest.test_committed_model_and_card_pass_provenance_and_holdout_disjointness) ... ok
+test_holdout_policy_filters_live_groups_validates_backgrounds_and_rejects_missing_holdout_file (test_holdout_disjointness.CenterModelProvenanceTest.test_holdout_policy_filters_live_groups_validates_backgrounds_and_rejects_missing_holdout_file) ... ok
+test_injected_corner_group_fails_loudly (test_holdout_disjointness.CenterModelProvenanceTest.test_injected_corner_group_fails_loudly) ... ok
+test_injected_excluded_live_group_fails_loudly (test_holdout_disjointness.CenterModelProvenanceTest.test_injected_excluded_live_group_fails_loudly) ... ok
+test_injected_heldout_group_fails_loudly (test_holdout_disjointness.CenterModelProvenanceTest.test_injected_heldout_group_fails_loudly) ... ok
+test_recipe_scripts_are_self_contained_with_zero_planning_or_shadow_imports (test_holdout_disjointness.CenterModelProvenanceTest.test_recipe_scripts_are_self_contained_with_zero_planning_or_shadow_imports) ... ok
+test_sha256_mismatch_fails_loudly (test_holdout_disjointness.CenterModelProvenanceTest.test_sha256_mismatch_fails_loudly) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.004s
+
+OK
+exit 0

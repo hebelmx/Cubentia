@@ -63,7 +63,8 @@ python3 -m unittest discover -s tools/center-model -p 'test_*.py' -v
   :app:checkRelease011ShadowReader
 
 # Push the 3 tuning stills as lossless PNG (the RGB bytes PIL decodes on the PC), named <group>_<still>.png.
-# The parity test skips when none is pushed and fails when only some are.
+# The parity test fails when only some are pushed. With none pushed it fails on a physical device and skips only on an
+# emulator or with -Pandroid.testInstrumentationRunnerArguments.cubentia.allowMissingTuningStills=true (GitHub #506).
 for serial in 192.168.0.20:37589 192.168.0.131:41067; do
   for still in lenovo-tb128xu_stka_bar-warm/corner-1 lenovo-tb128xu_stlb_bar-warm/corner-1 sm-s721u1_stla_bar-cool-2/corner-2; do
     png="$(mktemp -d)/$(echo "$still" | tr / _).png"

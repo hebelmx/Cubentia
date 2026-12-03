@@ -1,0 +1,7 @@
+Temporary mutation of LessonScreen.kt: the composition-local `remember` memory restored, then reverted.
+$ ./gradlew :app:testDebugUnitTest --tests '*LessonScreenTest.reopening*'
+LessonScreenTest > reopening the screen after the escalation demonstration does not replay it FAILED
+    java.lang.AssertionError at LessonScreenTest.kt:2394
+> Task :app:testDebugUnitTest FAILED
+FAILURE: Build failed with an exception.
+BUILD FAILED in 17s
