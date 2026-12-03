@@ -93,7 +93,7 @@ class QuickCheckRouteTest {
         try {
             physicalLesson(main)
             rule.onNodeWithTag("confirmCube:matches").performScrollTo().performClick()
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
             val original = host.state.value.expected
             runBlocking {
                 host.dispatch {
@@ -111,8 +111,7 @@ class QuickCheckRouteTest {
             rule.waitForIdle()
             rule.onNodeWithTag("mismatch:quickCheck").assertExists()
             rule.onNodeWithTag("lesson:quickCheck").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(android.os.Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 shadowOf(main.get()).peekNextStartedActivityForResult() != null
             }
             val pending = host.state.value.pendingQuickCheck!!
@@ -125,11 +124,11 @@ class QuickCheckRouteTest {
                     .map(Face::valueOf)
                     .toSet(),
             )
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, started.intent).setup()
+            val scan = setupScan(started.intent)
             try {
                 rule.waitForIdle()
                 val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
-                rule.awaitScanCamera { source.starts > 0 }
+                rule.awaitSynced { source.starts > 0 }
                 val actual = original.apply(FaceTurn(Face.R, Turn.COUNTERCLOCKWISE))
                 Face.entries.filter { it in pending.faces }.forEach { face ->
                     assertEquals(GuidedScanPlan.reprompt(face), vm.controller.step)
@@ -145,7 +144,7 @@ class QuickCheckRouteTest {
             } finally {
                 scan.pause().stop().destroy()
             }
-            rule.waitUntil(10_000) { host.state.value.pendingQuickCheck == null }
+            rule.awaitSynced { host.state.value.pendingQuickCheck == null }
             rule.waitForIdle()
             rule.onNodeWithTag("certainty:label").assertTextEquals("Likely")
             rule.onNodeWithText("That turn probably moved something else.").assertExists()
@@ -163,9 +162,9 @@ class QuickCheckRouteTest {
             val full = shadowOf(main.get()).nextStartedActivityForResult
             assertTrue(full.intent.getBooleanExtra(QuickCheckContract.EXTRA_FULL_QUICK_CHECK, false))
             val priorStarts = source.starts
-            val fullScan = Robolectric.buildActivity(GuidedScanActivity::class.java, full.intent).setup()
+            val fullScan = setupScan(full.intent)
             try {
-                rule.awaitScanCamera { source.starts > priorStarts }
+                rule.awaitSynced { source.starts > priorStarts }
                 val vm = ViewModelProvider(fullScan.get())[GuidedScanViewModel::class.java]
                 val actual =
                     host.state.value.expected
@@ -189,7 +188,7 @@ class QuickCheckRouteTest {
             } finally {
                 fullScan.pause().stop().destroy()
             }
-            rule.waitUntil(10_000) { host.state.value.pendingQuickCheck == null }
+            rule.awaitSynced { host.state.value.pendingQuickCheck == null }
             rule.waitForIdle()
             val fullRecords = ShadowLog.getLogsForTag(ScanDiagnostics.TAG).map { it.msg }.filter { it.startsWith("quickCheck run ") }
             assertTrue(
@@ -205,25 +204,24 @@ class QuickCheckRouteTest {
 
     /** Opens lesson-01-01 from the real Learn tab and switches it to physical mode (awaiting confirmation). */
     private fun physicalLesson(main: org.robolectric.android.controller.ActivityController<MainActivity>) {
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+        rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("welcome:imNew").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("learn:lesson:lesson-01-01").performScrollTo().performClick()
-        rule.waitUntil(10_000) {
+        rule.awaitSynced {
             host.state.value.lesson
                 ?.id
                 ?.value == "lesson-01-01"
         }
         rule.waitForIdle()
         rule.onNodeWithTag("lesson:physicalModeSwitch").performClick()
-        rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_AWAITING_CONFIRM }
+        rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_AWAITING_CONFIRM }
         rule.waitForIdle()
         checkNotNull(main.get())
     }
 
     private fun awaitStarted(main: org.robolectric.android.controller.ActivityController<MainActivity>) {
-        rule.waitUntil(10_000) {
-            shadowOf(android.os.Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             shadowOf(main.get()).peekNextStartedActivityForResult() != null
         }
     }
@@ -247,7 +245,7 @@ class QuickCheckRouteTest {
                             .Accepted(scanned),
                     )
             shadowOf(main.get()).receiveResult(started.intent, code, data)
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
             assertEquals(scanned, host.state.value.expected)
             assertEquals(scanned, host.state.value.virtual)
         } finally {
@@ -288,9 +286,9 @@ class QuickCheckRouteTest {
                     .toSet(),
             )
             assertFalse(intent.hasExtra(QuickCheckContract.EXTRA_RUN_SCAN_COLORS))
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            val scan = setupScan(intent)
             try {
-                rule.awaitScanCamera { source.starts > 0 }
+                rule.awaitSynced { source.starts > 0 }
                 val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
                 assertEquals(pending, vm.quickFaces)
                 assertEquals(torchless, vm.saved)
@@ -310,7 +308,7 @@ class QuickCheckRouteTest {
         try {
             physicalLesson(main)
             rule.onNodeWithTag("confirmCube:matches").performScrollTo().performClick()
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
             val original = host.state.value.expected
             runBlocking {
                 host.dispatch { SessionEvent.EditorEntered(original, it) }
@@ -351,7 +349,7 @@ class QuickCheckRouteTest {
                             .Accepted(scanned, startColors),
                     )
             shadowOf(main.get()).receiveResult(confirm.intent, code, data)
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
             assertEquals(startColors, host.runScanColors())
             runBlocking { host.dispatch { SessionEvent.PhysicalConfirmed(FaceTurn(Face.R, Turn.CLOCKWISE), it) } }
             rule.waitForIdle()
@@ -372,11 +370,11 @@ class QuickCheckRouteTest {
                     .toSet(),
             )
             assertNotNull(started.intent.getDoubleArrayExtra(QuickCheckContract.EXTRA_RUN_SCAN_COLORS))
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, started.intent).setup()
+            val scan = setupScan(started.intent)
             try {
                 rule.waitForIdle()
                 val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
-                rule.awaitScanCamera { source.starts > 0 }
+                rule.awaitSynced { source.starts > 0 }
                 assertEquals(pending.faces, vm.quickFaces)
                 val actual = host.state.value.expected
                 Face.entries.filter { it in pending.faces }.forEach { face ->
@@ -393,7 +391,7 @@ class QuickCheckRouteTest {
             } finally {
                 scan.pause().stop().destroy()
             }
-            rule.waitUntil(10_000) { host.state.value.pendingQuickCheck == null }
+            rule.awaitSynced { host.state.value.pendingQuickCheck == null }
             assertEquals(
                 dev.cubentia.domain.tutor.Certainty.VERIFIED,
                 host.state.value.quickCheck
@@ -426,7 +424,7 @@ class QuickCheckRouteTest {
                             ),
                     )
             shadowOf(main.get()).receiveResult(confirm.intent, code, data)
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
             runBlocking { host.dispatch { SessionEvent.PhysicalConfirmed(FaceTurn(Face.R, Turn.CLOCKWISE), it) } }
             rule.waitForIdle()
             rule.onNodeWithTag("lesson:overflowMenu").performScrollTo().performClick()
@@ -439,11 +437,11 @@ class QuickCheckRouteTest {
             assertNotNull(started.intent.getDoubleArrayExtra(QuickCheckContract.EXTRA_RUN_SCAN_COLORS))
             // The light changed after the start scan: every sticker is darker and yellower.
             val shifted = labs.mapValues { (_, lab) -> Lab(lab.l - 15.0, lab.a, lab.b + 20.0) }
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, started.intent).setup()
+            val scan = setupScan(started.intent)
             try {
                 rule.waitForIdle()
                 val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
-                rule.awaitScanCamera { source.starts > 0 }
+                rule.awaitSynced { source.starts > 0 }
                 val actual = host.state.value.expected
                 val asked = mutableListOf<Face>()
                 repeat(4 * Face.entries.size) {
@@ -471,7 +469,7 @@ class QuickCheckRouteTest {
             } finally {
                 scan.pause().stop().destroy()
             }
-            rule.waitUntil(10_000) { host.state.value.pendingQuickCheck == null }
+            rule.awaitSynced { host.state.value.pendingQuickCheck == null }
             assertTrue(
                 host.state.value.quickCheck
                     ?.certainty != dev.cubentia.domain.tutor.Certainty.VERIFIED,
@@ -492,7 +490,7 @@ class QuickCheckRouteTest {
         try {
             physicalLesson(main)
             rule.onNodeWithTag("confirmCube:matches").performScrollTo().performClick()
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
             rule.waitForIdle()
             rule.onNodeWithTag("lesson:overflowMenu").performScrollTo().performClick()
             rule.onNodeWithTag("lesson:menuMismatch").performClick()
@@ -515,10 +513,9 @@ class QuickCheckRouteTest {
                 )
             ShadowLog.clear()
             shadowOf(main.get()).receiveResult(started.intent, code, data)
-            rule.waitUntil(10_000) { host.state.value.pendingQuickCheck == null }
+            rule.awaitSynced { host.state.value.pendingQuickCheck == null }
             assertNotNull(host.state.value.quickCheck)
-            rule.waitUntil(10_000) {
-                shadowOf(android.os.Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 ShadowLog.getLogsForTag(ScanDiagnostics.TAG).any { it.msg.startsWith("quickCheck run ") }
             }
             val run = ShadowLog.getLogsForTag(ScanDiagnostics.TAG).map { it.msg }.single { it.startsWith("quickCheck run ") }
@@ -539,7 +536,7 @@ class QuickCheckRouteTest {
         try {
             physicalLesson(main)
             rule.onNodeWithTag("confirmCube:matches").performScrollTo().performClick()
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
             rule.waitForIdle()
             rule.onNodeWithTag("lesson:overflowMenu").performScrollTo().performClick()
             rule.onNodeWithTag("lesson:menuMismatch").performClick()
@@ -549,7 +546,7 @@ class QuickCheckRouteTest {
             assertNotNull(host.state.value.pendingQuickCheck)
             val started = shadowOf(main.get()).nextStartedActivityForResult
             ShadowLog.clear()
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, started.intent).setup()
+            val scan = setupScan(started.intent)
             try {
                 rule.waitForIdle()
                 scan.get().onBackPressedDispatcher.onBackPressed()
@@ -561,7 +558,7 @@ class QuickCheckRouteTest {
             } finally {
                 scan.pause().stop().destroy()
             }
-            rule.waitUntil(10_000) { host.state.value.pendingQuickCheck == null }
+            rule.awaitSynced { host.state.value.pendingQuickCheck == null }
             rule.waitForIdle()
             val records = ShadowLog.getLogsForTag(ScanDiagnostics.TAG).map { it.msg }.filter { it.startsWith("quickCheck run ") }
             assertTrue("kind=- captures=0 elapsedMs=- certainty=CANCELLED matches=- observed=- " in records.single())
@@ -588,7 +585,7 @@ class QuickCheckRouteTest {
             awaitStarted(main)
             val started = shadowOf(main.get()).nextStartedActivityForResult
             rule.onNodeWithTag("confirmCube:matches").performScrollTo().performClick()
-            rule.waitUntil(10_000) { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
+            rule.awaitSynced { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
             val (code, data) =
                 dev.cubentia.app.scan.ScanFlowContract
                     .encode(

@@ -851,6 +851,106 @@ class ContinuousFaceletMapperTest {
     }
 
     @Test
+    fun `logo and warm-light centres off every reference colour keep the pre-anchor twist guard on`() {
+        // GH #497 (I401): a standard cube with one centre read off-REF (a printed logo, a warm lamp) before anchoring.
+        val quadU = Quad2D(listOf(Point2D(200.0, 80.0), Point2D(320.0, 80.0), Point2D(320.0, 200.0), Point2D(200.0, 200.0)))
+        val quadF = Quad2D(listOf(Point2D(200.0, 200.0), Point2D(320.0, 200.0), Point2D(320.0, 320.0), Point2D(200.0, 320.0)))
+        val yellow = RgbColor(235.0, 212.0, 32.0)
+        val white = RgbColor(236.0, 238.0, 240.0)
+        val probes = listOf("logo" to RgbColor(150.0, 165.0, 215.0), "warm-light" to RgbColor(240.0, 200.0, 150.0))
+        val magentaCentre = List(9) { if (it == 4) offRefMagenta else yellow }
+
+        fun fingerLatches(
+            fCells: List<RgbColor>,
+            uCentre: RgbColor,
+        ): Boolean {
+            val obsF = QuadObservation(quadF, fCells, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
+            val uCells = List(9) { if (it == 4) uCentre else white }
+            val obsU = QuadObservation(quadU, uCells, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
+            val mapper = ContinuousFaceletMapper()
+            repeat(7) { f -> mapper.processFrame(f, listOf(obsF, obsU)) }
+            val fingered = obsF.copy(cellRgbs = List(9) { i -> if (i in 0..2) fingerSkin else fCells[i] })
+            var twisted = false
+            for (f in 7 until 17) {
+                val snap = mapper.processFrame(f, listOf(fingered, obsU))
+                assertFalse(snap.globalAnchored)
+                if (snap.twistDetected) twisted = true
+            }
+            return twisted
+        }
+
+        for ((label, centre) in probes) {
+            val lab = ContinuousColorModel.shadingInvariantLab(centre)
+            assertTrue(
+                ContinuousColorModel.REF_CENTER_LAB.values.all { ContinuousColorModel.labDistance(lab, it) >= 14.0 },
+                "$label centre must read off every reference colour",
+            )
+            assertFalse(fingerLatches(List(9) { yellow }, centre), "$label centre must leave the twist guard on")
+            // Positive control: with most observed centres off-REF the guard is off and the same finger latches.
+            assertTrue(fingerLatches(magentaCentre, centre), "$label control: the finger frames must latch with the guard off")
+        }
+    }
+
+    /**
+     * GH #497 (I401): three standard centres (F green, R red, U white) anchor the cube; magenta, the off-REF sticker colour
+     * of the face never seen, shows on F and R stickers only. Returns the mapper and F's still observation.
+     */
+    private fun partiallyAnchoredOneOffRef(): Pair<ContinuousFaceletMapper, QuadObservation> {
+        val quadU = Quad2D(listOf(Point2D(200.0, 80.0), Point2D(320.0, 80.0), Point2D(320.0, 200.0), Point2D(200.0, 200.0)))
+        val quadF = Quad2D(listOf(Point2D(200.0, 200.0), Point2D(320.0, 200.0), Point2D(320.0, 320.0), Point2D(200.0, 320.0)))
+        val quadR = Quad2D(listOf(Point2D(320.0, 200.0), Point2D(440.0, 200.0), Point2D(440.0, 320.0), Point2D(320.0, 320.0)))
+        val green = RgbColor(34.0, 168.0, 72.0)
+        val red = RgbColor(204.0, 38.0, 42.0)
+        val white = RgbColor(236.0, 238.0, 240.0)
+
+        fun obs(
+            quad: Quad2D,
+            cells: List<RgbColor>,
+        ) = QuadObservation(quad, cells, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
+
+        val obsF = obs(quadF, List(9) { if (it >= 6) offRefMagenta else green })
+        val obsR = obs(quadR, List(9) { if (it >= 6) offRefMagenta else red })
+        val obsU = obs(quadU, List(9) { white })
+        val mapper = ContinuousFaceletMapper()
+        var snap: ContinuousScanSnapshot = mapper.processFrame(0, listOf(obsF, obsR, obsU))
+        for (f in 1..7) snap = mapper.processFrame(f, listOf(obsF, obsR, obsU))
+        assertTrue(snap.globalAnchored, "Three standard centres must anchor")
+        assertEquals(3, snap.mappedFacesCount, "The anchor must be partial")
+        assertFalse(snap.twistDetected)
+        return mapper to obsF
+    }
+
+    private val offRefMagenta = RgbColor(196.0, 32.0, 168.0)
+
+    @Test
+    fun `partly anchored cube detects a turn bringing an off-REF sticker colour from an unobserved face`() {
+        val (mapper, obsF) = partiallyAnchoredOneOffRef()
+        // Only F stays in view: its top row now carries magenta from a ring-neighbour that was never seen, so neither the
+        // structural check nor a centre prototype knows the colour.
+        val turnedF = obsF.copy(cellRgbs = List(9) { if (it <= 2) offRefMagenta else obsF.cellRgbs[it] })
+        var latched = false
+        for (f in 8 until 15) {
+            if (mapper.processFrame(f, listOf(turnedF)).twistDetected) latched = true
+        }
+        assertTrue(latched, "A real turn bringing an off-REF sticker colour must latch after a partial anchor")
+    }
+
+    @Test
+    fun `partly anchored cube with an off-REF sticker colour still rejects a finger over an edge row`() {
+        val lightSkin = RgbColor(235.0, 212.0, 198.0)
+        val rosySkin = RgbColor(204.0, 120.0, 130.0)
+        for ((label, skin) in listOf("finger" to fingerSkin, "rosy" to rosySkin, "light" to lightSkin)) {
+            val (mapper, obsF) = partiallyAnchoredOneOffRef()
+            val fingeredF = obsF.copy(cellRgbs = List(9) { if (it <= 2) skin else obsF.cellRgbs[it] })
+            var twisted = false
+            for (f in 8 until 18) {
+                if (mapper.processFrame(f, listOf(fingeredF)).twistDetected) twisted = true
+            }
+            assertFalse(twisted, "$label skin over F's top row must not latch a twist on a partly anchored cube")
+        }
+    }
+
+    @Test
     fun `regrip merge under AWB drift keeps masterLogAwb bounded zero-mean and exports consistent calibration`() {
         val cfg =
             SyntheticCubeStream.ScenarioConfig(

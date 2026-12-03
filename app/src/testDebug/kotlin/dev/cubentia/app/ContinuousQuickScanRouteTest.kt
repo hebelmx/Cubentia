@@ -407,12 +407,12 @@ class ContinuousQuickScanRouteTest {
         quickLevel = FlagLevel.OFF
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("welcome:imNew").performClick()
             rule.onNodeWithTag("nav:solve").performClick()
             rule.onNodeWithTag("solve:quickScan").assertDoesNotExist()
             val intent = launcher.quickScanIntent(main.get())
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            val scan = setupScan(intent)
             try {
                 rule.onNodeWithTag("scanUnavailable").assertIsDisplayed()
                 rule.onNodeWithTag("quickScan:continuous").assertDoesNotExist()
@@ -437,8 +437,7 @@ class ContinuousQuickScanRouteTest {
     private val unavailableMessage = "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
 
     private fun waitForUnavailableCard() {
-        rule.waitUntil(10_000) {
-            shadowOf(Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             rule.onAllNodesWithTag("quickScanUnavailable").fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -601,11 +600,10 @@ class ContinuousQuickScanRouteTest {
         unavailable = true
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).denyPermissions(Manifest.permission.CAMERA)
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, launcher.quickScanIntent(app)).setup()
+        val scan = setupScan(launcher.quickScanIntent(app))
         try {
             val model = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.calibrationLoaded && rule.onAllNodesWithTag("scanRationale").fetchSemanticsNodes().isNotEmpty()
             }
             rule.onNodeWithText("Continue").performClick()
@@ -656,8 +654,7 @@ class ContinuousQuickScanRouteTest {
                 model.phase = phase.copy(session = session)
             }
             rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.saved != stored && !model.saving
             }
             settle(model)
@@ -672,7 +669,7 @@ class ContinuousQuickScanRouteTest {
         val app = RuntimeEnvironment.getApplication()
         val colors = CalibrationCenters(ScanRouteTest.labs)
         val intent = RunScanColorsExtra.put(launcher.quickScanIntent(app), colors)
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+        val scan = setupScan(intent)
         try {
             val model = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
             waitForCamera(continuous = true)
@@ -709,8 +706,7 @@ class ContinuousQuickScanRouteTest {
             }
             unavailable = true
             rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.saved != null && !model.saving
             }
             settle(model)
@@ -795,8 +791,7 @@ class ContinuousQuickScanRouteTest {
     @Test fun scanFaceByFaceOnTheCardOfAReopenedQuickScanStartsTheGuidedCameraAndBackReturnsToTheCard() {
         unavailable = true
         quickScanActivity(ready = ::waitForUnavailableCard) { scan, model ->
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.calibrationLoaded
             }
             settle(model)
@@ -877,9 +872,7 @@ class ContinuousQuickScanRouteTest {
         assertEquals(1, session.opens)
         // The next Quick Scan screen, opened from the same launcher intent.
         val next =
-            Robolectric
-                .buildActivity(GuidedScanActivity::class.java, launcher.quickScanIntent(RuntimeEnvironment.getApplication()))
-                .setup()
+            setupScan(launcher.quickScanIntent(RuntimeEnvironment.getApplication()))
         try {
             waitForCamera(continuous = true)
             val model = ViewModelProvider(next.get())[GuidedScanViewModel::class.java]
@@ -1018,8 +1011,7 @@ class ContinuousQuickScanRouteTest {
             repository.save(stored)
         }
         quickScanActivity { _, model ->
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.calibrationLoaded
             }
             assertEquals(stored.centers, camera.savedCalibration()?.centers)
@@ -1063,8 +1055,7 @@ class ContinuousQuickScanRouteTest {
                 camera.feed(ScanFrame(stats(color), 0))
                 shutter(model)
             }
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.phase is GuidedScanPhase.Review
             }
             // No sticker is left blank, so the scan can be accepted.
@@ -1105,23 +1096,21 @@ class ContinuousQuickScanRouteTest {
                 shutter(model)
             }
             // Retake faces runs from the combined Quick Scan review (Story 10.16) and returns to it.
-            rule.waitUntil(10_000) { model.phase is GuidedScanPhase.Review }
+            rule.awaitSynced { model.phase is GuidedScanPhase.Review }
             if (rule.onAllNodesWithTag("review:coach").fetchSemanticsNodes().isNotEmpty()) {
                 rule.onNodeWithTag("review:coach").performClick()
             }
             rule.onNodeWithTag("review:retakeFaces").performScrollTo().performClick()
             rule.onNodeWithTag("reviewNet:face:${Face.F.ordinal}").performClick()
             rule.onNodeWithTag("review:retake:start").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 (model.phase as? GuidedScanPhase.Viewfinder)?.fromReview != null
             }
             rule.onNodeWithTag("scanProgress").assertTextEquals("Face 1 of 1")
             waitForCamera(continuous = false)
             camera.feed(ScanFrame(stats(Color.GREEN), 0))
             shutter(model)
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.phase is GuidedScanPhase.Review
             }
             rule.onNodeWithTag("review:accept").performScrollTo().performClick()
@@ -1199,7 +1188,7 @@ class ContinuousQuickScanRouteTest {
     @Test fun aCalibrationFromSettingsShowsTheTorchOnLightsItAndTagsTheSave() {
         camera.flash = true
         val intent = launcher.calibrationIntent(RuntimeEnvironment.getApplication())
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+        val scan = setupScan(intent)
         try {
             waitForCamera(continuous = false)
             val model = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
@@ -1217,8 +1206,7 @@ class ContinuousQuickScanRouteTest {
                 model.phase = phase.copy(session = session)
             }
             rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.saved != null && !model.saving
             }
             assertEquals(true, model.saved?.torchOn)
@@ -1259,8 +1247,7 @@ class ContinuousQuickScanRouteTest {
             }
             val resets = engineResets
             rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.saved != null && !model.saving
             }
             settle(model)
@@ -1666,8 +1653,7 @@ class ContinuousQuickScanRouteTest {
                 rule.onNodeWithTag("review:retakeFaces").performScrollTo().performClick()
                 rule.onNodeWithTag("reviewNet:face:${Face.F.ordinal}").performClick()
                 rule.onNodeWithTag("review:retake:start").performScrollTo().performClick()
-                rule.waitUntil(10_000) {
-                    shadowOf(Looper.getMainLooper()).idle()
+                rule.awaitSynced {
                     (model.phase as? GuidedScanPhase.Viewfinder)?.fromReview != null
                 }
                 waitForCamera(continuous = false)
@@ -1680,8 +1666,7 @@ class ContinuousQuickScanRouteTest {
             startRetakeOfGreen()
             camera.feed(ScanFrame(stats(Color.GREEN), 0))
             shutter(model)
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 model.phase is GuidedScanPhase.Review
             }
             val retaken = earlyReview(model)
@@ -1828,7 +1813,7 @@ class ContinuousQuickScanRouteTest {
     private fun awaitSession(
         model: GuidedScanViewModel,
         done: () -> Boolean,
-    ) = rule.waitUntil(10_000) {
+    ) = rule.awaitSynced {
         settle(model)
         done()
     }
@@ -1862,6 +1847,23 @@ class ContinuousQuickScanRouteTest {
             assertTrue(camera.analyzing())
             show(listOf(Face.U, Face.R, Face.F))
             rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides mapped: 3/6")
+        }
+    }
+
+    /** GH #497: the camera reads no frame once a cap ended the capture, before the overlay's tick has seen it. */
+    @Test fun aCaptureThatEndedByItselfStopsTheCameraBeforeTheSheetOpens() {
+        quickScanActivity { _, model ->
+            rec(model)
+            val capture = (session(model).phase as SessionPhase.Recording).capture
+            rule.runOnUiThread {
+                capture.stop(dev.cubentia.domain.recognition.continuous.session.SessionStopReason.FRAME_CAP)
+                assertTrue(session(model).phase is SessionPhase.Recording)
+                assertTrue(!camera.analyzing())
+                // The frame that ended the capture is still delivered to the screen.
+                assertTrue(!session(model).holdsAnalysis)
+            }
+            awaitSession(model) { session(model).phase is SessionPhase.Stopped }
+            assertTrue(!camera.analyzing())
         }
     }
 
@@ -2089,17 +2091,16 @@ class ContinuousQuickScanRouteTest {
     ) {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("welcome:imNew").performClick()
             rule.onNodeWithTag("nav:solve").performClick()
             rule.onNodeWithTag("solve:quickScan").assertContentDescriptionEquals("Quick Scan, BETA").performClick()
             val shadow = shadowOf(main.get())
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 shadow.peekNextStartedActivityForResult() != null
             }
             val intent = shadow.nextStartedActivityForResult.intent
-            val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            val scan = setupScan(intent)
             try {
                 ready()
                 body(scan, ViewModelProvider(scan.get())[GuidedScanViewModel::class.java])
@@ -2153,7 +2154,7 @@ class ContinuousQuickScanRouteTest {
     }
 
     private fun waitForCamera(continuous: Boolean) {
-        rule.awaitScanCamera { camera.receiver != null && camera.continuous == continuous }
+        rule.awaitSynced { camera.receiver != null && camera.continuous == continuous }
     }
 
     private fun stats(color: Color) = FrameStats(List(9) { CellReading(ScanRouteTest.labs.getValue(color), true) }, 120.0, 0.0, 100.0, 12)

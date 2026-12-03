@@ -21,7 +21,6 @@ import dev.cubentia.domain.recognition.continuous.RgbColor
 import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
 
 /*
  * Story 10.34 (AD-9 Frames, amended SCP 2026-11-25): the one neutral, versioned format of a recorded continuous Quick
@@ -48,6 +47,15 @@ enum class SessionOutcome {
     ;
 
     companion object {
+        /** The outcome of a session known only by its [last] snapshot, as when a cap ended it (GH #497). */
+        fun derive(last: ContinuousScanSnapshot?): SessionOutcome =
+            when {
+                last is ContinuousScanSnapshot.Complete -> COMPLETE
+                last is ContinuousScanSnapshot.TwistDetected -> FAILED
+                last == null || last.trackedQuads.isEmpty() -> LOST_TRACKING
+                else -> PARTIAL
+            }
+
         /**
          * `COMPLETE` for [ContinuousScanExport.Complete], `FAILED` for [ContinuousScanExport.TwistDetected],
          * `LOST_TRACKING` for a partial export whose [last] snapshot tracks no quad (or no frame at all), else `PARTIAL`.
@@ -467,7 +475,7 @@ data class ContinuousSessionLabels(
     }
 }
 
-/** File names, budgets and the complete-directory rule of the session format. */
+/** File names and budgets of the session format; reading session directories lives outside the shipped module. */
 object ContinuousSessionFormat {
     const val SCHEMA_VERSION = 1
     const val MANIFEST = "manifest.json"
@@ -495,17 +503,6 @@ object ContinuousSessionFormat {
     const val LATENCY_DEFECT_FACTOR = 1.10
 
     fun imageName(frameIndex: Int): String = "$IMAGES/frame-${frameIndex.toString().padStart(5, '0')}.png"
-
-    /** A session directory counts only once renamed from its `.tmp-` name with its manifest written. */
-    fun isComplete(dir: File): Boolean = dir.isDirectory && !dir.name.startsWith(TEMP_PREFIX) && File(dir, MANIFEST).isFile
-
-    /** The complete session directories directly under [root] (sorted by name); temp and manifest-less dirs are ignored. */
-    fun sessions(root: File): List<File> =
-        root
-            .listFiles()
-            .orEmpty()
-            .filter(::isComplete)
-            .sortedBy { it.name }
 }
 
 /** The JSON codec of the session format; decoding rejects another [ContinuousSessionFormat.SCHEMA_VERSION]. */
@@ -535,18 +532,6 @@ object ContinuousSessionJson {
     fun encodeSnapshot(snapshot: SessionSnapshot): String = line.encodeToString(SessionSnapshot.serializer(), snapshot)
 
     fun decodeSnapshot(text: String): SessionSnapshot = line.decodeFromString(SessionSnapshot.serializer(), text)
-
-    fun readManifest(dir: File): ContinuousSessionManifest = decodeManifest(File(dir, ContinuousSessionFormat.MANIFEST).readText())
-
-    fun readFrames(dir: File): List<ContinuousSessionFrame> = readLines(File(dir, ContinuousSessionFormat.FRAMES)).map(::decodeFrame)
-
-    fun readSnapshots(dir: File): List<SessionSnapshot> = readLines(File(dir, ContinuousSessionFormat.SNAPSHOTS)).map(::decodeSnapshot)
-
-    /** The session's labels, or null when it was never labelled. */
-    fun readLabels(dir: File): ContinuousSessionLabels? =
-        File(dir, ContinuousSessionFormat.LABELS).takeIf { it.isFile }?.let { decodeLabels(it.readText()) }
-
-    private fun readLines(file: File): List<String> = if (file.isFile) file.readLines().filter { it.isNotBlank() } else emptyList()
 
     private fun requireSchema(version: Int) =
         require(version == ContinuousSessionFormat.SCHEMA_VERSION) {

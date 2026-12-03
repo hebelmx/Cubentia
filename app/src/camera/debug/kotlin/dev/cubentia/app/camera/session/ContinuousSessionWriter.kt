@@ -127,7 +127,7 @@ internal class ContinuousSessionWriter(
 
     @Volatile private var capturing = true
 
-    /** The last snapshot the analyzer staged (a reference store, no copy): the sheet derives its outcome from it. */
+    /** The last snapshot the analyzer staged (a reference store, no copy): the sheet derives an export's outcome from it. */
     @Volatile var lastSnapshot: ContinuousScanSnapshot? = null
         private set
 
@@ -155,7 +155,8 @@ internal class ContinuousSessionWriter(
     private val timestamps = mutableListOf<Long>()
     private var geometry: SessionGeometry? = null
     private val geometryChanges = mutableListOf<SessionGeometryChange>()
-    private var lastWritten: ContinuousScanSnapshot? = null
+
+    @Volatile private var lastWritten: ContinuousScanSnapshot? = null
     private var finished = false
 
     /** Analyzer times of the written frames; the writer adds, the UI reads [latency] (guarded by itself). */
@@ -280,6 +281,16 @@ internal class ContinuousSessionWriter(
         }
         if (accepted.incrementAndGet() >= frameCap) stopWith(SessionStopReason.FRAME_CAP)
     }
+
+    /** Whether a frame or size cap ended the data: the engine may then be ahead of what was written (GH #497). */
+    val capStopped: Boolean
+        get() = stopReason == SessionStopReason.FRAME_CAP || stopReason == SessionStopReason.SIZE_CAP
+
+    /** Whether every offered frame has been written or dropped. */
+    val drained: Boolean get() = inFlight.get() == 0
+
+    /** The outcome of the data as written, from its last snapshot. */
+    fun writtenOutcome(): SessionOutcome = SessionOutcome.derive(lastWritten)
 
     private fun release(slot: Slot) {
         slot.clear()
@@ -538,7 +549,9 @@ internal class ContinuousSessionWriter(
         val latency = latency()
         val reasons =
             SessionLatency.defectReasons(skips.get(), latency.p50Ms, baseline) + listOfNotNull(writeFailure?.let { "WRITE_FAILED: $it" })
-        val outcome = SessionOutcome.derive(export, lastWritten)
+        // GH #497: a cap-stopped session is judged by what it holds, not by an engine that read frames it does not.
+        val judged = export.takeUnless { capStopped }
+        val outcome = judged?.let { SessionOutcome.derive(it, lastWritten) } ?: writtenOutcome()
         val first = firstTimestampMs
         val last = lastTimestampMs
         val model = setup.model
@@ -595,7 +608,7 @@ internal class ContinuousSessionWriter(
         File(tempDir, ContinuousSessionFormat.MANIFEST).writeText(ContinuousSessionJson.encodeManifest(manifest) + "\n")
         check(!finalDir.exists()) { "${finalDir.path} already exists" }
         check(tempDir.renameTo(finalDir)) { "Could not rename ${tempDir.path} to ${finalDir.path}" }
-        return ContinuousSessionSaved(setup.sessionId, outcome, reasons, finalDir.path, netOf(export, lastWritten))
+        return ContinuousSessionSaved(setup.sessionId, outcome, reasons, finalDir.path, netOf(judged, lastWritten))
     }
 
     companion object {
@@ -639,12 +652,20 @@ internal class ContinuousSessionWriter(
             return count
         }
 
-        /** A complete export's canonical net (Orientation.HOME, as replay compares labels with it), else [last]'s net. */
+        /**
+         * A complete scan's canonical net (Orientation.HOME, as replay compares labels with it), else [last]'s net. The
+         * scan is judged by [export], or by [last] alone when there is none (a cap-stopped session).
+         */
         fun netOf(
-            export: ContinuousScanExport,
+            export: ContinuousScanExport?,
             last: ContinuousScanSnapshot?,
         ): List<Color?> =
             (export as? ContinuousScanExport.Complete)?.facelets?.colors
+                ?: (last as? ContinuousScanSnapshot.Complete)
+                    ?.takeIf { export == null }
+                    ?.state
+                    ?.toFacelets()
+                    ?.colors
                 ?: last?.let { snapshot -> Face.entries.flatMap { snapshot.net[it] ?: List(9) { null } } }
                 ?: List(54) { null }
     }

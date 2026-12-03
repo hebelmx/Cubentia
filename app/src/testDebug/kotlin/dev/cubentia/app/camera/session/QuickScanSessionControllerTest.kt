@@ -27,6 +27,9 @@ import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
+import dev.cubentia.domain.recognition.continuous.session.isComplete
+import dev.cubentia.domain.recognition.continuous.session.readLabels
+import dev.cubentia.domain.recognition.continuous.session.readManifest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -401,6 +404,82 @@ class QuickScanSessionControllerTest {
         frames(30)
         c.tick()
         assertEquals("Stopped: size cap", QuickScanSessionController.stopLine((c.phase as SessionPhase.Stopped).reason))
+    }
+
+    @Test
+    fun `the frame that reaches the cap is still shown but the camera reads no further one`() {
+        val c = recording(controller(Writers(frameCap = 5)))
+        frames(4)
+        assertFalse(c.captureEnded)
+        frames(1, from = 4)
+        // Before any tick: the camera stops, and the screen's own hold does not yet drop the cap frame.
+        assertTrue(c.captureEnded)
+        assertFalse(c.holdsAnalysis)
+        c.tick()
+        assertTrue(c.phase is SessionPhase.Stopped)
+        assertFalse(c.captureEnded)
+        assertTrue(c.holdsAnalysis)
+    }
+
+    @Test
+    fun `a cap-stopped session is judged by its last written snapshot, not by an engine that read on`() {
+        // The engine is ahead of the data: it exports a completed scan the written frames never reached.
+        host.export = complete
+        val c = recording(controller(Writers(frameCap = 5)))
+        frames(7)
+        c.tick()
+        c.tick()
+        assertEquals(SessionOutcome.PARTIAL, c.outcome)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.PARTIAL, saved.outcome)
+        assertEquals(List(54) { null }, saved.net)
+        val manifest = ContinuousSessionJson.readManifest(File(saved.path))
+        assertEquals(SessionStopReason.FRAME_CAP, manifest.stopReason)
+        assertEquals(SessionOutcome.PARTIAL, manifest.outcome)
+    }
+
+    @Test
+    fun `a size-capped session is judged by its last written snapshot too`() {
+        host.export = complete
+        val c = recording(controller(Writers(sizeCap = ContinuousSessionWriter.MANIFEST_RESERVE_BYTES + 2_000)))
+        frames(30)
+        c.tick()
+        c.tick()
+        assertEquals(SessionOutcome.PARTIAL, c.outcome)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.PARTIAL, saved.outcome)
+        assertEquals(List(54) { null }, saved.net)
+    }
+
+    @Test
+    fun `a cap on the completing frame keeps the written scan's completion and canonical net`() {
+        val c = recording(controller(Writers(frameCap = 1)))
+        val tap = checkNotNull(host.tap)
+        val solved = CubeState.SOLVED.toFacelets().colors
+        val done =
+            ContinuousScanSnapshot.Complete(
+                0,
+                CubeState.SOLVED,
+                Face.entries.associateWith { List(9) { null } },
+                emptyList(),
+                emptyList(),
+                ContinuousScanCue.AllVerified,
+                54,
+                6,
+                0,
+            )
+        tap.onFrame(0, emptyList(), done, detection, false)
+        tap.frameDone(0L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+        c.tick()
+        c.capture.awaitWritten()
+        c.tick()
+        assertEquals(SessionOutcome.COMPLETE, c.outcome)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.COMPLETE, saved.outcome)
+        assertEquals(solved, saved.net)
     }
 
     @Test

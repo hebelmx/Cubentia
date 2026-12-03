@@ -15,6 +15,9 @@ import dev.cubentia.domain.recognition.continuous.ScoredPeak
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
+import dev.cubentia.domain.recognition.continuous.session.readFrames
+import dev.cubentia.domain.recognition.continuous.session.readManifest
+import dev.cubentia.domain.recognition.continuous.session.sessions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -148,6 +151,8 @@ class ContinuousImageReplayDeviceTest {
             executor
                 .submit {
                     val recorded = LiteRtStickerCenterDetector(context)
+                    var peaks = 0
+                    var worstPx = 0.0
                     frames.forEach { f ->
                         val replay = recorded.detectRgb(f.rgb, f.size, f.size, f.peakThreshold, f.maxPeaks)
                         val replayed = replay.centers
@@ -156,6 +161,8 @@ class ContinuousImageReplayDeviceTest {
                         assertEquals("$id center count", expected.size, replayed.size)
                         val worst = maxNearest(expected, replayed)
                         assertTrue("$id peak moved $worst px (> $TOLERANCE_PX)", worst <= TOLERANCE_PX)
+                        peaks += expected.size
+                        worstPx = maxOf(worstPx, worst)
                         val replayedPeaks = replay.peaks.map { ScoredPeak(it.toPoint2D(), it.score.toDouble()) }
                         val recordedPeaks = f.frame.peaks.map { ScoredPeak(Point2D(it.x, it.y), it.score.toDouble()) }
                         val replayedClasses = colourClasses(FaceLatticeFitter.fitScored(replayedPeaks), f.rgb, f.size)
@@ -163,6 +170,8 @@ class ContinuousImageReplayDeviceTest {
                         assertEquals("$id per-sticker colour", recordedClasses, replayedClasses)
                     }
                     recorded.close()
+                    val replayedSessions = frames.map { it.sessionId }.distinct().size
+                    Log.i(TAG, "RECORDED sessions=$replayedSessions frames=${frames.size} peaks=$peaks worst=$worstPx px")
                     val candidateFile = File(CANDIDATE_MODEL)
                     if (!candidateFile.isFile) {
                         Log.i(TAG, "No candidate model at $CANDIDATE_MODEL; candidate replay skipped")

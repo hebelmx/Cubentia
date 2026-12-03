@@ -90,7 +90,7 @@ class CaseRecognitionRouteTest {
     fun libraryRunsCalibrationAndCapturesBothCornersBeforeReturningTheResult() {
         fromLibrary { intent, returnResult ->
             assertEquals(2, intent.getIntExtra(GuidedScanActivity.EXTRA_CASE_CAPTURE, 0))
-            val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            val activity = setupScan(intent)
             try {
                 waitFor("calibration:prompt")
                 assertEquals(false, camera.corner)
@@ -98,7 +98,7 @@ class CaseRecognitionRouteTest {
                 val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
                 saveCalibration(vm)
                 waitFor("quickScan:counter")
-                rule.awaitScanCamera { camera.corner && camera.receiver != null }
+                rule.awaitSynced { camera.corner && camera.receiver != null }
                 assertEquals(true, runBlocking { repository.load() } is CalibrationLoad.Loaded)
                 rule.onNodeWithTag("quickScan:counter").assertTextEquals("1 / 2")
                 rule.onNodeWithText("Hold yellow on top, with one corner facing you.").assertIsDisplayed()
@@ -115,7 +115,7 @@ class CaseRecognitionRouteTest {
                     ).assertIsDisplayed()
                 camera.feed(Color.YELLOW, Color.BLUE, Color.RED)
                 shutter(vm)
-                rule.waitUntil(10_000) { activity.get().isFinishing }
+                rule.awaitSynced { activity.get().isFinishing }
                 val scan = shadowOf(activity.get())
                 val outcome = CaseCaptureContract.decode(scan.resultCode, scan.resultIntent) as CaseCaptureOutcome.Captured
                 assertEquals(2, outcome.views.size)
@@ -125,8 +125,7 @@ class CaseRecognitionRouteTest {
                 activity.pause().stop().destroy()
             }
             // The matcher is built off the main thread (GH #505).
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 rule.onAllNodesWithText("Your last layer is already solved.").fetchSemanticsNodes().isNotEmpty()
             }
             val records = ShadowLog.getLogsForTag(ScanDiagnostics.TAG).map { it.msg }.filter { it.startsWith("recognize run ") }
@@ -140,14 +139,14 @@ class CaseRecognitionRouteTest {
     fun anUnusableSavedCalibrationOpensColorCalibrationThenStartsTheCornerCapture() {
         fromLibrary { intent, _ ->
             saveUnusableCalibration()
-            val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            val activity = setupScan(intent)
             try {
                 waitFor("calibration:prompt")
                 val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
                 assertNull(vm.caseCapture)
                 saveCalibration(vm)
                 waitFor("quickScan:counter")
-                rule.awaitScanCamera { camera.corner && camera.receiver != null }
+                rule.awaitSynced { camera.corner && camera.receiver != null }
                 camera.feed(Color.YELLOW, Color.GREEN, Color.ORANGE)
                 shutter(vm)
                 rule.onNodeWithTag("quickScan:counter").assertTextEquals("2 / 2")
@@ -166,7 +165,7 @@ class CaseRecognitionRouteTest {
     private fun closeUnsavedCalibration(given: () -> Unit) {
         fromLibrary { intent, returnResult ->
             given()
-            val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            val activity = setupScan(intent)
             try {
                 waitFor("calibration:prompt")
                 rule.onNodeWithTag("scanClose").performClick()
@@ -186,7 +185,7 @@ class CaseRecognitionRouteTest {
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
         assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(CalibrationCenters(ScanRouteTest.labs)) })
-        val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, launcher.caseCaptureIntent(context, 1)).setup()
+        val activity = setupScan(launcher.caseCaptureIntent(context, 1))
         try {
             waitFor("quickScan:outline")
             rule.onNodeWithTag("calibration:prompt").assertDoesNotExist()
@@ -210,8 +209,7 @@ class CaseRecognitionRouteTest {
             rule.onNodeWithTag("welcome:imNew").performClick()
             rule.onNodeWithTag("nav:library").performClick()
             rule.onNodeWithTag("library:recognize").performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 rule.onAllNodesWithText("Camera access is off, so enter your cube's colors here.").fetchSemanticsNodes().isNotEmpty()
             }
             assertNull(shadowOf(main.get()).peekNextStartedActivityForResult())
@@ -232,11 +230,11 @@ class CaseRecognitionRouteTest {
         assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(CalibrationCenters(ScanRouteTest.labs, torchOn = true)) })
         val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
         assertEquals(true, stored?.torchOn)
-        val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, launcher.caseCaptureIntent(context, 2)).setup()
+        val activity = setupScan(launcher.caseCaptureIntent(context, 2))
         try {
             waitFor("quickScan:outline")
             val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
-            rule.awaitScanCamera { camera.corner && camera.receiver != null }
+            rule.awaitSynced { camera.corner && camera.receiver != null }
             assertEquals(stored, vm.saved)
             rule.onNodeWithText("Try a plain, light surface.").assertDoesNotExist()
             shutter(vm)
@@ -277,8 +275,7 @@ class CaseRecognitionRouteTest {
             rule.onNodeWithTag("nav:library").performClick()
             rule.onNodeWithTag("library:recognize").performClick()
             val activity = shadowOf(main.get())
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 activity.peekNextStartedActivityForResult() != null
             }
             val intent = activity.nextStartedActivityForResult.intent
@@ -290,8 +287,7 @@ class CaseRecognitionRouteTest {
     }
 
     private fun waitFor(tag: String) {
-        rule.waitUntil(10_000) {
-            shadowOf(Looper.getMainLooper()).idle()
+        rule.awaitSynced {
             rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         }
     }

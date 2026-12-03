@@ -217,9 +217,14 @@ internal class QuickScanSessionController(
 
     @Volatile private var holdsAnalysisFlag = false
 
+    /** The capture of the running recording, as the analyzer thread sees it. */
+    @Volatile private var recordingCapture: ContinuousSessionCapture? = null
+
     // ---- QuickScanSession ----
 
     override val holdsAnalysis: Boolean get() = holdsAnalysisFlag
+
+    override val captureEnded: Boolean get() = recordingCapture?.recording == false
 
     override val holdsHandOff: Boolean get() = handOffHeld
 
@@ -691,11 +696,22 @@ internal class QuickScanSessionController(
         sync()
     }
 
-    /** Once per stopped session, with the sheet on the live scan: its derived outcome from the engine's export (W3). */
+    /**
+     * Once per stopped session, with the sheet on the live scan: its derived outcome (W3), from the engine's export, or for
+     * a cap-stopped session from its last written snapshot once the writer has handled every queued frame (GH #497).
+     */
     private fun askOutcome(capture: ContinuousSessionCapture) {
         if (outcomeAsked === capture || !sheetShown) return
+        val writer = capture as? ContinuousSessionWriter
+        if (writer?.capStopped == true) {
+            // Asked again on the next tick while frames are still queued.
+            if (!writer.drained) return
+            outcomeAsked = capture
+            outcome = writer.writtenOutcome()
+            return
+        }
         outcomeAsked = capture
-        val last = (capture as? ContinuousSessionWriter)?.lastSnapshot
+        val last = writer?.lastSnapshot
         val asked =
             host.export { export ->
                 if ((phase as? SessionPhase.Stopped)?.capture ===
@@ -778,6 +794,7 @@ internal class QuickScanSessionController(
 
     /** Mirrors what the analyzer thread reads. */
     private fun sync() {
+        recordingCapture = (phase as? SessionPhase.Recording)?.capture
         holdsAnalysisFlag =
             when (phase) {
                 is SessionPhase.Stopped, is SessionPhase.Busy, SessionPhase.Starting -> true

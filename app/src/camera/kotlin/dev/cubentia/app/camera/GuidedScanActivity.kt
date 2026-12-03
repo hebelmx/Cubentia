@@ -671,7 +671,7 @@ class GuidedScanActivity : ComponentActivity() {
         frameSource.savedCalibration { scan.saved }
         frameSource.continuousMode(scan.engine.takeIf { phase == GuidedScanPhase.Continuous }) {
             phase == GuidedScanPhase.Continuous && !scan.analysisHeld && !scan.busy && !scan.confirmDiscard &&
-                scan.session?.holdsAnalysis != true
+                scan.session?.holdsAnalysis != true && scan.session?.captureEnded != true
         }
     }
 

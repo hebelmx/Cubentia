@@ -21,6 +21,11 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabel
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
+import dev.cubentia.domain.recognition.continuous.session.readFrames
+import dev.cubentia.domain.recognition.continuous.session.readLabels
+import dev.cubentia.domain.recognition.continuous.session.readManifest
+import dev.cubentia.domain.recognition.continuous.session.readSnapshots
+import dev.cubentia.domain.recognition.continuous.session.sessions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull

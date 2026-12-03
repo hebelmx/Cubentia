@@ -3,7 +3,6 @@ package dev.cubentia.app
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -146,8 +145,7 @@ class SolveFromScanRouteTest {
             val accepted = returnToSolve(main, scan, started, ScanOutcome.Accepted(cube)) as ScanOutcome.Accepted
 
             rule.onNodeWithTag("editor:accept").assertDoesNotExist()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 main.sessionHost.state.value.kind == SessionKind.SOLVE_PLAYBACK
             }
             // The playback started from the accepted scan holds its colors for this run's Quick Checks (GH #172).
@@ -393,13 +391,12 @@ class SolveFromScanRouteTest {
     private fun solveScan(body: (MainActivity, ActivityController<GuidedScanActivity>, Intent) -> Unit) {
         val main = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
+            rule.awaitSynced { rule.onAllNodesWithTag("welcome:imNew").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("welcome:imNew").performClick()
             rule.onNodeWithTag("nav:solve").performClick()
             rule.onNodeWithTag("solve:scan").performClick()
             val activity = shadowOf(main.get())
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
+            rule.awaitSynced {
                 activity.peekNextStartedActivityForResult() != null
             }
             val started = activity.nextStartedActivityForResult.intent
@@ -416,9 +413,9 @@ class SolveFromScanRouteTest {
         intent: Intent,
         body: (ActivityController<GuidedScanActivity>) -> Unit,
     ) {
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+        val scan = setupScan(intent)
         try {
-            rule.awaitScanCamera { camera.starts > 0 }
+            rule.awaitSynced { camera.starts > 0 }
             rule.waitForIdle()
             body(scan)
         } finally {
