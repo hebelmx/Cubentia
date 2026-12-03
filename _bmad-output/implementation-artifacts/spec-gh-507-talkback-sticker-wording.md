@@ -2,7 +2,7 @@
 title: 'GitHub #507: one TalkBack sentence order for set and unset stickers'
 type: 'bugfix'
 created: '2026-12-03'
-status: 'in-review'
+status: 'done'
 baseline_revision: '86d816da1a2b6a4bc115f0414a9aea17cd2c9782'
 review_loop_iteration: 0
 followup_review_recommended: false
@@ -16,6 +16,27 @@ deferred:
     location: >-
       app/src/main/kotlin/dev/cubentia/app/ui/editor/StickerReviewNet.kt (StickerGlyph call sites)
     severity: medium
+  - summary: >-
+      Other color-blind glyph sites (editor palette swatches, paint mode, recognition diagram, 2D net) may speak their letter too.
+    evidence: |-
+      Unverified: ManualCubeEditor.kt Swatch draws StickerGlyph inside a clickable node. Settled by focusing each with TalkBack and Color-blind glyphs on.
+    location: >-
+      app/src/main/kotlin/dev/cubentia/app/ui/editor/ManualCubeEditor.kt (Swatch) and other StickerGlyph call sites
+    severity: medium (unverified)
+  - summary: >-
+      It is not established that the glyph is why the fixed centre sticker reads only "capital W".
+    evidence: |-
+      Unverified: no glyphs-off capture focuses the centre. Settled by that capture.
+    location: >-
+      docs/evidence/gh-507-wording/speech/glyphs-on.txt
+    severity: medium (unverified)
+  - summary: >-
+      Scan review's Selected line reads set and blank stickers in two shapes ("Selected: White sticker, up face, position 1" against "Up face, position 4, needs a color").
+    evidence: |-
+      ScanReviewScreen.kt SelectedStickerLine; EXPERIENCE.md Accessibility specifies the blank form. Outside the tracked seeded-editor item.
+    location: >-
+      app/src/main/kotlin/dev/cubentia/app/ui/scan/ScanReviewScreen.kt
+    severity: low
 ---
 
 <intent-contract>
@@ -73,6 +94,29 @@ deferred:
 
 ## Review Triage Log
 
+### 2026-12-03 — Review pass
+- verdicts: 19 findings — high 0, medium 1, low 14, false 1, maybe-false 3
+- findings:
+  - `[low]` `[patch]` (blind) Tests no longer proved the "?" is drawn — both blank tests now assert the laid-out text is "?".
+  - `[maybe-false]` `[defer]` (blind) Glyph deferral too narrow (swatches, other sites) — settled by TalkBack focus on those sites; deferred and added to the action item.
+  - `[low]` `[reject]` (blind) Code Map says the set glyph is already silent — the fix edits this spec; the correction is in `deferred`.
+  - `[low]` `[patch]` (blind) Gaps untracked and stale branch name in the resolution — branch name removed; no item for physical TalkBack, since the product owner accepts emulator TalkBack for the color editor.
+  - `[low]` `[reject]` (blind) Scan review silencing recorded only in an Editor row — that row is "Editor, Scan review" and names Scan review's blank; the SCP records it too.
+  - `[low]` `[patch]` (blind) SCP tracking omitted the new action item — section 5 lists both open items.
+  - `[low]` `[patch]` (blind) `last_updated` not bumped — bumped.
+  - `[low]` `[patch]` (blind) No pointer between old and new evidence — new README links the baseline; the old README stays as a historical record.
+  - `[low]` `[patch]` (blind) Tested build not identified — README names commit `b8b1e95b` as the product code captured.
+  - `[maybe-false]` `[defer]` (blind) No glyphs-off control for the centre sticker — settled by that capture; noted in README and deferred.
+  - `[low]` `[reject]` (blind) Test support adds production semantics code — Editor and Scan review share the one composable; a different measurement seam is more than a direct correction.
+  - `[low]` `[patch]` (verification-gap) The visible "?" was unpinned — same fix as the first row.
+  - `[low]` `[defer]` (intent-alignment) Scan review's Selected line has two shapes — pre-existing; action item added.
+  - `[medium]` `[defer]` (intent-alignment) With glyphs on a set sticker also speaks its letter — pre-existing, shown in `speech/glyphs-on.txt`.
+  - `[maybe-false]` `[reject]` (intent-alignment) The certainty chip's "?" may be spoken — settled by TalkBack on the chip; if true it is low and outside the sticker item.
+  - `[low]` `[patch]` (intent-alignment) Exact string and Scan review scope attributed to the product owner — planning text and memlog now separate the decision from the implementation choices; this spec's intent contract is left as written.
+  - `[low]` `[reject]` (intent-alignment) Set and unset sentences live in two files — tests pin both; moving the set sentence is beyond a direct correction.
+  - `[low]` `[patch]` (intent-alignment) Evidence did not name port or shutdown — README states both.
+  - `[false]` `[reject]` (intent-alignment) The diff cannot show correct-course ran or the build passed — the SCP exists and the build was rerun after the patches and passed.
+
 ## Design Notes
 
 "Not set sticker, up face, position 1" mirrors "White sticker, up face, position 1": state or colour first, then face, then position.
@@ -87,9 +131,20 @@ deferred:
 
 ## Auto Run Result
 
-Implemented 2026-12-03; no code review has run.
+Status: done (2026-12-03)
 
-- Unset sticker and *Selected:* line: "Not set sticker, {face} face, position {position}". The blank "?" is drawn with its semantics cleared (test tag `sticker:$index:blank`, text layout kept for the size tests).
-- Planning: SCP `sprint-change-proposal-2026-12-03-gh-507-wording.md`, `epics.md`, `EXPERIENCE.md`, UX memlog, `sprint-status.yaml`.
-- Verification: `./gradlew --no-daemon spotlessCheck build` passed; `sprint_plan.py validate` passed; TalkBack on `emulator-5580` in `docs/evidence/gh-507-wording/`.
-- Not covered: physical devices (Samsung TalkBack); Scan review's blank with TalkBack (JVM tests only).
+**Summary:** unset stickers and the *Selected:* line read "Not set sticker, {face} face, position {n}", the set sticker's order; the blank "?" is drawn with its semantics cleared. The product owner decided the shared order and no spoken "Question mark"; the exact string and covering Scan review's blank are implementation choices.
+
+**Files changed:**
+- `en.json` -- new unset sentence.
+- `StickerReviewNet.kt`, `ManualCubeEditor.kt` -- lower-case face name; silent blank "?".
+- `StickerGlyph.kt` -- `onTextLayout` passthrough so the silent label can still be measured.
+- `ManualCubeEditorTest.kt`, `ScanReviewScreenTest.kt`, `SolveFromScanRouteTest.kt` -- new expectations.
+- SCP `gh-507-wording`, `epics.md`, `EXPERIENCE.md`, UX memlog, `sprint-status.yaml` -- planning and tracking.
+- `docs/evidence/gh-507-wording/` -- TalkBack speech, screenshots, README.
+
+**Review:** 4 patched entries, all low (the "?" assertion; attribution; tracking; evidence README). Deferred: see frontmatter. Rejected findings and reasons: see the Review Triage Log. Follow-up review recommended: no.
+
+**Verification:** `./gradlew --no-daemon spotlessCheck build` passed after the patches. TalkBack on a headless `emulator-5580` (shut down) in `docs/evidence/gh-507-wording/`.
+
+**Residual risks:** with Color-blind glyphs on, glyph letters are still spoken; Scan review's blank was not captured with TalkBack; no physical device (Samsung TalkBack).
