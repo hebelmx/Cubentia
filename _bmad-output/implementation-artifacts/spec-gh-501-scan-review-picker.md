@@ -177,6 +177,6 @@ Status: done
 
 **Review:** patches applied: 1 medium (200% test measured with native graphics) and 6 low entries (kept-progress tests, locate() logging test, Course list for Course Stages, emulator evidence, freeze claim wording, 321 limit wording). Deferred: 3 (frontmatter). Rejected rows and reasons: see the triage log. Follow-up review: false.
 
-**Verification:** `./gradlew --no-daemon spotlessCheck build :app:assembleDebugAndroidTest` BUILD SUCCESSFUL (app 1860 tests, 0 failures, 7 skipped; core 526 + 1105 + 62, 0 failures); both `LiteRtCornerDetectorDeviceTest` tests pass on the emulator.
+**Verification:** `./gradlew --no-daemon spotlessCheck build :app:assembleDebugAndroidTest` BUILD SUCCESSFUL (app 1860 tests, 0 failures, 7 skipped; core 526 + 1105 + 62, 0 failures); both `LiteRtCornerDetectorDeviceTest` tests pass on the emulator. After the code commit, the benchmark build was installed with `adb install -r` on the Lenovo and Galaxy and Settings was viewed; device settings read as recorded afterwards.
 
 **Residual risks:** *Enter colors instead* during the last capture's freeze still leaves for the Editor (pre-existing). The scan review, freeze and Placement give-up screens are shown by Robolectric tests only.

@@ -58,3 +58,18 @@ Screenshots are cropped and halved.
 Not shown on the emulator, and covered by the Robolectric tests above only: the scan review (restyled buttons, the
 suspects line), the give-up routes from Placement and the freeze, which all need a cube in front of the camera. No
 camera, speed, sound or vibration claim is made.
+
+## Physical device check
+
+2026-12-03, benchmark build of commit `67337302`, installed with `adb install -r` (accepted on both) on the Lenovo
+(HA1S28MM) and the Galaxy S24 FE. The app opened, You -> Settings was viewed and closed again; nothing in it was
+changed, no cube was confirmed and no Lesson or solve was started. No crash was logged for the app.
+
+| File | Shows |
+|------|-------|
+| `lenovo-settings.png` | Radio circles start at the *Close settings* text edge (tablet width) |
+| `galaxy-settings.png` | The same on the phone |
+
+`font_scale`, `accelerometer_rotation` and `user_rotation` were recorded first. The launch command (`monkey`) left
+auto-rotate on at the Lenovo; it was set back to 0. All three read as recorded afterwards on both devices. Screen
+timeout and lock were not touched.
