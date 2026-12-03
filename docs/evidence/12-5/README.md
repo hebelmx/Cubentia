@@ -36,6 +36,6 @@ No child has been observed using the app. The test is tracked in #520, with no d
 ## Still open
 
 - **Play Console main store listing.** Check the 0.11.1 text, screenshots, feature graphic and promo video link against [`listing-0.11.1.md`](../../store/listing-0.11.1.md). The video link was sent for review on 2026-12-02 as the product owner reported; approval and the other fields are not confirmed.
-- **Beginner pilot (gate 4).** The product owner reports that recruiting even adult testers is hard, so no pilot data is expected soon. The gate stays open and blocks production until the pilot runs or the owner decides otherwise.
+- **Beginner pilot (gate 4).** Still expected before production, with adult testers only (no children). Product owner, 2026-12-02: the release goes ahead with whatever testers are recruited, even if fewer than the about eight in the protocol. Recruiting is hard, so no date. The other parts of gate 4 still apply: record completion, hints and confusion, and fix every severity-1 and severity-2 issue.
 - **Promotion from closed testing to production** with a `v1.0.0` tag, after every gate passes (Story 12.4). The open gate items are in `sprint-status.yaml`: `epic-12-deferred-12.3-play-vitals-review`, `epic-12-deferred-12.4-green-release-device-run`, `epic-12-deferred-12.4-pilot-sm-baselines`, `scp-2026-11-24-release-gates-on-camera-build`, `scp-2026-11-24-redo-12-3-po-items-camera-build` and `retire-v1-1-camera-flow-passes`.
 - Optional: videos 4 and 5 in the video plan.
