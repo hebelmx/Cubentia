@@ -220,6 +220,33 @@ class CaseRecognitionRouteTest {
         }
     }
 
+    /** GH #505 (PO decision 2026-12-03): a tap on an incomplete corner view says why at once; nothing is captured. */
+    @Test
+    fun aShutterTapOnAnIncompleteViewShowsThePlainSurfaceLineAtOnce() {
+        hilt.inject()
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
+        // GH #501: Case capture's calibration choice is unchanged, so a torch-on one is read here.
+        assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(CalibrationCenters(ScanRouteTest.labs, torchOn = true)) })
+        val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
+        assertEquals(true, stored?.torchOn)
+        val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, launcher.caseCaptureIntent(context, 2)).setup()
+        try {
+            waitFor("quickScan:outline")
+            val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
+            rule.awaitScanCamera { camera.corner && camera.receiver != null }
+            assertEquals(stored, vm.saved)
+            rule.onNodeWithText("Try a plain, light surface.").assertDoesNotExist()
+            shutter(vm)
+            rule.onNodeWithText("Try a plain, light surface.").assertIsDisplayed()
+            rule.onNodeWithTag("quickScan:counter").assertTextEquals("1 / 2")
+            camera.feed(Color.YELLOW, Color.GREEN, Color.ORANGE)
+            rule.onNodeWithText("Try a plain, light surface.").assertDoesNotExist()
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
     /** A stored calibration that fails `StickerClassifier.isValid`, written past `UpdateCalibration`'s checks. */
     private fun saveUnusableCalibration() {
         val unusable = CalibrationCenters(ScanRouteTest.labs + (Color.WHITE to Lab(200.0, 0.0, 0.0)))

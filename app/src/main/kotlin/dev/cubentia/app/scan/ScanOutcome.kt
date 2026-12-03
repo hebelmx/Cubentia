@@ -6,8 +6,8 @@ import dev.cubentia.domain.recognition.CalibrationCenters
 
 sealed interface ScanOutcome {
     /**
-     * [runScanColors] are the six centers a Guided 6-face Scan measured when no calibration was saved (GH #172), for
-     * the physical run it starts; null otherwise.
+     * [runScanColors] are the six centers a Guided 6-face Scan measured when it read without a saved calibration (none
+     * saved, or a torch-on one ignored, GH #501), for the physical run it starts (GH #172); null otherwise.
      */
     data class Accepted(
         val state: CubeState,

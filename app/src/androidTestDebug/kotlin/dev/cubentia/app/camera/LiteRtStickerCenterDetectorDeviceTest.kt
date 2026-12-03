@@ -172,6 +172,39 @@ class LiteRtStickerCenterDetectorDeviceTest {
         }
     }
 
+    /** GH #404 (PO decision 2026-12-03): the last release closes the native session; the next scan loads a new one. */
+    @Test
+    fun aReleasedDetectorReopensANewNativeSessionForTheNextScan() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val detector = LiteRtStickerCenterDetector(context)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            executor
+                .submit {
+                    val size = StickerCenterModelContract.INPUT_SIZE
+                    val rgb = ByteArray(size * size * 3).also { Random(404).nextBytes(it) }
+                    val into = ByteArray(StickerCenterModelContract.INPUT_BYTES)
+                    var first: List<Point2D>? = null
+                    repeat(REOPEN_CYCLES) { cycle ->
+                        detector.retain()
+                        assertFalse("cycle $cycle: available after retain", detector.unavailable)
+                        val detection = detector.detectRgb(rgb, size, size)
+                        assertTrue("cycle $cycle: inference ran", detector.copyModelInput(into))
+                        assertFalse("cycle $cycle: no failure latch", detector.unavailable)
+                        assertEquals("cycle $cycle: same peaks from a new session", first ?: detection.centers, detection.centers)
+                        first = detection.centers
+                        detector.release()
+                        assertTrue("cycle $cycle: closed after the last release", detector.unavailable)
+                        assertFalse("cycle $cycle: no model input after close", detector.copyModelInput(into))
+                    }
+                    Log.i(TAG, "REOPEN model=${Build.MODEL} cycles=$REOPEN_CYCLES peaks=${first?.size}")
+                }.get()
+        } finally {
+            executor.shutdown()
+            detector.close()
+        }
+    }
+
     @Test
     fun endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -588,6 +621,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
         const val TUNING_STILLS_DIR = "/data/local/tmp/cubentia-10-31-tuning"
         const val ROW_PADDING = 32
         const val SENTINEL: Byte = 0x5A
+        const val REOPEN_CYCLES = 5
 
         val BENCHMARK_SIZES = listOf(640 to 480, 1280 to 960)
 

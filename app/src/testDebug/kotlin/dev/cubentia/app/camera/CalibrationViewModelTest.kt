@@ -23,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -155,7 +156,12 @@ class CalibrationViewModelTest {
                 vm.saveCalibration(UpdateCalibration(repository), torchApplied = applied)
                 withTimeout(5000) { while (vm.saving || repository.saved == null) delay(1) }
                 assertEquals("$state", expected, repository.saved?.torchOn)
-                assertEquals(expected, vm.saved?.torchOn)
+                // GH #501: these are saved from a Guided 6-face Scan's review, which reads on without a torch-on one.
+                if (expected) {
+                    assertNull("$state", vm.saved)
+                } else {
+                    assertEquals("$state", false, vm.saved?.torchOn)
+                }
                 vm.analyzerExecutor.shutdownNow()
             }
         }

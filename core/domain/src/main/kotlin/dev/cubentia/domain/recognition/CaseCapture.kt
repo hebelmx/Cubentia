@@ -38,7 +38,10 @@ class CaseCaptureController(
     private val views = mutableListOf<CornerView>()
     private var previous: List<Lab?>? = null
     val hold: Int get() = views.size + 1
-    val coaching: Coaching? get() = corner.coaching
+
+    /** A shutter tap found the corner view incomplete, and no complete one has been seen since (GH #505). */
+    private var shutterRejected = false
+    val coaching: Coaching? get() = if (shutterRejected) Coaching.PLAIN_LIGHT_SURFACE else corner.coaching
     var prompt = holdPrompt()
         private set
 
@@ -48,20 +51,27 @@ class CaseCaptureController(
         now: Long,
     ): List<CaseCaptureEffect> {
         if (hold > corners) return emptyList()
-        return when (
+        val decision =
             corner.onFrame(detected, faces, now, clearWhenUnlocated = true) { values ->
                 previous?.let { corner.changed(values, it, GuidedScanController.FACE_CHANGE_DELTA_E) } ?: true
             }
-        ) {
+        if (shutterRejected && ScanAssembler.cornerView(faces, saved) != null) shutterRejected = false
+        return when (decision) {
             CornerHold.Decision.Wait -> emptyList()
             CornerHold.Decision.Remeter -> listOf(CaseCaptureEffect.Remeter)
-            CornerHold.Decision.Capture -> onShutter()
+            CornerHold.Decision.Capture -> ScanAssembler.cornerView(corner.latest, saved)?.let(::capture).orEmpty()
         }
     }
 
+    /** The Learner's tap: an incomplete corner view captures nothing and coaches a plain surface at once (GH #505). */
     fun onShutter(): List<CaseCaptureEffect> {
         if (hold > corners) return emptyList()
-        val view = ScanAssembler.cornerView(corner.latest, saved) ?: return emptyList()
+        val view = ScanAssembler.cornerView(corner.latest, saved)
+        shutterRejected = view == null
+        return view?.let(::capture).orEmpty()
+    }
+
+    private fun capture(view: CornerView): List<CaseCaptureEffect> {
         previous = corner.values()
         corner.reset()
         val (top, left, right) = view

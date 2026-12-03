@@ -57,6 +57,8 @@ internal data class ScanFrame(
     val rotationDegrees: Int,
     val corner: CornerFrame? = null,
     val continuous: ContinuousFrame? = null,
+    /** GH #390: no frame came out of the continuous analyzer and its detector is unavailable; nothing else is set. */
+    val detectorFailed: Boolean = false,
     val ring: () -> dev.cubentia.domain.recognition.CellReading? = { null },
 )
 
@@ -780,6 +782,8 @@ internal class CameraXFrameSource
                     } catch (_: Exception) {
                         // GH #438: a malformed/recycled ImageProxy or unexpected pipeline exception drops only this frame.
                         engine.countFailedFrame()
+                        // GH #390: when every frame fails, none would ever tell the screen that the detector is gone.
+                        if (engine.detectorUnavailable) deliver(ScanFrame(EMPTY_STATS, 0, detectorFailed = true))
                     } finally {
                         engine.analyzerEnd()
                     }

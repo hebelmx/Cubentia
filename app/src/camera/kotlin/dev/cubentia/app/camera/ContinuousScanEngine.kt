@@ -140,6 +140,12 @@ internal interface ContinuousScanEngine {
     fun countFailedFrame() = Unit
 
     /**
+     * GH #404: ends this engine's use of the detector; the last open engine's close frees the model session. Analyzer
+     * thread, after its last frame; a second close does nothing.
+     */
+    fun close() = Unit
+
+    /**
      * Story 10.34: a new scan (as [reset]: empty map, frame index 0) whose every frame [tap] sees; null records nothing.
      * Only the debug Quick Scan session recording passes a tap.
      */

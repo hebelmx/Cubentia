@@ -150,6 +150,49 @@ class CaseCaptureControllerTest {
         assertInstanceOf<CaseCaptureEffect.Done>(other.onFrame(true, first, 2_700).last())
     }
 
+    /** GH #505 (PO decision 2026-12-03). */
+    @Test
+    fun aShutterTapOnAnIncompleteViewCoachesAPlainSurfaceAtOnceUntilACompleteOneIsSeen() {
+        val none = List<FrameStats?>(3) { null }
+        val incomplete: List<FrameStats?> = first.dropLast(1) + null
+        // Before any frame there is no view at all.
+        assertTrue(controller.onShutter().isEmpty())
+        assertEquals(Coaching.PLAIN_LIGHT_SURFACE, controller.coaching)
+        assertEquals(1, controller.hold)
+        assertEquals("msg.recognize.hold-first", controller.prompt.key)
+        controller.onFrame(false, none, 0)
+        controller.onFrame(true, incomplete, 100)
+        assertEquals(Coaching.PLAIN_LIGHT_SURFACE, controller.coaching)
+        controller.onFrame(true, first, 200)
+        assertNull(controller.coaching)
+
+        // A tap on a view the camera found but cannot read in full; nothing is captured.
+        controller.onFrame(true, incomplete, 300)
+        assertNull(controller.coaching)
+        assertTrue(controller.onShutter().isEmpty())
+        assertEquals(Coaching.PLAIN_LIGHT_SURFACE, controller.coaching)
+        assertEquals(1, controller.hold)
+        controller.onFrame(true, first, 400)
+        assertNull(controller.coaching)
+        assertEquals(listOf(CaseCaptureEffect.CornerCaptured(1)), controller.onShutter())
+        assertNull(controller.coaching)
+    }
+
+    /** GH #505: only a tap coaches at once; an automatic capture of a view it cannot read says nothing. */
+    @Test
+    fun anAutomaticCaptureOfAnUnreadableViewDoesNotCoachAPlainSurface() {
+        // Steady and of acceptable quality, so the hold decides to capture, but one cell's value is no color.
+        val side = first.last()
+        val unreadable = first.dropLast(1) + side.copy(cells = listOf(CellReading(Lab(200.0, 0.0, 0.0), true)) + side.cells.drop(1))
+        assertNull(ScanAssembler.cornerView(unreadable, calibrated))
+        assertEquals(listOf(CaseCaptureEffect.Remeter), controller.onFrame(true, unreadable, 0))
+        listOf(600L, 1_600L, 2_600L).forEach {
+            assertTrue(controller.onFrame(true, unreadable, it).isEmpty())
+            assertNull(controller.coaching)
+        }
+        assertEquals(1, controller.hold)
+    }
+
     private fun shutter(frames: List<FrameStats>): List<CaseCaptureEffect> {
         controller.onFrame(true, frames, 0)
         return controller.onShutter()

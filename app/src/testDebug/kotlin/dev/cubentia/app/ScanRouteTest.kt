@@ -39,6 +39,7 @@ import dev.cubentia.app.camera.ScanFrame
 import dev.cubentia.app.camera.ScanFrameSource
 import dev.cubentia.app.di.SolverModule
 import dev.cubentia.app.preferences.PreferenceStore
+import dev.cubentia.app.scan.QuickCheckContract
 import dev.cubentia.app.scan.ScanLauncher
 import dev.cubentia.app.solver.SolverLoad
 import dev.cubentia.app.solver.SolverSource
@@ -62,6 +63,7 @@ import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Turn
+import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.CellReading
 import dev.cubentia.domain.recognition.FrameStats
 import dev.cubentia.domain.recognition.GuidedScanPlan
@@ -625,8 +627,90 @@ class ScanRouteTest {
         }
     }
 
-    private fun withScan(test: (GuidedScanActivity, GuidedScanViewModel) -> Unit) {
-        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java).setup()
+    /** GH #501 (PO decision 2026-12-03): the finished scan's review is read without a torch-on calibration. */
+    @Test fun aGuidedScanIgnoresATorchOnCalibrationAndLeavesItStored() {
+        val stored = store(torchOn = true)
+        withScan { _, vm ->
+            assertNull(vm.saved)
+            captureFaces(vm, logo = false)
+            assertNull((vm.phase as GuidedScanPhase.Review).calibration)
+            assertEquals(stored, loaded())
+        }
+    }
+
+    @Test fun aGuidedScanReadsATorchOffCalibration() = aGuidedScanReads(torchOn = false)
+
+    @Test fun aGuidedScanReadsAnUntaggedCalibration() = aGuidedScanReads(torchOn = null)
+
+    private fun aGuidedScanReads(torchOn: Boolean?) {
+        val stored = store(torchOn)
+        withScan { _, vm ->
+            assertEquals(stored, vm.saved)
+            captureFaces(vm, logo = false)
+            assertEquals(stored, (vm.phase as GuidedScanPhase.Review).calibration)
+        }
+    }
+
+    @Test fun aFullQuickCheckIgnoresATorchOnCalibration() {
+        val stored = store(torchOn = true)
+        withScan(Intent().putExtra(QuickCheckContract.EXTRA_FULL_QUICK_CHECK, true)) { _, vm ->
+            assertNull(vm.saved)
+            assertNull(vm.quickFaces)
+            assertEquals(stored, loaded())
+        }
+    }
+
+    @Test fun aPartialQuickCheckStillReadsATorchOnCalibration() {
+        val stored = store(torchOn = true)
+        withScan(Intent().putExtra(QuickCheckContract.EXTRA_FACES, arrayOf(Face.U.name))) { _, vm ->
+            assertEquals(setOf(Face.U), vm.quickFaces)
+            assertEquals(stored, vm.saved)
+        }
+    }
+
+    @Test fun aTorchOnCalibrationSavedFromAGuidedReviewIsStoredAndIgnoredByTheRestartedScan() {
+        source.flash = true
+        withScan { _, vm ->
+            captureFaces(vm, logo = false)
+            val review = vm.phase as GuidedScanPhase.Review
+            rule.runOnIdle {
+                var session =
+                    dev.cubentia.domain.recognition
+                        .CalibrationSession()
+                while (session.current != null) session = session.offer(CellReading(labs.getValue(session.current!!), true)).keep()
+                vm.hasFlash = true
+                vm.torchOn = true
+                vm.phase = GuidedScanPhase.Calibration(session = session, fromReview = review)
+            }
+            rule.waitForIdle()
+            rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
+            rule.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                !vm.saving && vm.phase is GuidedScanPhase.Viewfinder
+            }
+            assertEquals(true, loaded()?.torchOn)
+            assertNull(vm.saved)
+            awaitCameraStart { true }
+            captureFaces(vm, logo = false)
+            assertNull((vm.phase as GuidedScanPhase.Review).calibration)
+        }
+    }
+
+    private fun store(torchOn: Boolean?): CalibrationCenters {
+        val centers = CalibrationCenters(labs, torchOn = torchOn)
+        runBlocking { repository.save(centers) }
+        return checkNotNull(loaded())
+    }
+
+    private fun loaded() = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
+
+    private fun withScan(
+        extras: Intent? = null,
+        test: (GuidedScanActivity, GuidedScanViewModel) -> Unit,
+    ) {
+        val intent = Intent(RuntimeEnvironment.getApplication(), GuidedScanActivity::class.java)
+        extras?.let(intent::putExtras)
+        val scan = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
         try {
             rule.waitForIdle()
             // The calibration load and controller hand back to main from other threads before the camera can start.
@@ -704,6 +788,18 @@ class ScanRouteTest {
         }
 
         override fun meter() = Unit
+
+        /** Whether the camera has a flash unit; the torch asked for applies at once. */
+        var flash: Boolean? = null
+        private var lit = false
+
+        override fun hasFlashUnit(): Boolean? = flash
+
+        override fun torch(on: Boolean) {
+            lit = on
+        }
+
+        override fun torchApplied(): Boolean? = if (flash == true) lit else null
 
         fun feed(
             stats: FrameStats,

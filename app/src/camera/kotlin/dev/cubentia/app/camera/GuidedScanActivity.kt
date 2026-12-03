@@ -155,7 +155,8 @@ class GuidedScanActivity : ComponentActivity() {
         if (phase == GuidedScanPhase.Rationale) phase = GuidedScanFlow.initialPhase(hasPermission())
         scan.calibrationMode = intent.getBooleanExtra(CALIBRATION_MODE, false)
         scan.quickScanMode = intent.getBooleanExtra(EXTRA_QUICK_SCAN, false)
-        if (scan.quickScanMode && !scan.calibrationLoaded) {
+        // The engine check: a recreation before the calibration has loaded keeps the first engine and its hold on the detector.
+        if (scan.quickScanMode && !scan.calibrationLoaded && scan.engine == null) {
             scan.engineFactory = continuousFactory.orElse(null)?.takeIf { featureFlags.isEnabled(FeatureFlag.QUICK_SCAN) }
             scan.engine = scan.engineFactory?.create()
             scan.quickStartedAt = ScanDiagnostics.startRun()
@@ -186,6 +187,8 @@ class GuidedScanActivity : ComponentActivity() {
                     runCatching { faces?.map(Face::valueOf)?.toSet() }
                         .getOrNull()
                         ?.takeIf { it.isNotEmpty() && it.size < 6 && (scan.saved ?: scan.runScan) != null }
+                // GH #501: only now is it known whether this is a Guided 6-face Scan (a full Quick Check included).
+                if (scan.isGuidedRun) scan.saved = GuidedScanFlow.guidedCalibration(scan.saved)
                 withContext(scan.analyzerExecutor.asCoroutineDispatcher()) { scan.controller = scan.newController() }
                 val corners = scan.caseCorners
                 val saved = scan.saved
@@ -676,7 +679,6 @@ class GuidedScanActivity : ComponentActivity() {
         // No capture decision runs while the discard question is open (Story 10.17, GH #325).
         if (scan.freeze.isFrozen(now) || scan.confirmDiscard) return
         if (phase == GuidedScanPhase.Continuous) {
-            val continuous = frame.continuous ?: return
             // The revision first: a Reset landing after the busy check then drops this frame on main (its revision is older).
             val revision = scan.revision
             // Story 10.34: nothing is analysed while a session's sheet, labeller or held hand-off is up.
@@ -695,6 +697,7 @@ class GuidedScanActivity : ComponentActivity() {
                 }
                 return
             }
+            val continuous = frame.continuous ?: return
             // Story 10.34: the baseline run times its whole 30 s, so neither a twist nor a completion holds its analysis.
             scan.analysisHeld = scan.session?.locksActions != true &&
                 (continuous.snapshot.twistDetected || continuous.snapshot is ContinuousScanSnapshot.Complete)
@@ -709,7 +712,8 @@ class GuidedScanActivity : ComponentActivity() {
             }
             return
         }
-        if (frame.continuous != null) return
+        // A continuous frame, or a failed one's notice, left over from the live scan.
+        if (frame.continuous != null || frame.detectorFailed) return
         val rotation = frame.rotationDegrees
         val stats = frame.stats
         // One snapshot: main may leave calibration while this frame is read.
@@ -826,7 +830,8 @@ class GuidedScanActivity : ComponentActivity() {
             } else {
                 null
             }
-        // A guided run's own centers, measured with no saved calibration, go back with Accepted for the run (GH #172).
+        // A guided run's own centers, measured while reading without a saved calibration (none saved, or a torch-on one
+        // ignored, GH #501), go back with Accepted for the run (GH #172).
         if (done != null && handoff == null && scan.isGuidedRun) {
             scan.measuredCenters = GuidedScanFlow.runScanColorsOf(done.samples, scan.saved)
         }
@@ -1136,10 +1141,16 @@ internal class GuidedScanViewModel :
     /** The run's start-scan centers from the Quick Check intent (GH #172); only read when [saved] is null. */
     @Volatile var runScan: CalibrationCenters? = null
 
-    /** This guided run's own six centers when no calibration was saved at its Done (GH #172); in memory only. */
+    /**
+     * This guided run's own six centers when it read without a saved calibration at its Done (none saved, or a torch-on
+     * one ignored, GH #501) (GH #172); in memory only.
+     */
     @Volatile var measuredCenters: CalibrationCenters? = null
 
-    /** What Accepted carries back: a guided run's measured centers, only while no calibration is saved. */
+    /**
+     * What Accepted carries back: a guided run's measured centers, only while the scan reads without a saved calibration
+     * (none saved, or a torch-on one ignored, GH #501).
+     */
     fun runScanColorsToReturn(): CalibrationCenters? = measuredCenters?.takeIf { isGuidedRun && saved == null }
 
     /** A retake from review in progress (Story 10.16); set and cleared on [analyzerExecutor]. */
@@ -1192,7 +1203,8 @@ internal class GuidedScanViewModel :
         viewModelScope.launch {
             try {
                 if (update(centers) == CalibrationWrite.Saved) {
-                    saved = centers
+                    // GH #501: stored as measured; a Guided 6-face Scan restarted from its review still ignores a torch-on one.
+                    saved = if (isGuidedRun) GuidedScanFlow.guidedCalibration(centers) else centers
                     val corners = caseCorners
                     if (corners != null) {
                         caseCapture = CaseCaptureController(centers, corners)
@@ -1409,7 +1421,11 @@ internal class GuidedScanViewModel :
         keptFlow = null
         viewModelScope.launch {
             withContext(analyzerExecutor.asCoroutineDispatcher()) {
-                keptEngine?.let { engine = it }
+                keptEngine?.let {
+                    // GH #404: the baseline run's engine is done; the kept one still holds the detector.
+                    engine?.close()
+                    engine = it
+                }
                 keptEngine = null
                 analysisHeld = keptHeld
             }
@@ -1421,8 +1437,14 @@ internal class GuidedScanViewModel :
 
     override fun releaseHandOff() = completeContinuous()
 
+    /** The scan screen is gone for good (a rotation or other recreation keeps this view model, and the session open). */
     override fun onCleared() {
         session?.release()
+        // GH #404: on the analyzer thread, after any frame in flight; the engines are read there, after a pending swap.
+        analyzerExecutor.execute {
+            engine?.close()
+            keptEngine?.close()
+        }
         analyzerExecutor.shutdown()
     }
 }

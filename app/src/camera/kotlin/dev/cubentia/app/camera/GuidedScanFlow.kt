@@ -28,6 +28,13 @@ import kotlin.math.sqrt
 /** The Guided Scan Activity's decisions, kept pure so they are unit-tested without a camera or a permission dialog. */
 internal object GuidedScanFlow {
     /**
+     * GH #501 (PO decision 2026-12-03): the calibration the Guided 6-face Scan reads with. One [saved] with the torch lit
+     * is ignored, as if none were saved, because that scan never lights the torch; the stored one is left as it is. Quick
+     * Scan, a partial Quick Check and Case capture do not come here.
+     */
+    fun guidedCalibration(saved: CalibrationCenters?): CalibrationCenters? = saved?.takeUnless { it.torchOn == true }
+
+    /**
      * Only whole posed faces with every non-center sticker CONFIDENT are evidence. No Expected state participates. The
      * stickers are read as every scan and its diagnostics read them ([calibrationFor]); the center is judged against
      * [saved] ([centerAgrees]). With [runScan] (GH #172), [saved] is the run's start-scan centers, not a saved
