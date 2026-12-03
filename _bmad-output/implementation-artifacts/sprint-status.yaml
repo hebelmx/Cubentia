@@ -3988,3 +3988,21 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-494-200pct-mid-word-breaks.md"
+  - id: "issue-502-deferred-cue-check-half-faded"
+    epic: 12
+    action: "A sticker update-cue check mark can stay half-faded when the cue is replaced or its face is left during the fade (StickerReviewNet.kt, ReviewSticker cue effect); predates #502, read from code (medium)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-502-editor-solve-follow-ups.md"
+  - id: "issue-502-deferred-taps-during-turn-search"
+    epic: 12
+    action: "Palette or paint-mode taps while the off-main turn search is pending land on the unturned grid and abandon the pending turn; consider ignoring paint input until it settles (low; #502 acceptance gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-502-editor-solve-follow-ups.md"
+  - id: "issue-502-deferred-lenovo-paint-frames"
+    epic: 12
+    action: "Every editor paint still drops frames on the Lenovo TB128XU (benchmark build, docs/evidence/gh-502/README.md); cause not profiled; swatch lock action not listened to with TalkBack (low)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-502-editor-solve-follow-ups.md"
