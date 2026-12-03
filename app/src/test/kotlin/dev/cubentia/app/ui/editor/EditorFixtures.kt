@@ -1,5 +1,7 @@
 package dev.cubentia.app.ui.editor
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -8,12 +10,41 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.cubentia.app.render.StickerColorKey
+import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Facelets
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.CoroutineContext
+
+/** The themed editor surface with its turn search run inline, so a test sees each paint settled. */
+@Composable
+internal fun InlineTurnSearch(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalTurnSearchDispatcher provides Dispatchers.Unconfined) { CubentiaTheme(content = content) }
+}
+
+/** A turn-search dispatcher that runs nothing until [release], so a test sees the editor while its search is pending. */
+internal class HeldDispatcher : CoroutineDispatcher() {
+    private val held = ArrayDeque<Runnable>()
+
+    /** Dispatched blocks not yet run. */
+    val pending: Int get() = held.size
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) {
+        held.addLast(block)
+    }
+
+    fun release() {
+        while (held.isNotEmpty()) held.removeFirst().run()
+    }
+}
 
 /** Sticker fixtures for the editor I/O matrix. */
 internal object EditorFixtures {

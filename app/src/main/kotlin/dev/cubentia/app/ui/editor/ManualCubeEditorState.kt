@@ -16,6 +16,8 @@ import dev.cubentia.domain.cube.StickerOrder
 import dev.cubentia.domain.cube.ValidationResult
 import dev.cubentia.domain.recognition.FaceTurnFit
 import dev.cubentia.domain.recognition.ScanAssembler
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 /**
  * A face just completed by a paint while auto-advance moved on to [next] (URFDLB indices); [serial] tells one event
@@ -28,6 +30,18 @@ data class FaceDone(
 )
 
 /**
+ * Where an editor was, beyond its stickers and set stickers, so a caller keeping a draft can reopen it there: the
+ * [selected] sticker, the shown [face], the [turned] faces and [pendingPaint], the painted sticker still waiting for its
+ * turn search (null when none is).
+ */
+data class EditorResume(
+    val selected: Int?,
+    val face: Int,
+    val turned: List<Int>,
+    val pendingPaint: Int?,
+)
+
+/**
  * The Manual Cube Editor's state (FR-14): the entered [facelets], the [selected] sticker and the
  * [face] shown when a compact window edits one face at a time. Painting auto-advances the selection
  * along the review net's order (EXPERIENCE.md "Sticker review net"), so a face takes about one touch
@@ -37,9 +51,10 @@ data class FaceDone(
  *
  * A [fresh] editor (opened on the default solved cube with no caller cube, #253) counts a face as entered only once all
  * its stickers are [set] ([complete], GH #352/#353), shows no problem until every face is entered ([unentered]) and opens with the first sticker
- * selected. Once every face is entered and the stickers are invalid, each paint tries the faces' quarter turns through
- * [ScanAssembler.orient] (AD-9) once every color count is right: a unique fit replaces the stickers ([turned]), turning
- * the set flags, the selection and [cueIndex] with them; otherwise [checkFace] names the face to check.
+ * selected. Once every face is entered, the stickers are invalid and every color count is right, the faces' quarter turns
+ * are tried through [ScanAssembler.orient] (AD-9) by [search], off the caller's thread ([searchInput]). After a paint, a
+ * unique fit replaces the stickers ([turned]), turning the set flags, the selection and [cueIndex] with them; otherwise
+ * [checkFace] names the face to check. While a paint waits for its search no problem is shown.
  *
  * A [seeded] editor (GH #321: a Solve-tab scan fell back to it) holds the scanned stickers as [set] and every other
  * non-center sticker [isUnset] (its color in [facelets] is only a placeholder, drawn as a blank well); a face counts as
@@ -74,6 +89,19 @@ class ManualCubeEditorState(
     var cueIndex: Int? by mutableStateOf(null)
         private set
 
+    /**
+     * The update cue to play: set when a paint settles (at once, or when its turn search returns), null before, and
+     * after [dropCue].
+     */
+    var cue: StickerCue? by mutableStateOf(null)
+        private set
+
+    /** The sticker of a paint still waiting for the turn search of the stickers it left; null when none is. */
+    private var pendingPaint: Int? by mutableStateOf(null)
+
+    /** The stickers of the last turn search that returned, with its result. */
+    private var searched: Pair<Facelets, FaceTurnFit>? by mutableStateOf(null)
+
     /** Faces (URFDLB indices) the last paint turned to fit the only valid cube; cleared by the next paint. */
     var turned: List<Int> by mutableStateOf(emptyList())
         private set
@@ -98,18 +126,24 @@ class ManualCubeEditorState(
     val unentered: List<Int> by derivedStateOf { LEARNER_ORDER.filter { !entered(it) } }
 
     /**
-     * The quarter-turn fit of [facelets] ([ScanAssembler.orient]), tried only when every face is entered, the stickers
-     * are invalid and every color appears exactly 9 times (a turn never changes counts); null otherwise.
+     * Whether [facelets] call for a turn search: every face is entered, the stickers are invalid and every color appears
+     * exactly 9 times (a turn never changes counts).
      */
-    private val fit: FaceTurnFit? by derivedStateOf {
+    private val turnable: Boolean by derivedStateOf {
         val colors = facelets.colors
-        val countsRight = Color.entries.all { color -> colors.count { it == color } == PER_COLOR }
-        if (unentered.isNotEmpty() || !countsRight || CubeValidator.validate(facelets) is ValidationResult.Valid) {
-            null
-        } else {
-            ScanAssembler.orient(facelets)
-        }
+        unentered.isEmpty() &&
+            Color.entries.all { color -> colors.count { it == color } == PER_COLOR } &&
+            CubeValidator.validate(facelets) !is ValidationResult.Valid
     }
+
+    /** The stickers [search] has still to try the faces' turns on; null when there is nothing to search. */
+    val searchInput: Facelets? by derivedStateOf { facelets.takeIf { turnable && searched?.first != it } }
+
+    /** The quarter-turn fit of [facelets] once searched; null while unsearched or when no search applies. */
+    private val fit: FaceTurnFit? by derivedStateOf { searched?.takeIf { turnable && it.first == facelets }?.second }
+
+    /** Whether a paint is waiting for its turn search: its stickers may still turn, so no problem is shown yet. */
+    private val awaitingTurn: Boolean by derivedStateOf { pendingPaint != null && searchInput != null }
 
     /**
      * The first face to check (Learner order) when the counts are right but no turning, or several, fit; null
@@ -122,14 +156,14 @@ class ManualCubeEditorState(
         }
     }
 
-    /** Every reported failure of [facelets], in validator order; empty while faces are [unentered]. */
+    /** Every reported failure of [facelets], in validator order; empty while faces are [unentered] or a paint waits. */
     val problems: List<ValidationResult.Invalid> by derivedStateOf {
-        if (unentered.isNotEmpty()) emptyList() else CubeValidator.problems(facelets)
+        if (unentered.isNotEmpty() || awaitingTurn) emptyList() else CubeValidator.problems(facelets)
     }
 
-    /** The problem lines to show (counts, named pieces, global rules), empty while faces are [unentered]. */
+    /** The problem lines to show (counts, named pieces, global rules), empty while faces are [unentered] or a paint waits. */
     val lines: List<EditorProblem> by derivedStateOf {
-        if (unentered.isNotEmpty()) emptyList() else EditorProblems.of(facelets, problems)
+        if (unentered.isNotEmpty() || awaitingTurn) emptyList() else EditorProblems.of(facelets, problems)
     }
 
     /** The numbered problems (those naming a piece), in line order; problem number = position + 1. */
@@ -190,7 +224,7 @@ class ManualCubeEditorState(
      * in [StickerOrder] (URFDLB row-major, centers skipped, crossing faces), so [face] follows it. A tap
      * of the color the sticker already holds still advances. After sticker 53 the selection stays put
      * (no wrap). Ignored while nothing is selected. Completing a face while the selection moves to another face records
-     * a [faceDone]; with every face entered and the stickers invalid, the faces' turns are then tried.
+     * a [faceDone]. The paint settles at once unless the stickers it leaves have still to be searched ([searchInput]).
      */
     fun paint(color: Color) {
         val index = selected ?: return
@@ -202,12 +236,12 @@ class ManualCubeEditorState(
         if (!wasComplete && complete(painted) && next / PER_FACE != painted) {
             faceDone = FaceDone(painted, next / PER_FACE, (faceDone?.serial ?: 0) + 1)
         }
-        applyFit(index)
+        settle(index)
     }
 
     /**
      * Paint mode (#249): paints sticker [index] [color] and marks it [set] (a same-color tap included), with the same
-     * [cueIndex] and turn fit as [paint], but leaves the selection where it is and records no [faceDone]. Centers and
+     * update cue and turn fit as [paint], but leaves the selection where it is and records no [faceDone]. Centers and
      * out-of-range indices are ignored.
      */
     fun paintAt(
@@ -216,7 +250,37 @@ class ManualCubeEditorState(
     ) {
         if (!isEditable(index)) return
         setSticker(index, color)
-        applyFit(index)
+        settle(index)
+    }
+
+    /**
+     * Searches [searchInput] on [dispatcher] and, back on the caller's, keeps the result unless the stickers changed
+     * meanwhile. A waiting paint then settles; true when that turned faces, so the caller has new stickers to keep.
+     */
+    suspend fun search(dispatcher: CoroutineDispatcher): Boolean {
+        val input = searchInput ?: return false
+        val found = withContext(dispatcher) { ScanAssembler.orient(input) }
+        if (facelets != input) return false
+        searched = input to found
+        return finishPaint()
+    }
+
+    /** Forgets the update cue, so a sticker that was not shown when it was set never plays it later. */
+    fun dropCue() {
+        cue = null
+    }
+
+    /** What [restore] needs to put an editor on the same stickers back here. */
+    val resume: EditorResume
+        get() = EditorResume(selected, face, turned, pendingPaint)
+
+    /** Puts the selection, the shown face, the turned note and a waiting paint back as [resume] left them. */
+    fun restore(resume: EditorResume) {
+        selected = null
+        resume.selected?.let(::select)
+        showFace(resume.face)
+        turned = resume.turned
+        pendingPaint = resume.pendingPaint?.takeIf(::isEditable)
     }
 
     /** Sets sticker [index] to [color], marks it [set], clears [turned] and puts the update cue on it. */
@@ -230,15 +294,32 @@ class ManualCubeEditorState(
         set = set + index
         turned = emptyList()
         cueIndex = index
+        cue = null
+    }
+
+    /** Settles the paint of sticker [index] at once, or leaves it waiting for its turn search. */
+    private fun settle(index: Int) {
+        pendingPaint = index
+        if (searchInput == null) finishPaint()
+    }
+
+    /** Applies the fit to the waiting paint, if any, and sets its update cue; true when that turned faces. */
+    private fun finishPaint(): Boolean {
+        val index = pendingPaint ?: return false
+        pendingPaint = null
+        cueIndex = index
+        val turnedFaces = applyFit(index)
+        cue = StickerCue(cueIndex ?: index, ++lastCueSerial)
+        return turnedFaces
     }
 
     /**
      * With a unique quarter-turn fit, replaces the stickers by it and turns the set flags, the selection and the update
-     * cue of the just-painted sticker [index] with their faces.
+     * cue of the just-painted sticker [index] with their faces; true when it did.
      */
-    private fun applyFit(index: Int) {
-        val resolved = fit as? FaceTurnFit.Resolved ?: return
-        if (resolved.turns.isEmpty()) return
+    private fun applyFit(index: Int): Boolean {
+        val resolved = fit as? FaceTurnFit.Resolved ?: return false
+        if (resolved.turns.isEmpty()) return false
         val turns = resolved.turns.mapKeys { it.key.ordinal }
 
         fun moved(sticker: Int): Int = turnedIndex(sticker, turns[sticker / PER_FACE] ?: 0)
@@ -247,9 +328,13 @@ class ManualCubeEditorState(
         cueIndex = moved(index)
         facelets = resolved.facelets
         turned = resolved.turned.map { it.ordinal }
+        return true
     }
 
     companion object {
+        /** The last update cue's serial: never reset, since a net that outlives a state remembers the serials it played. */
+        private var lastCueSerial = 0
+
         private const val PER_FACE = 9
         private const val PER_COLOR = 9
         private const val CENTER_CELL = 4
@@ -278,8 +363,9 @@ class ManualCubeEditorState(
 
         /**
          * Persists, across recreation: the 54 color ordinals, the selected index (-1 for none), the shown face, fresh
-         * (1 or 0), the set stickers and the turned faces (each as a count then the indices), and seeded (1 or 0). The face
-         * to check is derived from the stickers, so it is not saved.
+         * (1 or 0), the set stickers and the turned faces (each as a count then the indices), seeded (1 or 0) and the
+         * painted sticker waiting for its turn search (-1 for none). The face to check comes from searching the stickers
+         * again, so it is not saved.
          */
         internal val Saver: Saver<ManualCubeEditorState, Any> =
             listSaver(
@@ -294,6 +380,7 @@ class ManualCubeEditorState(
                         add(state.turned.size)
                         addAll(state.turned)
                         add(if (state.seeded) 1 else 0)
+                        add(state.pendingPaint ?: -1)
                     }
                 },
                 restore = { saved ->
@@ -305,11 +392,9 @@ class ManualCubeEditorState(
                     val set = saved.subList(at + 1, at + 1 + saved[at]).toSet().also { at += 1 + it.size }
                     val turned = saved.subList(at + 1, at + 1 + saved[at]).toList().also { at += 1 + it.size }
                     val seeded = saved.getOrNull(at) == 1
+                    val pendingPaint = saved.getOrNull(at + 1)?.takeIf { it >= 0 }
                     ManualCubeEditorState(colors, fresh, set, seeded).also { state ->
-                        state.selected = null
-                        state.select(selected)
-                        state.showFace(face)
-                        state.turned = turned
+                        state.restore(EditorResume(selected.takeIf { it >= 0 }, face, turned, pendingPaint))
                     }
                 },
             )

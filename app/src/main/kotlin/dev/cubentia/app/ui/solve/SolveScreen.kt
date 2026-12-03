@@ -144,6 +144,8 @@ fun SolveScreen(
                     initialSet = current.set,
                     onChange = flow::onEdit,
                     seeded = current.seeded,
+                    resume = current.resume,
+                    onResume = flow::onResume,
                 )
             }
 

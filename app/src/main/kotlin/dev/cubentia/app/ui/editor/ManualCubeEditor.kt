@@ -33,11 +33,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +85,8 @@ import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.Facelets
 import dev.cubentia.domain.recognition.ScanAssembler
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import dev.cubentia.domain.cube.Color as CubeColor
 import dev.cubentia.domain.text.Text as ContentText
@@ -129,6 +134,9 @@ private val LOCK_OUTLINE = 3.dp
 private const val LOCK_BADGE_FRACTION = 0.4f
 private const val LOCK_CHECK_TEXT_FRACTION = 0.6f
 
+/** Where the editor runs its turn search, off the main thread; tests provide their own. */
+internal val LocalTurnSearchDispatcher = staticCompositionLocalOf<CoroutineDispatcher> { Dispatchers.Default }
+
 /**
  * The Manual Cube Editor (FR-14, UX-DR16/21/25): tap a sticker on the net, then a palette color, to
  * paint it, with the update cue and a light haptic tick. The selection then auto-advances to the next
@@ -151,6 +159,10 @@ private const val LOCK_CHECK_TEXT_FRACTION = 0.6f
  * As a fallback, a wider class still gets one-face mode whenever the available width cannot give
  * every net sticker a [Spacing.touchMin] cell.
  *
+ * The turn search runs on [LocalTurnSearchDispatcher]; while a paint waits for it nothing turns, no problem shows and
+ * **Accept** is disabled, and a turn is reported to [onChange] again. [resume] puts a reopened editor back where
+ * [onResume] last said it was. A new [initial], [initialSet], [fresh] or [seeded] starts the editor over.
+ *
  * A [seeded] entry (GH #321: a Solve-tab scan fell back here) draws every sticker not in [initialSet] as the review
  * net's blank well, read "not set" by TalkBack; it shows the faces left to enter, and no problem line, until every
  * sticker is set.
@@ -167,23 +179,42 @@ fun ManualCubeEditor(
     initialSet: Set<Int> = emptySet(),
     onChange: (Facelets, Set<Int>) -> Unit = { _, _ -> },
     seeded: Boolean = false,
+    resume: EditorResume? = null,
+    onResume: (EditorResume) -> Unit = {},
 ) {
     val compact = !windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val state =
-        rememberSaveable(initial, fresh, seeded, saver = ManualCubeEditorState.Saver) {
-            ManualCubeEditorState(initial, fresh, initialSet, seeded)
+        rememberSaveable(initial, fresh, seeded, initialSet, saver = ManualCubeEditorState.Saver) {
+            ManualCubeEditorState(initial, fresh, initialSet, seeded).also { opened -> resume?.let(opened::restore) }
         }
     val tokens = CubentiaTheme.tokens
     val hapticsEnabled = LocalHaptics.current
     val haptics = LocalHapticFeedback.current
-    var cue by remember { mutableStateOf<StickerCue?>(null) }
+    val currentOnChange by rememberUpdatedState(onChange)
+    val currentOnResume by rememberUpdatedState(onResume)
+
+    // Reported with the stickers, not only on the next composition, so leaving right after cannot separate the two.
+    fun report() {
+        currentOnChange(state.facelets, state.set)
+        currentOnResume(state.resume)
+    }
+    val searchDispatcher = LocalTurnSearchDispatcher.current
+    val searchInput = state.searchInput
+    LaunchedEffect(state, searchInput, searchDispatcher) {
+        if (state.search(searchDispatcher)) report()
+    }
     // Paint mode (#249): while a color is locked, a sticker tap sets it directly and the selection pauses.
-    val paint = rememberPaintMode(initial, fresh, seeded)
+    val paint = rememberPaintMode(initial, fresh, seeded, initialSet)
     val painting = paint.locked
     val faceNames = FACE_LABELS.map { stringResource(it) }
     val colorNames = CubeColor.entries.associateWith { stringResource(colorName(it)) }
     BoxWithConstraints(modifier = modifier) {
         val onePerFace = compact || (maxWidth - Spacing.s4 * 2) / Net2DRenderer.NET_COLUMNS < Spacing.touchMin
+        val resumeNow = state.resume
+        SideEffect { currentOnResume(resumeNow) }
+        // A one-face cue whose face is not shown is dropped, so going back to that face does not play it late.
+        val cue = state.cue?.takeIf { !onePerFace || it.index / PER_FACE == state.face }
+        if (cue == null && state.cue != null) SideEffect { state.dropCue() }
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4),
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -208,8 +239,7 @@ fun ManualCubeEditor(
                             state.select(index)
                         } else if (ManualCubeEditorState.isEditable(index)) {
                             state.paintAt(index, locked)
-                            onChange(state.facelets, state.set)
-                            cue = StickerCue(state.cueIndex ?: index, (cue?.serial ?: 0) + 1)
+                            report()
                             if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                         }
                     },
@@ -240,11 +270,9 @@ fun ManualCubeEditor(
             FaceDoneLine(state.faceDone, faceNames, strings)
             // Wraps onto more rows when a narrow window cannot fit all six touch-sized swatches (AD-17).
             PaintPalette(paint, style, strings, Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally)) { color ->
-                state.selected?.let { index ->
+                if (state.selected != null) {
                     state.paint(color)
-                    onChange(state.facelets, state.set)
-                    // The painted sticker, moved with its face when the paint turned that face.
-                    cue = StickerCue(state.cueIndex ?: index, (cue?.serial ?: 0) + 1)
+                    report()
                     if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                 }
             }
@@ -616,7 +644,6 @@ internal fun Swatch(
                             role = Role.Button,
                             // The long-press tick follows the Learner's haptics setting, like every other tick.
                             hapticFeedbackEnabled = hapticsEnabled,
-                            onLongClickLabel = paintActionLabel,
                             onLongClick = onLongClick,
                             onClick = onClick,
                         )

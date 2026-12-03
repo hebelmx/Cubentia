@@ -13,6 +13,9 @@ import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.cube.PieceKind
 import dev.cubentia.domain.cube.ValidationResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -135,6 +138,7 @@ class ManualCubeEditorStateTest {
         state.paint(Color.WHITE)
         state.select(8)
         state.paint(Color.GREEN)
+        state.settle()
         val problem = state.problems.single() as ValidationResult.ImpossiblePiece
         assertEquals(setOf(6, 8, 9, 18, 20, 38), state.outlined)
         assertEquals(problem.positions.toSet(), state.outlined)
@@ -226,6 +230,7 @@ class ManualCubeEditorStateTest {
         state.paint(Color.WHITE)
         state.select(8)
         state.paint(Color.GREEN)
+        state.settle()
         // The faces of the outlined pieces, plus the face to check (Up), which fits no turning.
         assertEquals(0, state.checkFace)
         assertEquals(setOf(0, 1, 2, 4), state.facesWithProblems)
@@ -324,6 +329,7 @@ class ManualCubeEditorStateTest {
         val state = almostEntered(entered)
         assertNull(state.validState)
         state.paint(scrambled.colors[53])
+        state.settle()
         assertEquals(scrambled, state.facelets)
         assertEquals(listOf(0), state.turned)
         assertEquals(scrambled, state.validState?.toFacelets())
@@ -355,6 +361,7 @@ class ManualCubeEditorStateTest {
         // The 8th Up sticker completes it: the turn fit runs once, turning Up back.
         state.select(3)
         state.paint(entered.colors[3])
+        state.settle()
         assertEquals(listOf(0), state.turned)
         assertEquals(scrambled, state.facelets)
         assertEquals(scrambled, state.validState?.toFacelets())
@@ -376,6 +383,7 @@ class ManualCubeEditorStateTest {
         val entered = EditorFixtures.turned(r2, mapOf(0 to 1))
         val state = almostEntered(entered)
         state.paint(entered.colors[53])
+        state.settle()
         assertEquals(entered, state.facelets)
         assertEquals(0, state.checkFace)
         assertTrue(0 in state.facesWithProblems)
@@ -388,6 +396,7 @@ class ManualCubeEditorStateTest {
         val entered = Facelets(EditorFixtures.swap(scrambled.colors, 0, other))
         val state = almostEntered(entered)
         state.paint(entered.colors[53])
+        state.settle()
         assertEquals(entered, state.facelets)
         assertNotNull(state.checkFace)
         assertNull(state.validState)
@@ -400,6 +409,7 @@ class ManualCubeEditorStateTest {
         val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
         val state = almostEntered(entered, last = 6)
         state.paint(entered.colors[6])
+        state.settle()
         assertEquals(scrambled, state.facelets)
         // Painted 6 lands on 2; the selection, advanced to 7, lands on 1.
         assertEquals(2, state.cueIndex)
@@ -414,6 +424,7 @@ class ManualCubeEditorStateTest {
         val entered = EditorFixtures.turned(cube, mapOf(0 to 3))
         val state = almostEntered(entered, last = 3)
         state.paint(entered.colors[3])
+        state.settle()
         assertEquals(cube, state.facelets)
         assertEquals(listOf(0), state.turned)
         // One clockwise quarter turn: 3 -> 1 and the advanced selection 5 -> 7; every sticker stays set.
@@ -427,6 +438,7 @@ class ManualCubeEditorStateTest {
         val entered = Facelets(solved.toMutableList().also { it[18] = Color.RED })
         val state = almostEntered(entered)
         state.paint(entered.colors[53])
+        state.settle()
         assertTrue(state.lines.first() is EditorProblem.Counts)
         assertNull(state.checkFace)
         assertEquals(emptyList<Int>(), state.turned)
@@ -439,6 +451,7 @@ class ManualCubeEditorStateTest {
     fun `a restored invalid draft names its face to check at once`() {
         val r2 = CubeState.SOLVED.apply((Notation.parse("R2") as NotationResult.Parsed).moves).toFacelets()
         val state = ManualCubeEditorState(EditorFixtures.turned(r2, mapOf(0 to 1)), fresh = true, initialSet = editable.toSet())
+        state.settle()
         assertEquals(0, state.checkFace)
         assertTrue(0 in state.facesWithProblems)
         // Every sticker is set, so nothing is preselected.
@@ -490,6 +503,7 @@ class ManualCubeEditorStateTest {
         val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
         val turned = almostEntered(entered)
         turned.paint(scrambled.colors[53])
+        turned.settle()
         val restored = roundTrip(turned)
         assertEquals(turned.facelets, restored.facelets)
         assertTrue(restored.fresh)
@@ -500,7 +514,8 @@ class ManualCubeEditorStateTest {
         val r2 = CubeState.SOLVED.apply((Notation.parse("R2") as NotationResult.Parsed).moves).toFacelets()
         val ambiguous = almostEntered(EditorFixtures.turned(r2, mapOf(0 to 1)))
         ambiguous.paint(ambiguous.facelets.colors[53])
-        assertEquals(0, roundTrip(ambiguous).checkFace)
+        ambiguous.settle()
+        assertEquals(0, roundTrip(ambiguous).also { it.settle() }.checkFace)
 
         val caller = roundTrip(ManualCubeEditorState(scrambled))
         assertFalse(caller.fresh)
@@ -522,6 +537,116 @@ class ManualCubeEditorStateTest {
         state.selectFace(-1)
         assertEquals(9, state.selected)
     }
+
+    /** Up entered at 180 degrees, every sticker set but 6, which is selected to paint. */
+    private fun halfTurnedUp(): Pair<ManualCubeEditorState, Facelets> {
+        val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
+        return almostEntered(entered, last = 6) to entered
+    }
+
+    @Test
+    fun `a pending turn search turns nothing, shows no problem and keeps the entry invalid`() =
+        runBlocking {
+            val (state, entered) = halfTurnedUp()
+            val held = HeldDispatcher()
+            state.paint(entered.colors[6])
+            val search = async(Dispatchers.Unconfined) { state.search(held) }
+            // The search waits on its dispatcher: the caller's thread went on.
+            assertEquals(1, held.pending)
+            assertEquals(entered, state.facelets)
+            assertEquals(emptyList<Int>(), state.turned)
+            assertEquals(emptyList<ValidationResult.Invalid>(), state.problems)
+            assertEquals(emptyList<EditorProblem>(), state.lines)
+            assertEquals(emptySet<Int>(), state.facesWithProblems)
+            assertNull(state.checkFace)
+            assertNull(state.validState)
+            assertNull(state.cue)
+            assertEquals(6, state.resume.pendingPaint)
+            held.release()
+            assertTrue(search.await())
+            assertEquals(scrambled, state.facelets)
+            assertEquals(listOf(0), state.turned)
+            assertEquals(2, state.cue?.index)
+            assertNull(state.resume.pendingPaint)
+            assertNull(state.searchInput)
+        }
+
+    @Test
+    fun `a search the stickers have moved past is discarded`() =
+        runBlocking {
+            val (state, entered) = halfTurnedUp()
+            val held = HeldDispatcher()
+            state.paint(entered.colors[6])
+            val search = async(Dispatchers.Unconfined) { state.search(held) }
+            // Another paint breaks the color counts before the result arrives.
+            val other = Color.entries.first { it != entered.colors[0] }
+            state.paintAt(0, other)
+            held.release()
+            assertFalse(search.await())
+            assertEquals(Facelets(entered.colors.toMutableList().also { it[0] = other }), state.facelets)
+            assertEquals(emptyList<Int>(), state.turned)
+            assertNull(state.resume.pendingPaint)
+            assertTrue(state.lines.first() is EditorProblem.Counts)
+        }
+
+    @Test
+    fun `a restored editor with a waiting paint searches again and applies the turn`() {
+        val (state, entered) = halfTurnedUp()
+        state.paint(entered.colors[6])
+        val restored = roundTrip(state)
+        assertEquals(6, restored.resume.pendingPaint)
+        assertEquals(entered, restored.facelets)
+        assertEquals(emptyList<EditorProblem>(), restored.lines)
+        assertTrue(restored.settle())
+        assertEquals(scrambled, restored.facelets)
+        assertEquals(listOf(0), restored.turned)
+        assertEquals(1, restored.selected)
+        assertEquals(2, restored.cue?.index)
+    }
+
+    @Test
+    fun `a caller's cube shows its lines before its search, which turns nothing until a paint`() {
+        val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
+        val state = ManualCubeEditorState(entered)
+        val lines = state.lines
+        assertTrue(lines.isNotEmpty())
+        assertFalse(state.settle())
+        assertEquals(entered, state.facelets)
+        assertEquals(lines, state.lines)
+        assertNull(state.checkFace)
+        // A paint of the searched stickers settles at once and applies the fit.
+        state.paintAt(0, entered.colors[0])
+        assertEquals(scrambled, state.facelets)
+        assertEquals(listOf(0), state.turned)
+    }
+
+    @Test
+    fun `update cue serials never restart, even in a new editor`() {
+        val first = ManualCubeEditorState()
+        first.paintAt(0, Color.RED)
+        val serial = first.cue!!.serial
+        first.dropCue()
+        assertNull(first.cue)
+        val second = ManualCubeEditorState()
+        second.paintAt(0, Color.RED)
+        assertTrue(second.cue!!.serial > serial)
+    }
+
+    @Test
+    fun `a resume puts the selection, the shown face and the turned note back`() {
+        val (state, entered) = halfTurnedUp()
+        state.paint(entered.colors[6])
+        state.settle()
+        state.showFace(4)
+        val reopened = ManualCubeEditorState(state.facelets, fresh = true, initialSet = state.set)
+        reopened.restore(state.resume)
+        assertNull(reopened.selected)
+        assertEquals(4, reopened.face)
+        assertEquals(listOf(0), reopened.turned)
+    }
+
+    /** Runs a pending turn search inline. */
+    private fun ManualCubeEditorState.settle(): Boolean = runBlocking { search(Dispatchers.Unconfined) }
 
     private fun roundTrip(state: ManualCubeEditorState): ManualCubeEditorState {
         val saved = with(ManualCubeEditorState.Saver) { SaverScope { true }.save(state) }
@@ -552,6 +677,7 @@ class ManualCubeEditorStateTest {
         val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
         val state = almostEntered(entered, last = 6)
         state.paintAt(6, entered.colors[6])
+        state.settle()
         assertEquals(scrambled, state.facelets)
         assertEquals(listOf(0), state.turned)
         // Painted 6 lands on 2, and so does the paused selection on 6.
