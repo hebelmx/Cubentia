@@ -22,6 +22,9 @@ Story 12.5 (store listing and public portfolio repo) is **in progress**. Much of
 | Local working folder rename | The local folder was renamed to `Cubentia` on 2026-12-02. | Product owner |
 | Target audience | The product owner confirmed on 2026-12-02 that Play Console declares every age group: 5 and under, 6-8, 9-12, 13-15, 16-17, 18 and over. The promo video is marked Made for Kids on YouTube. | Product owner (Play Console, App content) |
 
+
+The trademark search is a quick first-pass search in one registry. It is not a legal opinion.
+
 ## Decision: keep every age group (2026-12-02)
 
 The product owner keeps all age groups, including 5 and under: children start solving cubes and reading from about 4 years old, and the owner does not want the app used by young children without declaring it. A recommendation to untick "5 and under" (the lessons rely on reading and move notation) was considered and not taken.
@@ -29,8 +32,6 @@ The product owner keeps all age groups, including 5 and under: children start so
 The Google Play Families policy therefore applies. A first check against the app's privacy facts found no ads, analytics, account, internet permission or location or phone permissions, and the privacy policy has a "Learners of any age" section. The full dependency tree has not been audited for use in child-directed apps, and this is not a legal opinion. Recheck before adding any library, ads or data collection.
 
 No child has been observed using the app. The test is tracked in #520, with no date.
-
-The trademark search is a quick first-pass search in one registry. It is not a legal opinion.
 
 ## Still open
 
