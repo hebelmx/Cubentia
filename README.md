@@ -24,7 +24,7 @@ An Android app that teaches complete beginners to solve a 3×3 cube. It is a tut
   </tr>
 </table>
 
-More screenshots, phone and tablet, are in [`docs/store/screenshots/`](docs/store/screenshots/); the promo video cuts are in [`docs/store/video/`](docs/store/video/).
+More screenshots, phone and tablet, are in [`docs/store/screenshots/`](docs/store/screenshots/); watch the [promo video on YouTube](https://www.youtube.com/watch?v=Ik1KcAefNMU) (the cuts are in [`docs/store/video/`](docs/store/video/)).
 
 ## What it does
 

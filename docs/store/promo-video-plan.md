@@ -1,6 +1,6 @@
 # Cubentia videos: plan (Story 12.5)
 
-A plan for the videos the store listing, the website and the repository README need. **Status 2026-12-02:** a first cut of videos 1, 2 and 3 is recorded from the Galaxy S24 FE and committed in [`video/`](video/) (see the table below); videos 4 and 5 need the product owner. Nothing is uploaded: the owner approves the cut first. The app is Cubentia 0.11.1 (beta).
+A plan for the videos the store listing, the website and the repository README need. **Status 2026-12-02:** a first cut of videos 1, 2 and 3 is recorded from the Galaxy S24 FE and committed in [`video/`](video/) (see the table below); videos 4 and 5 need the product owner. The owner uploaded the voiced cut of video 1 to YouTube on 2026-12-02: <https://www.youtube.com/watch?v=Ik1KcAefNMU> (public, 45 s, with captions). Videos 2 and 3 are not uploaded. The app is Cubentia 0.11.1 (beta).
 
 ## What each video is for
 
@@ -63,6 +63,6 @@ The Quick Scan scene (the camera reading a cube) is video 4 and is not in the pr
 
 ## Decisions for the product owner
 
-1. Which YouTube channel hosts the promo video, and may I upload it through the connected channel tools after you approve the finished file?
+1. ~~Which YouTube channel hosts the promo video?~~ Answered 2026-12-02: the product owner's own channel; the owner uploaded it.
 2. Do you want videos 4 and 5 (they need you in front of the camera or talking)?
 3. Music or silence for the promo video?
