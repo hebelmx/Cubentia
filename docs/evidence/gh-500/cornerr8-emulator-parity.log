@@ -1,0 +1,13 @@
+passed   endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives (18.044 s)
+passed   pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills (0.143 s)
+passed   aReleasedDetectorReopensANewNativeSessionForTheNextScan (0.061 s)
+passed   copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb (0.014 s)
+cornerR8 sticker-detector instrumentation: 4/4 cases passed, none skipped12-03 15:48:34.860  4436  4458 I LiteRtCenterDeviceTest: BENCHMARK model=sdk_gphone64_x86_64 size=640x480 posFrames=60 posE2eP50Ms=16.19 posE2eP90Ms=23.15 posE2eMinMs=13.75 posE2eMaxMs=34.99 posDetP50Ms=11.03 negE2eP50Ms=12.56 posWithFaces=60/60 negClean=15/15 overlaysChecked=154
+12-03 15:48:48.212  4436  4458 I LiteRtCenterDeviceTest: BENCHMARK model=sdk_gphone64_x86_64 size=1280x960 posFrames=60 posE2eP50Ms=15.11 posE2eP90Ms=20.25 posE2eMinMs=13.49 posE2eMaxMs=27.21 posDetP50Ms=10.44 negE2eP50Ms=11.62 posWithFaces=60/60 negClean=15/15 overlaysChecked=156
+12-03 15:48:48.421  4436  4503 I LiteRtCenterDeviceTest: REOPEN model=sdk_gphone64_x86_64 cycles=5 peaks=0
+12-03 15:48:48.245  4436  4502 I LiteRtCenterDeviceTest: PARITY RGB id=lenovo-tb128xu_stka_bar-warm/corner-1 size=206x206 pcPeaks=27 androidPeaks=27 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3 detMs=9.90
+12-03 15:48:48.262  4436  4502 I LiteRtCenterDeviceTest: PARITY YUV id=lenovo-tb128xu_stka_bar-warm/corner-1 androidPeaks=28 faces=3/3 sharedEdges=3/3 detMs=9.63
+12-03 15:48:48.285  4436  4502 I LiteRtCenterDeviceTest: PARITY RGB id=lenovo-tb128xu_stlb_bar-warm/corner-1 size=206x206 pcPeaks=27 androidPeaks=27 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3 detMs=9.83
+12-03 15:48:48.305  4436  4502 I LiteRtCenterDeviceTest: PARITY YUV id=lenovo-tb128xu_stlb_bar-warm/corner-1 androidPeaks=28 faces=3/3 sharedEdges=3/3 detMs=9.77
+12-03 15:48:48.332  4436  4502 I LiteRtCenterDeviceTest: PARITY RGB id=sm-s721u1_stla_bar-cool-2/corner-2 size=422x422 pcPeaks=28 androidPeaks=28 maxPxErr=0.0001 faces=3/3 sharedEdges=3/3 detMs=10.15
+12-03 15:48:48.358  4436  4502 I LiteRtCenterDeviceTest: PARITY YUV id=sm-s721u1_stla_bar-cool-2/corner-2 androidPeaks=29 faces=3/3 sharedEdges=3/3 detMs=10.74

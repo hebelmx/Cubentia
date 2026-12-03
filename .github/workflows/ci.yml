@@ -112,7 +112,7 @@ jobs:
                       :app:checkBenchmarkMergedManifest :app:checkBenchmarkSdkDenylist \
                       :app:checkReleaseShadowReader :app:checkBenchmarkShadowReader \
                       :app:checkReleaseFixtureWriter :app:checkBenchmarkFixtureWriter :checkFixtureSize \
-                      :core:solver:compileBenchmarkKotlin; do
+                      :core:solver:compileBenchmarkKotlin :app:checkReleaseElfAlignment :app:checkBenchmarkElfAlignment; do
             # Match the whole task path at line start, so one module's task cannot stand in for another's.
             if ! grep -qE -- "^${task} " <<<"$plan"; then
               echo "::error::./gradlew build no longer runs $task"
@@ -208,7 +208,8 @@ jobs:
     needs: [static-checks]
     if: needs.static-checks.outputs.tier3 == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # GH #500: about 14 min of build steps measured on 2 cores without a build cache (docs/evidence/gh-500).
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -219,6 +220,27 @@ jobs:
 
       - name: Release and benchmark builds, policy gates, macrobenchmark, and release size
         run: ./gradlew :app:assembleRelease :app:assembleBenchmark :app:checkReleaseSize :app:checkCameraSize :app:checkPrivacyFacts :app:checkReleaseCameraClasspath :app:checkBenchmarkCameraClasspath :app:checkReleaseMergedManifest :app:checkBenchmarkMergedManifest :app:checkReleaseSdkDenylist :app:checkBenchmarkSdkDenylist :app:checkReleaseShadowReader :app:checkBenchmarkShadowReader :app:checkReleaseFixtureWriter :app:checkBenchmarkFixtureWriter :macrobenchmark:build
+
+      # GH #500: lint of the release variant (`build` lints debug only) and 16 KB alignment of the shipped 64-bit libraries.
+      - name: Release lint and 16 KB library alignment
+        run: ./gradlew :app:lintRelease :app:checkReleaseElfAlignment :app:checkBenchmarkElfAlignment
+
+      # AGP creates unit tests only for the tested build type. The property turns the release ones on and adds the
+      # Compose test activity and the Room schemas to release, so it stays in this invocation, after the release builds.
+      - name: Release unit tests
+        run: ./gradlew -Pcubentia.releaseUnitTests=true :app:testReleaseUnitTest
+
+      - name: Upload release test results and reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: app-release-test-results-${{ github.run_attempt }}
+          path: |
+            app/build/test-results
+            app/build/reports/tests
+            app/build/reports/lint-results-release.*
+          retention-days: 7
+          if-no-files-found: ignore
 
       # AD-14: advisory until detekt has a stable release for Kotlin 2.4.
       - name: detekt (non-blocking)

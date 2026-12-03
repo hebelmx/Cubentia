@@ -710,6 +710,15 @@ class AppShellTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithTag(first).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         if (stageTag != null) rule.onNodeWithTag(stageTag).performScrollTo().performClick()
+        // GH #500: a Stage button stays disabled until the progress read arrives, and a click on it does nothing.
+        rule.waitUntil(30_000) {
+            rule
+                .onAllNodesWithTag(open)
+                .fetchSemanticsNodes()
+                .singleOrNull()
+                ?.config
+                ?.contains(SemanticsProperties.Disabled) == false
+        }
         rule.onNodeWithTag(open).performScrollTo().performClick()
         if (thenTag != null) rule.onNodeWithTag(thenTag).performClick()
         rule.waitUntil(5_000) {

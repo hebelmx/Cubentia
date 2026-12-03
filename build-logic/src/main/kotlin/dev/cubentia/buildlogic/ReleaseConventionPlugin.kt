@@ -35,6 +35,9 @@ import org.gradle.kotlin.dsl.register
  * `LiteRtStickerCenterDetectorDeviceTest` prove LiteRT inference survives R8. With `-Pcubentia.release011=true` only,
  * also creates `release011` (Story 10.31): the opt-in minified 0.11.0 camera release profile without test keep rules.
  * Neither opt-in build type ever ships in the default build.
+ *
+ * With `-Pcubentia.releaseUnitTests=true` only (GH #500, the pull-request release job), turns on the release unit tests
+ * and adds the Compose test activity and the Room schemas to release; refused together with upload signing.
  */
 class ReleaseConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) =
@@ -45,6 +48,9 @@ class ReleaseConventionPlugin : Plugin<Project> {
                 // Opt-in only (-Pcubentia.cornerR8=true / -Pcubentia.release011=true): absent from the default build.
                 val cornerR8 = providers.gradleProperty("cubentia.cornerR8").orNull == "true"
                 val release011 = providers.gradleProperty("cubentia.release011").orNull == "true"
+                // GH #500: opt-in release unit tests. AGP creates unit tests only for the tested build type, and the Compose
+                // tests need a host activity and the Room schemas inside the variant they test, so neither can be test-only.
+                val releaseUnitTests = providers.gradleProperty("cubentia.releaseUnitTests").orNull == "true"
                 val signing =
                     ReleaseInputs.signing(
                         ReleaseInputs.signingKeys
@@ -52,6 +58,9 @@ class ReleaseConventionPlugin : Plugin<Project> {
                                 providers.gradleProperty(key).orNull?.let { key to it }
                             }.toMap(),
                     )
+                require(!releaseUnitTests || signing == null) {
+                    "cubentia.releaseUnitTests adds a test activity to release, so it cannot be combined with upload signing"
+                }
                 val versionCode = ReleaseInputs.versionCode(providers.gradleProperty("cubentia.versionCode").orNull)
                 val versionName = ReleaseInputs.versionName(providers.gradleProperty("cubentia.versionName").orNull)
                 extensions.configure<ApplicationExtension> {
@@ -79,6 +88,13 @@ class ReleaseConventionPlugin : Plugin<Project> {
                     }
                     // Per-build-type sources (DebugOptions) come from release, so benchmark ships the same code.
                     sourceSets.getByName(BENCHMARK).kotlin.directories += "src/$RELEASE/kotlin"
+                    if (releaseUnitTests) {
+                        sourceSets.getByName(RELEASE).assets.directories += "schemas"
+                        dependencies.addProvider<MinimalExternalModuleDependency, ExternalModuleDependency>(
+                            "${RELEASE}Implementation",
+                            libs.library("androidx-compose-ui-test-manifest"),
+                        ) {}
+                    }
                     if (cornerR8) {
                         // Story 10.18 / 10.31: R8-minified like release, both LiteRT flags raised, debug-signed, and the
                         // instrumented test build type so LiteRtCornerDetectorDeviceTest + LiteRtStickerCenterDetectorDeviceTest
@@ -277,6 +293,11 @@ class ReleaseConventionPlugin : Plugin<Project> {
                             )
                             report.set(layout.buildDirectory.file("reports/cubentia/camera-size.txt"))
                         }
+                    }
+                }
+                if (releaseUnitTests) {
+                    androidComponents.beforeVariants(androidComponents.selector().withBuildType(RELEASE)) { variant ->
+                        checkNotNull(variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]).enable = true
                     }
                 }
                 // The benchmark, cornerR8, and release011 variants share release code; running Robolectric again adds nothing.

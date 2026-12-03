@@ -51,12 +51,21 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # GH #500: the cornerR8 parity stills are converted from JPEG to lossless PNG with this pinned Pillow.
+      - name: Install Pillow
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pillow"
+          "$RUNNER_TEMP/pillow/bin/pip" install --only-binary=:all: pillow==12.3.0
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PYTHON: ${{ runner.temp }}/pillow/bin/python
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          script: bash .github/scripts/run-instrumentation.sh emulator-5554
+          script: |
+            bash .github/scripts/run-instrumentation.sh emulator-5554
+            bash .github/scripts/run-cornerr8-instrumentation.sh emulator-5554
       - uses: actions/upload-artifact@v6
         if: always()
         with:

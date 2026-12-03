@@ -54,6 +54,21 @@ class ReleaseSigningFunctionalTest {
         assertTrue(manifest.contains("android:versionName=\"1.2.3\""), manifest)
     }
 
+    /** GH #500: the release unit-test opt-in adds a test activity to release, so it never meets upload signing. */
+    @Test
+    fun `release unit tests exist only when opted in and are refused with upload signing`() {
+        val optIn = "-Pcubentia.releaseUnitTests=true"
+        val plain = fixture("release-unit-tests-off").buildAndFail("testReleaseUnitTest", "--dry-run").output
+        assertTrue(plain.contains("'testReleaseUnitTest' not found"), plain)
+
+        val enabled = fixture("release-unit-tests-on").build("testReleaseUnitTest", "--dry-run", optIn).output
+        assertTrue(enabled.contains(":testReleaseUnitTest SKIPPED"), enabled)
+
+        val signed =
+            fixture("release-unit-tests-signed").buildAndFail("printReleaseSigning", optIn, *signingProps.toTypedArray()).output
+        assertTrue(signed.contains("cannot be combined with upload signing"), signed)
+    }
+
     @Test
     fun `a partial signing set or a bad version fails configuration`() {
         val partial = fixture("release-partial").buildAndFail("printReleaseSigning", *signingProps.take(2).toTypedArray()).output
