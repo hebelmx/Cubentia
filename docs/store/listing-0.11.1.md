@@ -16,9 +16,9 @@ The wording says "3×3 cube" and never the trademarked cube name ([trademark sca
 | Website | <https://hebelmx.github.io/cubentia-site/> |
 | Privacy policy | <https://hebelmx.github.io/cubentia-site/privacy/> (registered in Story 13.6) |
 | Contact email | *(the product owner's public support address; the site's support page lists the contact)* |
-| Promo video | a YouTube link, once the promo video exists ([plan](promo-video-plan.md)) |
-| App icon (512×512 PNG) | *to do: export from the launcher icon (`ic_launcher_foreground`) on its background* |
-| Feature graphic (1024×500) | *to do* |
+| Promo video | <https://www.youtube.com/watch?v=Ik1KcAefNMU> (the voiced cut, uploaded 2026-12-02, [plan](promo-video-plan.md)) |
+| App icon (512×512 PNG) | `assets/AppIconStore.png` |
+| Feature graphic (1024×500) | `assets/FeatureGraphic.png` (the file is 1023×500: resize to 1024 wide if Console refuses it) |
 | Phone screenshots | `screenshots/phone/01` to `07` (1080×2140, 7 of the 8 allowed) |
 | 7-inch and 10-inch tablet screenshots | `screenshots/tablet/01` to `07` (1200×1900) |
 
