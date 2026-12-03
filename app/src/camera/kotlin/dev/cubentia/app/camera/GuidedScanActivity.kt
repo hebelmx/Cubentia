@@ -61,6 +61,7 @@ import dev.cubentia.domain.recognition.GuidedScanController
 import dev.cubentia.domain.recognition.GuidedScanEffect
 import dev.cubentia.domain.recognition.GuidedScanPlan
 import dev.cubentia.domain.recognition.ScanReview
+import dev.cubentia.domain.recognition.StickerClassifier
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
@@ -188,7 +189,10 @@ class GuidedScanActivity : ComponentActivity() {
                 withContext(scan.analyzerExecutor.asCoroutineDispatcher()) { scan.controller = scan.newController() }
                 val corners = scan.caseCorners
                 val saved = scan.saved
-                if (corners != null && saved != null) scan.caseCapture = CaseCaptureController(saved, corners)
+                // An unusable saved calibration could never capture a corner: calibration runs first, as without one (GH #505).
+                if (corners != null && saved != null && StickerClassifier.isValid(saved)) {
+                    scan.caseCapture = CaseCaptureController(saved, corners)
+                }
                 scan.calibrationLoaded = true
                 if (phase is GuidedScanPhase.Viewfinder || phase is GuidedScanPhase.CornerViewfinder) phase = scan.capturePhase()
             }

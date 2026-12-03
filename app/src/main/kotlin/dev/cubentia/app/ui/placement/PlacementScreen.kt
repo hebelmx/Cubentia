@@ -97,23 +97,26 @@ internal fun PlacementScreen(
                                 style = MaterialTheme.typography.headlineMedium,
                                 modifier = Modifier.semantics { heading() },
                             )
-                            (stages + twoLookStages).forEachIndexed { index, stage ->
-                                OutlinedButton(
-                                    onClick = { onAccept(stage, false) },
-                                    enabled = !accepting,
-                                    modifier = Modifier.fillMaxWidth().testTag("placement:stage:${stage.id.value}"),
-                                ) {
-                                    Text(
-                                        strings.resolve(
-                                            ContentText(
-                                                "msg.placement.stage-row",
-                                                mapOf(
-                                                    "number" to index + 1,
-                                                    "stage" to strings.resolve(stage.title),
+                            // The Course and the 2-look mini-Course are each numbered from 1, as in Learn (GH #505).
+                            listOf(stages, twoLookStages).forEach { list ->
+                                list.forEachIndexed { index, stage ->
+                                    OutlinedButton(
+                                        onClick = { onAccept(stage, false) },
+                                        enabled = !accepting,
+                                        modifier = Modifier.fillMaxWidth().testTag("placement:stage:${stage.id.value}"),
+                                    ) {
+                                        Text(
+                                            strings.resolve(
+                                                ContentText(
+                                                    "msg.placement.stage-row",
+                                                    mapOf(
+                                                        "number" to index + 1,
+                                                        "stage" to strings.resolve(stage.title),
+                                                    ),
                                                 ),
                                             ),
-                                        ),
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }

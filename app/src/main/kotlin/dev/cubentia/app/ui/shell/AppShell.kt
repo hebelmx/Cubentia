@@ -63,6 +63,7 @@ import dev.cubentia.app.ui.placement.PlacementAcceptance
 import dev.cubentia.app.ui.placement.PlacementFlowViewModel
 import dev.cubentia.app.ui.placement.PlacementPhase
 import dev.cubentia.app.ui.placement.PlacementScreen
+import dev.cubentia.app.ui.recognize.RecognizeCaseHolder
 import dev.cubentia.app.ui.recognize.RecognizeFlowViewModel
 import dev.cubentia.app.ui.recognize.RecognizePhase
 import dev.cubentia.app.ui.recognize.RecognizeScreen
@@ -296,6 +297,12 @@ private fun ShellContent(
     var placementLeftIdle by rememberSaveable { mutableStateOf(false) }
     var entryLevelSaving by remember { mutableStateOf(false) }
     var entryLevelFailed by rememberSaveable { mutableStateOf(false) }
+
+    // One Recognize matcher per loaded catalog, built only once a Recognize input waits (GH #505).
+    val recognizeCases =
+        remember(content) {
+            (content as? CatalogState.Ready)?.let { RecognizeCaseHolder { RecognizeCase.of(it.bundle.cases, it.bundle.algorithms) } }
+        }
     LaunchedEffect(tab, selectedStage, scrollToTwoLook) {
         if (tab == Tab.LEARN && selectedStage == null && scrollToTwoLook) {
             withFrameNanos { }
@@ -350,15 +357,13 @@ private fun ShellContent(
         return
     }
     val ready = content as? CatalogState.Ready
-    // One matcher per loaded catalog, not one per capture.
-    val recognizeCase = remember(ready) { ready?.let { RecognizeCase.of(it.bundle.cases, it.bundle.algorithms) } }
     val placementMatcher =
         remember(ready) {
             ready?.let { (LastLayerMatcher.of(it.bundle.cases, it.bundle.algorithms) as? LastLayerMatcherResult.Built)?.matcher }
         }
     LaunchedEffect(ready, recognitionPending, recognizeFlow) {
         if (ready != null && recognitionPending) {
-            recognizeFlow.evaluate(recognizeCase)
+            recognizeFlow.evaluate(recognizeCases?.get())
         }
     }
     LaunchedEffect(ready, placementScanState, placementFlow) {

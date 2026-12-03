@@ -41,6 +41,7 @@ import dev.cubentia.domain.recognition.CalibrationSession
 import dev.cubentia.domain.recognition.CellReading
 import dev.cubentia.domain.recognition.FrameStats
 import dev.cubentia.domain.recognition.GuidedScanPlan
+import dev.cubentia.domain.recognition.Lab
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -95,15 +96,7 @@ class CaseRecognitionRouteTest {
                 assertEquals(false, camera.corner)
                 rule.onNodeWithTag("quickScan:counter").assertDoesNotExist()
                 val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
-                rule.runOnIdle {
-                    var session = CalibrationSession()
-                    GuidedScanPlan.steps.forEach { step ->
-                        val lab = ScanRouteTest.labs.getValue(step.centerColor)
-                        session = session.offer(CellReading(lab, true)).keep()
-                    }
-                    vm.phase = (vm.phase as GuidedScanPhase.Calibration).copy(session = session)
-                }
-                rule.onNodeWithTag("calibration:save").performClick()
+                saveCalibration(vm)
                 waitFor("quickScan:counter")
                 rule.awaitScanCamera { camera.corner && camera.receiver != null }
                 assertEquals(true, runBlocking { repository.load() } is CalibrationLoad.Loaded)
@@ -131,7 +124,11 @@ class CaseRecognitionRouteTest {
             } finally {
                 activity.pause().stop().destroy()
             }
-            rule.onNodeWithText("Your last layer is already solved.").assertExists()
+            // The matcher is built off the main thread (GH #505).
+            rule.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                rule.onAllNodesWithText("Your last layer is already solved.").fetchSemanticsNodes().isNotEmpty()
+            }
             val records = ShadowLog.getLogsForTag(ScanDiagnostics.TAG).map { it.msg }.filter { it.startsWith("recognize run ") }
             assertEquals(1, records.size)
             val record = Regex("""recognize run elapsedMs=\d+ outcome=LL_SOLVED case=- candidates=- captures=2 device=[A-Za-z0-9-]+""")
@@ -140,8 +137,35 @@ class CaseRecognitionRouteTest {
     }
 
     @Test
-    fun closingUnsavedCalibrationCancelsAndReturnsToLibrary() {
+    fun anUnusableSavedCalibrationOpensColorCalibrationThenStartsTheCornerCapture() {
+        fromLibrary { intent, _ ->
+            saveUnusableCalibration()
+            val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
+            try {
+                waitFor("calibration:prompt")
+                val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
+                assertNull(vm.caseCapture)
+                saveCalibration(vm)
+                waitFor("quickScan:counter")
+                rule.awaitScanCamera { camera.corner && camera.receiver != null }
+                camera.feed(Color.YELLOW, Color.GREEN, Color.ORANGE)
+                shutter(vm)
+                rule.onNodeWithTag("quickScan:counter").assertTextEquals("2 / 2")
+            } finally {
+                activity.pause().stop().destroy()
+            }
+        }
+    }
+
+    @Test
+    fun closingUnsavedCalibrationCancelsAndReturnsToLibrary() = closeUnsavedCalibration {}
+
+    @Test
+    fun closingTheCalibrationOpenedForAnUnusableOneReturnsToLibrary() = closeUnsavedCalibration(::saveUnusableCalibration)
+
+    private fun closeUnsavedCalibration(given: () -> Unit) {
         fromLibrary { intent, returnResult ->
+            given()
             val activity = Robolectric.buildActivity(GuidedScanActivity::class.java, intent).setup()
             try {
                 waitFor("calibration:prompt")
@@ -194,6 +218,24 @@ class CaseRecognitionRouteTest {
         } finally {
             main.pause().stop().destroy()
         }
+    }
+
+    /** A stored calibration that fails `StickerClassifier.isValid`, written past `UpdateCalibration`'s checks. */
+    private fun saveUnusableCalibration() {
+        val unusable = CalibrationCenters(ScanRouteTest.labs + (Color.WHITE to Lab(200.0, 0.0, 0.0)))
+        assertEquals(CalibrationWrite.Saved, runBlocking { repository.save(unusable) })
+    }
+
+    private fun saveCalibration(vm: GuidedScanViewModel) {
+        rule.runOnIdle {
+            var session = CalibrationSession()
+            GuidedScanPlan.steps.forEach { step ->
+                val lab = ScanRouteTest.labs.getValue(step.centerColor)
+                session = session.offer(CellReading(lab, true)).keep()
+            }
+            vm.phase = (vm.phase as GuidedScanPhase.Calibration).copy(session = session)
+        }
+        rule.onNodeWithTag("calibration:save").performClick()
     }
 
     private fun fromLibrary(block: (Intent, (Int, Intent?) -> Unit) -> Unit) {

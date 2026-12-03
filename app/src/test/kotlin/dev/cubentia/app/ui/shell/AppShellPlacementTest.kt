@@ -415,11 +415,15 @@ class AppShellPlacementTest {
         startScan()
         deliver(ScanOutcome.Accepted(entry("lesson-03-01")))
         rule.onNodeWithTag("placement:chooseAnother").performClick()
-        (bundle.stages + bundle.twoLookStages).forEachIndexed { index, stage ->
+        bundle.stages.forEachIndexed { index, stage ->
             rule
                 .onNodeWithTag("placement:stage:${stage.id.value}")
-                .assertTextContains("${index + 1}. ${bundle.strings.getValue(stage.title.value)}")
+                .assertTextEquals("${index + 1}. ${bundle.strings.getValue(stage.title.value)}")
         }
+        assertEquals(7, bundle.stages.size)
+        // GH #505: the 2-look mini-Course is numbered from 1, as in Learn.
+        rule.onNodeWithTag("placement:stage:stage-08-two-look-oll").assertTextEquals("1. 2-look OLL")
+        rule.onNodeWithTag("placement:stage:stage-09-two-look-pll").assertTextEquals("2. 2-look PLL")
         rule.onNodeWithTag("placement:stage:stage-09-two-look-pll").performScrollTo().performClick()
 
         assertDetail("2-look PLL")

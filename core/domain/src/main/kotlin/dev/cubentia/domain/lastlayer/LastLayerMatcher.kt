@@ -29,16 +29,19 @@ class LastLayerMatcher private constructor(
         return SOLVED_ORBIT.any { it == seen }
     }
 
+    /**
+     * True when every seen sticker agrees with an LL solved apart from a U-layer turn; unseen ones are wildcards. It
+     * says only that solved is still possible: a view that some Case also fits is not thereby solved.
+     */
+    fun fitsSolved(view: LastLayerView): Boolean = SOLVED_ORBIT.fits(encode(view, CaseSet.PLL))
+
     /** One Case's [orbit]: its pattern under every AUF of its [set]. */
     private class CasePattern(
         val id: CaseId,
         val set: CaseSet,
         val orbit: List<List<Int>>,
     ) {
-        fun matches(view: LastLayerView): Boolean {
-            val seen = encode(view, set)
-            return orbit.any { pattern -> pattern.indices.all { seen[it] == null || seen[it] == pattern[it] } }
-        }
+        fun matches(view: LastLayerView): Boolean = orbit.fits(encode(view, set))
     }
 
     companion object {
@@ -169,6 +172,10 @@ class LastLayerMatcher private constructor(
                     }
                 }
             }
+
+        // A null (unseen) sticker agrees with every pattern.
+        private fun List<List<Int>>.fits(seen: List<Int?>): Boolean =
+            any { pattern -> pattern.indices.all { seen[it] == null || seen[it] == pattern[it] } }
 
         // OLL sees only whether a sticker shows the LL color; PLL labels the rest by their ring index.
         private fun encode(

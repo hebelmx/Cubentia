@@ -89,6 +89,76 @@ class RecognizeCaseTest {
         assertTrue(pair.all { it in ids(recognize.fromCorners(listOf(conflicted))) })
     }
 
+    @Test
+    fun aSolvedLastLayerWithAnyOneStickerUnreadIsSolved() {
+        solvedUpToAuf().forEach { state ->
+            val views = corners(state)
+            views.indices.forEach { corner ->
+                (0 until 3).forEach { face ->
+                    // Every non-center sticker of the top face; the top row of each side face.
+                    val indices = if (face == 0) (0 until 9) - 4 else (0 until 3).toList()
+                    indices.forEach { index ->
+                        val read = views.mapIndexed { i, view -> if (i == corner) unread(view, face, index) else view }
+                        assertEquals(Recognition.LastLayerSolved, recognize.fromCorners(read), "$corner/$face/$index")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aTopStickerNeitherCornerReadsAndSeveralUnreadSidesAreStillSolved() {
+        val (first, opposite) = corners(solvedUpToAuf().first())
+        // The first corner's U-B edge is the opposite corner's U-F edge.
+        val top = listOf(unread(first, 0, 1), unread(opposite, 0, 7))
+        assertEquals(Recognition.LastLayerSolved, recognize.fromCorners(top))
+        val sides = listOf(unread(unread(first, 1, 0), 2, 2), unread(opposite, 1, 1))
+        assertEquals(Recognition.LastLayerSolved, recognize.fromCorners(sides))
+    }
+
+    @Test
+    fun aCornerThatCannotBeSolvedNeverLetsThePairReadAsSolved() {
+        val (first, opposite) = corners(solvedUpToAuf().first())
+        // The shared U-B / U-F edge, read as not yellow by one corner only: unseen in the merged view.
+        val conflicted = opposite.copy(top = opposite.top.toMutableList().apply { this[7] = Color.GREEN })
+        assertEquals(Recognition.NoFit, recognize.fromCorners(listOf(unread(first, 1, 0), conflicted)))
+        // Each corner alone fits solved, but under different U-layer turns.
+        val turned = corners(solvedUpToAuf()[1])[1]
+        assertEquals(Recognition.NoFit, recognize.fromCorners(listOf(unread(first, 1, 0), turned)))
+    }
+
+    @Test
+    fun solvedIsNeverDeducedWhileACaseFitsOrFromOneCorner() {
+        val views = corners(solvedUpToAuf().first())
+        val noSides = views.map { it.copy(left = mask(it.left), right = mask(it.right)) }
+        assertInstanceOf<Recognition.Several>(recognize.fromCorners(noSides))
+        val one = listOf(unread(views.first(), 1, 0))
+        // PLL Jb also shows these five side stickers, so the one corner reads as today: that Case, never solved.
+        assertEquals(Recognition.Unique(CaseId("case-pll-jb")), recognize.fromCorners(one))
+        assertEquals(Recognition.NoFit, recognize.fromCorners(one, emptySet()))
+    }
+
+    /** The yellow-up solved cube under each U-layer turn. */
+    private fun solvedUpToAuf(): List<CubeState> {
+        val yellowUp = CubeState.SOLVED.reoriented(Orientation.of(Face.D, Face.F))
+        val turn = (Notation.parse("U") as NotationResult.Parsed).moves
+        return generateSequence(yellowUp) { it.apply(turn) }.take(4).toList()
+    }
+
+    /** [view] with sticker [index] of face [face] (0 top, 1 left, 2 right) unread. */
+    private fun unread(
+        view: CornerView,
+        face: Int,
+        index: Int,
+    ): CornerView {
+        fun drop(stickers: List<Color?>) = stickers.toMutableList().apply { this[index] = null }
+        return when (face) {
+            0 -> view.copy(top = drop(view.top))
+            1 -> view.copy(left = drop(view.left))
+            else -> view.copy(right = drop(view.right))
+        }
+    }
+
     private fun ids(recognition: Recognition): Set<CaseId> =
         when (recognition) {
             is Recognition.Unique -> setOf(recognition.caseId)
