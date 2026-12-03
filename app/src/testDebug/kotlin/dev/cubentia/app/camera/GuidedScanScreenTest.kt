@@ -54,6 +54,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
 /** Story 10.2: the Guided Scan screen on a compact portrait phone, and its permission cards. */
@@ -314,6 +315,43 @@ class GuidedScanScreenTest {
         val row = progress.right - prompt.left
         assertTrue("scanPrompt $prompt at least half the row beside $progress", prompt.right - prompt.left >= row / 2)
         assertFitsOnOneScreen()
+    }
+
+    /** GH #501: the fullest button stack on a compact phone at 200% font. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `at 200 percent font the fullest button stack stays on one compact screen`() {
+        rule.setContent {
+            fontScale200 {
+                CubentiaTheme {
+                    GuidedScanScreen(
+                        GuidedScanPhase.Viewfinder(
+                            stepIndex = 1,
+                            captured = greenCaptured,
+                            coaching = Coaching.WRONG_FACE,
+                            canUseAnyway = true,
+                        ),
+                        strings,
+                        GuidedScanActions(),
+                        offerEnterColors = true,
+                    )
+                }
+            }
+        }
+        rule.assertNoTextOverflow("Guided Scan fullest button stack at 200%") { it.isSwatchGlyph() }
+        val root = rule.onRoot().getUnclippedBoundsInRoot()
+        val buttons =
+            listOf("scanUseAnyway", "scanClose", "scanCapture", "scanEnterColors").map { tag ->
+                val bounds = rule.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertTrue("$tag $bounds inside $root", bounds.inside(root))
+                assertTrue("$tag $bounds at least 48dp tall", bounds.bottom - bounds.top >= 48.dp)
+                bounds
+            }
+        buttons.indices.forEach { i ->
+            (i + 1 until buttons.size).forEach { j -> assertFalse("${buttons[i]} overlaps ${buttons[j]}", buttons[i].overlaps(buttons[j])) }
+        }
+        assertEquals(0, rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size)
     }
 
     @Test

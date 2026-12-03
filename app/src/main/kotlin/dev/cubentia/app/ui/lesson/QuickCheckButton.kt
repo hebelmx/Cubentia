@@ -75,7 +75,7 @@ class QuickCheckSuggestion internal constructor(
     /** Whether a mismatch happened since the last *Done*. */
     val afterMismatch: Boolean get() = afterMismatchState.value
 
-    /** The Learner confirmed a Move with *Done*. */
+    /** A Move confirmed with *Done* was applied. */
     fun done() {
         afterMismatchState.value = false
     }

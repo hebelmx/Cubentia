@@ -44,10 +44,15 @@ import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Turn
+import dev.cubentia.domain.recognition.CalibrationCenters
+import dev.cubentia.domain.recognition.CaptureQuality
 import dev.cubentia.domain.recognition.CellReading
+import dev.cubentia.domain.recognition.FaceSample
 import dev.cubentia.domain.recognition.FrameStats
+import dev.cubentia.domain.recognition.GuidedScanEffect
 import dev.cubentia.domain.recognition.GuidedScanPlan
 import dev.cubentia.domain.recognition.PhysicalObservation
+import dev.cubentia.domain.recognition.ScanAssembler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -202,6 +207,49 @@ class SolveFromScanRouteTest {
             // Every sticker was read, so the seeded Editor accepts the scanned cube as is.
             rule.onNodeWithTag("editor:accept").performScrollTo().assertIsEnabled()
             assertNotEquals(SessionKind.SOLVE_PLAYBACK, main.sessionHost.state.value.kind)
+        }
+
+    /**
+     * GH #501 (Story 10.15 P9): after U R2 L2 a half turn of the U face alone is also a valid cube, so a six-face scan
+     * that posed every face but U cannot tell its rotation. Closing that review unchanged seeds the Editor with U left.
+     */
+    @Test fun reviewCloseWithAnUnresolvedFaceRotationLeavesThatFaceToEnter() =
+        solveScan { main, scan, started ->
+            val state =
+                CubeState.SOLVED.apply(
+                    listOf(FaceTurn(Face.U, Turn.CLOCKWISE), FaceTurn(Face.R, Turn.HALF), FaceTurn(Face.L, Turn.HALF)),
+                )
+            val colors = state.toFacelets().colors
+            val samples =
+                Face.entries.map { face ->
+                    FaceSample(
+                        face = face,
+                        orientationDegrees = 0,
+                        stickers = colors.subList(face.ordinal * 9, face.ordinal * 9 + 9).map(ScanRouteTest.labs::getValue),
+                        quality = CaptureQuality.ACCEPTABLE,
+                        centerColor = Color.home(face),
+                        // The net's top neighbour poses a face; U is left unposed.
+                        upNeighborColor = Color.home(ScanAssembler.netNeighbors(face).first()).takeIf { face != Face.U },
+                    )
+                }
+            assertEquals(listOf(Face.U), ScanAssembler.repromptFaces(samples, CalibrationCenters(ScanRouteTest.labs)))
+            val review = checkNotNull(GuidedScanFlow.reviewOf(listOf(GuidedScanEffect.Done(samples)), null))
+            val unset = listOf(0, 1, 2, 3, 5, 6, 7, 8)
+            assertEquals(unset, review.review.blanks)
+            val viewModel = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+            rule.runOnIdle { viewModel.phase = review }
+            rule.waitForIdle()
+            dismissCoach()
+
+            rule.onNodeWithTag("review:close").performScrollTo().performClick()
+            rule.onNodeWithTag("review:discard").assertDoesNotExist()
+            rule.waitForIdle()
+            returnToSolve(main, scan, started, ScanOutcome.FellBackToEditor(review.review.stickers))
+
+            rule.onNodeWithTag("solve:scanNote").assertTextEquals(KEPT_NOTE)
+            rule.onNodeWithTag("editor:instruction").assertTextEquals("1 face left to enter: Up.")
+            unset.forEach { index -> assertEquals("Up sticker ${index + 1}, not set", description("sticker:$index")) }
+            rule.onNodeWithTag("editor:accept").performScrollTo().assertIsNotEnabled()
         }
 
     @Test fun reviewCloseAfterAChangeAsksAndDiscardReturnsToSolveHome() =

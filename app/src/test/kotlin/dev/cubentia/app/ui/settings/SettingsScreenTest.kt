@@ -3,11 +3,13 @@ import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -315,8 +317,13 @@ class SettingsScreenTest {
                     .fetchSemanticsNode()
                     .boundsInRoot
             assertEquals("$tag row stays full-width", root.width, row.width, 0.5f * density)
-            val radio = rule.onNodeWithTag("settings:$tag:radio", useUnmergedTree = true).fetchSemanticsNode().unclipped()
-            assertEquals("$tag radio start (dp)", linkStart / density, radio.left / density, 0.5f)
+            val radioNode = rule.onNodeWithTag("settings:$tag:radio", useUnmergedTree = true)
+            val radio = radioNode.fetchSemanticsNode().unclipped()
+            // GH #501: the drawn circle, not the node with the radio's own padding, starts where the link text does.
+            val pixels = radioNode.captureToImage().toPixelMap()
+            val background = pixels[0, 0]
+            val drawn = (0 until pixels.width).first { x -> (0 until pixels.height).any { y -> pixels[x, y] != background } }
+            assertEquals("$tag radio circle start (dp)", linkStart / density, (radio.left + drawn) / density, 0.5f)
             val label =
                 rule
                     .onNodeWithTag("settings:$tag", useUnmergedTree = true)

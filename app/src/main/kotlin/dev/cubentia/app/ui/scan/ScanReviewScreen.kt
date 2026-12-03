@@ -233,13 +233,12 @@ private fun RetakeMode(
         ) {
             Text(strings.resolve(ContentText("btn.scan.retake-count", mapOf("count" to selectedFaces.size))))
         }
-        OutlinedButton(
+        SecondaryButton(
             onClick = onCancel,
+            label = strings.resolve(ContentText("btn.scan.cancel")),
+            tag = "review:retake:cancel",
             enabled = !launching,
-            modifier = Modifier.fillMaxWidth().testTag("review:retake:cancel"),
-        ) {
-            Text(strings.resolve(ContentText("btn.scan.cancel")))
-        }
+        )
     }
 }
 
@@ -436,9 +435,11 @@ private fun ReviewMode(
             if (onCalibrate != null) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("review:calibrate")) {
                     Text(strings.resolve(ContentText("msg.calibration.offer")))
-                    OutlinedButton({ confirmCalibration = true }, Modifier.testTag("review:calibrate:offer")) {
-                        Text(strings.resolve(ContentText("btn.calibration.offer")))
-                    }
+                    SecondaryButton(
+                        onClick = { confirmCalibration = true },
+                        label = strings.resolve(ContentText("btn.calibration.offer")),
+                        tag = "review:calibrate:offer",
+                    )
                 }
             }
             val accepted = review.accepted
@@ -517,16 +518,21 @@ private fun ReviewMode(
     }
 }
 
-/** The review's secondary outlined button (#261): `ink-primary` label and a 1dp `hairline` border, always enabled. */
+/**
+ * The review's secondary outlined button (#261): `ink-primary` label and a 1dp `hairline` border. Only retake mode's
+ * *Cancel* is ever disabled ([enabled]), while the retake launches.
+ */
 @Composable
 private fun SecondaryButton(
     onClick: () -> Unit,
     label: String,
     tag: String,
+    enabled: Boolean = true,
 ) {
     val tokens = CubentiaTheme.tokens
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.inkPrimary),
         border = BorderStroke(1.dp, tokens.hairline),
         modifier = Modifier.fillMaxWidth().testTag(tag),
@@ -588,7 +594,8 @@ private fun ProblemLine(
 
 /**
  * The instruction line follows the state: blanks left, else the first problem pointing at the
- * outlined piece (the problem alone when it names no piece and nothing is outlined), else valid: "All set" after the
+ * outlined piece, or at the outlined suspect stickers when it is the wrong-counts line with suspects (the problem alone
+ * when it names no piece and nothing is outlined), else valid: "All set" after the
  * Learner [fixed] stickers, "Everything was read" when the scan needed no fixes (PO 2026-11-16).
  */
 private fun instruction(
@@ -599,11 +606,32 @@ private fun instruction(
     val blanks = review.blanks.size
     val problem = review.problems.firstOrNull()
     return when {
-        blanks > 0 -> ContentText("msg.scan.review-hint-blanks", mapOf("count" to blanks))
-        problem != null && problem.piece.isEmpty() && review.outlined.isEmpty() -> shownReason(problem)
-        problem != null -> ContentText("msg.scan.review-hint-invalid", mapOf("problem" to strings.resolve(shownReason(problem))))
-        fixed -> ContentText("msg.scan.review-hint-fixed")
-        else -> ContentText("msg.scan.review-hint-ready")
+        blanks > 0 -> {
+            ContentText("msg.scan.review-hint-blanks", mapOf("count" to blanks))
+        }
+
+        problem != null && problem.piece.isEmpty() && review.outlined.isEmpty() -> {
+            shownReason(problem)
+        }
+
+        problem != null && hasSuspects(problem) -> {
+            ContentText(
+                "msg.scan.review-hint-suspects",
+                mapOf("problem" to strings.resolve(shownReason(problem)), "count" to problem.positions.size),
+            )
+        }
+
+        problem != null -> {
+            ContentText("msg.scan.review-hint-invalid", mapOf("problem" to strings.resolve(shownReason(problem))))
+        }
+
+        fixed -> {
+            ContentText("msg.scan.review-hint-fixed")
+        }
+
+        else -> {
+            ContentText("msg.scan.review-hint-ready")
+        }
     }
 }
 

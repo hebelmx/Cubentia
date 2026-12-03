@@ -48,8 +48,9 @@ import dev.cubentia.domain.text.Text as ContentText
  * reached from Welcome's *I can already solve it*, Learn's *Find my place* → *Choose my level*, or Placement's solved
  * outcome → *I can already solve it* (GH #324; Back returns to that outcome). Three levels are
  * recorded by [onChoose] (disabled while [saving]); [onCheck] opens the whole-Course skip-ahead check (Story 7.7);
- * [onScan], present only while `PLACEMENT` is above OFF (AD-18), runs the Placement flow. Copy never depends on the
- * Learner's progress. Back, from the top bar or the system, calls [onBack] and writes nothing.
+ * [onScan], present only while `PLACEMENT` is above OFF (AD-18), runs the Placement flow; with [scanKeepsProgress]
+ * (opened from Learn, so the scan is a re-placement, GH #501) it carries the keeps-progress note. Copy never depends on
+ * the Learner's progress. Back, from the top bar or the system, calls [onBack] and writes nothing.
  */
 @Composable
 internal fun EntryLevelScreen(
@@ -60,6 +61,7 @@ internal fun EntryLevelScreen(
     modifier: Modifier = Modifier,
     onScan: (() -> Unit)? = null,
     scanBeta: Boolean = false,
+    scanKeepsProgress: Boolean = false,
     saving: Boolean = false,
     saveFailed: Boolean = false,
 ) {
@@ -166,6 +168,14 @@ internal fun EntryLevelScreen(
                 }
                 if (scanBeta) {
                     BetaNote(text("msg.feature.camera.beta-note"), Modifier.testTag("entryLevel:scan:betaNote"))
+                }
+                if (scanKeepsProgress) {
+                    Text(
+                        text("msg.find-my-place.keeps-progress"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.inkSecondary,
+                        modifier = Modifier.testTag("entryLevel:scan:keepsProgress"),
+                    )
                 }
             }
         }

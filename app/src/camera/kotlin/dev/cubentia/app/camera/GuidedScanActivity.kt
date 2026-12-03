@@ -538,6 +538,8 @@ class GuidedScanActivity : ComponentActivity() {
      * comes here: its Back returns to the live scan, and its *Close* asks in the review screen itself.
      */
     private fun closeOrConfirm() {
+        // GH #501: the finished scan is held behind the last capture's freeze: ignore Close, the review is about to show.
+        if (scan.resultHeld) return
         val current = phase
         // Story 10.34: Close/Back stops a recording (or baseline run) first; the screen is left only if it ends here.
         if (current == GuidedScanPhase.Continuous && scan.session?.onLeaving(QuickScanLeave.CLOSE) == true) return
@@ -1248,6 +1250,9 @@ internal class GuidedScanViewModel :
 
     /** A pending phase transition (review or Guided fallback) held until the current capture freeze ends. */
     private var held: GuidedScanPhase? = null
+
+    /** Whether a finished result waits behind the current capture freeze. */
+    val resultHeld: Boolean get() = held != null
 
     /**
      * Main thread: the capture feedback for [face]. Freezes the frame from [image] only while the viewfinder shows, the

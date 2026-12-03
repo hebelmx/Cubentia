@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.nio.ByteBuffer
 import java.util.Random
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -56,6 +57,24 @@ class LiteRtCornerDetectorDeviceTest {
                         }.get()
                 assertBenchmark(result, "${BASE_LONG * scale}x${BASE_SHORT * scale}")
             }
+        } finally {
+            detector.close()
+            executor.shutdownNow()
+        }
+    }
+
+    /** GH #501: a rejection on the real [LiteRtCornerDetector.locate] path reaches the detector's log. */
+    @Test
+    fun aRejectionFromLocateReachesTheDetectorLog() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val logged = CopyOnWriteArrayList<String>()
+        val detector = LiteRtCornerDetector(logged::add) { LiteRtCornerDetector.loadModelBuffer(context) }
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val guide = CornerGuide(ViewfinderGrid.inFrame(0.0, 0.0, 0, 0, BASE_LONG, BASE_SHORT, 0), 0)
+            val frame = renderEmptyYuv(BASE_LONG, BASE_SHORT, dark = false)
+            assertNull(executor.submit<CornerLocator.Location?> { detector.locate(frame, guide) }.get())
+            assertTrue("No rejection logged: $logged", logged.any { it.startsWith("Corner model output rejected") })
         } finally {
             detector.close()
             executor.shutdownNow()

@@ -24,12 +24,13 @@ import javax.inject.Singleton
 @Singleton
 internal class LiteRtCornerDetector
     internal constructor(
+        private val logRejection: (String) -> Unit = ::logInfo,
         private val loadModel: () -> ByteBuffer,
     ) : CornerDetector {
         @Inject
         constructor(
             @ApplicationContext context: Context,
-        ) : this({ loadModelBuffer(context) })
+        ) : this(loadModel = { loadModelBuffer(context) })
 
         private val lock = Any()
         private var interpreter: Interpreter? = null
@@ -37,6 +38,9 @@ internal class LiteRtCornerDetector
         private val inputBuffer: ByteBuffer =
             ByteBuffer.allocateDirect(CornerModelTransform.INPUT_BYTES).order(ByteOrder.nativeOrder())
         private val outputBuffer: Array<FloatArray> = arrayOf(FloatArray(CornerModelTransform.OUTPUT_FLOATS))
+
+        /** The rejection reasons already logged: each is logged once per detector, never once per frame. */
+        private val loggedRejections = mutableSetOf<CornerModelTransform.Rejection>()
 
         override fun locate(
             frame: YuvFrame,
@@ -52,9 +56,20 @@ internal class LiteRtCornerDetector
                     logWarning("LiteRT corner inference failed", e)
                     return null
                 }
-                return CornerModelTransform.decode(outputBuffer[0], guide)
+                return decodeLogged(outputBuffer[0], guide)
             }
         }
+
+        /** [CornerModelTransform.decode], logging each rejection reason the first time it happens (GH #501). */
+        internal fun decodeLogged(
+            output: FloatArray,
+            guide: CornerGuide,
+        ): CornerLocator.Location? =
+            CornerModelTransform.decode(output, guide, onRejected = { why ->
+                if (synchronized(lock) { loggedRejections.add(why) }) {
+                    runCatching { logRejection("Corner model output rejected: ${why.reason}") }
+                }
+            })
 
         private fun ensureInterpreter(): Interpreter? {
             interpreter?.let { return it }
@@ -84,6 +99,10 @@ internal class LiteRtCornerDetector
             private const val MIN_GUIDE_RADIUS = 18.0
             private const val TAG = "LiteRtCornerDetector"
 
+            private fun logInfo(message: String) {
+                Log.i(TAG, message)
+            }
+
             private fun logWarning(
                 message: String,
                 error: Throwable,
@@ -91,7 +110,7 @@ internal class LiteRtCornerDetector
                 runCatching { Log.w(TAG, message, error) }
             }
 
-            private fun loadModelBuffer(context: Context): ByteBuffer =
+            fun loadModelBuffer(context: Context): ByteBuffer =
                 try {
                     context.assets.openFd(MODEL_ASSET).use { fd ->
                         FileInputStream(fd.fileDescriptor).use { input ->

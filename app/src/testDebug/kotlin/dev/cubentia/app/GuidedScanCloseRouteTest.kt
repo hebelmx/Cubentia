@@ -221,6 +221,115 @@ class GuidedScanCloseRouteTest {
 
     @Test fun lessonQuickCheckAsksBeforeDiscardingFaces() = asksBeforeDiscardingFaces(Caller.LESSON_QUICK_CHECK)
 
+    // GH #501: the swapped pass, *Close* then *Discard* and Back then *Keep scanning*.
+
+    @Test fun welcomeDiscardsFromCloseAndKeepsScanningFromBack() = swappedPairs(Caller.WELCOME)
+
+    @Test fun solveDiscardsFromCloseAndKeepsScanningFromBack() = swappedPairs(Caller.SOLVE)
+
+    @Test fun learnDiscardsFromCloseAndKeepsScanningFromBack() = swappedPairs(Caller.LEARN)
+
+    @Test fun lessonQuickCheckDiscardsFromCloseAndKeepsScanningFromBack() = swappedPairs(Caller.LESSON_QUICK_CHECK)
+
+    /** Two faces captured: Back asks and *Keep scanning* keeps both; *Close* asks and *Discard* ends the scan Cancelled. */
+    private fun swappedPairs(caller: Caller) =
+        withMain(caller) { main ->
+            val started = launch(caller, main)
+            withScan(started) { scan ->
+                captureFaces(scan, 2)
+                val asked = viewfinder(scan)
+                back(scan)
+                assertAsking(scan)
+                rule.onNodeWithTag("scan:discard:cancel").performClick()
+                rule.waitForIdle()
+                rule.onNodeWithTag("scan:discard").assertDoesNotExist()
+                assertFalse(scan.get().isFinishing)
+                assertSameScan(asked, viewfinder(scan))
+                captureFaces(scan, 1)
+                assertEquals(3, viewfinder(scan).captured.size)
+
+                rule.onNodeWithTag("scanClose").performClick()
+                rule.waitForIdle()
+                assertAsking(scan)
+                rule.onNodeWithTag("scan:discard:confirm").performClick()
+                rule.waitForIdle()
+                assertTrue(scan.get().isFinishing)
+                returnToCaller(caller, main, scan, started)
+            }
+        }
+
+    // GH #501: *Close* or Back while the last capture's freeze holds the finished scan is ignored.
+
+    @Test fun closeDuringTheLastFaceFreezeIsIgnoredAndTheReviewShows() =
+        ignoredInTheLastFreeze {
+            rule
+                .onNodeWithTag(
+                    "scanClose",
+                ).performClick()
+        }
+
+    @Test fun backDuringTheLastFaceFreezeIsIgnoredAndTheReviewShows() = ignoredInTheLastFreeze { back(it) }
+
+    private fun ignoredInTheLastFreeze(leave: (ActivityController<GuidedScanActivity>) -> Unit) =
+        withMain(Caller.SOLVE) { main ->
+            val started = launch(Caller.SOLVE, main)
+            withScan(started) { scan ->
+                val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+                captureFaces(scan, 5)
+                // The clock stops, so the screen cannot end the freeze by itself.
+                rule.mainClock.autoAdvance = false
+                feedNextFace(scan)
+                rule.waitUntil(10_000) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    vm.resultHeld
+                }
+                val frozen = checkNotNull(vm.frozen)
+                rule.mainClock.advanceTimeByFrame()
+
+                leave(scan)
+                rule.mainClock.advanceTimeByFrame()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertFalse(vm.confirmDiscard)
+                rule.onNodeWithTag("scan:discard").assertDoesNotExist()
+                assertFalse(scan.get().isFinishing)
+                assertTrue(vm.resultHeld)
+
+                rule.runOnIdle { vm.endFreeze(frozen.id) }
+                rule.mainClock.autoAdvance = true
+                rule.waitForIdle()
+                assertTrue("${vm.phase}", vm.phase is GuidedScanPhase.Review)
+                rule.onNodeWithTag("review:screen").assertIsDisplayed()
+                rule.onNodeWithTag("scan:discard").assertDoesNotExist()
+                assertFalse(scan.get().isFinishing)
+            }
+        }
+
+    /** A freeze holding no result (an earlier face) leaves *Close* as it was: it asks. */
+    @Test fun closeDuringAnEarlierFaceFreezeStillAsks() =
+        withMain(Caller.SOLVE) { main ->
+            val started = launch(Caller.SOLVE, main)
+            withScan(started) { scan ->
+                val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+                rule.mainClock.autoAdvance = false
+                feedNextFace(scan)
+                rule.waitUntil(10_000) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    vm.frozen != null
+                }
+                rule.mainClock.advanceTimeByFrame()
+                assertFalse(vm.resultHeld)
+                rule.onNodeWithTag("scanClose").performClick()
+                rule.mainClock.autoAdvance = true
+                rule.waitForIdle()
+                assertAsking(scan)
+            }
+        }
+
+    private fun back(scan: ActivityController<GuidedScanActivity>) {
+        rule.runOnIdle { scan.get().onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
     /** Close, then (in a second scan) Back, with no face captured: no question, Cancelled, the caller shows again. */
     private fun leavesAtOnceWithNoFace(caller: Caller) =
         withMain(caller) { main ->

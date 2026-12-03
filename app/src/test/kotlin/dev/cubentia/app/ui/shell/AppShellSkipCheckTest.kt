@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -521,6 +522,8 @@ class AppShellSkipCheckTest {
         rule.onNodeWithTag("learn").assertIsDisplayed()
     }
 
+    private fun waitForTag(tag: String) = rule.waitUntil(5000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
     @Test fun imNewSurvivesAFreshProcessWithoutAnyLesson() {
         val db =
             androidx.room3.Room
@@ -552,6 +555,8 @@ class AppShellSkipCheckTest {
                     }
                 }
             }
+            // Preferences load off the main thread, which the rule does not wait for.
+            waitForTag("welcome:imNew")
             rule.onNodeWithTag("welcome:imNew").assertIsDisplayed().performClick()
             rule.onNodeWithTag("welcome").assertDoesNotExist()
             kotlinx.coroutines.runBlocking { firstWriter.flush() }
@@ -569,7 +574,7 @@ class AppShellSkipCheckTest {
                 host = createHost()
                 process++
             }
-            rule.waitForIdle()
+            waitForTag("learn")
             rule.onNodeWithTag("welcome").assertDoesNotExist()
             rule.onNodeWithTag("learn").assertIsDisplayed()
         } finally {
