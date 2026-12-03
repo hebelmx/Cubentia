@@ -4229,3 +4229,27 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-500-deferred-release-cornerr8-step-unproven"
+    epic: 12
+    action: "The release.yml cornerR8 emulator step has not run on GitHub; watch the instrumentation job on the next release tag or manual dispatch."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+  - id: "issue-500-deferred-appshell-short-progress-waits"
+    epic: 12
+    action: "AppShellTest last-layer practice (and some later Stage-practice waits) still wait only 5 s for the progress read and fail under an injected 8 s delay."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+  - id: "issue-500-deferred-agents-ci-text"
+    epic: 12
+    action: "The AGENTS.md 3-Tier CI section and pre-push guidance omit release lint, release unit tests and release/benchmark alignment."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+  - id: "issue-500-deferred-release-unit-test-opt-in-packaging"
+    epic: 12
+    action: "A hand-run unsigned release packaging with -Pcubentia.releaseUnitTests=true would include the test activity and schemas; only signed packaging refuses the property."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
