@@ -90,6 +90,8 @@ class ReleaseConventionPlugin : Plugin<Project> {
                         }
                         sourceSets.getByName(CORNER_R8).kotlin.directories += "src/$RELEASE/kotlin"
                         sourceSets.getByName("androidTestCornerR8").kotlin.directories += "src/androidTestDebug/kotlin"
+                        // GH #497: those tests read recorded sessions with the readers kept out of the :core:domain jar.
+                        sourceSets.getByName("androidTestCornerR8").kotlin.directories += "../core/domain/src/sessionFiles/kotlin"
                         testBuildType = CORNER_R8
                     }
                     if (release011) {
