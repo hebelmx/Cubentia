@@ -67,6 +67,7 @@ Doubt for the PO panel: a solved-cube scan offers only Stage 1.
 
 - Galaxy: `Cube3DRenderSyncTest` 4/4 and `EndToEndSyncVerificationTest` ✅ (`block5/5-1-2-galaxy-junit.xml`); 10,000 steps in 183 s.
 - Lenovo 10,000 steps with a temporary local 15-minute timeout (never committed, file restored): ✅ 464.6 s (`block5/5-1-10k-15min-lenovo-junit.xml`). The 300 s limit is too tight for the minimum device, not a sync fault. PO: tier the limit by device speed, 2–3 tiers max.
+- *Note added 2026-12-03 (the lines above and Block 5 item 5.1 record the 2026-11-23 session as run):* the fixed 300 s limit was replaced on 2026-11-24 by a limit tiered on the device's RAM (`DeviceSpeedTier`, #314, since closed); current values are in `docs/release-gates-v1.0.md`, gate 3.
 
 ## Issues to open at the break (drafts pending PO review)
 
