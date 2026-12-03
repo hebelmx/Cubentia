@@ -4199,3 +4199,33 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-497-quickscan-test-gaps.md"
+  - id: "issue-498-deferred-real-sessions-deviation-verdicts"
+    epic: 12
+    action: "Recorded real-phone sessions do not confirm the D2, D3, D4 or I401 keep verdicts (D3 off scores better on 4 sessions, D4 off on 3) and give no I402 data; needs a product-owner decision or new labelled clips."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-d2-no-deciding-evidence"
+    epic: 12
+    action: "The D2 keep verdict has no synthetic evidence that D2 decides on its own since I405."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-matrix-recommendations-stale"
+    epic: 12
+    action: "The hand-written release recommendations in docs/spikes/oq-8-recognition-matrix.md predate the regenerated tables (all-device Guided median target now MISSED)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-sticker-read-evaluations-stale"
+    epic: 12
+    action: "docs/evidence/10-23/evaluation.md and evaluation-10-20.md predate the regenerated Kotlin sticker reads of the evaluation-only two-corner reader."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-parity-part-a-exporter-unpinned"
+    epic: 12
+    action: "The part (a) parity exporter docstring under planning artifacts still documents the unpinned uv command."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
