@@ -83,7 +83,10 @@ object PersistenceModule {
     fun placeFromScan(repository: ProgressRepository): PlaceFromScan = PlaceFromScan(repository)
 
     @Provides @Singleton
-    fun chooseEntryLevel(repository: ProgressRepository): ChooseEntryLevel = ChooseEntryLevel(repository)
+    fun chooseEntryLevel(
+        repository: ProgressRepository,
+        attempts: dev.cubentia.application.port.AttemptRepository,
+    ): ChooseEntryLevel = ChooseEntryLevel(repository, attempts)
 
     @Provides @Singleton
     fun resetProgress(repository: ProgressRepository): ResetProgress = ResetProgress(repository)

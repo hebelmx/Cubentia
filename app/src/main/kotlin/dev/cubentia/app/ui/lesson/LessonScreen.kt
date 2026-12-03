@@ -648,7 +648,9 @@ private fun LessonBody(
     // PRACTICE keeps Story 10.7's visibility gate, which has no after-mismatch term.
     val quickCheckOffered =
         quickCheckSuggested(session.syncState, afterMismatch = false, retryPending = quickCheckRetryPending, boundary = quickCheckBoundary)
-    val offerQuickCheckSlot = quickCheckEveryStep || quickCheckOffered
+    val offerQuickCheckButton = quickCheckEveryStep || quickCheckOffered
+    // A held result keeps the slot, and so its card, even once the practice gate closes (GH #503).
+    val offerQuickCheckSlot = offerQuickCheckButton || session.quickCheck != null
     val quickCheckCardShown =
         quickCheck != null && offerQuickCheckSlot && session.quickCheck != null &&
             when (session.syncState) {
@@ -770,16 +772,21 @@ private fun LessonBody(
                             }
                         }
                         session.quickCheckRetry?.let { Text(strings.resolve(it), modifier = Modifier.testTag("quickCheck:retry")) }
+                        // A capture is awaited: another request would be ignored, so the controls show that (GH #503).
+                        val idle = session.pendingQuickCheck == null
                         // A Lesson offers it at every step (Story 14.3), highlighted only at the suggested points;
                         // a practice session keeps Story 10.7's gate with the plain icon.
-                        QuickCheckButton(
-                            highlighted =
-                                quickCheckEveryStep &&
-                                    quickCheckSuggestion.suggested(session.syncState, quickCheckRetryPending, quickCheckBoundary),
-                            label = strings.resolve(ContentText("btn.physical.quick-check")),
-                            onClick = { request(false) },
-                            modifier = Modifier.testTag("lesson:quickCheck"),
-                        )
+                        if (offerQuickCheckButton) {
+                            QuickCheckButton(
+                                highlighted =
+                                    quickCheckEveryStep &&
+                                        quickCheckSuggestion.suggested(session.syncState, quickCheckRetryPending, quickCheckBoundary),
+                                label = strings.resolve(ContentText("btn.physical.quick-check")),
+                                onClick = { request(false) },
+                                modifier = Modifier.testTag("lesson:quickCheck"),
+                                enabled = idle,
+                            )
+                        }
                         QuickCheckResultCard(
                             session,
                             strings,
@@ -790,6 +797,7 @@ private fun LessonBody(
                                             QuickCheckResultAction(
                                                 ContentText("btn.physical.scan-all-faces"),
                                                 "mismatch:scanAll",
+                                                enabled = idle,
                                             ) { request(true) },
                                         )
                                     }

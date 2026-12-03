@@ -3,11 +3,16 @@ package dev.cubentia.app.data
 import android.app.Application
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import dev.cubentia.app.random.KotlinRandomSource
 import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.TickingClock
 import dev.cubentia.application.port.CheckpointLoad
 import dev.cubentia.application.port.CheckpointRepository
 import dev.cubentia.application.port.CheckpointSave
+import dev.cubentia.application.port.ProgressLoad
+import dev.cubentia.application.port.ProgressRecord
+import dev.cubentia.application.port.ProgressRepository
+import dev.cubentia.application.port.ProgressSave
 import dev.cubentia.application.session.Checkpoint
 import dev.cubentia.application.session.CubeMode
 import dev.cubentia.application.session.SessionEvent
@@ -16,18 +21,24 @@ import dev.cubentia.application.session.SessionSnapshot
 import dev.cubentia.application.session.SessionState
 import dev.cubentia.application.session.SyncState
 import dev.cubentia.application.session.reduce
+import dev.cubentia.application.usecase.EntryLevel
+import dev.cubentia.application.usecase.StagePractice
+import dev.cubentia.domain.content.ContentBundle
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
 import dev.cubentia.domain.content.FaceletString
+import dev.cubentia.domain.content.Lesson
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.text.Text
+import dev.cubentia.domain.tutor.ProgressEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.random.Random
 import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -496,5 +508,200 @@ class SessionHostCheckpointTest {
                     writer.close()
                 }
             }
+        }
+
+    // GH #503: the whole-Course check and choosing a level, over a Lesson that is live.
+
+    /** One app process's Checkpoint row and progress log; [newHost] reads them as a process start does. */
+    private class Store {
+        var checkpoint: Checkpoint? = null
+        val records = mutableListOf<ProgressRecord>()
+        var failAppend = false
+        val clock = TickingClock()
+        val writers = mutableListOf<SerialWriter>()
+        val checkpoints =
+            object : CheckpointRepository {
+                override suspend fun clear(): CheckpointSave {
+                    checkpoint = null
+                    return CheckpointSave.Saved
+                }
+
+                override suspend fun save(checkpoint: Checkpoint): CheckpointSave {
+                    this@Store.checkpoint = checkpoint
+                    return CheckpointSave.Saved
+                }
+
+                override suspend fun find(kind: SessionKind): CheckpointLoad =
+                    checkpoint?.let { CheckpointLoad.Found(it) } ?: CheckpointLoad.None
+            }
+        private val progress =
+            object : ProgressRepository {
+                override suspend fun all(): ProgressLoad = ProgressLoad.Found(records.map { it.event }, records.toList())
+
+                override suspend fun append(records: List<ProgressRecord>): ProgressSave {
+                    if (failAppend) return ProgressSave.Failed
+                    this@Store.records += records
+                    return ProgressSave.Saved
+                }
+            }
+
+        suspend fun newHost(bundle: ContentBundle): SessionHost {
+            val writer = SerialWriter().also { writers += it }
+            val host =
+                SessionHost(
+                    clock,
+                    Dispatchers.Default.limitedParallelism(1),
+                    writer = writer,
+                    checkpoints = checkpoints,
+                    progress = progress,
+                )
+            host.restore(bundle)
+            return host
+        }
+    }
+
+    private fun withStore(block: suspend (Store, ContentBundle) -> Unit) =
+        runBlocking {
+            val store = Store()
+            try {
+                block(store, (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle)
+            } finally {
+                store.writers.forEach { it.close() }
+            }
+        }
+
+    private suspend fun SessionHost.openPhysical(
+        lesson: Lesson,
+        bundle: ContentBundle,
+        kind: SessionKind = SessionKind.LESSON,
+    ) {
+        dispatch { SessionEvent.LessonStarted(lesson, bundle.tutorConfig, it, kind = kind) }
+        dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
+        dispatch { SessionEvent.PhysicalConfirmed(null, it) }
+    }
+
+    private suspend fun SessionHost.openCheck(bundle: ContentBundle) {
+        val check = StagePractice(KotlinRandomSource(Random(1))).courseSkipCheckLesson()
+        dispatch { SessionEvent.PracticeStarted(check, bundle.tutorConfig, it) }
+    }
+
+    private suspend fun SessionHost.choose(
+        level: EntryLevel,
+        bundle: ContentBundle,
+    ) = chooseEntryLevel(level, bundle.stages, bundle.twoLookStages, bundle.tutorConfig.mastery)
+
+    private fun assertResumed(
+        host: SessionHost,
+        lesson: Lesson,
+    ) {
+        val state = host.state.value
+        assertEquals(SessionKind.LESSON, state.kind)
+        assertEquals(lesson.id, state.lesson?.id)
+        assertEquals(SyncState.PHYSICAL_AWAITING_CONFIRM, state.syncState)
+    }
+
+    @Test fun givingUpTheCourseCheckResumesTheLessonItReplaced() =
+        withStore { store, bundle ->
+            val lesson = bundle.stages[0].lessons.first()
+            val host = store.newHost(bundle)
+            host.openPhysical(lesson, bundle)
+            host.openCheck(bundle)
+
+            host.endCheck(bundle)
+
+            assertResumed(host, lesson)
+        }
+
+    @Test fun passingTheCourseCheckDoesNotResumeALessonWhoseStageThePassSkipped() =
+        withStore { store, bundle ->
+            val host = store.newHost(bundle)
+            host.openPhysical(bundle.stages[0].lessons.first(), bundle)
+            host.openCheck(bundle)
+
+            host.endCheck(bundle, bundle.stages.map { it.id })
+
+            assertNull(host.state.value.kind)
+            assertEquals(bundle.stages.size, store.records.count { it.event is ProgressEvent.StageSkippedByCheck })
+            // Nor does a later process or a later end of a Solution Playback offer it.
+            val next = store.newHost(bundle)
+            next.endSolve(bundle)
+            assertNull(next.state.value.kind)
+        }
+
+    @Test fun choosingAHigherLevelEndsALiveLessonInANewlySkippedStageForGood() =
+        withStore { store, bundle ->
+            val host = store.newHost(bundle)
+            host.openPhysical(bundle.stages[0].lessons.first(), bundle)
+
+            assertTrue(host.choose(EntryLevel.FIRST_TWO_LAYERS, bundle))
+
+            assertNull(host.state.value.kind)
+            host.endCheck(bundle)
+            assertNull(host.state.value.kind)
+            val next = store.newHost(bundle)
+            next.endSolve(bundle)
+            assertNull(next.state.value.kind)
+        }
+
+    @Test fun choosingALevelThatSkipsA2LookStageEndsItsLiveLesson() =
+        withStore { store, bundle ->
+            val host = store.newHost(bundle)
+            host.openPhysical(
+                bundle.twoLookStages
+                    .first()
+                    .lessons
+                    .first(),
+                bundle,
+                SessionKind.TWO_LOOK,
+            )
+
+            assertTrue(host.choose(EntryLevel.TWO_LOOK, bundle))
+
+            assertNull(host.state.value.kind)
+        }
+
+    @Test fun aLessonOutsideTheSkippedStagesSurvivesAndAFailedWriteLeavesTheSessionAlone() =
+        withStore { store, bundle ->
+            val later = bundle.stages[4].lessons.first()
+            val host = store.newHost(bundle)
+            host.openPhysical(later, bundle)
+            assertTrue(host.choose(EntryLevel.FIRST_TWO_LAYERS, bundle))
+            assertEquals(
+                later.id,
+                host.state.value.lesson
+                    ?.id,
+            )
+
+            store.failAppend = true
+            val before = host.state.value
+            assertFalse(host.choose(EntryLevel.BEGINNER_METHOD, bundle))
+            assertSame(before, host.state.value)
+        }
+
+    @Test fun aLessonPlacedPastIsNotResumed() =
+        withStore { store, bundle ->
+            val host = store.newHost(bundle)
+            host.openPhysical(bundle.stages[0].lessons.first(), bundle)
+
+            assertTrue(host.placeFromScan(bundle.stages[2].id, bundle.stages))
+
+            assertTrue(store.records.any { (it.event as? ProgressEvent.StageSkippedByPlacement)?.stageId == bundle.stages[0].id })
+            assertEquals(bundle.stages[0].id.value, store.checkpoint?.stageId)
+            val next = store.newHost(bundle)
+            next.endSolve(bundle)
+            assertNull(next.state.value.kind)
+        }
+
+    @Test fun aLessonRevisitedAfterItsStageWasSkippedIsResumedAgain() =
+        withStore { store, bundle ->
+            val lesson = bundle.stages[0].lessons.first()
+            val host = store.newHost(bundle)
+            assertTrue(host.choose(EntryLevel.FIRST_TWO_LAYERS, bundle))
+            host.openPhysical(lesson, bundle)
+            host.openCheck(bundle)
+
+            host.endCheck(bundle)
+
+            assertResumed(host, lesson)
         }
 }

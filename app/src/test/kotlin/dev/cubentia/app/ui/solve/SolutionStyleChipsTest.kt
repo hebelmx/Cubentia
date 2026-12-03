@@ -49,4 +49,23 @@ class SolutionStyleChipsTest {
             .onNodeWithTag("solutionStyle:message")
             .assertTextEquals("Couldn't build that solution in time. The shortest one is still here.")
     }
+
+    @Test fun theLockHintNamesOnlyAWayBackThatExists() {
+        var reachable by mutableStateOf(true)
+        rule.setContent {
+            CubentiaTheme {
+                SolutionStyleChips(
+                    SolutionStyleState(),
+                    SolutionStyle.BEGINNER,
+                    locked = true,
+                    strings = strings,
+                    onChoose = {},
+                    stepOneReachable = reachable,
+                )
+            }
+        }
+        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Go back to step 1 to change style")
+        rule.runOnIdle { reachable = false }
+        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("To change style, close and start a new solve.")
+    }
 }

@@ -1,6 +1,7 @@
 package dev.cubentia.app.ui.shell
 
 import android.app.Application
+import android.os.Looper
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -11,8 +12,10 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.performScrollToKey
 import dev.cubentia.app.content.LessonCatalog
 import dev.cubentia.app.data.SerialWriter
 import dev.cubentia.app.preferences.PreferenceStore
+import dev.cubentia.app.random.KotlinRandomSource
 import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.TickingClock
@@ -34,6 +38,9 @@ import dev.cubentia.app.ui.a11y.fontScale200
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.placement.PlacementFlowViewModel
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.application.port.CheckpointLoad
+import dev.cubentia.application.port.CheckpointRepository
+import dev.cubentia.application.port.CheckpointSave
 import dev.cubentia.application.port.FlagLevel
 import dev.cubentia.application.port.PreferenceSave
 import dev.cubentia.application.port.PreferencesLoad
@@ -43,33 +50,48 @@ import dev.cubentia.application.port.ProgressRecord
 import dev.cubentia.application.port.ProgressRepository
 import dev.cubentia.application.port.ProgressSave
 import dev.cubentia.application.preference.Preferences
+import dev.cubentia.application.session.Checkpoint
+import dev.cubentia.application.session.CubeMode
+import dev.cubentia.application.session.SessionEvent
+import dev.cubentia.application.session.SessionKind
+import dev.cubentia.application.session.SyncState
+import dev.cubentia.application.usecase.StagePractice
 import dev.cubentia.domain.content.CaseSet
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
 import dev.cubentia.domain.content.FaceletString
 import dev.cubentia.domain.content.FaceletStringResult
+import dev.cubentia.domain.content.Lesson
 import dev.cubentia.domain.content.LessonId
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
+import dev.cubentia.domain.cube.Face
+import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
+import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.cube.ValidationResult
 import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageProgress
 import dev.cubentia.domain.tutor.StageStatus
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.random.Random
 import kotlin.time.Instant
 
 /** Story 14.1 (FR-4, AD-10, AD-18, UX Flow 8): the entry-level picker and the Learn *Find my place* sheet. */
@@ -118,8 +140,28 @@ class AppShellEntryLevelTest {
                     if (held.await() != ProgressSave.Saved) return ProgressSave.Failed
                 }
                 this@AppShellEntryLevelTest.records.addAll(records)
+                savedAppends++
                 return ProgressSave.Saved
             }
+        }
+
+    /** Progress appends that were saved. */
+    private var savedAppends = 0
+    private var checkpoint: Checkpoint? = null
+    private val checkpoints =
+        object : CheckpointRepository {
+            override suspend fun clear(): CheckpointSave {
+                checkpoint = null
+                return CheckpointSave.Saved
+            }
+
+            override suspend fun save(checkpoint: Checkpoint): CheckpointSave {
+                this@AppShellEntryLevelTest.checkpoint = checkpoint
+                return CheckpointSave.Saved
+            }
+
+            override suspend fun find(kind: SessionKind): CheckpointLoad =
+                checkpoint?.let { CheckpointLoad.Found(it) } ?: CheckpointLoad.None
         }
     private val host by lazy {
         SessionHost(
@@ -127,8 +169,18 @@ class AppShellEntryLevelTest {
             confined = Dispatchers.Main.immediate,
             writer = writer.takeIf { serialHost },
             progress = repository,
+            checkpoints = checkpoints,
         )
     }
+
+    /** The shipped practices, with the whole-Course check's scramble pinned to one turn: U' passes it. */
+    private val oneTurnCourseCheck =
+        object : StagePractice(KotlinRandomSource(Random(1))) {
+            override fun courseSkipCheckLesson(): Lesson {
+                val scrambled = CubeState.SOLVED.apply(FaceTurn(Face.U, Turn.CLOCKWISE))
+                return super.courseSkipCheckLesson().copy(entryState = FaceletString.encode(scrambled.toFacelets()))
+            }
+        }
 
     @After
     fun closeWriter() {
@@ -140,8 +192,9 @@ class AppShellEntryLevelTest {
         placement: Boolean = false,
         largeType: Boolean = false,
         cameraScan: FlagLevel = FlagLevel.GA,
+        restoration: StateRestorationTester? = null,
     ) {
-        rule.setContent {
+        val content = @androidx.compose.runtime.Composable {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             val shell = @androidx.compose.runtime.Composable {
                 CubentiaTheme {
@@ -155,11 +208,13 @@ class AppShellEntryLevelTest {
                         preferenceStore = preferences,
                         placementFlow = flow,
                         onPlacementScan = { scanCount++ },
+                        stagePractice = oneTurnCourseCheck,
                     )
                 }
             }
             if (largeType) fontScale200(shell) else shell()
         }
+        if (restoration == null) rule.setContent { content() } else restoration.setContent { content() }
         waitForTag(if (welcome) "welcome" else "learn:findMyPlace")
     }
 
@@ -890,6 +945,180 @@ class AppShellEntryLevelTest {
         waitForTag("learn:fasterLastLayer")
         assertEquals(seeded, records.take(seeded.size))
         assertTrue(events.drop(seeded.size).any { it is ProgressEvent.StageSkippedByPlacement && it.stageId == bundle.stages[1].id })
+    }
+
+    // GH #503: the entry-level write outlives its composition.
+
+    private val pickerButtons =
+        listOf("entryLevel:firstTwoLayers", "entryLevel:beginner", "entryLevel:twoLook", "entryLevel:check")
+
+    /** Chooses *first two layers* with its write held, then recreates the shell around the surviving view model. */
+    private fun recreateMidWrite(): CompletableDeferred<ProgressSave> {
+        val restoration = StateRestorationTester(rule)
+        show(restoration = restoration)
+        openPickerFromWelcome()
+        val held = CompletableDeferred<ProgressSave>()
+        heldWrite = held
+        rule.onNodeWithTag("entryLevel:firstTwoLayers").performClick()
+        rule.waitUntil(5_000) { heldWrite == null }
+
+        restoration.emulateSavedInstanceStateRestore()
+        waitForTag("entryLevel")
+        pickerButtons.forEach { rule.onNodeWithTag(it).assertIsNotEnabled() }
+        rule.onNodeWithTag("entryLevel:beginner").performClick()
+        rule.runOnIdle { back.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("entryLevel").assertExists()
+        return held
+    }
+
+    @Test
+    fun `recreating the shell while the entry-level write is in flight still navigates and onboards once`() {
+        val held = recreateMidWrite()
+        assertFalse(preferences.preferences.value.onboarded)
+
+        held.complete(ProgressSave.Saved)
+
+        waitForTag("learn:topBar")
+        rule.onNodeWithTag("entryLevel").assertDoesNotExist()
+        bundle.stages.take(4).forEach { assertStageSkipped(it.id.value) }
+        assertOnboarded()
+        assertEquals(1, savedAppends)
+        assertEquals(4, events.count { it is ProgressEvent.StageSkippedByChoice })
+    }
+
+    @Test
+    fun `a write that fails after the shell was recreated shows the save error`() {
+        val held = recreateMidWrite()
+
+        held.complete(ProgressSave.Failed)
+
+        waitForTag("entryLevel:error")
+        pickerButtons.forEach { rule.onNodeWithTag(it).assertIsEnabled() }
+        assertTrue(records.isEmpty())
+        assertFalse(preferences.preferences.value.onboarded)
+    }
+
+    @Test
+    fun `Faster last layer reads Skipped once every 2-look Stage is skipped`() {
+        (bundle.stages + bundle.twoLookStages).forEach {
+            records +=
+                ProgressRecord("seed", records.size + 1L, ProgressEvent.StageSkippedByChoice(it.id, Instant.fromEpochMilliseconds(0)))
+        }
+        onMain { host.restore(bundle) }
+        show(welcome = false)
+        rule
+            .onNodeWithTag("learn:fasterLastLayer:status")
+            .performScrollTo()
+            .assertTextContains("Skipped")
+            .assertTextContains("◇")
+    }
+
+    // GH #503: the whole-Course check opened over a live Lesson.
+
+    /** Runs [block] on the main thread while pumping it: the host confines to Main and resumes there after its writes. */
+    private fun onMain(block: suspend () -> Unit) {
+        val job = CoroutineScope(Dispatchers.Main).async { block() }
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!job.isCompleted) {
+            check(System.currentTimeMillis() < deadline) { "the host call did not finish" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(2)
+        }
+        runBlocking { job.await() }
+    }
+
+    private fun openLiveLesson(kind: SessionKind = SessionKind.LESSON): Lesson {
+        val lesson = (if (kind == SessionKind.TWO_LOOK) bundle.twoLookStages else bundle.stages).first().lessons.first()
+        onMain {
+            host.restore(bundle)
+            host.dispatch { SessionEvent.LessonStarted(lesson, bundle.tutorConfig, it, kind = kind) }
+            host.dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
+            host.dispatch { SessionEvent.PhysicalConfirmed(null, it) }
+        }
+        return lesson
+    }
+
+    private fun openCheckOverALiveLesson(): Lesson {
+        val lesson = openLiveLesson()
+        show(welcome = false)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:checkEndsLesson").assertDoesNotExist()
+        rule.onNodeWithTag("entryLevel:check").performClick()
+        waitForTag("lesson")
+        rule.waitUntil(5_000) { host.state.value.kind == SessionKind.PRACTICE }
+        return lesson
+    }
+
+    private fun assertResumed(lesson: Lesson) {
+        rule.waitUntil(5_000) { host.state.value.kind == SessionKind.LESSON }
+        rule.waitForIdle()
+        assertEquals(
+            lesson.id,
+            host.state.value.lesson
+                ?.id,
+        )
+        assertEquals(SyncState.PHYSICAL_AWAITING_CONFIRM, host.state.value.syncState)
+    }
+
+    @Test
+    fun `closing the check resumes the live Lesson from its Checkpoint`() {
+        val lesson = openCheckOverALiveLesson()
+        rule.onNodeWithTag("lesson:close").performClick()
+        waitForTag("entryLevel")
+        assertResumed(lesson)
+    }
+
+    @Test
+    fun `system Back from the check resumes the live Lesson`() {
+        val lesson = openCheckOverALiveLesson()
+        rule.runOnIdle { back.onBackPressed() }
+        waitForTag("entryLevel")
+        assertResumed(lesson)
+    }
+
+    @Test
+    fun `giving up after a wrong turn in the check resumes the live Lesson`() {
+        val lesson = openCheckOverALiveLesson()
+        rule.onNodeWithTag("moveKey:R").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("lesson:close").performClick()
+        waitForTag("entryLevel")
+        assertResumed(lesson)
+    }
+
+    private fun passTheCheck() {
+        rule.onNodeWithTag("moveKey:U'").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("lesson:next").performClick()
+        waitForTag("learn:topBar")
+        rule.waitUntil(5_000) { events.count { it is ProgressEvent.StageSkippedByCheck } > 0 }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun `passing the check does not resume a Lesson whose Stage the pass skipped`() {
+        openCheckOverALiveLesson()
+        passTheCheck()
+        assertNull(host.state.value.kind)
+    }
+
+    @Test
+    fun `with a live 2-look Lesson the picker says the check ends it`() {
+        openLiveLesson(SessionKind.TWO_LOOK)
+        show(welcome = false)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:checkEndsLesson").assertTextEquals("Starting the check ends your open lesson.")
+    }
+
+    @Test
+    fun `choosing a higher level ends a live Lesson in a newly skipped Stage`() {
+        openLiveLesson()
+        show(welcome = false)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:firstTwoLayers").performClick()
+        waitForTag("learn:topBar")
+        rule.waitUntil(5_000) { host.state.value.kind == null }
     }
 
     private companion object {
