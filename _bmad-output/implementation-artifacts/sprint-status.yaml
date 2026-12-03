@@ -4175,3 +4175,15 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+  - id: "issue-497-deferred-writer-failure-outcome"
+    epic: 12
+    action: "Debug recording: a session writer failure, or a size cap detected on the writer thread, can leave the saved outcome and net ahead of the written frames (ContinuousSessionWriter)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-497-quickscan-test-gaps.md"
+  - id: "issue-497-deferred-partial-anchor-negatives-no-control"
+    epic: 12
+    action: "The partial-anchor finger and skin negative tests in ContinuousFaceletMapperTest have no positive control since the turn test was removed, and most are discarded earlier by the glare rule."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-497-quickscan-test-gaps.md"
