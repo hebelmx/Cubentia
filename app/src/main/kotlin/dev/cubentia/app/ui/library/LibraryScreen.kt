@@ -23,7 +23,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +47,7 @@ import dev.cubentia.app.ui.beta.BetaNote
 import dev.cubentia.app.ui.components.TitleWithTrailing
 import dev.cubentia.app.ui.shell.WindowWidthClass
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.domain.content.AlgorithmId
 import dev.cubentia.domain.content.AlgorithmLibrary
 import dev.cubentia.domain.content.AlgorithmStatus
@@ -124,7 +124,7 @@ fun LibraryScreen(
                             {
                                 val label = text("btn.library.recognize-case")
                                 val beta = if (recognizeBeta) text("msg.feature.beta") else null
-                                OutlinedButton(
+                                SecondaryButton(
                                     onClick = recognize,
                                     modifier =
                                         Modifier.testTag("library:recognize").semantics {

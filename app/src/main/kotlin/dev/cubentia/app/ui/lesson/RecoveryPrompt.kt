@@ -5,12 +5,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.tutor.RecoveryOffer
 
@@ -42,7 +42,7 @@ internal fun RecoveryPrompt(
         modifier = modifier.testTag("lesson:recovery"),
     ) {
         actions.forEach { action ->
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { onAction(action.offer) },
                 enabled = action.enabled,
                 shape = MaterialTheme.shapes.medium,

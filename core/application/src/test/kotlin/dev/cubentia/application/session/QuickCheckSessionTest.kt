@@ -3,6 +3,7 @@ package dev.cubentia.application.session
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.FaceTurn
+import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.cube.Orientation
 import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.recognition.PhysicalObservation
@@ -498,4 +499,152 @@ class QuickCheckSessionTest {
             assertNull(checked.observed)
         }
     }
+
+    // GH #508 (PO 2026-12-03): an Unknown check that follows a mismatch offers neither adopt nor re-solve.
+
+    private fun physicalPlayback(fromAcceptedScan: Boolean = true) =
+        SessionState.IDLE.after(
+            SessionEvent.SolvePlaybackStarted(PLAYBACK_START, PLAYBACK_SOLUTION, T0, TUTOR_CONFIG, fromAcceptedScan),
+            SessionEvent.ModeSwitched(CubeMode.PHYSICAL, T0),
+        )
+
+    private fun restyle(
+        state: SessionState,
+        start: CubeState = PLAYBACK_START,
+        solution: List<Move> = OTHER_SOLUTION,
+        fromAcceptedScan: Boolean = true,
+    ) = state.after(SessionEvent.SolvePlaybackStarted(start, solution, T0, TUTOR_CONFIG, fromAcceptedScan, restyle = true))
+
+    private fun mismatched(state: SessionState) = observed(requested(state), PhysicalObservation.Full(state.expected.apply(R)))
+
+    private fun unreadable() = listOf(PhysicalObservation.Partial(emptyMap()), PhysicalObservation.Partial(mapOf(Face.U to emptyList())))
+
+    private fun unexplained(state: SessionState): List<PhysicalObservation> {
+        val actual = state.expected.apply(R, U, F, R)
+        return listOf(PhysicalObservation.Full(actual), partial(actual, setOf(Face.R, Face.U)))
+    }
+
+    private fun assertActionsHidden(state: SessionState) {
+        assertEquals(Certainty.UNKNOWN, state.quickCheck!!.certainty)
+        assertEquals(SyncState.PHYSICAL_MISMATCH, state.syncState)
+        assertFalse(state.canAdoptObserved)
+        assertFalse(state.canResolveObserved)
+        assertSame(state, reduce(state, SessionEvent.AdoptObserved(T0)).state)
+    }
+
+    @Test fun `an unreadable unknown after a full mismatch hides adopt and re-solve`() {
+        for (state in listOf(physical().after(SessionEvent.PhysicalConfirmed(R, T0)), physicalPlayback())) {
+            val mismatch = mismatched(state)
+            assertEquals(state.kind != SessionKind.SOLVE_PLAYBACK, mismatch.canAdoptObserved)
+            assertEquals(state.kind == SessionKind.SOLVE_PLAYBACK, mismatch.canResolveObserved)
+            for (observation in unreadable()) {
+                val hidden = observed(requested(mismatch), observation)
+                assertSame(mismatch.observed, hidden.observed)
+                assertActionsHidden(hidden)
+                // A further capture that is cancelled or overtaken leaves the held result, and so the hiding.
+                val pending = requested(hidden)
+                assertActionsHidden(pending.after(SessionEvent.QuickCheckCancelled(pending.pendingQuickCheck!!.effectId, T0)))
+            }
+        }
+    }
+
+    @Test fun `an unexplained unknown after a mismatch hides adopt and re-solve`() {
+        for (state in listOf(physical().after(SessionEvent.PhysicalConfirmed(R, T0)), physicalPlayback())) {
+            val reported =
+                if (state.kind == SessionKind.SOLVE_PLAYBACK) mismatched(state) else state.after(SessionEvent.MismatchReported(T0))
+            for (observation in unexplained(state)) {
+                val hidden = observed(requested(reported), observation)
+                assertSame(observation, hidden.observed)
+                assertActionsHidden(hidden)
+                assertEquals(observation is PhysicalObservation.Partial, hidden.offersFullScan)
+            }
+        }
+    }
+
+    @Test fun `an unknown check that is itself the first mismatch still offers adopt and re-solve`() {
+        for (state in listOf(physical().after(SessionEvent.PhysicalConfirmed(R, T0)), physicalPlayback())) {
+            val verified = observed(requested(state), PhysicalObservation.Full(state.expected))
+            for (before in listOf(state, verified)) {
+                val unknown = observed(requested(before), unexplained(before).first())
+                assertEquals(Certainty.UNKNOWN, unknown.quickCheck!!.certainty)
+                assertEquals(true, unknown.canAdoptObserved || unknown.canResolveObserved)
+            }
+        }
+    }
+
+    @Test fun `a known mismatch after a hidden state offers adopt and re-solve again`() {
+        for (state in listOf(physical().after(SessionEvent.PhysicalConfirmed(R, T0)), physicalPlayback())) {
+            val hidden = observed(requested(mismatched(state)), PhysicalObservation.Partial(emptyMap()))
+            val known = mismatched(hidden)
+            assertEquals(true, known.canAdoptObserved || known.canResolveObserved)
+            // The marker goes with the result: a confirmed Move drops both.
+            val moved = hidden.after(SessionEvent.PhysicalConfirmed(F, T0))
+            assertNull(moved.quickCheck)
+            assertFalse(moved.unknownAfterMismatch)
+        }
+    }
+
+    // GH #508 (PO 2026-12-03): a style change on the real cube keeps the earlier Quick Check result.
+
+    @Test fun `a style change on the real cube keeps the verified and mismatch evidence at step 1`() {
+        val physical = physicalPlayback()
+        val verified = observed(requested(physical), PhysicalObservation.Full(physical.expected))
+        val mismatch = mismatched(physical)
+        val hidden = observed(requested(mismatch), PhysicalObservation.Partial(emptyMap()))
+        // A Done and its Back leave a touched layer and no observation, which a fresh scan start would reset.
+        val undone = physical.after(SessionEvent.PhysicalConfirmed(U.inverse(), T0), undo)
+        for (before in listOf(physical, verified, mismatch, hidden, undone)) {
+            val after = restyle(before)
+            assertEquals(OTHER_SOLUTION, after.solution)
+            assertEquals(before.revision + 1, after.revision)
+            assertEquals(PLAYBACK_START, after.expected)
+            assertEquals(PLAYBACK_START, after.virtual)
+            assertFalse(after.history.canUndo)
+            assertEquals(before.syncState, after.syncState)
+            assertEquals(before.quickCheck, after.quickCheck)
+            assertEquals(before.observed, after.observed)
+            assertEquals(before.touchedSinceVerified, after.touchedSinceVerified)
+            assertEquals(before.unknownAfterMismatch, after.unknownAfterMismatch)
+            assertEquals(before.canResolveObserved, after.canResolveObserved)
+            // The shell's following switch to physical mode changes nothing.
+            assertSame(after, reduce(after, SessionEvent.ModeSwitched(CubeMode.PHYSICAL, T0)).state)
+        }
+        assertEquals(emptySet<Face>(), restyle(verified).touchedSinceVerified)
+        assertNull(restyle(undone).observed)
+    }
+
+    @Test fun `a style change drops a pending capture and its re-offer`() {
+        val pending = requested(physicalPlayback())
+        val effect = pending.pendingQuickCheck!!
+        val after = restyle(pending)
+        assertNull(after.pendingQuickCheck)
+        assertNull(restyle(pending.copy(quickCheckRetry = Text("msg.quick-check.stale"))).quickCheckRetry)
+        val late =
+            after.after(SessionEvent.QuickCheckObserved(effect.effectId, effect.revision, PhysicalObservation.Full(PLAYBACK_START), T0))
+        assertEquals(after.copy(lastDiscarded = late.lastDiscarded), late)
+        assertNotNull(late.lastDiscarded)
+    }
+
+    @Test fun `a style change on the virtual cube or from another start is a usual start`() {
+        val physical = physicalPlayback()
+        val verified = observed(requested(physical), PhysicalObservation.Full(physical.expected))
+        val virtual = SessionState.IDLE.after(SessionEvent.SolvePlaybackStarted(PLAYBACK_START, PLAYBACK_SOLUTION, T0, TUTOR_CONFIG))
+        val moved = verified.after(SessionEvent.PhysicalConfirmed(U.inverse(), T0))
+        for ((before, start) in listOf(virtual to PLAYBACK_START, moved to PLAYBACK_START, verified to CubeState.SOLVED.apply(R))) {
+            val solution = if (start == PLAYBACK_START) OTHER_SOLUTION else listOf(R.inverse())
+            val after = restyle(before, start, solution, fromAcceptedScan = false)
+            assertEquals(SyncState.VIRTUAL, after.syncState)
+            assertNull(after.quickCheck)
+            assertNull(after.observed)
+            assertNull(after.touchedSinceVerified)
+        }
+        // Without the flag, the same start on the same cube is a new playback.
+        val again = verified.after(SessionEvent.SolvePlaybackStarted(PLAYBACK_START, OTHER_SOLUTION, T0, TUTOR_CONFIG))
+        assertEquals(SyncState.VIRTUAL, again.syncState)
+        assertNull(again.quickCheck)
+    }
 }
+
+private val PLAYBACK_START = CubeState.SOLVED.apply(R, U)
+private val PLAYBACK_SOLUTION = listOf(U.inverse(), R.inverse())
+private val OTHER_SOLUTION = listOf(U.inverse(), R.inverse(), F, F.inverse())

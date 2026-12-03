@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.cubentia.app.solver.MethodSolutionCache
 import dev.cubentia.app.solver.MethodSolverFactory
+import dev.cubentia.application.session.Effect
 import dev.cubentia.application.usecase.MethodSolveFunction
 import dev.cubentia.application.usecase.SolveByMethod
 import dev.cubentia.domain.content.AlgorithmId
@@ -69,6 +70,7 @@ class SolutionStyleViewModelTest {
     private var deadline = 3_000L
     private var revision = 7L
     private val restarts: MutableList<List<Move>> = Collections.synchronizedList(mutableListOf())
+    private val discarded: MutableList<Effect.MethodSolve> = Collections.synchronizedList(mutableListOf())
 
     private val search =
         MethodSolveFunction { state, method, content, statuses, shouldContinue ->
@@ -109,7 +111,7 @@ class SolutionStyleViewModelTest {
         style: SolutionStyle,
         statuses: Map<AlgorithmId, AlgorithmStatus> = emptyMap(),
         restart: suspend (List<Move>) -> Unit = { restarts += it },
-    ) = choose(style, bundle, statuses, { revision }, { input }, restart)
+    ) = choose(style, bundle, statuses, { revision }, { input }, { discarded += it }, restart)
 
     private fun SolutionStyleViewModel.awaitPlaying(style: SolutionStyle) = awaitState { it.building == null && it.playing == style }
 
@@ -117,6 +119,8 @@ class SolutionStyleViewModelTest {
 
     private fun SolutionStyleViewModel.awaitState(predicate: (SolutionStyleState) -> Boolean): SolutionStyleState =
         runBlocking { withTimeout(10_000) { state.first(predicate) } }
+
+    private fun awaitDiscarded(count: Int) = runBlocking { withTimeout(10_000) { while (discarded.size < count) delay(5) } }
 
     private fun awaitRestarts(count: Int) = runBlocking { withTimeout(10_000) { while (restarts.size < count) delay(5) } }
 
@@ -254,13 +258,32 @@ class SolutionStyleViewModelTest {
     @Test fun aResultForAnOlderSessionRevisionIsDiscardedWithNoMessage() {
         held.set(true)
         val vm = viewModel()
-        vm.choose(SolutionStyle.BEGINNER, bundle, emptyMap(), { revision }, { CubeState.SOLVED }) { restarts += it }
+        vm.choose(SolutionStyle.BEGINNER, bundle, emptyMap(), { revision }, { CubeState.SOLVED }, { discarded += it }) {
+            restarts += it
+        }
+        awaitSearches(1)
         revision++
         held.set(false)
         val shown = vm.awaitState { it.building == null }
         assertEquals(SolutionStyleState(), shown)
+        awaitDiscarded(1)
         Thread.sleep(50)
         assertTrue(restarts.isEmpty())
+        // The record names the Effect and the revision it was issued at (GH #508).
+        assertEquals(listOf(revision - 1), discarded.map { it.revision })
+    }
+
+    @Test fun aBuildCancelledBeforeItCompletesRecordsNoDiscard() {
+        held.set(true)
+        val vm = viewModel()
+        vm.tap(SolutionStyle.BEGINNER)
+        awaitSearches(1)
+        vm.sessionMoved(revision + 1, CubeState.SOLVED)
+        vm.tap(SolutionStyle.TWO_LOOK)
+        vm.tap(SolutionStyle.SHORTEST)
+        held.set(false)
+        Thread.sleep(100)
+        assertTrue(discarded.isEmpty())
     }
 
     @Test fun aSessionMoveCancelsAPendingBuildAtOnce() {
@@ -305,6 +328,9 @@ class SolutionStyleViewModelTest {
         vm.awaitPlaying(SolutionStyle.BEGINNER)
         awaitRestarts(1)
         assertEquals(2, searches.get())
+        // Only the dropped result is recorded, not the one that loaded (GH #508).
+        awaitDiscarded(1)
+        assertEquals(listOf(revision - 1), discarded.map { it.revision })
     }
 
     @Test fun aCachedMethodIsBuiltAgainOnlyWhenThePreferredAlgorithmsDiffer() {

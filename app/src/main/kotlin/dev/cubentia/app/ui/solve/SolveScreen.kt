@@ -13,7 +13,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +32,7 @@ import dev.cubentia.app.ui.editor.EditorDiscardDialog
 import dev.cubentia.app.ui.editor.ManualCubeEditor
 import dev.cubentia.app.ui.freecube.FreeCubeScreen
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.FaceTurn
@@ -162,7 +162,7 @@ fun SolveScreen(
                         Button(onClick = flow::closeEditor, modifier = Modifier.testTag("solve:alreadySolved:again")) {
                             Text(strings.resolve(ContentText("btn.solve.again")))
                         }
-                        OutlinedButton(onClick = onLearn, modifier = Modifier.testTag("solve:alreadySolved:learn")) {
+                        SecondaryButton(onClick = onLearn, modifier = Modifier.testTag("solve:alreadySolved:learn")) {
                             Text(strings.resolve(ContentText("btn.solve.go-learn")))
                         }
                     }
@@ -215,7 +215,7 @@ private fun ScanButton(
     val modifier = Modifier.testTag(tag)
     if (outlined) {
         val betaLabel = strings.resolve(ContentText("msg.feature.beta"))
-        OutlinedButton(
+        SecondaryButton(
             onClick,
             if (beta) modifier.semantics { contentDescription = "$label, $betaLabel" } else modifier,
         ) {

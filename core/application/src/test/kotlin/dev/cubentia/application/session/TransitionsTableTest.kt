@@ -263,6 +263,12 @@ class TransitionsTableTest {
                 listOf(planning, overtaken, planning.after(undo), b, SessionState.IDLE).map { it to planEffect.failed() }
             }
 
+            is SessionEvent.MethodSolveDiscarded -> {
+                // Records `lastDiscarded` alone, in any session; ignored idle.
+                val physicalPlayback = playback.after(SessionEvent.ModeSwitched(CubeMode.PHYSICAL, sample.at))
+                listOf(SessionState.IDLE, fresh, b, askedB, bWithFeedback, planning, playback, physicalPlayback).map { it to sample }
+            }
+
             is SessionEvent.CheckpointSaveFailed, is SessionEvent.CheckpointLoadFailed,
             is SessionEvent.SnapshotSaveFailed, is SessionEvent.SnapshotLoadFailed,
             -> {
@@ -435,6 +441,7 @@ class TransitionsTableTest {
             playbackStarted(),
             SessionEvent.SessionEnded(lessonStarted(other).at),
             SessionEvent.SolvePlaybackEnded(lessonStarted(other).at),
+            SessionEvent.MethodSolveDiscarded(1, 0, lessonStarted(other).at),
             commit(F),
             undo,
             redo,
@@ -504,7 +511,7 @@ class TransitionsTableTest {
         assertEquals(names.size, names.toSet().size, "duplicate rows: $names")
         assertEquals(eventTypes, names.toSet())
         assertEquals(eventTypes, samples.keys)
-        assertEquals(36, eventTypes.size)
+        assertEquals(37, eventTypes.size)
     }
 
     @Test

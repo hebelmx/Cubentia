@@ -906,14 +906,14 @@ class ScanReviewScreenTest {
         retake = {}
         launch(darkTheme = darkTheme)
         assertLabelOnSurface("review:calibrate:offer", tokens)
-        assertHairlineBorder("review:calibrate:offer", tokens)
+        assertSecondaryBorder("review:calibrate:offer", tokens)
         rule.onNodeWithTag("review:retakeFaces").performScrollTo().performClick()
         assertLabelOnSurface("review:retake:cancel", tokens)
-        assertHairlineBorder("review:retake:cancel", tokens)
+        assertSecondaryBorder("review:retake:cancel", tokens)
     }
 
-    /** The middle of the left edge is the button's border. */
-    private fun assertHairlineBorder(
+    /** The middle of the left edge is the button's border: `ink-secondary` (PO 2026-12-03, GH #508). */
+    private fun assertSecondaryBorder(
         tag: String,
         tokens: CubentiaTokens,
     ) {
@@ -924,9 +924,9 @@ class ScanReviewScreenTest {
                 .captureToImage()
                 .toPixelMap()
         val edge = pixels[0, pixels.height / 2]
-        val expected = tokens.hairline
+        val expected = tokens.inkSecondary
         val channels = listOf(edge.red - expected.red, edge.green - expected.green, edge.blue - expected.blue)
-        assertTrue("$tag border $edge is not hairline $expected", channels.all { abs(it) <= INK_TOLERANCE })
+        assertTrue("$tag border $edge is not ink-secondary $expected", channels.all { abs(it) <= INK_TOLERANCE })
     }
 
     @Test fun `close stays enabled and ink-primary after an edit and while painting`() {

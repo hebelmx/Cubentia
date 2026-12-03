@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +46,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.components.TitleWithTrailing
 import dev.cubentia.app.ui.components.wholeWords
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.app.ui.trend.TrendRow
 import dev.cubentia.application.session.AttemptRecord
@@ -668,7 +668,7 @@ fun StageDetailScreen(
                     label = stringResource(R.string.stage_trend_label),
                     modifier = Modifier.testTag("stageDetail:trend"),
                 )
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onPracticeStage,
                     enabled = practiceEnabled,
                     modifier =

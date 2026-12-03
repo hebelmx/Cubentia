@@ -270,19 +270,19 @@ class SolveFromScanRouteTest {
             rule.onNodeWithTag("editor:accept").assertDoesNotExist()
         }
 
-    @Test fun manualEntryAfterAPartialCaptureOpensTheSeededEditorWithEveryStickerToFill() =
+    @Test fun manualEntryAfterAPartialCaptureThatReadNoStickerOpensTheBlankEditorWithTheFallbackNote() =
         solveScan { main, scan, started ->
             captureCube(scan, faces = 2)
             val viewModel = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
             val phase = viewModel.phase as GuidedScanPhase.Viewfinder
             assertEquals(2, phase.captured.size)
-            val stickers = GuidedScanFlow.fallbackStickers(phase, viewModel.saved)
+            val stickers = checkNotNull(GuidedScanFlow.fallbackStickers(phase, viewModel.saved))
+            // Two faces without all six centers name no color: there is no scan to keep (PO 2026-12-03, GH #508).
+            assertTrue(stickers.filterIndexed { index, _ -> index % 9 != 4 }.all { it == null })
             rule.onNodeWithTag("scanEnterColors").performClick()
             rule.waitForIdle()
             returnToSolve(main, scan, started, ScanOutcome.FellBackToEditor(stickers))
-            rule.onNodeWithTag("solve:scanNote").assertTextEquals(KEPT_NOTE)
-            rule.onNodeWithTag("editor:instruction").assertTextEquals("6 faces left to enter: Up, Front, Right, Back, Left, Down.")
-            rule.onNodeWithTag("editor:accept").performScrollTo().assertIsNotEnabled()
+            rule.onNodeWithTag("solve:scanNote").assertTextEquals("No scan this time. Enter your cube's colors here.")
         }
 
     @Test fun manualEntryFromTheDenialCardOpensTheBlankEditorWithTheFallbackNote() =

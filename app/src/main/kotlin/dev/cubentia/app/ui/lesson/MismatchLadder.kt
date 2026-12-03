@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.text.Text as ContentText
 
@@ -66,7 +66,7 @@ fun MismatchLadder(
                     Column(Modifier.testTag("mismatch:quickCheck")) {
                         Text(strings.resolve(ContentText("msg.physical.mismatch.quick-check")))
                         quickCheck()
-                        OutlinedButton(onClick = { onRungChange(1) }, modifier = Modifier.testTag("mismatch:nextQuestion")) {
+                        SecondaryButton(onClick = { onRungChange(1) }, modifier = Modifier.testTag("mismatch:nextQuestion")) {
                             Text(strings.resolve(ContentText("msg.physical.mismatch.next-question")))
                         }
                     }
@@ -84,7 +84,7 @@ fun MismatchLadder(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onRungChange(2) },
                         shape = MaterialTheme.shapes.medium,
                         modifier =
@@ -113,35 +113,35 @@ fun MismatchLadder(
                     verticalArrangement = Arrangement.spacedBy(Spacing.s2),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onRungChange(3) },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:top_left"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-top-left")))
                     }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onRungChange(3) },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:top_right"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-top-right")))
                     }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onRungChange(3) },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:bottom_left"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-bottom-left")))
                     }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onRungChange(3) },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:bottom_right"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-bottom-right")))
                     }
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onRungChange(3) },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:none"),
@@ -153,7 +153,7 @@ fun MismatchLadder(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onRungChange(3) },
                         shape = MaterialTheme.shapes.medium,
                         modifier =
@@ -195,7 +195,7 @@ fun MismatchLadder(
                 }
             }
         }
-        OutlinedButton(
+        SecondaryButton(
             onClick = onMatchesAfterAll,
             shape = MaterialTheme.shapes.medium,
             modifier =
