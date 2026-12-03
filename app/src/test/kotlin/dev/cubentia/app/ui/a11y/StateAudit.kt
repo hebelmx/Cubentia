@@ -19,6 +19,7 @@ import dev.cubentia.app.random.KotlinRandomSource
 import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.TickingClock
 import dev.cubentia.app.ui.editor.EditorFixtures
+import dev.cubentia.app.ui.editor.InlineTurnSearch
 import dev.cubentia.app.ui.editor.ManualCubeEditor
 import dev.cubentia.app.ui.lesson.LessonScreen
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -316,7 +317,9 @@ internal fun auditEditorStates(rule: ComposeContentTestRule) {
     var initialSet by mutableStateOf(emptySet<Int>())
     rule.setContent {
         fontScale200 {
-            CubentiaTheme { ManualCubeEditor(strings = strings, onAccept = {}, initial = initial, fresh = fresh, initialSet = initialSet) }
+            InlineTurnSearch {
+                ManualCubeEditor(strings = strings, onAccept = {}, initial = initial, fresh = fresh, initialSet = initialSet)
+            }
         }
     }
 

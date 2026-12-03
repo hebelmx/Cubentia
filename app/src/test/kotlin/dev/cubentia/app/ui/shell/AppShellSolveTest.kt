@@ -3,6 +3,7 @@ package dev.cubentia.app.ui.shell
 import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,6 +36,9 @@ import dev.cubentia.app.session.TickingClock
 import dev.cubentia.app.session.testFlags
 import dev.cubentia.app.solver.SolverLoad
 import dev.cubentia.app.solver.SolverSource
+import dev.cubentia.app.ui.editor.EditorFixtures
+import dev.cubentia.app.ui.editor.HeldDispatcher
+import dev.cubentia.app.ui.editor.LocalTurnSearchDispatcher
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.solve.SolvePhase
@@ -64,6 +68,7 @@ import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Orientation
 import dev.cubentia.domain.cube.Turn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -181,24 +186,27 @@ class AppShellSolveTest {
         cameraScan: dev.cubentia.application.port.FlagLevel = dev.cubentia.application.port.FlagLevel.OFF,
         quickCheck: dev.cubentia.app.scan.QuickCheckCapture? = null,
         catalog: LessonCatalog = LessonCatalog.of(ContentLoadResult.Loaded(bundle)),
+        search: CoroutineDispatcher = Dispatchers.Unconfined,
     ) {
         val freeCube = FreeCubeViewModel()
         rule.setContent {
             view = androidx.compose.ui.platform.LocalView.current
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            CubentiaTheme(darkTheme = dark) {
-                AppShell(
-                    host,
-                    catalog,
-                    freeCube,
-                    false,
-                    testFlags(cameraScan = cameraScan, quickScan = quickLevel),
-                    solveFlow = flow,
-                    onScan = scan,
-                    onQuickScan = quickScan,
-                    quickCheck = quickCheck,
-                    solutionStyles = styles,
-                )
+            CompositionLocalProvider(LocalTurnSearchDispatcher provides search) {
+                CubentiaTheme(darkTheme = dark) {
+                    AppShell(
+                        host,
+                        catalog,
+                        freeCube,
+                        false,
+                        testFlags(cameraScan = cameraScan, quickScan = quickLevel),
+                        solveFlow = flow,
+                        onScan = scan,
+                        onQuickScan = quickScan,
+                        quickCheck = quickCheck,
+                        solutionStyles = styles,
+                    )
+                }
             }
         }
         rule.waitForIdle()
@@ -478,6 +486,74 @@ class AppShellSolveTest {
         click("solve:enterColors")
         assertEquals(CubeColor.WHITE, (flow.phase.value as SolvePhase.Editing).initial.colors[0])
         org.junit.Assert.assertNotEquals(red, rule.onNodeWithTag("sticker:0").fetchSemanticsNode().config[StickerColorKey])
+    }
+
+    private fun selected(tag: String) =
+        rule
+            .onNodeWithTag(tag)
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.Selected) == true
+
+    private fun leaveAndReturn() {
+        click("nav:learn")
+        rule.onNodeWithTag("editor:accept").assertDoesNotExist()
+        click("nav:solve")
+    }
+
+    @Test fun theSelectedStickerAndShownFaceSurviveATabSwitch() {
+        show()
+        click("nav:solve")
+        click("solve:enterColors")
+        click("editor:face:2")
+        click("sticker:23")
+        leaveAndReturn()
+        rule.onNodeWithTag("editor:face:2").assertIsSelected()
+        assertTrue(selected("sticker:23"))
+        // A face chosen on its tab leaves nothing selected, and it comes back that way.
+        click("editor:face:4")
+        leaveAndReturn()
+        rule.onNodeWithTag("editor:face:4").assertIsSelected()
+        rule.onNodeWithTag("editor:selected").assertDoesNotExist()
+    }
+
+    /** A scan fallback with Up read at 180 degrees and the last sticker unread: painting it turns Up. */
+    private fun openOneStickerShortOfATurn() {
+        val entered = EditorFixtures.turned(EditorFixtures.scrambled, mapOf(0 to 2))
+        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.FellBackToEditor(entered.colors.dropLast(1) + null)) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("swatch:${EditorFixtures.scrambled.colors[53].name}").performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    private fun assertUpTurned() {
+        rule.onNodeWithTag("editor:turned").performScrollTo().assertTextEquals("We turned the Up face to match the others.")
+        val state = rule.onNodeWithTag("editor:face:0").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        assertTrue(state, state.contains("Turned to match"))
+        rule.onNodeWithTag("editor:accept").performScrollTo().assertIsEnabled()
+    }
+
+    @Test fun theTurnedNoteSurvivesATabSwitch() {
+        show()
+        click("nav:solve")
+        openOneStickerShortOfATurn()
+        assertUpTurned()
+        leaveAndReturn()
+        assertUpTurned()
+    }
+
+    @Test fun aTabSwitchWhileTheTurnSearchIsPendingSearchesAgainOnReturn() {
+        val held = HeldDispatcher()
+        show(search = held)
+        click("nav:solve")
+        openOneStickerShortOfATurn()
+        rule.onNodeWithTag("editor:turned").assertDoesNotExist()
+        leaveAndReturn()
+        rule.onNodeWithTag("editor:turned").assertDoesNotExist()
+        rule.onNodeWithTag("editor:accept").performScrollTo().assertIsNotEnabled()
+        rule.runOnIdle { held.release() }
+        rule.waitForIdle()
+        assertUpTurned()
     }
 
     @Test fun closingAFreshEditorWithNothingEnteredReturnsHomeAtOnce() {

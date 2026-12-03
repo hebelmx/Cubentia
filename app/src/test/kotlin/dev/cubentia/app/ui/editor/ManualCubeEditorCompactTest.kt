@@ -12,12 +12,17 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -25,6 +30,8 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.render.RenderStyle
 import dev.cubentia.app.render.StickerColorKey
 import dev.cubentia.app.render.StickerGlyphInkKey
+import dev.cubentia.app.ui.a11y.assertNoTextOverflow
+import dev.cubentia.app.ui.a11y.fontScale200
 import dev.cubentia.app.ui.editor.EditorFixtures.solved
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.appearance.StickerAppearance
@@ -44,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import dev.cubentia.domain.cube.Color as CubeColor
 
 /** One-face mode: windows too narrow for a 48dp cell per net sticker edit one face at a time. */
@@ -72,7 +80,7 @@ class ManualCubeEditorCompactTest {
         initialSet: Set<Int> = emptySet(),
     ) {
         val content: @androidx.compose.runtime.Composable () -> Unit = {
-            CubentiaTheme {
+            InlineTurnSearch {
                 if (windowSizeClass == null) {
                     ManualCubeEditor(
                         strings = strings,
@@ -539,6 +547,100 @@ class ManualCubeEditorCompactTest {
         assertEquals(shownTop, swatch(CubeColor.WHITE).bounds().top)
         assertEquals(paletteTop, shownTop)
         faceTab(1).assertIsSelected()
+    }
+
+    private fun cueExists(index: Int): Boolean =
+        rule.onAllNodesWithTag("sticker:$index:cue", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun `a cue set on a face the view moved away from never plays on return`() {
+        launch()
+        // Control: a cue on a face still shown plays.
+        sticker(7).performClick()
+        rule.mainClock.autoAdvance = false
+        swatch(CubeColor.RED).performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertTrue(cueExists(7))
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        // Painting Up's last sticker moves the view on to Right.
+        rule.mainClock.autoAdvance = false
+        swatch(CubeColor.RED).performClick()
+        rule.mainClock.advanceTimeBy(50)
+        faceTab(1).assertIsSelected()
+        faceTab(0).performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(50)
+        faceTab(0).assertIsSelected()
+        assertFalse(cueExists(8))
+    }
+
+    @Test
+    fun `paint mode sets the shown face's stickers and keeps going across faces`() {
+        launch(fresh = true)
+        swatch(CubeColor.RED).performTouchInput { longClick() }
+        rule.waitForIdle()
+        assertEquals("Painting red. Tap stickers to set them. Tap red again to stop.", text("editor:instruction"))
+        assertFalse(sticker(0).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true)
+        val up = (0 until PER_FACE).filter { it != CENTER }
+        up.forEach { sticker(it).performScrollTo().performClick() }
+        rule.waitForIdle()
+        up.forEach { assertEquals("$it", fill(CubeColor.RED), drawnColor(it)) }
+        // The view stays on the painted face; the Learner picks the next one.
+        faceTab(0).assertIsSelected()
+        assertEquals(setOf(0), facesDone())
+        showFace(2)
+        sticker(18).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(fill(CubeColor.RED), drawnColor(18))
+        faceTab(2).assertIsSelected()
+        tapSwatch(CubeColor.RED)
+        rule.onNodeWithTag("swatch:RED:check", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    // Native graphics for real font metrics: the legacy mode's fixed ones overstate the dp-sized ✓ and glyphs.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a locked swatch with its glyph keeps its check inside it at 200 percent`() {
+        rule.setContent {
+            fontScale200 {
+                InlineTurnSearch {
+                    ManualCubeEditor(strings = strings, onAccept = {}, style = RenderStyle(colorBlindGlyphs = true))
+                }
+            }
+        }
+        CubeColor.entries.forEach { color ->
+            swatch(color).performTouchInput { longClick() }
+            rule.waitForIdle()
+            assertEquals(
+                Color(StickerAppearance.of(color).glyphInk),
+                swatch(color).fetchSemanticsNode().config[StickerGlyphInkKey],
+            )
+            val bounds = swatch(color).bounds()
+            val badge = rule.onNodeWithTag("swatch:${color.name}:check", useUnmergedTree = true).bounds()
+            assertTrue("$color width", bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
+            assertTrue("$color badge inside", badge.left >= bounds.left && badge.right <= bounds.right)
+            assertTrue("$color badge inside", badge.top >= bounds.top && badge.bottom <= bounds.bottom)
+            // The badge sits in the top end corner, clear of the glyph's center.
+            assertTrue("$color badge corner", badge.bottom - badge.top < (bounds.bottom - bounds.top) / 2)
+            val glyph =
+                rule
+                    .onNode(
+                        hasText(StickerAppearance.of(color).glyph.toString()) and hasAnyAncestor(hasTestTag("swatch:${color.name}")),
+                        useUnmergedTree = true,
+                    ).assertExists()
+                    .bounds()
+            assertTrue("$color glyph inside", glyph.left >= bounds.left && glyph.right <= bounds.right)
+            assertTrue("$color glyph inside", glyph.top >= bounds.top && glyph.bottom <= bounds.bottom)
+            val x = (glyph.left + glyph.right) / 2
+            val y = (glyph.top + glyph.bottom) / 2
+            assertFalse("$color badge over glyph", x >= badge.left && x <= badge.right && y >= badge.top && y <= badge.bottom)
+        }
+        // The 6dp hold bands' glyphs are left out: a line box cannot fit that band, by design.
+        rule.assertNoTextOverflow("locked swatch at 200%") { node ->
+            generateSequence(node) { it.parent }.any {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("editor:hold:") == true
+            }
+        }
     }
 
     @Test

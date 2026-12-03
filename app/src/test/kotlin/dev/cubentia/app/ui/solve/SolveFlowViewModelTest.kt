@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.app.solver.SolverLoad
 import dev.cubentia.app.solver.SolverSource
+import dev.cubentia.app.ui.editor.EditorResume
 import dev.cubentia.application.port.CubeSolver
 import dev.cubentia.application.port.SolveResult
 import dev.cubentia.domain.cube.Color
@@ -204,6 +205,7 @@ class SolveFlowViewModelTest {
         // Leaving again without new edits keeps the same stickers.
         vm.leaveSolveTab()
         assertEquals(painted, (vm.phase.value as SolvePhase.Editing).initial)
+        assertEquals(setOf(0, 1, 9), (vm.phase.value as SolvePhase.Editing).set)
     }
 
     @Test fun theEditorOpensFreshOnlyUntilACubeIsAccepted() =
@@ -226,6 +228,30 @@ class SolveFlowViewModelTest {
             vm.scanDenied()
             assertTrue((vm.phase.value as SolvePhase.Editing).fresh)
         }
+
+    @Test fun theEditorReopensWhereItWasAfterATabSwitch() {
+        val vm = viewModel(source(CubeSolver { error("A draft must not solve") }))
+        vm.enterColors()
+        // A resume alone (no sticker changed) is kept too.
+        val looking = EditorResume(null, 4, emptyList(), null)
+        vm.onResume(looking)
+        vm.leaveSolveTab()
+        assertEquals(SolvePhase.Editing(CubeState.SOLVED.toFacelets(), fresh = true, resume = looking), vm.phase.value)
+        // A second switch with nothing reported keeps it.
+        vm.leaveSolveTab()
+        assertEquals(looking, (vm.phase.value as SolvePhase.Editing).resume)
+        val painted = EditorResume(9, 1, listOf(0), 8)
+        vm.onEdit(cube.toFacelets(), setOf(8))
+        vm.onResume(painted)
+        vm.leaveSolveTab()
+        assertEquals(SolvePhase.Editing(cube.toFacelets(), fresh = true, set = setOf(8), resume = painted), vm.phase.value)
+        // Closing drops it; a resume reported outside the editor is ignored.
+        vm.closeEditor()
+        vm.onResume(painted)
+        vm.enterColors()
+        vm.leaveSolveTab()
+        assertNull((vm.phase.value as SolvePhase.Editing).resume)
+    }
 
     @Test fun closingTheEditorDiscardsItsDraft() {
         val vm = viewModel(source(CubeSolver { error("A draft must not solve") }))

@@ -8,6 +8,7 @@ import dev.cubentia.app.solver.MethodSolveWarmUp
 import dev.cubentia.app.solver.SolveDeadline
 import dev.cubentia.app.solver.SolverLoad
 import dev.cubentia.app.solver.SolverSource
+import dev.cubentia.app.ui.editor.EditorResume
 import dev.cubentia.app.ui.editor.editedFrom
 import dev.cubentia.application.session.Effect
 import dev.cubentia.application.usecase.SolveCube
@@ -44,6 +45,7 @@ sealed interface SolvePhase {
      * The open editor: [fresh] when it opens on the default solved cube with no cube accepted yet (#253), and [set] the
      * stickers already set in it (kept across a Solve tab switch). [seeded] (GH #321) when a scan's stickers opened it:
      * only those in [set] hold a color, every other non-center sticker is unset ([initial] holds a placeholder there).
+     * [resume] is where the editor was when the Solve tab was left.
      */
     data class Editing(
         val initial: Facelets,
@@ -52,6 +54,7 @@ sealed interface SolvePhase {
         val fresh: Boolean = false,
         val set: Set<Int> = emptySet(),
         val seeded: Boolean = false,
+        val resume: EditorResume? = null,
     ) : SolvePhase
 
     data class Solving(
@@ -102,6 +105,9 @@ class SolveFlowViewModel
         /** The open editor's set stickers, kept with [draft]. */
         private var draftSet: Set<Int> = emptySet()
 
+        /** Where the open editor is (selection, face, turned note, waiting paint), kept like [draft]. */
+        private var draftResume: EditorResume? = null
+
         /** The stickers the open editor opened on, kept across a Solve tab switch: what an edit is measured against. */
         private var opened: Facelets? = null
 
@@ -114,6 +120,7 @@ class SolveFlowViewModel
         private fun show(next: SolvePhase) {
             draft = null
             draftSet = emptySet()
+            draftResume = null
             opened = (next as? SolvePhase.Editing)?.initial
             mutableConfirmDiscard.value = false
             mutablePhase.value = next
@@ -153,6 +160,11 @@ class SolveFlowViewModel
                 draft = facelets
                 draftSet = set
             }
+        }
+
+        /** Where the open editor is now; kept so it reopens there after a Solve tab switch. */
+        fun onResume(resume: EditorResume) {
+            if (mutablePhase.value is SolvePhase.Editing) draftResume = resume
         }
 
         private var job: Job? = null
@@ -231,12 +243,20 @@ class SolveFlowViewModel
 
         fun leaveSolveTab() {
             cancelSolving()
-            // The editor leaves composition with the tab: it reopens on the unaccepted stickers.
+            // The editor leaves composition with the tab: it reopens on the unaccepted stickers, where it was.
             val current = mutablePhase.value
-            val edited = draft
-            if (current is SolvePhase.Editing && edited != null) mutablePhase.value = current.copy(initial = edited, set = draftSet)
+            if (current is SolvePhase.Editing) {
+                val edited = draft
+                mutablePhase.value =
+                    current.copy(
+                        initial = edited ?: current.initial,
+                        set = if (edited != null) draftSet else current.set,
+                        resume = draftResume ?: current.resume,
+                    )
+            }
             draft = null
             draftSet = emptySet()
+            draftResume = null
             mutableConfirmDiscard.value = false
             scanned = null
             scannedColors = null

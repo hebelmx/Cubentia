@@ -53,9 +53,12 @@ import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Facelets
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -99,9 +102,14 @@ class ManualCubeEditorTest {
         restoration: StateRestorationTester? = null,
         hapticsOn: Boolean = true,
         seeded: Boolean = false,
+        search: CoroutineDispatcher = Dispatchers.Unconfined,
     ) {
         val content: @androidx.compose.runtime.Composable () -> Unit = {
-            CompositionLocalProvider(LocalHaptics provides hapticsOn, LocalHapticFeedback provides haptics) {
+            CompositionLocalProvider(
+                LocalHaptics provides hapticsOn,
+                LocalHapticFeedback provides haptics,
+                LocalTurnSearchDispatcher provides search,
+            ) {
                 CubentiaTheme {
                     ManualCubeEditor(
                         strings = strings,
@@ -177,6 +185,25 @@ class ManualCubeEditorTest {
         rule.onNodeWithTag("sticker:0:cue", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("sticker:1:cue", useUnmergedTree = true).assertDoesNotExist()
         assertTrue(isSelected(1))
+    }
+
+    @Test
+    fun `the full net plays the cue on a sticker whose face the selection has left`() {
+        launch()
+        sticker(8).performClick()
+        rule.mainClock.autoAdvance = false
+        swatch(CubeColor.RED).performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertTrue(isSelected(9))
+        rule.onNodeWithTag("sticker:8:cue", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the turn search runs on the default dispatcher unless one is provided`() {
+        var dispatcher: CoroutineDispatcher? = null
+        rule.setContent { dispatcher = LocalTurnSearchDispatcher.current }
+        rule.waitForIdle()
+        assertSame(Dispatchers.Default, dispatcher)
     }
 
     @Test
@@ -843,6 +870,103 @@ class ManualCubeEditorTest {
         initial = scrambled
         rule.waitForIdle()
         CubeColor.entries.forEach { assertFalse(isLocked(it)) }
+    }
+
+    // GH #502: the turn search runs off the caller's thread.
+
+    @Test
+    fun `while the turn search is pending nothing turns, no problem shows and Accept is disabled`() {
+        val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
+        val held = HeldDispatcher()
+        launch(entered, fresh = true, initialSet = editable - 53, search = held)
+        paint(53, scrambled.colors[53])
+        assertEquals(1, held.pending)
+        assertEquals(fill(entered.colors[0]), drawnColor(0))
+        assertEquals(emptyList<String>(), problemLines())
+        assertEquals(emptySet<Int>(), outlined())
+        rule.onNodeWithTag("editor:turned").assertDoesNotExist()
+        rule.onNodeWithTag("editor:instruction").assertDoesNotExist()
+        accept().assertIsNotEnabled()
+        assertEquals(entered, changes.last().first)
+        rule.runOnIdle { held.release() }
+        rule.waitForIdle()
+        assertEquals("We turned the Up face to match the others.", text("editor:turned"))
+        // The turned stickers are reported again.
+        assertEquals(scrambled, changes.last().first)
+        accept().assertIsEnabled()
+    }
+
+    @Test
+    fun `a turn search another paint overtakes is discarded`() {
+        val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
+        val held = HeldDispatcher()
+        launch(entered, fresh = true, initialSet = editable - 53, search = held)
+        paint(53, scrambled.colors[53])
+        val other = CubeColor.entries.first { it != entered.colors[0] }
+        paint(0, other)
+        rule.runOnIdle { held.release() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("editor:turned").assertDoesNotExist()
+        assertEquals(fill(other), drawnColor(0))
+        assertEquals(
+            entered.colors.drop(1).dropLast(1),
+            changes
+                .last()
+                .first.colors
+                .drop(1)
+                .dropLast(1),
+        )
+        assertTrue(problemLines().isNotEmpty())
+    }
+
+    @Test
+    fun `a recreation while the turn search is pending searches again and applies the turn`() {
+        val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
+        val held = HeldDispatcher()
+        val restoration = StateRestorationTester(rule)
+        launch(entered, fresh = true, initialSet = editable - 53, restoration = restoration, search = held)
+        paint(53, scrambled.colors[53])
+        restoration.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        rule.onNodeWithTag("editor:turned").assertDoesNotExist()
+        assertEquals(emptyList<String>(), problemLines())
+        rule.runOnIdle { held.release() }
+        rule.waitForIdle()
+        assertEquals("We turned the Up face to match the others.", text("editor:turned"))
+        assertEquals(scrambled, changes.last().first)
+        accept().assertIsEnabled()
+    }
+
+    @Test
+    fun `a changed initial set alone starts the editor over with paint mode off`() {
+        var initialSet by mutableStateOf(emptySet<Int>())
+        rule.setContent {
+            InlineTurnSearch {
+                ManualCubeEditor(strings = strings, onAccept = {}, fresh = true, initialSet = initialSet)
+            }
+        }
+        paint(0, CubeColor.RED)
+        longPress(CubeColor.BLUE)
+        initialSet = editable - 53
+        rule.waitForIdle()
+        CubeColor.entries.forEach { assertFalse(isLocked(it)) }
+        assertEquals(fill(solved[0]), drawnColor(0))
+        assertTrue(isSelected(53))
+        assertEquals("1 face left to enter: Back.", text("editor:instruction"))
+    }
+
+    @Test
+    fun `a swatch offers TalkBack the lock action once`() {
+        launch()
+        CubeColor.entries.forEach { color ->
+            val config = swatch(color).fetchSemanticsNode().config
+            assertNull(config[SemanticsActions.OnLongClick].label)
+            assertEquals(listOf("Lock this color"), config[SemanticsActions.CustomActions].map { it.label })
+        }
+        longPress(CubeColor.RED)
+        val locked = swatch(CubeColor.RED).fetchSemanticsNode().config
+        assertNull(locked[SemanticsActions.OnLongClick].label)
+        assertEquals(listOf("Stop painting"), locked[SemanticsActions.CustomActions].map { it.label })
     }
 
     /** GH #321: U read whole and two F stickers read; every other non-center sticker is unset. */
