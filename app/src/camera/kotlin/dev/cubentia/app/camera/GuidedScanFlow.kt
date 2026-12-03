@@ -28,9 +28,10 @@ import kotlin.math.sqrt
 /** The Guided Scan Activity's decisions, kept pure so they are unit-tested without a camera or a permission dialog. */
 internal object GuidedScanFlow {
     /**
-     * GH #501 (PO decision 2026-12-03): the calibration the Guided 6-face Scan reads with. One [saved] with the torch lit
-     * is ignored, as if none were saved, because that scan never lights the torch; the stored one is left as it is. Quick
-     * Scan, a partial Quick Check and Case capture do not come here.
+     * GH #501 (PO decision 2026-12-03): what the Guided 6-face Scan takes of a calibration just [saved] from its review.
+     * One saved with the torch lit is not taken, because that scan never lights the torch: it keeps the torch-less one it
+     * already reads. Its opening load asks the repository for the torch-less one. Quick Scan and Case capture do not come
+     * here.
      */
     fun guidedCalibration(saved: CalibrationCenters?): CalibrationCenters? = saved?.takeUnless { it.torchOn == true }
 

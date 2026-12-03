@@ -178,6 +178,69 @@ class CaseCaptureControllerTest {
         assertNull(controller.coaching)
     }
 
+    /** GH #505 (PO decision 2026-12-03): after a rejected tap a quality problem in view comes before the surface line. */
+    @Test
+    fun aRejectedShutterTapShowsTheQualityLineBeforeThePlainSurfaceOne() {
+        val incomplete: List<FrameStats?> = first.dropLast(1) + null
+
+        fun bad(change: (FrameStats) -> FrameStats): List<FrameStats?> = listOf(change(first.first()), first[1], null)
+        listOf(
+            Coaching.GLARE to bad { it.copy(glareFraction = 0.3) },
+            Coaching.BLURRED to bad { it.copy(sharpness = 5.0) },
+            Coaching.LOW_LIGHT to bad { it.copy(meanLuma = 5.0) },
+        ).forEach { (line, frames) ->
+            val tapped = CaseCaptureController(calibrated, 2)
+            tapped.onFrame(true, frames, 0)
+            assertTrue(tapped.onShutter().isEmpty())
+            assertEquals(line, tapped.coaching)
+            assertEquals(1, tapped.hold)
+            // The problem gone but the view still incomplete: the surface line, until a complete view.
+            tapped.onFrame(true, incomplete, 100)
+            assertEquals(Coaching.PLAIN_LIGHT_SURFACE, tapped.coaching)
+            tapped.onFrame(true, frames, 200)
+            assertEquals(line, tapped.coaching)
+            tapped.onFrame(true, first, 300)
+            assertNull(tapped.coaching)
+        }
+    }
+
+    /** GH #505: the view in front of the camera counts, also while the next corner has not yet been seen to change. */
+    @Test
+    fun aRejectedShutterTapRightAfterACaptureStillSeesTheQualityProblemInView() {
+        controller.onFrame(true, first, 0)
+        assertEquals(listOf(CaseCaptureEffect.CornerCaptured(1)), controller.onShutter())
+        controller.onFrame(true, listOf(first.first().copy(glareFraction = 0.3), first[1], null), 100)
+        assertTrue(controller.onShutter().isEmpty())
+        assertEquals(Coaching.GLARE, controller.coaching)
+    }
+
+    /** GH #505: the hold's line, left from the undetected spell, never hides the quality of the frame in view. */
+    @Test
+    fun aRejectedShutterTapReadsTheLatestFrameNotALineLeftFromAnUndetectedSpell() {
+        controller.onFrame(true, first, 0)
+        assertEquals(listOf(CaseCaptureEffect.CornerCaptured(1)), controller.onShutter())
+        val none = List<FrameStats?>(3) { null }
+        controller.onFrame(false, none, 100)
+        controller.onFrame(false, none, 3_100)
+        assertEquals(Coaching.PLAIN_LIGHT_SURFACE, controller.coaching)
+        // Detected again, incomplete, glared and close to the captured corner: the hold leaves its line as it was.
+        controller.onFrame(true, listOf(first.first().copy(glareFraction = 0.3), first[1], null), 3_200)
+        assertTrue(controller.onShutter().isEmpty())
+        assertEquals(Coaching.GLARE, controller.coaching)
+    }
+
+    /** GH #505: a quality line does not outlive the problem while a rejected tap stands. */
+    @Test
+    fun aRejectedShutterTapDropsAQualityLineOnceTheLatestFrameHasNoProblem() {
+        controller.onFrame(true, first, 0)
+        assertEquals(listOf(CaseCaptureEffect.CornerCaptured(1)), controller.onShutter())
+        controller.onFrame(false, listOf(first.first().copy(glareFraction = 0.3), null, null), 100)
+        assertEquals(Coaching.GLARE, controller.coaching)
+        controller.onFrame(true, listOf(first.first(), first[1], null), 200)
+        assertTrue(controller.onShutter().isEmpty())
+        assertEquals(Coaching.PLAIN_LIGHT_SURFACE, controller.coaching)
+    }
+
     /** GH #505: only a tap coaches at once; an automatic capture of a view it cannot read says nothing. */
     @Test
     fun anAutomaticCaptureOfAnUnreadableViewDoesNotCoachAPlainSurface() {

@@ -63,10 +63,10 @@ internal data class StickerCenterDetection(
 internal interface StickerCenterDetector {
     /**
      * Whether the detector cannot run (GH #390). True from the moment the model failed to load, did not match the tensor
-     * contract, an inference failed or too many frames in a row failed ([countFailedFrame]), and then for the rest of the
-     * app process (nothing retries). Also true while the detector is closed (GH #404), until the next [retain]. A state of
-     * its own, never an empty detection: a single skipped frame, a degenerate crop and a frame with no cube leave it
-     * false. Safe to read from any thread, with or without a frame.
+     * contract or an inference failed, and then for the rest of the app process (nothing retries). True also after too
+     * many frames in a row failed ([countFailedFrame]), and while the detector is closed (GH #404), both only until the
+     * next [retain]. A state of its own, never an empty detection: a single skipped frame, a degenerate crop and a frame
+     * with no cube leave it false. Safe to read from any thread, with or without a frame.
      */
     val unavailable: Boolean
 
@@ -100,8 +100,9 @@ internal interface StickerCenterDetector {
     fun countGoodFrame() = Unit
 
     /**
-     * GH #404: one more engine uses the detector. A closed detector opens again, with no run of failed frames, unless a
-     * failure made it [unavailable].
+     * GH #404: one more engine uses the detector, and starts a new run of failed frames. A closed detector, or one made
+     * [unavailable] by such a run (GH #390), opens again, unless a load, contract or inference failure made it
+     * [unavailable].
      */
     fun retain() = Unit
 

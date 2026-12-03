@@ -61,6 +61,8 @@ class CalibrationViewModelTest {
 
         override suspend fun load(): CalibrationLoad = CalibrationLoad.Loaded(null)
 
+        override suspend fun loadTorchless(): CalibrationLoad = load()
+
         override suspend fun reset(): CalibrationWrite = CalibrationWrite.Saved
 
         override suspend fun save(calibration: CalibrationCenters): CalibrationWrite {
@@ -125,6 +127,8 @@ class CalibrationViewModelTest {
         var saved: CalibrationCenters? = null
 
         override suspend fun load(): CalibrationLoad = CalibrationLoad.Loaded(saved)
+
+        override suspend fun loadTorchless(): CalibrationLoad = error("not read here")
 
         override suspend fun reset(): CalibrationWrite = CalibrationWrite.Saved
 

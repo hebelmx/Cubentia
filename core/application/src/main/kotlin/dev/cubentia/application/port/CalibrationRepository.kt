@@ -3,7 +3,14 @@ package dev.cubentia.application.port
 import dev.cubentia.domain.recognition.CalibrationCenters
 
 interface CalibrationRepository {
+    /** The latest saved calibration. */
     suspend fun load(): CalibrationLoad
+
+    /**
+     * The calibration a scan that never lights the torch reads (GH #501): the latest one unless it is tagged torch-on,
+     * else the torch-off (or untagged) one it was saved over; none when only torch-on ones were saved.
+     */
+    suspend fun loadTorchless(): CalibrationLoad
 
     suspend fun save(calibration: CalibrationCenters): CalibrationWrite
 

@@ -43,9 +43,9 @@ internal typealias StickerCenterYuvInputFill = (
  * A frame that fails input conversion or peak decoding is counted once and returns [StickerCenterDetection.SKIPPED]
  * (GH #403), not an empty view; a frame the pipeline could not sample is counted too ([countFailedFrame], GH #397): one
  * count for both. Its session stays open for the next frame, until [FAILED_FRAMES_LIMIT] frames in a row have failed.
- * Model initialization and inference failures, and that run of failed frames, latch [unavailable] for the lifetime of
- * this singleton. [close] (GH #404), which the last [release] calls, makes it unavailable only until the next [retain]:
- * a disabled detector must never look like an empty view (GH #390).
+ * Model initialization and inference failures latch [unavailable] for the lifetime of this singleton. That run of
+ * failed frames (GH #390, PO decision 2026-12-03), and [close] (GH #404), which the last [release] calls, make it
+ * unavailable only until the next [retain]: a disabled detector must never look like an empty view.
  * Never persists, writes to disk, or transmits any camera frame (AD-13).
  */
 @Singleton
@@ -72,7 +72,10 @@ internal class LiteRtStickerCenterDetector
 
         @Volatile private var closed = false
 
-        override val unavailable: Boolean get() = failed || closed
+        /** [FAILED_FRAMES_LIMIT] frames in a row failed in this scan; the next [retain] tries again (GH #390). */
+        @Volatile private var failedRun = false
+
+        override val unavailable: Boolean get() = failed || failedRun || closed
 
         private val lock = Any()
         private var session: StickerCenterInferenceSession? = null
@@ -169,12 +172,13 @@ internal class LiteRtStickerCenterDetector
         override fun retain() {
             synchronized(lock) {
                 users++
-                if (closed) {
+                // Every scan starts its own run of failed frames, also one opened before the last engine closed.
+                failedFramesInARow = 0
+                if (closed || failedRun) {
                     closed = false
-                    // The session loads again on the next frame and the next scan starts its own run of failed frames; a
-                    // failure latch is not undone.
+                    failedRun = false
+                    // The session loads again on the next frame; a failure latch is not undone.
                     initAttempted = false
-                    failedFramesInARow = 0
                 }
             }
         }
@@ -189,17 +193,19 @@ internal class LiteRtStickerCenterDetector
 
         /**
          * Caller holds [lock]. Counts one bad frame and reports the total; the report never throws (GH #389). The
-         * [FAILED_FRAMES_LIMIT]th in a row with no good frame between latches [unavailable] (GH #390).
+         * [FAILED_FRAMES_LIMIT]th in a row with no good frame between closes the session and makes the detector
+         * [unavailable] until the next [retain] (GH #390).
          */
         private fun recordFailedFrame() {
             failedFrameCount++
             runCatching { ScanDiagnostics.onQuickScanFrameFailed(failedFrameCount) }
-            if (!failed && ++failedFramesInARow >= FAILED_FRAMES_LIMIT) {
+            if (!failed && !failedRun && ++failedFramesInARow >= FAILED_FRAMES_LIMIT) {
                 logWarning(
-                    "$FAILED_FRAMES_LIMIT frames failed in a row; disabling detector",
+                    "$FAILED_FRAMES_LIMIT frames failed in a row; detector unavailable until the next scan",
                     IllegalStateException("failed frames in a row"),
                 )
-                latchDisabled()
+                failedRun = true
+                closeSession()
             }
         }
 
@@ -283,6 +289,11 @@ internal class LiteRtStickerCenterDetector
         /** A failed inference never retries: the next frame would repeat the same failure and log it again (GH #390: [unavailable]). */
         private fun latchDisabled() {
             failed = true
+            closeSession()
+        }
+
+        /** Caller holds [lock]. A session close that throws still leaves no session (GH #496). */
+        private fun closeSession() {
             runCatching { session?.close() }
             session = null
         }
@@ -316,15 +327,14 @@ internal class LiteRtStickerCenterDetector
             synchronized(lock) {
                 closed = true
                 inputValid = false
-                runCatching { session?.close() }
-                session = null
+                closeSession()
             }
         }
 
         internal companion object {
             private const val TAG = "LiteRtStickerCenterDet"
 
-            /** GH #390 (PO decision 2026-12-03): this many failed frames in a row make the detector unavailable. */
+            /** GH #390 (PO decision 2026-12-03): this many failed frames in a row make the detector unavailable to that scan. */
             const val FAILED_FRAMES_LIMIT = 30
 
             private fun logWarning(

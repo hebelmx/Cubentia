@@ -92,7 +92,7 @@ internal class ModelInputThumbnail(
 
 /** Session-scoped mapper. Frame processing, reset and export belong to the scan's single analyzer executor. */
 internal interface ContinuousScanEngine {
-    /** Process-wide detector failure, readable on any thread without starting analysis. */
+    /** The detector cannot run ([StickerCenterDetector.unavailable]), readable on any thread without starting analysis. */
     val detectorUnavailable: Boolean
 
     /**

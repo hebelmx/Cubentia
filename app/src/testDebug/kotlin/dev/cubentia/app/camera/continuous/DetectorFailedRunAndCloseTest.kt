@@ -40,7 +40,7 @@ class DetectorFailedRunAndCloseTest {
     }
 
     @Test
-    fun `the 30th failed frame in a row, of any kind, closes the session and latches unavailable`() {
+    fun `the 30th failed frame in a row, of any kind, closes the session until the next scan`() {
         assertEquals(30, limit)
         var fillable = true
         var closes = 0
@@ -89,14 +89,108 @@ class DetectorFailedRunAndCloseTest {
         detector.countFailedFrame()
         assertTrue(detector.unavailable)
         assertEquals(1, closes)
-        // No retry: not on a good frame, a good-frame signal or the next scan.
+        // No retry within this scan: not on a good frame or a good-frame signal.
         assertEquals(StickerCenterDetection.EMPTY, detector.detect(valid, 0))
         detector.countGoodFrame()
-        detector.retain()
         assertTrue(detector.unavailable)
         assertEquals(StickerCenterDetection.EMPTY, detector.detect(valid, 0))
         assertEquals(1, runs)
         assertEquals(1, closes)
+        // The next scan tries again, on a new session (PO decision 2026-12-03).
+        detector.retain()
+        assertFalse(detector.unavailable)
+        detector.detect(valid, 0)
+        assertEquals(2, runs)
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun `the next scan after a failed run gets a new session and a new run of 30`() {
+        val session = CountingStickerCenterSession()
+        val factory = ContinuousScanEngineModule.factory(session.detector)
+        // Closed first, and also opened before the old screen has closed its engine.
+        listOf(true, false).forEach { closedFirst ->
+            val old = factory.create()
+            old.processFrame(valid, 0, 0, 0)
+            repeat(limit) { old.countFailedFrame() }
+            assertTrue(old.detectorUnavailable)
+            old.processFrame(valid, 0, 0, 0)
+            assertTrue(old.detectorUnavailable, "within that scan")
+            val opened = session.opens
+            if (closedFirst) old.close()
+            val next = factory.create()
+            if (!closedFirst) old.close()
+            assertFalse(next.detectorUnavailable)
+            next.processFrame(valid, 0, 0, 0)
+            assertEquals(opened + 1, session.opens)
+            repeat(limit - 1) { next.countFailedFrame() }
+            assertFalse(next.detectorUnavailable)
+            next.countFailedFrame()
+            assertTrue(next.detectorUnavailable)
+            next.close()
+        }
+    }
+
+    @Test
+    fun `a scan opened before the last engine closed does not inherit its run of failed frames`() {
+        val factory = ContinuousScanEngineModule.factory(CountingStickerCenterSession().detector)
+        val old = factory.create()
+        repeat(limit - 1) { old.countFailedFrame() }
+        val next = factory.create()
+        old.close()
+        repeat(limit - 1) { next.countFailedFrame() }
+        assertFalse(next.detectorUnavailable)
+        next.countFailedFrame()
+        assertTrue(next.detectorUnavailable)
+    }
+
+    @Test
+    fun `a load failure in the scan after a failed run latches`() {
+        var loads = 0
+        val detector =
+            LiteRtStickerCenterDetector {
+                loads++
+                throw FileNotFoundException(StickerCenterModelContract.MODEL_ASSET)
+            }
+        val factory = ContinuousScanEngineModule.factory(detector)
+        val first = factory.create()
+        // Every frame fails before the detector, so the model is first loaded in the next scan.
+        repeat(limit) { first.countFailedFrame() }
+        first.close()
+        val second = factory.create()
+        assertFalse(second.detectorUnavailable)
+        second.processFrame(valid, 0, 0, 0)
+        assertTrue(second.detectorUnavailable)
+        second.close()
+        assertTrue(factory.create().detectorUnavailable)
+        assertEquals(1, loads)
+    }
+
+    @Test
+    fun `an inference failure latch outlives the next scan`() {
+        var opens = 0
+        val detector =
+            LiteRtStickerCenterDetector(
+                loadModel = { ByteBuffer.allocateDirect(16) },
+                openSession = {
+                    opens++
+                    object : StickerCenterInferenceSession {
+                        override fun run(
+                            input: ByteBuffer,
+                            output: ByteBuffer,
+                        ) = error("inference")
+
+                        override fun close() = Unit
+                    }
+                },
+            )
+        val factory = ContinuousScanEngineModule.factory(detector)
+        val engine = factory.create()
+        engine.processFrame(valid, 0, 0, 0)
+        assertTrue(engine.detectorUnavailable)
+        engine.close()
+        assertTrue(factory.create().detectorUnavailable)
+        assertEquals(1, opens)
     }
 
     @Test

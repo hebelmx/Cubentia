@@ -29,7 +29,7 @@ Code: `GuidedScanFlow.guidedCalibration`; applied in `GuidedScanActivity.onCreat
 | Torch-on, Solve-tab scan; stored row untouched | `ScanRouteTest.aGuidedScanIgnoresATorchOnCalibrationAndLeavesItStored` |
 | Torch-on, full Quick Check | `ScanRouteTest.aFullQuickCheckIgnoresATorchOnCalibration` |
 | Torch-off or untagged is used | `ScanRouteTest.aGuidedScanReadsATorchOffCalibration`, `aGuidedScanReadsAnUntaggedCalibration`; `GuidedScanFlowTest` "ignores only a calibration tagged torch-on" |
-| Partial Quick Check unchanged | `ScanRouteTest.aPartialQuickCheckStillReadsATorchOnCalibration` |
+| Partial Quick Check unchanged (superseded by round two, which replaced this test) | `ScanRouteTest.aPartialQuickCheckStillReadsATorchOnCalibration` |
 | Quick Scan and its hand-over unchanged | `ContinuousQuickScanRouteTest.quickScanAndItsHandOverStillReadATorchOnCalibration` |
 | Recognize unchanged | `CaseRecognitionRouteTest.aShutterTapOnAnIncompleteViewShowsThePlainSurfaceLineAtOnce` (asserts the scan holds the stored torch-on calibration) |
 | Saved from a Guided review: stored, then ignored | `ScanRouteTest.aTorchOnCalibrationSavedFromAGuidedReviewIsStoredAndIgnoredByTheRestartedScan`; `CalibrationViewModelTest.savedCalibrationIsTaggedWithTheTorchActuallyLit` (expectation updated for this decision) |
@@ -78,3 +78,52 @@ Code: `CaseCaptureController.onShutter`.
 - Planning documents: recorded through `bmad-correct-course` (unattended) in
   `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-03-po-decisions-496-501-505.md`, with minimal dated
   edits to `EXPERIENCE.md` and `epics.md`.
+
+# Round two: product-owner follow-up decisions of 2026-12-03
+
+Spec: `_bmad-output/implementation-artifacts/spec-gh-496-501-505-po-followups.md` (baseline `c5768af4`). These supersede
+parts of round one above: "Partial Quick Check unchanged" in item 1, and "latched" for the 30-frame case in item 2. The
+round-one tests `aPartialQuickCheckStillReadsATorchOnCalibration` and "the 30th failed frame ... latches unavailable"
+were replaced.
+
+## Verification
+
+Final run (JDK 25), after the review fixes, on the tree committed with this note.
+
+```
+./gradlew --no-daemon spotlessApply spotlessCheck build :app:assembleDebugAndroidTest
+BUILD SUCCESSFUL in 8m 55s
+314 actionable tasks: 67 executed, 247 up-to-date
+```
+
+`:app:testDebugUnitTest` and the `:core:*` tests (result XML): 3615 tests, 0 failures, 7 skipped; per class in
+`test-results-round-two.txt`. No emulator and no physical device was used.
+
+## Matrix
+
+| Matrix row | Passing test |
+|---|---|
+| Calibrate from a Guided review (full Quick Check included): torch off, toggle works | `ScanRouteTest.calibrationOpenedFromAGuidedReviewStartsWithTheTorchOffAndTheToggleWorks`, `calibrationOpenedFromAFullQuickChecksReviewStartsWithTheTorchOff` |
+| From a Guided review with the default torch, by the real offer: the restarted scan reads the new torch-off one | `ScanRouteTest.aCalibrationFromAGuidedReviewWithTheDefaultTorchIsReadByTheRestartedScan` |
+| From a Quick Scan review or Settings: torch on | `ContinuousQuickScanRouteTest.aCalibrationOpenedFromTheReviewStartsWithTheTorchOn`; `ScanRouteTest.aTorchOnCalibrationSavedFromSettingsLeavesTheTorchOffOneForTheNextGuidedScan` |
+| Torch-on save over torch-off or untagged, and again over torch-on | `RoomCalibrationRepositoryTest.aTorchOnSaveKeepsTheTorchOffCalibrationItReplaces` |
+| Failed save changes nothing | `RoomCalibrationRepositoryTest.aFailedSaveChangesNeitherRow` |
+| Torch-off save is both; no older kept one | `aTorchOnSaveKeepsTheTorchOffCalibrationItReplaces` |
+| Only torch-on saved; reset erases both | `onlyTorchOnSavesReadAsNoTorchlessCalibrationAndResetErasesBoth` |
+| Torch-on saved from a Guided review over a torch-off one | `ScanRouteTest.aTorchOnCalibrationSavedFromAGuidedReviewLeavesTheTorchOffOneForTheRestartedScan` |
+| Partial Quick Check, only torch-on stored, run colours present / absent | `QuickCheckRouteTest.aSubsetQuickCheckWithOnlyATorchOnCalibrationReusesTheStartScanColors`, `aSubsetQuickCheckWithOnlyATorchOnCalibrationAndNoStartScanColorsScansAllSixFaces`; `ScanRouteTest` partial Quick Check tests |
+| Partial Quick Check, torch-on latest and kept torch-off | `QuickCheckRouteTest.aSubsetQuickCheckReadsTheTorchOffCalibrationKeptBesideATorchOnOne` |
+| Quick Scan and Recognize read the latest | `ContinuousQuickScanRouteTest.quickScanAndItsHandOverStillReadATorchOnCalibration`; `CaseRecognitionRouteTest.aShutterTapOnAnIncompleteViewShowsThePlainSurfaceLineAtOnce` |
+| 30 failed frames: session closed, unavailable within that scan, card kept through rotation | `DetectorFailedRunAndCloseTest` "the 30th failed frame in a row ... until the next scan"; `ContinuousQuickScanRouteTest.rotationKeepsTheCardTheMapAndTheEngineAndStartsNoCamera` |
+| Next scan screen: new session, new run of 30; load failure then latches | `DetectorFailedRunAndCloseTest` "the next scan after a failed run ...", "a load failure in the scan after a failed run latches" |
+| Quick Scan showed the card after 30 failed frames; opened again, the live scan runs (real detector, fake inference session) | `ContinuousQuickScanRouteTest.quickScanOpenedAgainAfterTheCardForThirtyFailedFramesRunsTheLiveScan` |
+| A scan opened before the old engine closed starts its own run | `DetectorFailedRunAndCloseTest` "a scan opened before the last engine closed does not inherit its run of failed frames" |
+| Load, contract, inference failures stay latched | same class, "a load failure latch outlives a close", "an inference failure latch outlives the next scan"; `LiteRtStickerCenterDetectorFailureTest` |
+| Rejected tap with glare, blur or low light; without a quality problem | `CaseCaptureControllerTest.aRejectedShutterTapShowsTheQualityLineBeforeThePlainSurfaceOne`, `aRejectedShutterTapRightAfterACaptureStillSeesTheQualityProblemInView`, `aShutterTapOnAnIncompleteViewCoachesAPlainSurfaceAtOnceUntilACompleteOneIsSeen` |
+| After a rejected tap the line is the latest frame's own, never one left from earlier | `CaseCaptureControllerTest.aRejectedShutterTapReadsTheLatestFrameNotALineLeftFromAnUndetectedSpell`, `aRejectedShutterTapDropsAQualityLineOnceTheLatestFrameHasNoProblem` |
+
+## Not covered here
+
+- No physical device, real camera or emulator run. The Room rows are tested on Robolectric.
+- A torch-off calibration already replaced by a torch-on save before this change cannot be recovered.
+- Planning documents: `sprint-change-proposal-2026-12-03-po-followups-496-501-505.md` (`bmad-correct-course`, unattended).

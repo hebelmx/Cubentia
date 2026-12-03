@@ -12,6 +12,10 @@ internal class CornerHold {
         private set
     var coaching: Coaching? = null
         private set
+
+    /** The low-light, glare or blur line the last frame's own faces call for, also for a frame that leaves [coaching] as it was. */
+    var frameQualityCoaching: Coaching? = null
+        private set
     private var meteredAt: Long? = null
     private var undetectedSince: Long? = null
     private var reference: List<Lab?>? = null
@@ -26,22 +30,18 @@ internal class CornerHold {
     ): Decision {
         require(faces.size == 3)
         latest = faces
+        val qualities = qualities(faces)
+        frameQualityCoaching = qualityCoaching(qualities)
         undetectedSince = if (detected) null else undetectedSince ?: nowMs
         val values = values()
         if (detected && !allowAuto(values)) {
             reference = null
             return Decision.Wait
         }
-        val qualities = faces.map { it?.let(FrameQuality::assessShutter) }
         val missingMs = undetectedSince?.let { nowMs - it } ?: 0L
         coaching =
-            when {
-                CaptureQuality.LOW_LIGHT in qualities -> Coaching.LOW_LIGHT
-                CaptureQuality.GLARE in qualities -> Coaching.GLARE
-                CaptureQuality.BLURRED in qualities -> Coaching.BLURRED
-                missingMs >= UNDETECTED_COACHING_MS -> Coaching.PLAIN_LIGHT_SURFACE
-                else -> null
-            }
+            frameQualityCoaching
+                ?: Coaching.PLAIN_LIGHT_SURFACE.takeIf { missingMs >= UNDETECTED_COACHING_MS }
         if (!detected) {
             if (clearWhenUnlocated) latest = List(3) { null }
             // A short detection gap (one-frame flicker) is ignored: no re-meter, the settle and steady windows run on.
@@ -78,9 +78,21 @@ internal class CornerHold {
         const val LOST_MS = 300L
     }
 
+    private fun qualities(faces: List<FrameStats?>) = faces.map { it?.let(FrameQuality::assessShutter) }
+
+    /** Low light first, then glare, then blur. */
+    private fun qualityCoaching(qualities: List<CaptureQuality?>): Coaching? =
+        when {
+            CaptureQuality.LOW_LIGHT in qualities -> Coaching.LOW_LIGHT
+            CaptureQuality.GLARE in qualities -> Coaching.GLARE
+            CaptureQuality.BLURRED in qualities -> Coaching.BLURRED
+            else -> null
+        }
+
     fun reset() {
         latest = List(3) { null }
         coaching = null
+        frameQualityCoaching = null
         undetectedSince = null
         reference = null
         meteredAt = null

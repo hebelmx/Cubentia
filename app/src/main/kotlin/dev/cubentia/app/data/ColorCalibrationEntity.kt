@@ -9,7 +9,7 @@ import dev.cubentia.domain.recognition.Lab
 
 @Entity(tableName = "color_calibration")
 data class ColorCalibrationEntity(
-    @PrimaryKey val id: Int = 1,
+    @PrimaryKey val id: Int = LATEST_ID,
     val white_l: Double,
     val white_a: Double,
     val white_b: Double,
@@ -45,9 +45,15 @@ data class ColorCalibrationEntity(
         )
 
     companion object {
+        /** The row of the latest saved calibration. */
+        const val LATEST_ID = 1
+
+        /** GH #501: the row of the torch-off calibration kept while the latest one is tagged torch-on. */
+        const val KEPT_TORCHLESS_ID = 2
+
         fun of(calibration: CalibrationCenters): ColorCalibrationEntity =
             ColorCalibrationEntity(
-                id = 1,
+                id = LATEST_ID,
                 white_l = calibration.centers.getValue(Color.WHITE).l,
                 white_a = calibration.centers.getValue(Color.WHITE).a,
                 white_b = calibration.centers.getValue(Color.WHITE).b,

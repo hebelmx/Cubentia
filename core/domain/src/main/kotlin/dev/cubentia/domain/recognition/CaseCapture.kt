@@ -41,7 +41,13 @@ class CaseCaptureController(
 
     /** A shutter tap found the corner view incomplete, and no complete one has been seen since (GH #505). */
     private var shutterRejected = false
-    val coaching: Coaching? get() = if (shutterRejected) Coaching.PLAIN_LIGHT_SURFACE else corner.coaching
+
+    /**
+     * While a rejected tap stands, the latest frame's own low-light, glare or blur line, else the plain-surface line
+     * (GH #505); otherwise the corner hold's line.
+     */
+    val coaching: Coaching?
+        get() = if (shutterRejected) corner.frameQualityCoaching ?: Coaching.PLAIN_LIGHT_SURFACE else corner.coaching
     var prompt = holdPrompt()
         private set
 
@@ -63,7 +69,7 @@ class CaseCaptureController(
         }
     }
 
-    /** The Learner's tap: an incomplete corner view captures nothing and coaches a plain surface at once (GH #505). */
+    /** The Learner's tap: an incomplete corner view captures nothing and coaches at once, see [coaching] (GH #505). */
     fun onShutter(): List<CaseCaptureEffect> {
         if (hold > corners) return emptyList()
         val view = ScanAssembler.cornerView(corner.latest, saved)

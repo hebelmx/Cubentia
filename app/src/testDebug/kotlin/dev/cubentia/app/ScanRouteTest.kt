@@ -10,9 +10,11 @@ import android.os.SystemClock
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,6 +42,7 @@ import dev.cubentia.app.camera.ScanFrameSource
 import dev.cubentia.app.di.SolverModule
 import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.scan.QuickCheckContract
+import dev.cubentia.app.scan.RunScanColorsExtra
 import dev.cubentia.app.scan.ScanLauncher
 import dev.cubentia.app.solver.SolverLoad
 import dev.cubentia.app.solver.SolverSource
@@ -660,11 +663,154 @@ class ScanRouteTest {
         }
     }
 
-    @Test fun aPartialQuickCheckStillReadsATorchOnCalibration() {
+    @Test fun aPartialQuickCheckIgnoresATorchOnCalibrationAndReadsTheRunColours() {
         val stored = store(torchOn = true)
-        withScan(Intent().putExtra(QuickCheckContract.EXTRA_FACES, arrayOf(Face.U.name))) { _, vm ->
+        val colors = CalibrationCenters(labs)
+        withScan(RunScanColorsExtra.put(partialQuickCheck(), colors)) { _, vm ->
+            assertNull(vm.saved)
+            assertEquals(colors, vm.runScan)
             assertEquals(setOf(Face.U), vm.quickFaces)
+            assertEquals(stored, loaded())
+        }
+    }
+
+    @Test fun aPartialQuickCheckWithOnlyATorchOnCalibrationAndNoRunColoursScansAllSixFaces() {
+        store(torchOn = true)
+        withScan(partialQuickCheck()) { _, vm ->
+            assertNull(vm.saved)
+            assertNull(vm.quickFaces)
+        }
+    }
+
+    @Test fun aPartialQuickCheckReadsTheTorchOffCalibrationKeptBesideATorchOnOne() {
+        val torchless = store(torchOn = false)
+        store(torchOn = true)
+        withScan(partialQuickCheck()) { _, vm ->
+            assertEquals(setOf(Face.U), vm.quickFaces)
+            assertEquals(torchless, vm.saved)
+        }
+    }
+
+    private fun partialQuickCheck() = Intent().putExtra(QuickCheckContract.EXTRA_FACES, arrayOf(Face.U.name))
+
+    @Test fun calibrationOpenedFromAGuidedReviewStartsWithTheTorchOffAndTheToggleWorks() = calibrationFromReviewStartsDark(null)
+
+    @Test fun calibrationOpenedFromAFullQuickChecksReviewStartsWithTheTorchOff() =
+        calibrationFromReviewStartsDark(Intent().putExtra(QuickCheckContract.EXTRA_FULL_QUICK_CHECK, true))
+
+    private fun calibrationFromReviewStartsDark(extras: Intent?) {
+        source.flash = true
+        withScan(extras) { _, vm ->
+            captureFaces(vm, logo = false)
+            rule.runOnIdle {
+                vm.hasFlash = true
+                vm.phase = (vm.phase as GuidedScanPhase.Review).copy(offerCalibration = true)
+            }
+            rule.onNodeWithTag("review:calibrate:offer").performScrollTo().performClick()
+            rule.onNodeWithTag("review:calibrate:confirm").performClick()
+            awaitCameraStart { vm.phase is GuidedScanPhase.Calibration }
+            assertEquals(false, vm.torchOn)
+            assertEquals(false, source.torchApplied())
+            rule
+                .onNodeWithTag("quickScan:torch")
+                .assert(hasText("Torch off"))
+                .performClick()
+            rule.waitForIdle()
+            rule.onNodeWithTag("quickScan:torch").assert(hasText("Torch on"))
+            assertEquals(true, source.torchApplied())
+        }
+    }
+
+    /** GH #501 (PO decision 2026-12-03): Settings keeps the torch on by default and loses no torch-off calibration. */
+    @Test fun aTorchOnCalibrationSavedFromSettingsLeavesTheTorchOffOneForTheNextGuidedScan() {
+        val torchless = store(torchOn = false)
+        source.flash = true
+        withScan(Intent().putExtra(GuidedScanActivity.CALIBRATION_MODE, true)) { _, vm ->
+            rule.runOnIdle {
+                assertEquals(true, vm.torchOn)
+                vm.hasFlash = true
+                vm.phase = GuidedScanPhase.Calibration(session = keptSession())
+            }
+            awaitCameraStart { source.torchApplied() == true }
+            rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
+            rule.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                vm.calibrationFinished
+            }
+        }
+        assertEquals(true, loaded()?.torchOn)
+        withScan { _, vm -> assertEquals(torchless, vm.saved) }
+    }
+
+    @Test fun aTorchOnCalibrationSavedFromAGuidedReviewLeavesTheTorchOffOneForTheRestartedScan() {
+        val torchless = store(torchOn = false)
+        source.flash = true
+        withScan { _, vm ->
+            captureFaces(vm, logo = false)
+            saveTorchOnFromReview(vm)
+            assertEquals(true, loaded()?.torchOn)
+            assertEquals(torchless, vm.saved)
+            awaitCameraStart { true }
+            captureFaces(vm, logo = false)
+            assertEquals(torchless, (vm.phase as GuidedScanPhase.Review).calibration)
+        }
+    }
+
+    /** GH #501 (PO decision 2026-12-03): by the real offer and the default torch, the calibration is used at once. */
+    @Test fun aCalibrationFromAGuidedReviewWithTheDefaultTorchIsReadByTheRestartedScan() {
+        source.flash = true
+        withScan { _, vm ->
+            captureFaces(vm, logo = true)
+            assertTrue((vm.phase as GuidedScanPhase.Review).offerCalibration)
+            if (rule.onAllNodesWithTag("review:coach").fetchSemanticsNodes().isNotEmpty()) {
+                rule.onNodeWithTag("review:coach").performClick()
+            }
+            rule.onNodeWithTag("review:calibrate:offer").performClick()
+            rule.onNodeWithTag("review:calibrate:confirm").performClick()
+            awaitCameraStart { vm.phase is GuidedScanPhase.Calibration }
+            GuidedScanPlan.steps.forEach { step ->
+                val lab = labs.getValue(step.centerColor)
+                source.feed(FrameStats(List(9) { CellReading(lab, true) }, 120.0, 0.0, 100.0, 12), CellReading(lab, true))
+                rule.waitForIdle()
+                rule.onNodeWithTag("calibration:keep").performClick()
+                rule.waitForIdle()
+            }
+            assertEquals(true, vm.hasFlash)
+            rule.onNodeWithTag("calibration:save").performClick()
+            rule.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                !vm.saving && vm.phase is GuidedScanPhase.Viewfinder
+            }
+            val stored = checkNotNull(loaded())
+            assertEquals(false, stored.torchOn)
             assertEquals(stored, vm.saved)
+            awaitCameraStart { true }
+            captureFaces(vm, logo = false)
+            assertEquals(stored, (vm.phase as GuidedScanPhase.Review).calibration)
+        }
+    }
+
+    private fun keptSession(): dev.cubentia.domain.recognition.CalibrationSession {
+        var session =
+            dev.cubentia.domain.recognition
+                .CalibrationSession()
+        while (session.current != null) session = session.offer(CellReading(labs.getValue(session.current!!), true)).keep()
+        return session
+    }
+
+    /** A calibration of the finished scan's review, saved with the torch the Learner turned on. */
+    private fun saveTorchOnFromReview(vm: GuidedScanViewModel) {
+        val review = vm.phase as GuidedScanPhase.Review
+        rule.runOnIdle {
+            vm.hasFlash = true
+            vm.torchOn = true
+            vm.phase = GuidedScanPhase.Calibration(session = keptSession(), fromReview = review)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
+        rule.waitUntil(10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            !vm.saving && vm.phase is GuidedScanPhase.Viewfinder
         }
     }
 
@@ -672,22 +818,7 @@ class ScanRouteTest {
         source.flash = true
         withScan { _, vm ->
             captureFaces(vm, logo = false)
-            val review = vm.phase as GuidedScanPhase.Review
-            rule.runOnIdle {
-                var session =
-                    dev.cubentia.domain.recognition
-                        .CalibrationSession()
-                while (session.current != null) session = session.offer(CellReading(labs.getValue(session.current!!), true)).keep()
-                vm.hasFlash = true
-                vm.torchOn = true
-                vm.phase = GuidedScanPhase.Calibration(session = session, fromReview = review)
-            }
-            rule.waitForIdle()
-            rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
-            rule.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idle()
-                !vm.saving && vm.phase is GuidedScanPhase.Viewfinder
-            }
+            saveTorchOnFromReview(vm)
             assertEquals(true, loaded()?.torchOn)
             assertNull(vm.saved)
             awaitCameraStart { true }

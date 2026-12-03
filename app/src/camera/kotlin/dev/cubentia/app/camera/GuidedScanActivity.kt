@@ -179,7 +179,10 @@ class GuidedScanActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             if (!scan.calibrationLoaded) {
-                scan.saved = (calibrationRepository.load() as? CalibrationLoad.Loaded)?.calibration
+                // GH #501: a Guided 6-face Scan and a Quick Check never light the torch, so they read the torch-less one.
+                val readsLatest = scan.quickScanMode || scan.calibrationMode || scan.caseCorners != null
+                val load = if (readsLatest) calibrationRepository.load() else calibrationRepository.loadTorchless()
+                scan.saved = (load as? CalibrationLoad.Loaded)?.calibration
                 // A saved calibration always wins; otherwise a Quick Check may use the run's start-scan colors (GH #172).
                 if (scan.saved == null) scan.runScan = RunScanColorsExtra.get(intent)
                 val faces = intent.getStringArrayExtra(QuickCheckContract.EXTRA_FACES)
@@ -187,8 +190,6 @@ class GuidedScanActivity : ComponentActivity() {
                     runCatching { faces?.map(Face::valueOf)?.toSet() }
                         .getOrNull()
                         ?.takeIf { it.isNotEmpty() && it.size < 6 && (scan.saved ?: scan.runScan) != null }
-                // GH #501: only now is it known whether this is a Guided 6-face Scan (a full Quick Check included).
-                if (scan.isGuidedRun) scan.saved = GuidedScanFlow.guidedCalibration(scan.saved)
                 withContext(scan.analyzerExecutor.asCoroutineDispatcher()) { scan.controller = scan.newController() }
                 val corners = scan.caseCorners
                 val saved = scan.saved
@@ -406,8 +407,9 @@ class GuidedScanActivity : ComponentActivity() {
                                             // A Capture tap left over from an earlier calibration never samples this one.
                                             scan.captureCalibration = false
                                             scan.calibrationMeterColor = null
-                                            // Story 10.21: a calibration opened from the review starts with the torch on.
-                                            scan.torchOn = true
+                                            // Story 10.21: a calibration opened from the review starts with the torch on;
+                                            // GH #501: off from a Guided 6-face Scan's, which never lights it.
+                                            scan.torchOn = !scan.isGuidedRun
                                             phase =
                                                 GuidedScanPhase.Calibration(
                                                     fromReview = reviewPhase,
@@ -1127,7 +1129,8 @@ internal class GuidedScanViewModel :
     /**
      * Quick Scan's own phase, for opening it and for every return to it (a camera grant, Back from the hand-over or from
      * an early review, a calibration saved from a review): the camera-unavailable card with no engine, the
-     * detector-unavailable card once the engine reports it (GH #390; nothing retries the detector), else the live scan.
+     * detector-unavailable card once the engine reports it (GH #390; nothing in this screen retries the detector), else
+     * the live scan.
      */
     private fun quickScanPhase(): GuidedScanPhase =
         when (engine?.detectorUnavailable) {
@@ -1142,14 +1145,14 @@ internal class GuidedScanViewModel :
     @Volatile var runScan: CalibrationCenters? = null
 
     /**
-     * This guided run's own six centers when it read without a saved calibration at its Done (none saved, or a torch-on
-     * one ignored, GH #501) (GH #172); in memory only.
+     * This guided run's own six centers when it read without a saved calibration at its Done (none saved, or only a
+     * torch-on one, GH #501) (GH #172); in memory only.
      */
     @Volatile var measuredCenters: CalibrationCenters? = null
 
     /**
      * What Accepted carries back: a guided run's measured centers, only while the scan reads without a saved calibration
-     * (none saved, or a torch-on one ignored, GH #501).
+     * (none saved, or only a torch-on one, GH #501).
      */
     fun runScanColorsToReturn(): CalibrationCenters? = measuredCenters?.takeIf { isGuidedRun && saved == null }
 
@@ -1203,8 +1206,9 @@ internal class GuidedScanViewModel :
         viewModelScope.launch {
             try {
                 if (update(centers) == CalibrationWrite.Saved) {
-                    // GH #501: stored as measured; a Guided 6-face Scan restarted from its review still ignores a torch-on one.
-                    saved = if (isGuidedRun) GuidedScanFlow.guidedCalibration(centers) else centers
+                    // GH #501: stored as measured; a Guided 6-face Scan restarted from its review keeps its torch-less one
+                    // after a torch-on save.
+                    saved = if (isGuidedRun) GuidedScanFlow.guidedCalibration(centers) ?: saved else centers
                     val corners = caseCorners
                     if (corners != null) {
                         caseCapture = CaseCaptureController(centers, corners)

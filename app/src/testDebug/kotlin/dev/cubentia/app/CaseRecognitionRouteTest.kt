@@ -226,7 +226,9 @@ class CaseRecognitionRouteTest {
         hilt.inject()
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
-        // GH #501: Case capture's calibration choice is unchanged, so a torch-on one is read here.
+        // GH #501: Case capture's calibration choice is unchanged, so a torch-on one is read here, also over a kept torch-off one.
+        val torchless = CalibrationCenters(ScanRouteTest.labs.mapValues { (_, lab) -> Lab(lab.l - 5.0, lab.a, lab.b) }, torchOn = false)
+        assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(torchless) })
         assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(CalibrationCenters(ScanRouteTest.labs, torchOn = true)) })
         val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
         assertEquals(true, stored?.torchOn)
