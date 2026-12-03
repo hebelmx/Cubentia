@@ -18,6 +18,16 @@ class ReleaseSigningFunctionalTest {
                     val described = signing?.let { it.name + " " + it.storeType + " " + it.keyAlias } ?: "none"
                     doLast { println("SIGNING=" + described) }
                 }
+
+                // Declared inputs only: nothing is resolved.
+                tasks.register("printReleaseComposition") {
+                    val assets = android.sourceSets.getByName("release").assets.directories.joinToString()
+                    val declared = configurations.getByName("releaseImplementation").dependencies.joinToString { it.name }
+                    doLast {
+                        println("ASSETS=" + assets)
+                        println("DEPENDENCIES=" + declared)
+                    }
+                }
                 """.trimIndent(),
             )
         }
@@ -52,6 +62,40 @@ class ReleaseSigningFunctionalTest {
         val manifest = fixture.mergedReleaseManifest()
         assertTrue(manifest.contains("android:versionCode=\"42\""), manifest)
         assertTrue(manifest.contains("android:versionName=\"1.2.3\""), manifest)
+    }
+
+    /** GH #500: the release unit-test opt-in adds a test activity to release, so it never meets upload signing. */
+    @Test
+    fun `release unit tests exist only when opted in and are refused with upload signing`() {
+        val optIn = "-Pcubentia.releaseUnitTests=true"
+        val plain = fixture("release-unit-tests-off").buildAndFail("testReleaseUnitTest", "--dry-run").output
+        assertTrue(plain.contains("'testReleaseUnitTest' not found"), plain)
+
+        val enabled = fixture("release-unit-tests-on").build("testReleaseUnitTest", "--dry-run", optIn).output
+        assertTrue(enabled.contains(":testReleaseUnitTest SKIPPED"), enabled)
+
+        val signed =
+            fixture("release-unit-tests-signed").buildAndFail("printReleaseSigning", optIn, *signingProps.toTypedArray()).output
+        assertTrue(signed.contains("cannot be combined with upload signing"), signed)
+    }
+
+    @Test
+    fun `the Room schemas and the test activity join release only when release unit tests are opted in`() {
+        fun composition(
+            name: String,
+            vararg args: String,
+        ): Pair<String, String> {
+            val lines = fixture(name).build("printReleaseComposition", *args).output.lines()
+            return lines.single { it.startsWith("ASSETS=") } to lines.single { it.startsWith("DEPENDENCIES=") }
+        }
+
+        val (plainAssets, plainDependencies) = composition("release-composition-off")
+        assertTrue("schemas" !in plainAssets, plainAssets)
+        assertTrue("ui-test-manifest" !in plainDependencies, plainDependencies)
+
+        val (assets, dependencies) = composition("release-composition-on", "-Pcubentia.releaseUnitTests=true")
+        assertTrue("schemas" in assets, assets)
+        assertTrue("ui-test-manifest" in dependencies, dependencies)
     }
 
     @Test

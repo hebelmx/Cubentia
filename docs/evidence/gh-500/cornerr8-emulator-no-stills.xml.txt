@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="0" errors="0" skipped="1" time="0.000" timestamp="2026-12-03T21:49:36" hostname="localhost">
+  <testsuite name="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" tests="4" failures="0" errors="0" skipped="1" time="17.453" timestamp="2026-12-03T21:49:36" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5580" />
+    </properties>
+    <testcase name="endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="17.366" />
+    <testcase name="pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.001">
+      <skipped>org.junit.AssumptionViolatedException: Pushed tuning stills absent under /data/local/tmp/cubentia-10-31-tuning (emulator or opted out); skipping file-backed parity
+	at org.junit.Assume.assumeTrue(r8-map-id:15)
+	at dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest.pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(r8-map-id:130)
+</skipped>
+    </testcase>
+    <testcase name="aReleasedDetectorReopensANewNativeSessionForTheNextScan" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.071" />
+    <testcase name="copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.015" />
+  </testsuite>
+</testsuites>

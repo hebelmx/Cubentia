@@ -15,6 +15,8 @@ import java.io.File
 class CiWorkflowTest {
     private val workflow = File("../.github/workflows/ci.yml").readText().replace("\r\n", "\n")
 
+    private val releaseWorkflow = File("../.github/workflows/release.yml").readText().replace("\r\n", "\n")
+
     private val onBlock = workflow.substringAfter("\non:\n").substringBefore("\n\n")
 
     /** All jobs under `jobs:` as (id, body) pairs. */
@@ -115,10 +117,67 @@ class CiWorkflowTest {
             ":app:checkCameraSize",
             CENTER_MODEL_TESTS,
             "./gradlew :app:checkPrivacyFacts",
+            RELEASE_LINT_AND_ALIGNMENT,
+            RELEASE_UNIT_TESTS,
         ).forEach { marker ->
             val step = steps.singleOrNull { it.contains(marker) } ?: error("no single CI step runs $marker")
             assertTrue(!step.contains("continue-on-error"), step)
             assertTrue(!Regex("""(?m)^\s+if:""").containsMatchIn(step), step)
+        }
+    }
+
+    /** GH #500: release lint, release unit tests and the release and benchmark 16 KB alignment run on every code PR. */
+    @Test
+    fun `ci runs the release lint, release unit tests and library alignment checks`() {
+        val job = allJobs.single { it.first == "app-release-checks" }.second
+        listOf(RELEASE_LINT_AND_ALIGNMENT, RELEASE_UNIT_TESTS).forEach { assertTrue(job.contains(it), "job lacks $it") }
+        val gate = steps.single { it.contains("Verify build wires the gates") }
+        listOf(":app:checkReleaseElfAlignment", ":app:checkBenchmarkElfAlignment").forEach { task ->
+            assertTrue(gate.contains(task), "dry-run gate list lacks $task")
+        }
+        // The property adds a test activity to release, so no run that builds a shipped artifact may carry it.
+        val optIn = runs.single { it.contains("cubentia.releaseUnitTests") }
+        assertEquals(RELEASE_UNIT_TESTS, optIn.trim())
+        assertTrue("cubentia.releaseUnitTests" !in releaseWorkflow, "release.yml must not opt in")
+    }
+
+    @Test
+    fun `the release workflow runs the cornerR8 sticker detector tests and uploads only after them`() {
+        val jobs =
+            Regex("""(?ms)^  ([a-zA-Z0-9_-]+):\n(.*?)(?=^  \S|\z)""")
+                .findAll(releaseWorkflow.substringAfter("\njobs:\n"))
+                .associate { it.groupValues[1] to it.groupValues[2] }
+        val instrumentation = jobs.getValue("instrumentation")
+        assertTrue(
+            Regex("""(?m)^\s+bash \.github/scripts/run-cornerr8-instrumentation\.sh emulator-5554$""")
+                .containsMatchIn(instrumentation),
+            instrumentation,
+        )
+        assertTrue("continue-on-error" !in instrumentation, instrumentation)
+        assertTrue(!Regex("""(?m)^    if:""").containsMatchIn(instrumentation), instrumentation)
+        val needs =
+            Regex("""(?m)^    needs: \[(.*)]$""")
+                .find(jobs.getValue("upload"))
+                ?.groupValues
+                ?.get(1)
+                .orEmpty()
+        assertTrue("instrumentation" in needs.split(", "), jobs.getValue("upload"))
+        val script = File("../.github/scripts/run-cornerr8-instrumentation.sh").readText()
+        listOf(":app:connectedCornerR8AndroidTest", "LiteRtStickerCenterDetectorDeviceTest", "\"skipped\"").forEach {
+            assertTrue(script.contains(it), "script lacks $it")
+        }
+    }
+
+    @Test
+    fun `a failed app release job uploads its test results and reports`() {
+        val job = allJobs.single { it.first == "app-release-checks" }.second
+        val upload =
+            job
+                .split(Regex("""(?m)^(?=      - )"""))
+                .singleOrNull { it.contains("actions/upload-artifact") } ?: error("app-release-checks uploads no artifact")
+        assertTrue(Regex("""(?m)^\s+if:\s*failure\(\)""").containsMatchIn(upload), upload)
+        listOf("app/build/test-results", "app/build/reports/tests", "app/build/reports/lint-results-release").forEach {
+            assertTrue(upload.contains(it), "upload step lacks $it: $upload")
         }
     }
 
@@ -187,5 +246,8 @@ class CiWorkflowTest {
 
     private companion object {
         const val CENTER_MODEL_TESTS = "python3 -m unittest discover -s tools/center-model -p 'test_*.py'"
+        const val RELEASE_LINT_AND_ALIGNMENT =
+            "./gradlew :app:lintRelease :app:checkReleaseElfAlignment :app:checkBenchmarkElfAlignment"
+        const val RELEASE_UNIT_TESTS = "./gradlew -Pcubentia.releaseUnitTests=true :app:testReleaseUnitTest"
     }
 }

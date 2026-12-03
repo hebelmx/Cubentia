@@ -1,0 +1,10 @@
+<testsuite name="dev.cubentia.app.ui.shell.AppShellTest" tests="3" skipped="0" failures="1" errors="0" timestamp="2026-12-03T21:12:04.969Z" hostname="local" time="32.706">
+  <testcase name="Stage practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="19.004"/>
+  <testcase name="last layer practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="5.137">
+    <failure message="androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms" type="androidx.compose.ui.test.ComposeTimeoutException">androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+	at dev.cubentia.app.ui.shell.AppShellTest.last layer practice keeps its scramble and attempt across recreation(AppShellTest.kt:656)
+  </testcase>
+  <testcase name="the independent practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="8.219"/>
+  <system-out><![CDATA[GH500 open=stageDetail:practice disabled=false progressEvents=24
+GH500 open=stageDetail:practice disabled=false progressEvents=24
+</testsuite>

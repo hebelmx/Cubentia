@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-03T21:48:48" hostname="localhost">
+  <testsuite name="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" tests="4" failures="0" errors="0" skipped="0" time="18.262" timestamp="2026-12-03T21:48:48" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5580" />
+    </properties>
+    <testcase name="endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="18.044" />
+    <testcase name="pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.143" />
+    <testcase name="aReleasedDetectorReopensANewNativeSessionForTheNextScan" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.061" />
+    <testcase name="copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.014" />
+  </testsuite>
+</testsuites>

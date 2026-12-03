@@ -1,0 +1,11 @@
+2026-11-28T02:41:57.7310077Z > Task :app:testDebugUnitTest
+2026-11-28T02:43:08.8373900Z > Task :core:solver:testClasses UP-TO-DATE
+2026-11-28T02:43:38.8309950Z > Task :core:solver:test
+2026-11-28T02:45:12.2394279Z > Task :app:testDebugUnitTest
+2026-11-28T02:45:12.2443985Z AppShellTest > Stage practice keeps its scramble and attempt across recreation FAILED
+2026-11-28T02:45:12.2473938Z     androidx.compose.ui.test.ComposeTimeoutException at AppShellTest.kt:715
+2026-11-28T02:45:43.1606024Z 1624 tests completed, 1 failed
+2026-11-28T02:45:43.1621324Z > Task :app:testDebugUnitTest
+2026-11-28T02:45:43.3324305Z > Task :app:testDebugUnitTest FAILED
+2026-11-28T02:46:28.3313431Z Execution failed for task ':app:testDebugUnitTest'.
+2026-11-28T02:46:28.3315440Z BUILD FAILED in 11m 32s

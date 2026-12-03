@@ -1,0 +1,21 @@
+<testsuite name="dev.cubentia.app.ui.shell.AppShellTest" tests="5" skipped="0" failures="2" errors="0" timestamp="2026-12-03T21:10:33.806Z" hostname="local" time="17.45">
+  <testcase name="the Course skip-ahead check from Welcome keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="3.25"/>
+  <testcase name="Stage practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="5.248">
+    <failure message="androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms" type="androidx.compose.ui.test.ComposeTimeoutException">androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+	at dev.cubentia.app.ui.shell.AppShellTest.keepsGeneratedScramble(AppShellTest.kt:719)
+	at dev.cubentia.app.ui.shell.AppShellTest.keepsGeneratedScramble$default(AppShellTest.kt:701)
+	at dev.cubentia.app.ui.shell.AppShellTest.Stage practice keeps its scramble and attempt across recreation(AppShellTest.kt:678)
+  </testcase>
+  <testcase name="last layer practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="3.268"/>
+  <testcase name="the independent practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="5.11">
+    <failure message="androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms" type="androidx.compose.ui.test.ComposeTimeoutException">androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 5000 ms
+	at dev.cubentia.app.ui.shell.AppShellTest.keepsGeneratedScramble(AppShellTest.kt:719)
+	at dev.cubentia.app.ui.shell.AppShellTest.keepsGeneratedScramble$default(AppShellTest.kt:701)
+	at dev.cubentia.app.ui.shell.AppShellTest.the independent practice keeps its scramble and attempt across recreation(AppShellTest.kt:695)
+  </testcase>
+  <testcase name="a Stage skip-ahead check keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="0.216"/>
+  <system-out><![CDATA[GH500 open=welcome:canSolve disabled=false progressEvents=0
+GH500 open=stageDetail:practice disabled=true progressEvents=0
+GH500 open=stageDetail:practice disabled=true progressEvents=0
+GH500 open=stageDetail:skipCheck disabled=false progressEvents=0
+</testsuite>

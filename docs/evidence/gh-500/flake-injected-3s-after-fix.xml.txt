@@ -1,0 +1,11 @@
+<testsuite name="dev.cubentia.app.ui.shell.AppShellTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-03T21:11:29.577Z" hostname="local" time="16.477">
+  <testcase name="the Course skip-ahead check from Welcome keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="3.194"/>
+  <testcase name="Stage practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="6.271"/>
+  <testcase name="last layer practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="3.231"/>
+  <testcase name="the independent practice keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="3.191"/>
+  <testcase name="a Stage skip-ahead check keeps its scramble and attempt across recreation" classname="dev.cubentia.app.ui.shell.AppShellTest" time="0.201"/>
+  <system-out><![CDATA[GH500 open=welcome:canSolve disabled=false progressEvents=0
+GH500 open=stageDetail:practice disabled=false progressEvents=24
+GH500 open=stageDetail:practice disabled=false progressEvents=24
+GH500 open=stageDetail:skipCheck disabled=false progressEvents=0
+</testsuite>

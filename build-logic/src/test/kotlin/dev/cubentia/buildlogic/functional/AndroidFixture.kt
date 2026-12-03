@@ -31,7 +31,11 @@ internal class AndroidFixture(
             (
                 listOf("camera2", "lifecycle", "view").map {
                     "androidx-camera-$it = { module = \"androidx.camera:camera-$it\", version = \"1.0\" }"
-                } + listOf("litert = { module = \"com.google.ai.edge.litert:litert\", version = \"1.0\" }")
+                } +
+                    listOf(
+                        "litert = { module = \"com.google.ai.edge.litert:litert\", version = \"1.0\" }",
+                        "androidx-compose-ui-test-manifest = { module = \"androidx.compose.ui:ui-test-manifest\", version = \"1.0\" }",
+                    )
             ).joinToString("\n", "[libraries]\n"),
         )
         listOf("camera2", "lifecycle", "view").forEach { publishModule("androidx.camera", "camera-$it") }
