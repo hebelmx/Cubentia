@@ -73,6 +73,7 @@ jobs:
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
+            app/build/outputs/mapping/cornerR8/mapping.txt
             docs/evidence/12-2/keyflow/ci/
 
   # Builds and signs the R8 release once; the smoke and upload jobs consume these artifacts, never a rebuild.

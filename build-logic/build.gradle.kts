@@ -64,6 +64,8 @@ tasks.test {
             "../app/learner-text-baseline.txt",
             "../gradle/libs.versions.toml",
             "../.github/workflows/ci.yml",
+            "../.github/workflows/release.yml",
+            "../.github/scripts/run-cornerr8-instrumentation.sh",
             "../.github/scripts/classify-changes.sh",
             "../.github/scripts/check-sh-eol.sh",
             "../.github/scripts/validate-release-inputs.sh",

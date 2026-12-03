@@ -3,7 +3,9 @@
 # The parity case compares against the 3 tuning stills, pushed as the lossless PNG of the RGB bytes Pillow decodes
 # (docs/evidence/10-31/litert-v2-int8-benchmark.md section 4). Without them it skips on an emulator, so any skipped or
 # missing case fails here.
-# Usage: run-cornerr8-instrumentation.sh <serial>   (PYTHON selects an interpreter that has Pillow)
+# Usage: run-cornerr8-instrumentation.sh <serial>
+# PYTHON selects the interpreter. It runs with -I, which hides user site-packages, so Pillow must be installed outside
+# them: use a venv with the pin from .github/workflows/release.yml.
 set -euo pipefail
 serial="${1:?usage: run-cornerr8-instrumentation.sh <serial>}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -38,7 +40,7 @@ ANDROID_SERIAL="$serial" ./gradlew -Pcubentia.cornerR8=true :app:connectedCorner
   "-Pandroid.testInstrumentationRunnerArguments.class=$test_class" || status=$?
 
 # A green Gradle task is not enough: a skipped case passes it. Every @Test the class declares must have run.
-declared="$(grep -cE '^[[:space:]]*@Test([^A-Za-z]|$)' "$test_source")"
+declared="$(grep -cE '^[[:space:]]*@Test([^A-Za-z]|$)' "$test_source" || true)"
 "$python" -I - "$results" "$test_class" "$declared" <<'PY'
 import pathlib
 import sys

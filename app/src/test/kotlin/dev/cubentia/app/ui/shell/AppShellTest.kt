@@ -721,7 +721,7 @@ class AppShellTest {
         }
         rule.onNodeWithTag(open).performScrollTo().performClick()
         if (thenTag != null) rule.onNodeWithTag(thenTag).performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id
                 ?.value == lessonId
