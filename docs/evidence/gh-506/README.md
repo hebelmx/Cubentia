@@ -57,13 +57,11 @@ Logcat files have the stack-trace frames removed.
 
 ## Limits
 
-- An x86_64 emulator does not prove arm64, and this change ran on no arm64 device. The 0.01 px tolerance rests on the
-  0.0001 px of the Lenovo TB128XU against the current expectations (2026-11-28, spec-issue-435; the detector class has
-  changed since) and of both physical devices against the earlier ones (2026-11-25, 10-31 evidence).
+- Physical arm64 proof is on the Lenovo TB128XU only, added after the review: see `lenovo-parity.md` (0.0001 px with
+  the PNG stills; missing stills fail; the opt-out argument skips). The Galaxy S24 FE was not run. The same class's
+  latency test failed there on the debug build (p50 about 86 ms against the 50 ms R8 budget); no R8 run was made.
 - The release-tag instrumentation run (`release.yml`, `.github/scripts/run-instrumentation.sh`) uses an emulator and
   pushes no stills, so it still skips parity.
-- The fail branch for a physical device with no stills is proven only by the JVM policy test. The opt-out argument was not
-  exercised on a device.
 - A physical-device run of the whole debug instrumented suite now needs the stills pushed, or the opt-out argument.
 - No device with 10 GiB of RAM or more has run the render sync test. Recommendation: keep the 600 s HIGH tier until one
   does, then set its limit from that time.
