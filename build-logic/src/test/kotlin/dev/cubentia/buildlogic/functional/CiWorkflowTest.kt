@@ -84,6 +84,20 @@ class CiWorkflowTest {
         )
     }
 
+    /** GitHub #506: the projected camera size, the release011 gates and the center-model tests run on every code PR. */
+    @Test
+    fun `ci runs the camera size check, the release011 gates and the center-model tests`() {
+        val releaseJob = allJobs.single { it.first == "app-release-checks" }.second
+        assertTrue(releaseJob.contains(":app:checkCameraSize "), releaseJob)
+        val release011 =
+            runs.singleOrNull { it.contains("-Pcubentia.release011=true") } ?: error("no single release011 run: $runs")
+        val tasks = release011.split(' ')
+        listOf("Size", "ElfAlignment", "MergedManifest", "CameraClasspath", "ShadowReader", "FixtureWriter", "SdkDenylist")
+            .forEach { gate -> assertTrue(":app:checkRelease011$gate" in tasks, "release011 run lacks $gate: $release011") }
+        assertTrue(allJobs.single { it.first == "r8-and-release011" }.second.contains(release011), release011)
+        assertTrue(runs.any { it.trim() == CENTER_MODEL_TESTS }, runs.toString())
+    }
+
     @Test
     fun `the required gate steps can neither be skipped nor ignored`() {
         listOf(
@@ -92,6 +106,14 @@ class CiWorkflowTest {
             ":app:assembleCornerR8AndroidTest",
             ":app:checkCornerR8FixtureWriter",
             ":app:checkRelease011FixtureWriter",
+            ":app:checkRelease011Size",
+            ":app:checkRelease011ElfAlignment",
+            ":app:checkRelease011MergedManifest",
+            ":app:checkRelease011CameraClasspath",
+            ":app:checkRelease011ShadowReader",
+            ":app:checkRelease011SdkDenylist",
+            ":app:checkCameraSize",
+            CENTER_MODEL_TESTS,
             "./gradlew :app:checkPrivacyFacts",
         ).forEach { marker ->
             val step = steps.singleOrNull { it.contains(marker) } ?: error("no single CI step runs $marker")
@@ -161,5 +183,9 @@ class CiWorkflowTest {
         assertEquals(mapOf("tier2" to "true", "tier3" to "true"), classify("app/src/main/kotlin/Main.kt"))
         assertEquals(mapOf("tier2" to "true", "tier3" to "true"), classify(".github/workflows/ci.yml"))
         assertEquals(mapOf("tier2" to "true", "tier3" to "true"), classify())
+    }
+
+    private companion object {
+        const val CENTER_MODEL_TESTS = "python3 -m unittest discover -s tools/center-model -p 'test_*.py'"
     }
 }

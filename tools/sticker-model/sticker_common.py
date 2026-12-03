@@ -20,8 +20,11 @@ ARTIFACTS = TOOL_DIR / "artifacts"
 EVIDENCE = REPO_ROOT / "docs/evidence/10-23"
 HOLDOUT_FILE = TOOL_DIR / "holdout.json"
 SPLIT_FILE = TOOL_DIR / "split.json"
+# Archived tool (README): the app no longer ships the shadow reader. MODEL_CARD is the committed record of the last
+# shipped model; a retrain writes its model, card and provenance under the gitignored artifacts/.
 MODEL_CARD = TOOL_DIR / "model-card.json"
-MODEL_OUTPUT = REPO_ROOT / "app/src/camera/debug/sticker/assets/sticker_reader.tflite"
+MODEL_OUTPUT = ARTIFACTS / "sticker_reader.tflite"
+TRAINED_CARD = ARTIFACTS / "model-card.json"
 CORNER_MODEL = REPO_ROOT / "app/src/camera/corner/assets/corner_keypoints.tflite"
 
 # The model contract (README): input [1, 96, 96, 3] float32 RGB in [0, 1]; output [1, 9, 6] softmax in Kotlin cell order.

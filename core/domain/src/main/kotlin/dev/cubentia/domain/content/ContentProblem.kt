@@ -198,6 +198,9 @@ sealed interface ContentProblem {
             /** The same Move listed twice. */
             DUPLICATE_MOVE,
 
+            /** A face named with only some of its three turns. */
+            PARTIAL_FACE,
+
             /** Thresholds that must rise strictly, in order, do not. */
             NOT_INCREASING,
 

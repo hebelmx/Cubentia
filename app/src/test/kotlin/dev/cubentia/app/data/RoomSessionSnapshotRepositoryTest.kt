@@ -164,6 +164,7 @@ class RoomSessionSnapshotRepositoryTest {
                         physicalSolveConfirmed = true,
                         physicalSolveUnconfirmed = true,
                         practiceEntry = newer.start,
+                        demonstratedSteps = setOf(0, 2),
                     )
                 repo.save(tutored)
                 assertEquals(SnapshotLoad.Found(tutored), repo.latest())
@@ -178,6 +179,7 @@ class RoomSessionSnapshotRepositoryTest {
                         .replace(Regex(",?\"physicalSolveConfirmed\":(?:true|false)"), "")
                         .replace(Regex(",?\"physicalSolveUnconfirmed\":(?:true|false)"), "")
                         .replace(Regex(",?\"practiceEntry\":\"[^\"]*\""), "")
+                        .replace(Regex(",?\"demonstratedSteps\":\\[[0-9,]*]"), "")
                 assertEquals(
                     tutored.copy(
                         attemptOpen = false,
@@ -187,6 +189,7 @@ class RoomSessionSnapshotRepositoryTest {
                         physicalSolveConfirmed = false,
                         physicalSolveUnconfirmed = false,
                         practiceEntry = null,
+                        demonstratedSteps = emptySet(),
                     ),
                     SnapshotPayload.decode(legacy),
                 )

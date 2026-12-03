@@ -38,7 +38,7 @@ import dev.cubentia.domain.tutor.TutorDecision
  *   every change of [virtual].
  * - The tutor fields ([teachingMode], [noticeStep], [revealRequested], [hintRung], [hintsUsed],
  *   [attemptOpen], [attemptAssistance], [lastMoveFeedback], [lastDiagnosis], [guidedRecovery], [stepMistakes], [cleanSteps],
- *   [cleanCredited], [stepHelped], [assistanceDismissed], [restoreNote], [physicalSolveConfirmed], [physicalSolveUnconfirmed]) never advance [revision]: a mode switch, a reveal or a Hint
+ *   [cleanCredited], [stepHelped], [assistanceDismissed], [demonstratedSteps], [restoreNote], [physicalSolveConfirmed], [physicalSolveUnconfirmed]) never advance [revision]: a mode switch, a reveal or a Hint
  *   does not change the Cube State, so it must not stale a pending effect.
  * - [checkpoint] is the Objective-boundary history *Try again* returns to; its changes never
  *   advance [revision] either.
@@ -146,6 +146,13 @@ data class SessionState internal constructor(
     val stepHelped: Set<Int>,
     /** The adaptive level *Back to my usual help* dismissed, per step. Reset only by `LessonStarted`. */
     val assistanceDismissed: Map<Int, AssistanceLevel>,
+    /**
+     * The steps whose adaptive demonstration has started (`StepDemonstrated`), so none replays when the screen
+     * is reopened; recorded at the start, so an interrupted one is not replayed either. Emptied by
+     * `LessonStarted`, `PracticeStarted`, `SolvePlaybackStarted` and an applied `CheckpointRestored`; empty in
+     * [IDLE] and Solve Playback.
+     */
+    val demonstratedSteps: Set<Int> = emptySet(),
     /** The expected state of the physical cube (AD-5); mirrors [virtual] in physical mode. */
     val expected: CubeState = history.state,
     /** The latest validated observation of the physical cube (AD-5); null when unobserved or stale. */

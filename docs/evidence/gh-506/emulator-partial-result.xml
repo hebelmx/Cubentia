@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="4" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-12-03T15:15:02" hostname="localhost">
+  <testsuite name="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" tests="4" failures="1" errors="0" skipped="0" time="76.163" timestamp="2026-12-03T15:15:02" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5580" />
+    </properties>
+    <testcase name="endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="76.037" />
+    <testcase name="pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.004">
+      <failure>java.lang.AssertionError: Tuning stills missing under /data/local/tmp/cubentia-10-31-tuning: [lenovo-tb128xu_stlb_bar-warm_corner-1.jpg, sm-s721u1_stla_bar-cool-2_corner-2.jpg]. Push the lossless PNGs with the commands in docs/evidence/10-31/litert-v2-int8-benchmark.md section 4. Only when none is pushed, -Pandroid.testInstrumentationRunnerArguments.cubentia.allowMissingTuningStills=true skips.
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest.pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(LiteRtStickerCenterDetectorDeviceTest.kt:73)
+</failure>
+    </testcase>
+    <testcase name="aReleasedDetectorReopensANewNativeSessionForTheNextScan" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.096" />
+    <testcase name="copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.026" />
+  </testsuite>
+</testsuites>

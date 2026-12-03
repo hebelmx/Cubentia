@@ -9,7 +9,12 @@ import numpy as np
 
 import synth_faces
 import train_sticker_model as trainer
-from sticker_common import COLOR_ORDER, INPUT_SIZE, MODEL_CARD, MODEL_OUTPUT, MODEL_SIZE_LIMIT, rotate_labels, sha256_bytes
+from sticker_common import COLOR_ORDER, INPUT_SIZE, MODEL_OUTPUT, MODEL_SIZE_LIMIT, TRAINED_CARD, rotate_labels, sha256_bytes
+
+needs_trained_model = unittest.skipUnless(
+    MODEL_OUTPUT.is_file() and TRAINED_CARD.is_file(),
+    "archived tool: the app no longer ships a model; train_sticker_model.py writes one under artifacts/",
+)
 
 
 class ModelTest(unittest.TestCase):
@@ -20,8 +25,9 @@ class ModelTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             trainer.check_size(MODEL_SIZE_LIMIT + 1)
 
-    def test_the_committed_model_is_the_carded_one_and_under_the_limit(self) -> None:
-        card = json.loads(MODEL_CARD.read_text())
+    @needs_trained_model
+    def test_the_trained_model_is_the_carded_one_and_under_the_limit(self) -> None:
+        card = json.loads(TRAINED_CARD.read_text())
         data = MODEL_OUTPUT.read_bytes()
         self.assertLess(len(data), MODEL_SIZE_LIMIT)
         self.assertEqual(card["sha256"], sha256_bytes(data))
@@ -31,6 +37,7 @@ class ModelTest(unittest.TestCase):
         self.assertEqual([1, 9, 6], card["output"])
         self.assertTrue(0.5 <= card["tau"] <= 0.99)
 
+    @needs_trained_model
     def test_the_model_reads_one_face_into_nine_softmaxes(self) -> None:
         image = np.zeros((1, INPUT_SIZE, INPUT_SIZE, 3), dtype=np.uint8)
         probs = trainer.tflite_probs(MODEL_OUTPUT.read_bytes(), image)

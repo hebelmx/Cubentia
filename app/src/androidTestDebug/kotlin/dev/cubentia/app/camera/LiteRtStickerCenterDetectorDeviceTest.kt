@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.cubentia.app.camera.continuous.ContinuousFaceSampler
 import dev.cubentia.app.camera.continuous.ContinuousScanPipeline
 import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
@@ -41,9 +42,11 @@ import kotlin.math.roundToInt
 /**
  * On-device verification of [LiteRtStickerCenterDetector] + [ContinuousScanPipeline] (Story 10.31 AC5):
  * - Runs all LiteRT inference and full continuous pipeline work off the main thread (`Executors.newSingleThreadExecutor`).
- * - Verifies exact PC-to-Android peak parity (`<= 1.0 px`) + 3/3 faces & 3/3 shared edges via [FaceLatticeFitter]
- *   on the 3 tuning `Fixtures/corner/` stills pushed to `/data/local/tmp/cubentia-10-31-tuning/` (skipped via `Assume`
- *   only when pushed fixtures are absent, e.g. CI without gitignored `Fixtures/corner/`).
+ * - Verifies exact PC-to-Android peak parity (`<= 0.01 px`) + 3/3 faces & 3/3 shared edges via [FaceLatticeFitter]
+ *   on the 3 tuning `Fixtures/corner/` stills pushed as PNG to `/data/local/tmp/cubentia-10-31-tuning/`. With none
+ *   pushed the test fails on a physical device and is skipped via `Assume` only on an emulator or with the
+ *   instrumentation argument `cubentia.allowMissingTuningStills=true`; a partly pushed set always fails
+ *   ([TuningStillsPolicy]).
  * - Benchmarks full end-to-end per-frame latency (`YUV→RGB + LiteRT + decode + FaceLatticeFitter + ContinuousFaceSampler +
  *   ContinuousFaceletMapper`) across 60 steady-state frames at both `640×480` and `1280×960`:
  *   `p50 <= 50 ms` on Lenovo TB128XU, `p50 <= 20 ms` on Galaxy S24 FE; zero frames persisted; negative rejection;
@@ -56,15 +59,24 @@ class LiteRtStickerCenterDetectorDeviceTest {
     @Test
     fun pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills() {
         val dir = File(TUNING_STILLS_DIR)
+        // Only the lossless PNG counts: a JPEG decoded on the device does not reach the parity tolerance.
         val missing =
             TUNING_EXPECTATIONS
-                .filterNot { File(dir, it.fileName).isFile || File(dir, it.fileName.replace(".jpg", ".png")).isFile }
-                .map { it.fileName }
+                .map { pushedPngName(it) }
+                .filterNot { File(dir, it).isFile }
+        val allowMissing =
+            InstrumentationRegistry.getArguments().getString(TuningStillsPolicy.ALLOW_MISSING_ARGUMENT) == "true"
+        val decision = TuningStillsPolicy.decide(missing.size, TUNING_EXPECTATIONS.size, isEmulator(), allowMissing)
         assumeTrue(
-            "Pushed tuning stills absent under $TUNING_STILLS_DIR; skipping file-backed parity",
-            missing.size < TUNING_EXPECTATIONS.size,
+            "Pushed tuning stills absent under $TUNING_STILLS_DIR (emulator or opted out); skipping file-backed parity",
+            decision != TuningStillsPolicy.SKIP,
         )
-        assertTrue("Tuning stills only partly pushed under $TUNING_STILLS_DIR; missing $missing", missing.isEmpty())
+        assertTrue(
+            "Tuning stills missing under $TUNING_STILLS_DIR: $missing. Push the lossless PNGs with the commands in " +
+                "docs/evidence/10-31/litert-v2-int8-benchmark.md section 4. Only when none is pushed, " +
+                "-Pandroid.testInstrumentationRunnerArguments.${TuningStillsPolicy.ALLOW_MISSING_ARGUMENT}=true skips.",
+            decision == TuningStillsPolicy.RUN,
+        )
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val detector = LiteRtStickerCenterDetector(context)
@@ -74,8 +86,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
                 .submit {
                     assertFalse("Inference must run off the main thread", Looper.myLooper() == Looper.getMainLooper())
                     for (expected in TUNING_EXPECTATIONS) {
-                        val pngFile = File(dir, expected.fileName.replace(".jpg", ".png"))
-                        val file = if (pngFile.isFile) pngFile else File(dir, expected.fileName)
+                        val file = File(dir, pushedPngName(expected))
                         val opts = BitmapFactory.Options().apply { inScaled = false }
                         val bmp = requireNotNull(BitmapFactory.decodeFile(file.absolutePath, opts)) { "Failed to decode $file" }
                         val w = bmp.width
@@ -118,8 +129,8 @@ class LiteRtStickerCenterDetectorDeviceTest {
                             rgbDet.peaks.size,
                         )
                         assertTrue(
-                            "${expected.id}: max PC-to-Android peak error ${"%.4f".format(maxDistPx)} px exceeds 1.0 px",
-                            maxDistPx <= 1.0,
+                            "${expected.id}: max PC-to-Android peak error ${"%.4f".format(maxDistPx)} px exceeds $MAX_PARITY_ERROR_PX px",
+                            maxDistPx <= MAX_PARITY_ERROR_PX,
                         )
                         assertEquals("${expected.id} RGB FaceLatticeFitter faces", 3, rgbFaces.size)
                         assertEquals("${expected.id} RGB FaceLatticeFitter shared edges", 3, rgbSharedEdges)
@@ -421,6 +432,9 @@ class LiteRtStickerCenterDetectorDeviceTest {
         val overlaysChecked: Int,
     )
 
+    /** The name a tuning still is pushed under: the lossless PNG of the JPEG fixture [TuningStillExpectation.fileName] names. */
+    private fun pushedPngName(still: TuningStillExpectation): String = still.fileName.replace(".jpg", ".png")
+
     private fun maxPeakParityErrorPx(
         expected: List<Point2D>,
         actual: List<Point2D>,
@@ -619,6 +633,13 @@ class LiteRtStickerCenterDetectorDeviceTest {
     private companion object {
         const val TAG = "LiteRtCenterDeviceTest"
         const val TUNING_STILLS_DIR = "/data/local/tmp/cubentia-10-31-tuning"
+
+        /**
+         * 0.0001 px measured on the Lenovo TB128XU (arm64) against the current expectations on 2026-11-28
+         * (spec-issue-435-decode-peaks-plateau.md); the Galaxy S24 FE was last measured on 2026-11-25, against the
+         * earlier expectations (docs/evidence/10-31).
+         */
+        const val MAX_PARITY_ERROR_PX = 0.01
         const val ROW_PADDING = 32
         const val SENTINEL: Byte = 0x5A
         const val REOPEN_CYCLES = 5

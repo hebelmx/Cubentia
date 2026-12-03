@@ -1,0 +1,17 @@
+12-03 09:12:00.382 I/TestRunner( 4051): run started: 4 tests
+12-03 09:12:00.383 I/TestRunner( 4051): started: endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:12:20.711 I/LiteRtCenterDeviceTest( 4051): BENCHMARK model=sdk_gphone64_x86_64 size=640x480 posFrames=60 posE2eP50Ms=26.09 posE2eP90Ms=47.19 posE2eMinMs=21.13 posE2eMaxMs=99.15 posDetP50Ms=10.93 negE2eP50Ms=15.59 posWithFaces=60/60 negClean=15/15 overlaysChecked=154
+12-03 09:13:20.304 I/LiteRtCenterDeviceTest( 4051): BENCHMARK model=sdk_gphone64_x86_64 size=1280x960 posFrames=60 posE2eP50Ms=25.31 posE2eP90Ms=43.97 posE2eMinMs=20.28 posE2eMaxMs=70.48 posDetP50Ms=10.71 negE2eP50Ms=15.39 posWithFaces=60/60 negClean=15/15 overlaysChecked=156
+12-03 09:13:20.305 I/TestRunner( 4051): finished: endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.306 I/TestRunner( 4051): started: pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.307 E/TestRunner( 4051): assumption failed: pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.308 E/TestRunner( 4051): ----- begin exception -----
+12-03 09:13:20.308 E/TestRunner( 4051): org.junit.AssumptionViolatedException: Pushed tuning stills absent under /data/local/tmp/cubentia-10-31-tuning (emulator or opted out); skipping file-backed parity
+12-03 09:13:20.310 E/TestRunner( 4051): ----- end exception -----
+12-03 09:13:20.310 I/TestRunner( 4051): finished: pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.315 I/TestRunner( 4051): started: aReleasedDetectorReopensANewNativeSessionForTheNextScan(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.407 I/LiteRtCenterDeviceTest( 4051): REOPEN model=sdk_gphone64_x86_64 cycles=5 peaks=0
+12-03 09:13:20.407 I/TestRunner( 4051): finished: aReleasedDetectorReopensANewNativeSessionForTheNextScan(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.408 I/TestRunner( 4051): started: copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.435 I/TestRunner( 4051): finished: copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb(dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest)
+12-03 09:13:20.436 I/TestRunner( 4051): run finished: 4 tests, 0 failed, 0 ignored

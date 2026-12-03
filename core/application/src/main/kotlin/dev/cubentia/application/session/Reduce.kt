@@ -111,6 +111,8 @@ private fun applied(
         )
     }
     if (event is SessionEvent.SessionRestored) return restore(state, event)
+    // A record of what the screen played, not a Learner action: it keeps the feedback, Diagnosis, Guided recovery and notes.
+    if (event is SessionEvent.StepDemonstrated) return demonstrated(state, event)
     // Persistence failures are reported, never applied: the session and its feedback stay as they are.
     if (event is SessionEvent.SnapshotSaveFailed || event is SessionEvent.SnapshotLoadFailed ||
         event is SessionEvent.CheckpointSaveFailed || event is SessionEvent.CheckpointLoadFailed
@@ -289,6 +291,10 @@ private fun transition(
             advance(state)
         }
 
+        is SessionEvent.StepDemonstrated -> {
+            demonstrated(state, event)
+        }
+
         is SessionEvent.RetryRequested -> {
             if (state.syncState == SyncState.VIRTUAL) retry(state) else Transition(state)
         }
@@ -355,6 +361,7 @@ private fun start(
             cleanCredited = emptySet(),
             stepHelped = emptySet(),
             assistanceDismissed = emptyMap(),
+            demonstratedSteps = emptySet(),
             solution = emptyList(),
             lastDiscarded = null,
             noticeStep = null,
@@ -395,6 +402,7 @@ private fun startPractice(
             cleanCredited = emptySet(),
             stepHelped = emptySet(),
             assistanceDismissed = emptyMap(),
+            demonstratedSteps = emptySet(),
             solution = emptyList(),
             lastDiscarded = null,
             noticeStep = null,
@@ -444,6 +452,7 @@ private fun startPlayback(
             cleanCredited = emptySet(),
             stepHelped = emptySet(),
             assistanceDismissed = emptyMap(),
+            demonstratedSteps = emptySet(),
             solution = solution.toList(),
             lastDiscarded = null,
             noticeStep = null,
@@ -490,7 +499,7 @@ private fun committed(
     val lesson = state.lesson
     val assessment = assessment(state, move, history)
     val moved = move(state, history, move, assessment.takeIf { state.teachingMode == TeachingMode.TEST_ME })
-    val counted = lesson?.let { moved.copy(state = adapted(state, moved.state, it, assessment?.feedback == MoveFeedback.HARMFUL)) } ?: moved
+    val counted = lesson?.let { moved.copy(state = adapted(state, moved.state, it, isMistake(state, move, assessment))) } ?: moved
     return followingPlan(state, counted, move)
 }
 
@@ -518,6 +527,22 @@ private fun assessment(
     }
 }
 
+/** Whether [move] is the next Move of the Planned Guided recovery [state] shows. */
+private fun isPlanMove(
+    state: SessionState,
+    move: Move,
+): Boolean = (state.guidedRecovery as? GuidedRecovery.Planned)?.moves?.firstOrNull() == move
+
+/**
+ * Whether committing [move] from [before] is a mistake adaptive assistance counts: a Harmful [assessment],
+ * unless the app itself asked for the Move as the next one of a Planned Guided recovery.
+ */
+private fun isMistake(
+    before: SessionState,
+    move: Move,
+    assessment: MoveAssessment?,
+): Boolean = assessment?.feedback == MoveFeedback.HARMFUL && !isPlanMove(before, move)
+
 /**
  * The Guided recovery after [moved], which committed [move] from [before]: the next Move of a Planned
  * plan keeps it with the Moves left (none left: no Guided recovery); any other Move ended it already.
@@ -528,17 +553,31 @@ private fun followingPlan(
     move: Move,
 ): Transition {
     val plan = before.guidedRecovery as? GuidedRecovery.Planned
-    if (plan == null || plan.moves.firstOrNull() != move) return moved
+    if (plan == null || !isPlanMove(before, move)) return moved
     val left = plan.moves.drop(1)
     val following = if (left.isEmpty()) GuidedRecovery.None else plan.copy(moves = left, text = RecoveryPlanner.describe(left, plan.pieces))
     return moved.copy(state = moved.state.copy(guidedRecovery = following))
+}
+
+/**
+ * Records [SessionEvent.StepDemonstrated] and changes nothing else; ignored outside a Lesson or Practice
+ * session, for a step the Lesson does not have and for one already recorded.
+ */
+private fun demonstrated(
+    state: SessionState,
+    event: SessionEvent.StepDemonstrated,
+): Transition {
+    val lesson = state.lesson
+    val applies =
+        state.kind?.takesMoves == true && lesson != null && event.step in lesson.steps.indices && event.step !in state.demonstratedSteps
+    return Transition(if (applies) state.copy(demonstratedSteps = state.demonstratedSteps + event.step) else state)
 }
 
 /** The modes besides *Test me* whose Moves adaptive assistance assesses. */
 private val ADAPTIVE_MODES = setOf(TeachingMode.GUIDE_ME, TeachingMode.LET_ME_TRY)
 
 /**
- * Adaptive assistance's counts (FR-13) after a commit from [before] to [moved]: a [harmful] Move adds 1
+ * Adaptive assistance's counts (FR-13) after a commit from [before] to [moved]: a [harmful] Move ([isMistake]) adds 1
  * to the mistakes of the step derived before it and ends the clean run. A commit that makes a Notice
  * newly pending or newly completes the Lesson completes `s0` (the step shown before): clean when `s0`
  * has no mistakes, [before] had no Hint rung and no revealed Moves, and `s0` used no help in this Lesson
@@ -745,7 +784,7 @@ private fun commitPhysical(
     // A Checkpoint holding the replaced Move would resume a cube that never existed, so it follows the replacement.
     val replacedCheckpoint = replacing && state.checkpoint == state.history.withoutRedo()
     val next = if (boundary || replacedCheckpoint) noticed.copy(checkpoint = noticed.history.withoutRedo()) else noticed
-    val counted = lesson?.let { l -> adapted(base, next, l, assessment?.feedback == MoveFeedback.HARMFUL) } ?: next
+    val counted = lesson?.let { l -> adapted(base, next, l, isMistake(state, move, assessment)) } ?: next
     // The net shows the replaced Move, so the entered Move is not one turn from it: it snaps.
     val shownMove =
         if (replacing) {
@@ -1151,6 +1190,7 @@ private fun restore(
             cleanCredited = snapshot.cleanCredited,
             stepHelped = snapshot.stepHelped,
             assistanceDismissed = snapshot.assistanceDismissed,
+            demonstratedSteps = snapshot.demonstratedSteps,
             restoreNote = Text("msg.lesson.resumed"),
             expected = effectiveHistory.state,
             observed = null,

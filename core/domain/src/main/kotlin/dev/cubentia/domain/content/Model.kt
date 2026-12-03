@@ -69,8 +69,9 @@ data class Step(
  * they change without a release of the rules. Decoded strictly, so an unknown or missing key does not
  * load; `ContentValidator` checks the values.
  *
- * - [maxDepth]: the longest Move sequence the `CandidateEnumerator` tries (1..3);
- * - [moveSet]: the Moves it tries, as Notation (also the Moves the `RecoveryPlanner` searches);
+ * - [maxDepth]: the longest Move sequence the `CandidateEnumerator` tries (1..2);
+ * - [moveSet]: the Moves it tries, as Notation (also the Moves the `RecoveryPlanner` searches), with all three
+ *   turns of every face it names;
  * - [recoveryMaxDepth]: the longest Guided recovery the `RecoveryPlanner` searches for (1..8);
  * - [adaptive]: the thresholds of adaptive assistance (`AdaptivePolicy`, FR-13);
  * - [mastery]: the thresholds required to master a Stage (FR-4, FR-20, AD-6, UX Flow 7).

@@ -3,16 +3,21 @@ package dev.cubentia.application.session
 import dev.cubentia.domain.content.AdaptiveThresholds
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.FaceTurn
+import dev.cubentia.domain.cube.Move
+import dev.cubentia.domain.cube.Notation
+import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.text.Text
 import dev.cubentia.domain.tutor.AdaptivePolicy
 import dev.cubentia.domain.tutor.AssistanceLevel
 import dev.cubentia.domain.tutor.HintLadder
 import dev.cubentia.domain.tutor.HintRung
+import dev.cubentia.domain.tutor.MoveFeedback
 import dev.cubentia.domain.tutor.TeachingMode
 import dev.cubentia.domain.tutor.Tutor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -255,5 +260,101 @@ class AdaptiveAssistanceSessionTest {
         assertEquals(AssistanceLevel.USUAL, playback.assistance)
         assertFalse(playback.adaptiveAssistance)
         assertEquals(emptyMap<Int, Int>(), SessionState.IDLE.stepMistakes)
+    }
+
+    /** 03-01 harmed by four turns; the planner's correction U' L' B' U opens with a Move [Assess] judges Harmful. */
+    private fun planned(physical: Boolean): SessionState {
+        val harm = notation("U' B L U")
+        val harmed =
+            if (physical) {
+                harm.fold(
+                    start().after(SessionEvent.ModeSwitched(CubeMode.PHYSICAL, T0), SessionEvent.PhysicalConfirmed(null, T0)),
+                ) { s, m ->
+                    s.after(SessionEvent.PhysicalConfirmed(m, T0))
+                }
+            } else {
+                harm.fold(start()) { s, m -> s.after(commit(m)) }
+            }
+        val pending = harmed.after(guideBack)
+        val effect = (pending.guidedRecovery as GuidedRecovery.Planning).effect
+        // A clean run to lose: 03-01 has one step, so it is set rather than earned.
+        return pending.after(effect.planned(notation("U' L' B' U"))).copy(cleanSteps = 2)
+    }
+
+    private fun notation(text: String): List<Move> = (Notation.parse(text) as NotationResult.Parsed).moves
+
+    private fun followsThePlanWithoutMistakes(physical: Boolean) {
+        val planned = planned(physical)
+        val plan = (planned.guidedRecovery as GuidedRecovery.Planned).moves
+        val mistakes = planned.stepMistakes
+        assertTrue(mistakes.values.sum() > 0, "the harm itself counted")
+
+        fun SessionState.turn(move: Move) = after(if (physical) SessionEvent.PhysicalConfirmed(move, T0) else commit(move))
+
+        // The first planned Move, judged Harmful, keeps the counts and advances the plan.
+        val first = planned.turn(plan[0])
+        assertEquals(MoveFeedback.HARMFUL, first.lastMoveFeedback, "the fixture's planned Move is judged Harmful")
+        assertEquals(mistakes, first.stepMistakes)
+        assertEquals(2, first.cleanSteps)
+        assertEquals(plan.drop(1), (first.guidedRecovery as GuidedRecovery.Planned).moves)
+
+        val home = plan.drop(1).fold(first) { s, m -> s.turn(m) }
+        assertEquals(GuidedRecovery.None, home.guidedRecovery)
+        assertEquals(planned.entry, home.virtual)
+        assertEquals(mistakes, home.stepMistakes)
+
+        // The same Move off the plan, and a different Harmful Move during it, count as before.
+        val other = TUTOR_CONFIG.moves.first { it != plan[0] && planned.turn(it).lastMoveFeedback == MoveFeedback.HARMFUL }
+        listOf(planned.copy(guidedRecovery = GuidedRecovery.None).turn(plan[0]), planned.turn(other)).forEach {
+            assertEquals(MoveFeedback.HARMFUL, it.lastMoveFeedback)
+            assertEquals(mistakes.values.sum() + 1, it.stepMistakes.values.sum())
+            assertEquals(0, it.cleanSteps)
+            assertEquals(GuidedRecovery.None, it.guidedRecovery)
+        }
+    }
+
+    @Test
+    fun `a planned recovery Move judged Harmful is not a mistake`() = followsThePlanWithoutMistakes(physical = false)
+
+    @Test
+    fun `a physically confirmed recovery Move judged Harmful is not a mistake`() = followsThePlanWithoutMistakes(physical = true)
+
+    @Test
+    fun `a demonstrated step is recorded and nothing else changes`() {
+        val twice = start().trippedUp(2)
+        val demonstrated = SessionEvent.StepDemonstrated(0, T0)
+        val result = reduce(twice, demonstrated)
+        assertEquals(setOf(0), result.state.demonstratedSteps)
+        assertEquals(twice, result.state.copy(demonstratedSteps = emptySet()))
+        assertEquals(emptyList<Effect>(), result.effects)
+        assertEquals(emptyList<Presentation>(), result.presentation)
+        assertEquals(Transition(result.state), reduce(result.state, demonstrated), "recorded once")
+        listOf(-1, 99).forEach { assertEquals(Transition(twice), reduce(twice, SessionEvent.StepDemonstrated(it, T0))) }
+        assertEquals(Transition(SessionState.IDLE), reduce(SessionState.IDLE, demonstrated))
+    }
+
+    @Test
+    fun `recording a demonstration keeps the feedback, Diagnosis, Guided recovery and restore note`() {
+        val planned = planned(physical = false).after(commit(notation("U'").single())).copy(restoreNote = Text("msg.lesson.resumed"))
+        assertNotNull(planned.lastDiagnosis)
+        val recorded = planned.after(SessionEvent.StepDemonstrated(0, T0))
+        assertEquals(planned, recorded.copy(demonstratedSteps = emptySet()))
+    }
+
+    @Test
+    fun `demonstrated steps survive the snapshot, Reset and Try again, and only a new Lesson clears them`() {
+        val recorded = start().trippedUp(2).after(SessionEvent.StepDemonstrated(0, T0))
+        listOf(recorded.after(resetEvent), recorded.after(redo, retry)).forEach { assertEquals(setOf(0), it.demonstratedSteps) }
+        val snapshot = checkNotNull(SessionSnapshot.of(recorded, "s", "v1"))
+        assertEquals(setOf(0), snapshot.demonstratedSteps)
+        val restored =
+            SessionState.IDLE.after(
+                SessionEvent.SessionRestored(snapshot, checkNotNull(recorded.lesson), checkNotNull(recorded.tutorConfig), T0),
+            )
+        assertEquals(setOf(0), restored.demonstratedSteps)
+        val lesson = shippedLesson("lesson-03-01")
+        assertEquals(emptySet<Int>(), restored.after(lessonStarted(lesson, adaptiveAssistance = true)).demonstratedSteps)
+        assertEquals(emptySet<Int>(), restored.after(SessionEvent.PracticeStarted(lesson, TUTOR_CONFIG, T0)).demonstratedSteps)
+        assertEquals(emptySet<Int>(), restored.after(playbackStarted()).demonstratedSteps)
     }
 }

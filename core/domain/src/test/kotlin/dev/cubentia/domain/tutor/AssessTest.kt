@@ -284,14 +284,14 @@ class AssessTest {
     @Test
     fun `diagnosePhysicalMove with ambiguous candidates yields likely certainty`() {
         val entry = TutorFixtures.entryOf(oneStep)
-        // A state reachable by ambiguous candidates
-        val stateBefore = entry
-        val expected = entry.apply(moves("F'"))
-        val moveMade = moves("U").first()
-        // Compare against expected where multiple sequences could reach the state
-        val d = checkNotNull(Assess.diagnosePhysicalMove(oneStep, entry, expected, stateBefore, moveMade, CONFIG))
-        assertTrue(d.certainty == Certainty.VERIFIED || d.certainty == Certainty.LIKELY)
-        assertTrue(d.candidates.isNotEmpty())
+        // The cube already carried a U when the Learner entered D: U and D commute, so both orders fit.
+        val d =
+            checkNotNull(
+                Assess.diagnosePhysicalMove(oneStep, entry, entry, entry.apply(moves("U")), moves("D").single(), CONFIG),
+            )
+        assertEquals(Certainty.LIKELY, d.certainty)
+        assertEquals(setOf(moves("U D"), moves("D U")), d.candidates.map { it.moves }.toSet())
+        assertEquals(2, d.candidates.size)
     }
 
     @Test

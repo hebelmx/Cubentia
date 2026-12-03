@@ -602,17 +602,17 @@ private fun LessonBody(
     }
     // Adaptive assistance's demonstrate level shows the turn (FR-13): when a step escalates to it, the
     // step's Moves play once on the net like the Hint Ladder's top rung, as the running demonstration,
-    // so any session interaction stops it. It dispatches nothing; a new Lesson (no mistakes) re-arms it.
-    val demonstrated = remember(lesson.id) { mutableStateOf(emptySet<Int>()) }
+    // so any session interaction stops it. The session records the step as its demonstration is started
+    // (StepDemonstrated), so reopening the screen or restoring the process does not replay it, not even an
+    // interrupted one; a new Lesson re-arms it.
     val escalated = session.assistance == AssistanceLevel.DEMONSTRATE
     val shownStep = session.stepIndex
-    LaunchedEffect(session.stepMistakes.isEmpty()) { if (session.stepMistakes.isEmpty()) demonstrated.value = emptySet() }
     LaunchedEffect(escalated, shownStep) {
-        if (escalated && shownStep !in demonstrated.value) {
-            demonstrated.value += shownStep
+        if (escalated && shownStep !in host.state.value.demonstratedSteps) {
             stopReorientation()
             reorientation.value =
                 scope.launch { demonstrateStep(host, renderer, demonstration, shownStep, reduceMotion, onPlayingMove, onPlayingState) }
+            host.dispatch { SessionEvent.StepDemonstrated(shownStep, it) }
         }
     }
     val sendThen: ((Instant) -> SessionEvent, (List<Presentation>) -> Unit) -> Unit = { event, reduced ->

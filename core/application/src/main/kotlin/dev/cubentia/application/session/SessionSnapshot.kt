@@ -42,6 +42,8 @@ data class SessionSnapshot(
      * here so that replacement still counts as an error. `null` outside LL practice and in older snapshots.
      */
     val practiceEntry: String? = null,
+    /** The steps whose adaptive demonstration has started (an interrupted one is not replayed); empty in older snapshots. */
+    val demonstratedSteps: Set<Int> = emptySet(),
     /** Written by an ordinary session end; restore treats it as no snapshot. */
     val ended: Boolean = false,
 ) {
@@ -78,6 +80,7 @@ data class SessionSnapshot(
                 cleanCredited = state.cleanCredited,
                 stepHelped = state.stepHelped,
                 assistanceDismissed = state.assistanceDismissed,
+                demonstratedSteps = state.demonstratedSteps,
                 mode = state.mode,
                 physicalSolveConfirmed = state.physicalSolveConfirmed,
                 physicalSolveUnconfirmed = state.physicalSolveUnconfirmed,

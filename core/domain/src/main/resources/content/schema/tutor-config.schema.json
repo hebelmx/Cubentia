@@ -8,7 +8,7 @@
   "required": ["maxDepth", "moveSet", "recoveryMaxDepth", "adaptive", "mastery"],
   "properties": {
     "twoLookSolvesRequired": { "type": "integer", "minimum": 1, "maximum": 10 },
-    "maxDepth": { "type": "integer", "minimum": 1, "maximum": 3 },
+    "maxDepth": { "type": "integer", "minimum": 1, "maximum": 2 },
     "moveSet": { "type": "string" },
     "recoveryMaxDepth": { "type": "integer", "minimum": 1, "maximum": 8 },
     "adaptive": {

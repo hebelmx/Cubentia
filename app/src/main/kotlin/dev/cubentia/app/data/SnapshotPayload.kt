@@ -41,6 +41,7 @@ internal data class SnapshotPayload(
     val physicalSolveConfirmed: Boolean = false,
     val physicalSolveUnconfirmed: Boolean = false,
     val practiceEntry: String? = null,
+    val demonstratedSteps: Set<Int> = emptySet(),
     val ended: Boolean = false,
 ) {
     fun snapshot(): SessionSnapshot {
@@ -80,6 +81,7 @@ internal data class SnapshotPayload(
             physicalSolveConfirmed = physicalSolveConfirmed,
             physicalSolveUnconfirmed = physicalSolveUnconfirmed,
             practiceEntry = practiceEntry,
+            demonstratedSteps = demonstratedSteps,
         )
     }
 
@@ -119,6 +121,7 @@ internal data class SnapshotPayload(
                     physicalSolveConfirmed = snapshot.physicalSolveConfirmed,
                     physicalSolveUnconfirmed = snapshot.physicalSolveUnconfirmed,
                     practiceEntry = snapshot.practiceEntry,
+                    demonstratedSteps = snapshot.demonstratedSteps,
                 ),
             )
 

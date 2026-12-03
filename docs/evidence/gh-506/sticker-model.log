@@ -1,0 +1,32 @@
+$ uv run --frozen --project tools/sticker-model python -m unittest discover -s tools/sticker-model -v
+(TensorFlow start-up warnings removed)
+test_a_crop_with_known_truth_is_upright_in_kotlin_cell_order (test_assemble.AssembleTest.test_a_crop_with_known_truth_is_upright_in_kotlin_cell_order)
+Each non-centre cell of the crop is nearest the recorded calibration centre of its truth colour. ... ok
+test_known_bad_truth_is_excluded_with_its_reason (test_assemble.AssembleTest.test_known_bad_truth_is_excluded_with_its_reason) ... ok
+test_the_manifest_holds_real_faces_only_and_synthetic_trains_only (test_assemble.AssembleTest.test_the_manifest_holds_real_faces_only_and_synthetic_trains_only) ... ok
+test_two_runs_give_byte_identical_manifests_and_crops (test_assemble.AssembleTest.test_two_runs_give_byte_identical_manifests_and_crops) ... ok
+test_an_override_is_used_only_when_the_po_includes_it (test_corner_groups.GroupUseTest.test_an_override_is_used_only_when_the_po_includes_it) ... ok
+test_folders_are_read_from_disk_with_their_faces (test_corner_groups.GroupUseTest.test_folders_are_read_from_disk_with_their_faces) ... ok
+test_no_committed_corner_group_is_unsaved (test_corner_groups.GroupUseTest.test_no_committed_corner_group_is_unsaved) ... ok
+test_pending_and_refused_groups_are_unsaved (test_corner_groups.GroupUseTest.test_pending_and_refused_groups_are_unsaved) ... ok
+test_saved_groups_are_used (test_corner_groups.GroupUseTest.test_saved_groups_are_used) ... ok
+test_quarter_turn_augmentation_turns_the_labels_with_the_image (test_model.ModelTest.test_quarter_turn_augmentation_turns_the_labels_with_the_image) ... ok
+test_synthetic_faces_are_seeded_and_labelled (test_model.ModelTest.test_synthetic_faces_are_seeded_and_labelled) ... ok
+test_tau_is_the_smallest_grid_value_with_no_confidently_wrong (test_model.ModelTest.test_tau_is_the_smallest_grid_value_with_no_confidently_wrong) ... ok
+test_the_model_reads_one_face_into_nine_softmaxes (test_model.ModelTest.test_the_model_reads_one_face_into_nine_softmaxes) ... skipped 'archived tool: the app no longer ships a model; train_sticker_model.py writes one under artifacts/'
+test_the_size_limit_rejects_500_kb_or_more (test_model.ModelTest.test_the_size_limit_rejects_500_kb_or_more) ... ok
+test_the_trained_model_is_the_carded_one_and_under_the_limit (test_model.ModelTest.test_the_trained_model_is_the_carded_one_and_under_the_limit) ... skipped 'archived tool: the app no longer ships a model; train_sticker_model.py writes one under artifacts/'
+test_a_group_on_two_sides_fails_naming_it (test_split.SplitTest.test_a_group_on_two_sides_fails_naming_it) ... ok
+test_a_named_heldout_group_missing_from_the_heldout_side_fails (test_split.SplitTest.test_a_named_heldout_group_missing_from_the_heldout_side_fails) ... ok
+test_an_image_hash_on_two_sides_fails_naming_it (test_split.SplitTest.test_an_image_hash_on_two_sides_fails_naming_it) ... ok
+test_holdout_covers_both_devices_cubes_and_two_backlit_groups (test_split.SplitTest.test_holdout_covers_both_devices_cubes_and_two_backlit_groups) ... ok
+test_sides_follow_holdout_json (test_split.SplitTest.test_sides_follow_holdout_json) ... ok
+test_synthetic_outside_train_fails (test_split.SplitTest.test_synthetic_outside_train_fails) ... ok
+test_the_committed_split_passes_with_rehashed_images (test_split.SplitTest.test_the_committed_split_passes_with_rehashed_images) ... ok
+----------------------------------------------------------------------
+Ran 22 tests in 5.679s
+OK (skipped=2)
+
+$ python tools/sticker-model/evaluate.py      # no --model
+tools/sticker-model is archived: the app no longer ships the shadow sticker reader, so there is no default model. Pass --model FILE (a retrain writes artifacts/sticker_reader.tflite); see the README.
+exit 1

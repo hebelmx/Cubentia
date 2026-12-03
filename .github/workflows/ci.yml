@@ -133,6 +133,10 @@ jobs:
       - name: Spotless, core JVM builds, Kover, and fixture size
         run: ./gradlew spotlessCheck :core:domain:build :core:solver:build :core:application:build :checkFixtureSize
 
+      # Center-model provenance and holdout-disjointness checks (stdlib Python only).
+      - name: Center-model Python tests
+        run: python3 -m unittest discover -s tools/center-model -p 'test_*.py'
+
       # The reports feed the README coverage badge (job coverage-badge below, push to main only).
       - name: Kover XML reports
         run: ./gradlew :core:domain:koverXmlReport :core:solver:koverXmlReport :core:application:koverXmlReport
@@ -214,7 +218,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Release and benchmark builds, policy gates, macrobenchmark, and release size
-        run: ./gradlew :app:assembleRelease :app:assembleBenchmark :app:checkReleaseSize :app:checkPrivacyFacts :app:checkReleaseCameraClasspath :app:checkBenchmarkCameraClasspath :app:checkReleaseMergedManifest :app:checkBenchmarkMergedManifest :app:checkReleaseSdkDenylist :app:checkBenchmarkSdkDenylist :app:checkReleaseShadowReader :app:checkBenchmarkShadowReader :app:checkReleaseFixtureWriter :app:checkBenchmarkFixtureWriter :macrobenchmark:build
+        run: ./gradlew :app:assembleRelease :app:assembleBenchmark :app:checkReleaseSize :app:checkCameraSize :app:checkPrivacyFacts :app:checkReleaseCameraClasspath :app:checkBenchmarkCameraClasspath :app:checkReleaseMergedManifest :app:checkBenchmarkMergedManifest :app:checkReleaseSdkDenylist :app:checkBenchmarkSdkDenylist :app:checkReleaseShadowReader :app:checkBenchmarkShadowReader :app:checkReleaseFixtureWriter :app:checkBenchmarkFixtureWriter :macrobenchmark:build
 
       # AD-14: advisory until detekt has a stable release for Kotlin 2.4.
       - name: detekt (non-blocking)
@@ -240,9 +244,10 @@ jobs:
       - name: Assemble cornerR8 (R8 + LiteRT keep rules)
         run: ./gradlew -Pcubentia.cornerR8=true :app:assembleCornerR8 :app:assembleCornerR8AndroidTest :app:checkCornerR8ShadowReader :app:checkCornerR8FixtureWriter
 
-      # Story 10.34 (AD-9 Frames): the 0.11.0-profile release011 build carries no continuous-session fixture writer.
-      - name: release011 fixture-writer guard
-        run: ./gradlew -Pcubentia.release011=true :app:checkRelease011FixtureWriter
+      # The 0.11.0-profile release011 build: NFR-11 size, 16 KB ELF alignment, AD-13 manifest, camera classpath and SDK
+      # denylist, no shadow reader, and (Story 10.34, AD-9 Frames) no continuous-session fixture writer.
+      - name: release011 gates
+        run: ./gradlew -Pcubentia.release011=true :app:checkRelease011Size :app:checkRelease011ElfAlignment :app:checkRelease011MergedManifest :app:checkRelease011CameraClasspath :app:checkRelease011ShadowReader :app:checkRelease011FixtureWriter :app:checkRelease011SdkDenylist
 
   build-logic:
     name: Tier 3 — build-logic policy tests

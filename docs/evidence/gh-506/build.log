@@ -1,0 +1,24 @@
+$ ./gradlew --no-daemon spotlessCheck build :app:checkCameraSize
+> Task :app:checkReleaseSize
+Cubentia release installed-size estimate (bytes)
+AAB: 16794475
+Universal APK: 13212370
+Uncompressed dex: 4424220
+App-data allowance: 153600
+Installed estimate (APK + 3 x dex + data): 26638630
+Budget: 30000000
+Headroom: 3361370
+Estimate only; measured device method: docs/pruning-tables.md (Story 3.8).
+> Task :app:checkCameraSize
+Cubentia camera installed-size estimate (bytes)
+Release estimate: 26638630
+Debug camera classes excluding debug-only tools, sticker reader, and legacy corner: 0
+Additional runtime jars and single-ABI native libraries: 0
+Camera model/runtime assets: 0
+Projected camera size: 26638630
+Budget: 30000000
+LiteRT allowed: true
+Forbidden artifacts: none
+BUILD SUCCESSFUL in 6m 28s
+286 actionable tasks: 113 executed, 64 from cache, 109 up-to-date
+exit 0

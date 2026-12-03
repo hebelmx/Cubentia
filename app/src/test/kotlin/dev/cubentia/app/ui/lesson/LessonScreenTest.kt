@@ -681,6 +681,9 @@ class LessonScreenTest {
     private var closed = 0
     private var practiceNewScrambleClicked = 0
 
+    /** Whether [open]'s Lesson screen is in the composition; false and true again leaves and reopens it. */
+    private var screenShown by mutableStateOf(true)
+
     /** The Lesson screen alone for [lessonId]. */
     private fun open(
         lessonId: String,
@@ -705,17 +708,19 @@ class LessonScreenTest {
                         .Density(density.density, fontScale = fontScale),
             ) {
                 CubentiaTheme {
-                    LessonScreen(
-                        host = host,
-                        entry = entry,
-                        strings = ready.strings,
-                        modes = modes,
-                        onClose = { closed++ },
-                        planRecovery = planRecovery,
-                        adaptiveAssistance = adaptiveLevel,
-                        testMe = testMe,
-                        onPracticeNewScramble = { practiceNewScrambleClicked++ },
-                    )
+                    if (screenShown) {
+                        LessonScreen(
+                            host = host,
+                            entry = entry,
+                            strings = ready.strings,
+                            modes = modes,
+                            onClose = { closed++ },
+                            planRecovery = planRecovery,
+                            adaptiveAssistance = adaptiveLevel,
+                            testMe = testMe,
+                            onPracticeNewScramble = { practiceNewScrambleClicked++ },
+                        )
+                    }
                 }
             }
         }
@@ -2353,6 +2358,38 @@ class LessonScreenTest {
         assertEquals(AssistanceLevel.DEMONSTRATE, host.state.value.assistance)
         rule.mainClock.autoAdvance = false
         repeat(DEMO_CHECKS) {
+            rule.mainClock.advanceTimeBy(DEMO_CHECK_MILLIS)
+            assertEquals("the demonstration played again", sessionColors(), drawnColors())
+        }
+        rule.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun `reopening the screen after the escalation demonstration does not replay it`() {
+        open(cornerLesson.id.value, adaptiveAssistance = true)
+        switchTo(TeachingMode.TEST_ME)
+        tripUpTwiceWithPausedClock()
+        var running = false
+        repeat(DEMO_CHECKS * 2) {
+            if (!running) {
+                rule.mainClock.advanceTimeBy(DEMO_CHECK_MILLIS)
+                running = drawnColors() != sessionColors()
+            }
+        }
+        assertTrue("the escalation demonstration never started", running)
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { host.state.value.demonstratedSteps == setOf(0) }
+        rule.waitForIdle()
+
+        screenShown = false
+        rule.waitForIdle()
+        node("lesson:panel").assertDoesNotExist()
+        rule.mainClock.autoAdvance = false
+        screenShown = true
+        var frames = 0
+        while (rule.onAllNodesWithTag("cube3d").fetchSemanticsNodes().isEmpty() && frames++ < 20) rule.mainClock.advanceTimeByFrame()
+        assertEquals(AssistanceLevel.DEMONSTRATE, host.state.value.assistance)
+        repeat(DEMO_CHECKS * 2) {
             rule.mainClock.advanceTimeBy(DEMO_CHECK_MILLIS)
             assertEquals("the demonstration played again", sessionColors(), drawnColors())
         }
