@@ -187,6 +187,18 @@ jobs:
       - name: Debug unit tests, Android lint, debug policy gates, and androidTest compile
         run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin :app:checkModuleBoundaries :app:checkLearnerText :app:checkDebugCameraClasspath :app:checkDebugMergedManifest :app:checkDebugSdkDenylist
 
+      # A test failure that does not reproduce locally keeps its full message and report (GH #503).
+      - name: Upload test results and reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: app-debug-test-results
+          path: |
+            app/build/test-results
+            app/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
   app-release-checks:
     name: Tier 3 — App release, benchmark, and size
     needs: [static-checks]

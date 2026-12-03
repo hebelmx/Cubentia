@@ -101,6 +101,19 @@ class CiWorkflowTest {
     }
 
     @Test
+    fun `a failed app test job uploads its test results and reports`() {
+        val job = allJobs.single { it.first == "app-debug-checks" }.second
+        val upload =
+            job
+                .split(Regex("""(?m)^(?=      - )"""))
+                .singleOrNull { it.contains("actions/upload-artifact") } ?: error("app-debug-checks uploads no artifact")
+        assertTrue(Regex("""(?m)^\s+if:\s*failure\(\)""").containsMatchIn(upload), upload)
+        listOf("app/build/test-results", "app/build/reports/tests", "retention-days: 7", "if-no-files-found: ignore").forEach {
+            assertTrue(upload.contains(it), "upload step lacks $it: $upload")
+        }
+    }
+
+    @Test
     fun `gatekeeper build job runs always and depends on every tier job`() {
         val gatekeeper = allJobs.single { it.first == "build" }.second
         assertTrue(gatekeeper.contains("name: Build and gates"), gatekeeper)
