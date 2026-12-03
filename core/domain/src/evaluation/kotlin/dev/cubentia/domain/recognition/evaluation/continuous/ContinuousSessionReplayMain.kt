@@ -68,7 +68,7 @@ fun main(args: Array<String>) {
                 val revision = headRevision()
                 dirs.map { ContinuousSessionReplay.refreshGolden(it, revision) }
             } else {
-                dirs.map(ContinuousSessionReplay::replay)
+                dirs.map { ContinuousSessionReplay.replay(it) }
             }
         } catch (e: IllegalArgumentException) {
             System.err.println(e.message)

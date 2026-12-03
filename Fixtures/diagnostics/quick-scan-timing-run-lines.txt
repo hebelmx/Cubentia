@@ -1,0 +1,2 @@
+quickScan timing run frames=11 read=10 fps=11.0 detectorMs=15.0/19.0/20.0 inferenceMs=13.0/17.0/18.0 fitMs=0.5/0.9/1.0 sampleMs=1.0/1.8/2.0 mapMs=0.5/0.9/1.0 analyzerMs=25.0/29.0/30.0 fitted=20 observations=30 device=SM-S721U1
+quickScan timing run frames=1 read=0 fps=- detectorMs=- inferenceMs=- fitMs=- sampleMs=- mapMs=- analyzerMs=0.0/0.0/0.0 fitted=0 observations=0 device=SM-S721U1

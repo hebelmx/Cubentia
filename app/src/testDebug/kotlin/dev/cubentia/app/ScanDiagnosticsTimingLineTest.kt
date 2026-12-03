@@ -1,5 +1,7 @@
 package dev.cubentia.app
 
+import dev.cubentia.app.camera.continuous.ContinuousStageTimings
+import dev.cubentia.app.camera.continuous.NanoClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -7,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowLog
+import java.io.File
 
 /** GH #406: the debug `quickScan timing window` and `quickScan timing run` lines `evaluateQuickScan` parses. */
 @RunWith(RobolectricTestRunner::class)
@@ -24,24 +27,47 @@ class ScanDiagnosticsTimingLineTest {
         assertEquals(listOf("quickScan timing window $body"), lines())
     }
 
-    @Test fun `a run line ends with the device and a null body logs nothing`() {
+    @Test fun `a null run body logs nothing`() {
         ScanDiagnostics.onQuickScanTimingRun(null)
         assertTrue(lines().isEmpty())
+    }
 
-        ScanDiagnostics.onQuickScanTimingRun(body)
-        val line = lines().single()
-        assertTrue(line, Regex("quickScan timing run ${Regex.escape(body)} device=[A-Za-z0-9-]+").matches(line))
-        // The pattern of core/domain/src/evaluation/.../quickscan/QuickScanMeasurement.kt.
-        val stage = "(\\d+\\.\\d/\\d+\\.\\d/\\d+\\.\\d|-)"
-        val parsed =
-            Regex(
-                "quickScan timing run frames=(\\d+) read=(\\d+) fps=(\\d+\\.\\d|-) detectorMs=$stage inferenceMs=$stage " +
-                    "fitMs=$stage sampleMs=$stage mapMs=$stage analyzerMs=$stage fitted=(\\d+) observations=(\\d+)" +
-                    "(?: [A-Za-z][A-Za-z0-9]*=[^\\s=]+)*\\s*$",
-            )
-        val match = checkNotNull(parsed.find(line)) { line }
-        assertEquals("120", match.groupValues[1])
-        assertEquals("24.0/33.8/45.0", match.groupValues[9])
+    /**
+     * GH #498: the producer side of the shared fixture. `QuickScanMeasurementTest` parses the same lines, so a change to
+     * the line's format fails here, and a change to the fixture or the parser fails there.
+     */
+    @Test fun `the run lines the accumulator produces are the shared fixture lines up to the device`() {
+        val full = timings()
+        for (i in 1..10) {
+            val startNs = (i - 1) * 100 * MS
+            full.record(startNs, startNs + (20 + i) * MS, (10 + i) * MS, (8 + i) * MS, i * MS / 10, i * MS / 5, i * MS / 10, 2, 3)
+        }
+        full.record(1_000 * MS, 1_004 * MS, -1, -1, -1, -1, -1, 0, 0)
+        val skippedOnly = timings()
+        skippedOnly.record(5 * MS, 5 * MS, -1, -1, -1, -1, -1, 0, 0)
+
+        ScanDiagnostics.onQuickScanTimingRun(full.runLine())
+        ScanDiagnostics.onQuickScanTimingRun(skippedOnly.runLine())
+
+        val logged = lines()
+        logged.forEach { assertTrue(it, Regex(".* device=[A-Za-z0-9-]+").matches(it)) }
+        assertEquals(fixtureLines().map(::withoutDevice), logged.map(::withoutDevice))
+    }
+
+    private fun timings() = ContinuousStageTimings(NanoClock { 0L }, {})
+
+    private fun withoutDevice(line: String) = line.substringBeforeLast(" device=")
+
+    private fun fixtureLines(): List<String> =
+        generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, FIXTURE) }
+            .first { it.isFile }
+            .readLines()
+            .filter { it.isNotBlank() }
+
+    private companion object {
+        const val MS = 1_000_000L
+        const val FIXTURE = "Fixtures/diagnostics/quick-scan-timing-run-lines.txt"
     }
 
     @Test fun `the timing run line is logged before the quick scan run line`() {

@@ -1,5 +1,6 @@
 package dev.cubentia.domain.recognition.evaluation.continuous
 
+import dev.cubentia.domain.recognition.continuous.MapperDeviation
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
@@ -9,6 +10,7 @@ import dev.cubentia.domain.recognition.continuous.session.readLabels
 import dev.cubentia.domain.recognition.continuous.session.readManifest
 import dev.cubentia.domain.recognition.continuous.session.readSnapshots
 import dev.cubentia.domain.recognition.continuous.session.sessions
+import dev.cubentia.domain.recognition.evaluation.continuous.MapperDeviationReplay.Score
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -25,7 +27,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 /**
- * GitHub #411: golden parity between `pc_spike/mapper.py` and [dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper].
+ * GitHub #411 and #498: golden parity between `pc_spike/mapper.py` and [dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper].
  *
  * Each session under `Fixtures/continuous/mapper-parity/` was exported by `pc_spike/export_parity_sessions.py` (part a, three
  * run_spike scenarios) or `tools/mapper-parity/export_deviation_sessions.py` (part b, one scenario per deviation): its
@@ -35,6 +37,12 @@ import java.io.File
  * the list in `expected-differences.json`, and every listed difference must name a catalogued deviation (whose ids the
  * mapper's KDoc names). Not compared: `kind` and `state` (mapper.py has no validated complete state), `trackedQuads`,
  * the counts and `pendingFragmentFaces`.
+ *
+ * GH #498: every cited deviation has a test-only switch ([MapperDeviation]) that restores mapper.py's behaviour. With every
+ * switch on, the replay equals mapper.py on every parity session. With only X switched, every difference labelled X stops
+ * occurring; an entry that cannot names its overlapping causes in `alsoCausedBy`, and then it must still occur with X alone,
+ * stop occurring with X and all of them, and still occur when any one of them is left out. Each verdict is also scored alone:
+ * on every evidence session the production mapper must be not worse than the mapper with only X switched.
  *
  * Part (b): each of [VERDICT_DEVIATIONS] carries a `verdict` (`keep` | `reverted`), a `reason` and `evidence` sessions with
  * their true outcome. A kept deviation must cite at least one listed difference in its evidence sessions (it bites there),
@@ -79,12 +87,8 @@ class MapperParityReplayTest {
         val differences: Map<Key, String>,
         val problems: List<String>,
         val verdicts: Map<String, Verdict> = emptyMap(),
-    )
-
-    /** One side's last-snapshot score against the truth labels. */
-    data class Score(
-        val wrong: Int,
-        val outcome: SessionOutcome,
+        /** The overlapping causes of the differences that stay when their labelled deviation alone is switched. */
+        val overlaps: Map<Key, Set<String>> = emptyMap(),
     )
 
     private fun readExpected(file: File): Expected {
@@ -108,6 +112,7 @@ class MapperParityReplayTest {
         }
         (VERDICT_DEVIATIONS - verdicts.keys).forEach { problems += "deviation $it has no complete verdict" }
         val differences = LinkedHashMap<Key, String>()
+        val overlaps = LinkedHashMap<Key, Set<String>>()
         root.getValue("differences").jsonArray.forEach { element ->
             val d: JsonObject = element.jsonObject
             val session = d.getValue("session").jsonPrimitive.content
@@ -116,6 +121,8 @@ class MapperParityReplayTest {
             if (deviation !in deviations) problems += "$session $field cites unknown deviation $deviation"
             if (d["reason"]?.jsonPrimitive?.content.isNullOrBlank()) problems += "$session $field has no reason"
             if (field !in compared) problems += "$session $field is not a compared field"
+            val overlap = d["alsoCausedBy"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+            overlap.filter { it !in SWITCHES || it == deviation }.forEach { problems += "$session $field has a bad alsoCausedBy $it" }
             d.getValue("frames").jsonArray.forEach { range ->
                 val bounds = range.jsonArray.map { it.jsonPrimitive.int }
                 if (bounds.size != 2) {
@@ -127,10 +134,11 @@ class MapperParityReplayTest {
                 for (frame in from..to) {
                     val key = Key(session, frame, field)
                     if (differences.put(key, deviation) != null) problems += "$key is listed twice"
+                    if (overlap.isNotEmpty()) overlaps[key] = overlap.filter { it in SWITCHES }.toSet()
                 }
             }
         }
-        return Expected(compared, deviations, differences, problems, verdicts)
+        return Expected(compared, deviations, differences, problems, verdicts, overlaps)
     }
 
     /** The verdict of [d]; null when it has none, or (with a problem) when `verdict`, `reason` or `evidence` is invalid. */
@@ -166,49 +174,174 @@ class MapperParityReplayTest {
         return Verdict(verdict, reason, sessions)
     }
 
-    /** Wrong committed stickers of [net] (54 URFDLB characters, `.` uncommitted) against the truth labels of [dir]. */
-    private fun wrongStickers(
+    /** The score of [net] and [outcome] against the truth labels of [dir]. */
+    private fun score(
         dir: File,
         net: String,
-    ): Int {
+        outcome: SessionOutcome,
+    ): Score {
         val labels = requireNotNull(ContinuousSessionJson.readLabels(dir)) { "${dir.name} has no labels.json" }
-        val truth = SessionSnapshot.netString(labels.stickers.map { it.color })
-        return net.indices.count { net[it] != '.' && truth[it] != '.' && net[it] != truth[it] }
+        return Score(MapperDeviationReplay.wrongStickers(SessionSnapshot.netString(labels.stickers.map { it.color }), net), outcome)
     }
+
+    /** The last-snapshot score of a replay [report] of [dir]. */
+    private fun score(
+        dir: File,
+        report: ContinuousSessionReplay.Report,
+    ): Score = score(dir, report.replayed.last().net, report.outcome)
 
     /** Kotlin's and mapper.py's last-snapshot scores on the session [dir]. */
     private fun scores(dir: File): Pair<Score, Score> {
         val report = ContinuousSessionReplay.replay(dir)
-        val kotlin = Score(wrongStickers(dir, report.replayed.last().net), report.outcome)
-        val python = Score(wrongStickers(dir, ContinuousSessionJson.readSnapshots(dir).last().net), report.manifest.outcome)
-        return kotlin to python
+        val python = score(dir, ContinuousSessionJson.readSnapshots(dir).last().net, report.manifest.outcome)
+        return score(dir, report) to python
     }
 
     /**
-     * The part (b) decision rule: Kotlin is not worse when it commits no more wrong stickers than mapper.py and reaches
-     * [trueOutcome] whenever mapper.py does. Null when not worse, else the failure message.
+     * The part (b) decision rule: Kotlin is not worse than [reference] when it commits no more wrong stickers and reaches
+     * [trueOutcome] whenever [reference] does. Null when not worse, else the failure message.
      */
     private fun notWorse(
         id: String,
         session: String,
         trueOutcome: SessionOutcome,
         kotlin: Score,
-        python: Score,
+        other: Score,
+        reference: String = "mapper.py",
     ): String? {
-        val pythonCorrect = python.outcome == trueOutcome
-        val kotlinCorrect = kotlin.outcome == trueOutcome
-        if (kotlin.wrong <= python.wrong && (!pythonCorrect || kotlinCorrect)) return null
-        return "$id is worse than mapper.py on $session (true outcome $trueOutcome): Kotlin wrong ${kotlin.wrong} / " +
-            "${kotlin.outcome}, mapper.py wrong ${python.wrong} / ${python.outcome}"
+        if (MapperDeviationReplay.isNotWorse(trueOutcome, kotlin, other)) return null
+        return "$id is worse than $reference on $session (true outcome $trueOutcome): Kotlin wrong ${kotlin.wrong} / " +
+            "${kotlin.outcome}, $reference wrong ${other.wrong} / ${other.outcome}"
+    }
+
+    private val occurringCache = HashMap<Set<MapperDeviation>, Set<Key>>()
+
+    /** The compared differences from mapper.py of every parity session when the deviations [off] are switched. */
+    private fun occurring(off: Set<MapperDeviation>): Set<Key> = occurringCache.getOrPut(off) { observed(parityRoot, off).keys }
+
+    /** Every listed difference whose label, or overlapping causes, the switches do not bear out; empty when all do. */
+    private fun labelProblems(expected: Expected): List<String> =
+        expected.differences.flatMap { (key, label) ->
+            val own = MapperDeviation.entries.firstOrNull { it.name == label }
+            val overlap =
+                expected.overlaps[key]
+                    .orEmpty()
+                    .map(MapperDeviation::valueOf)
+                    .toSet()
+            when {
+                own == null -> {
+                    listOf("$key cites $label, which has no switch")
+                }
+
+                overlap.isEmpty() -> {
+                    listOfNotNull(
+                        "$key is labelled $label but still occurs with only $label switched".takeIf { key in occurring(setOf(own)) },
+                    )
+                }
+
+                else -> {
+                    val all = overlap + own
+                    listOfNotNull(
+                        "$key lists alsoCausedBy $overlap but stops with $label switched alone".takeIf { key !in occurring(setOf(own)) },
+                        "$key still occurs with $all switched".takeIf { key in occurring(all) },
+                    ) +
+                        overlap
+                            .filter { key !in occurring(all - it) }
+                            .map { "$key lists $it in alsoCausedBy but stops without it" }
+                }
+            }
+        }
+
+    @Test
+    fun `with every deviation switched the replay equals mapper py on every parity session`() {
+        assertEquals(emptySet<Key>(), occurring(MapperDeviation.entries.toSet()))
+    }
+
+    @Test
+    fun `switching one deviation stops exactly the differences labelled with it or lists their overlapping causes`() {
+        val expected = readExpected(File(parityRoot, EXPECTED_FILE))
+        assertEquals(emptyList<String>(), expected.problems)
+        assertTrue(expected.deviations.keys.containsAll(SWITCHES), "uncatalogued switches: ${SWITCHES - expected.deviations.keys}")
+        val problems = labelProblems(expected)
+        assertTrue(problems.isEmpty(), "Mislabelled differences (${problems.size}):\n" + problems.sorted().joinToString("\n"))
+    }
+
+    @Test
+    fun `a wrong label and a wrong overlapping cause are reported by name`() {
+        val expected = readExpected(File(parityRoot, EXPECTED_FILE))
+        val outcome = Key("pyspike-d3-regrip-cast-drift-v1", -1, "outcome")
+        assertEquals("D3", expected.differences[outcome])
+        assertEquals(
+            listOf("$outcome is labelled D4 but still occurs with only D4 switched"),
+            labelProblems(expected.copy(differences = mapOf(outcome to "D4"), overlaps = emptyMap())),
+        )
+        assertEquals(
+            listOf(
+                "$outcome lists alsoCausedBy [I434] but stops with D3 switched alone",
+                "$outcome lists I434 in alsoCausedBy but stops without it",
+            ),
+            labelProblems(expected.copy(differences = mapOf(outcome to "D3"), overlaps = mapOf(outcome to setOf("I434")))),
+        )
+        val joint = Key("pyspike-d2-strong-cast-v1", 116, "net")
+        assertEquals(setOf("I405", "I432"), expected.overlaps[joint])
+        assertEquals(
+            listOf("$joint lists E8 in alsoCausedBy but stops without it"),
+            labelProblems(
+                expected.copy(differences = mapOf(joint to "D2"), overlaps = mapOf(joint to linkedSetOf("I405", "I432", "E8"))),
+            ),
+        )
+    }
+
+    @Test
+    fun `every verdict deviation is not worse than the mapper with only it switched against the truth labels`() {
+        val expected = readExpected(File(parityRoot, EXPECTED_FILE))
+        val failures =
+            expected.verdicts
+                .filterValues { it.verdict == KEEP }
+                .flatMap { (id, v) ->
+                    v.evidence.mapNotNull { e ->
+                        val dir = File(parityRoot, e.session)
+                        val current = score(dir, ContinuousSessionReplay.replay(dir))
+                        val switched = score(dir, MapperDeviationReplay.replay(dir, setOf(MapperDeviation.valueOf(id))))
+                        notWorse(id, e.session, e.trueOutcome, current, switched, reference = "Kotlin with only $id switched")
+                    }
+                }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun `only D2 changes nothing when switched alone on its evidence sessions`() {
+        val expected = readExpected(File(parityRoot, EXPECTED_FILE))
+        val undecided =
+            expected.verdicts
+                .filter { (id, v) ->
+                    v.evidence.all { e ->
+                        val dir = File(parityRoot, e.session)
+                        val switched = MapperDeviationReplay.replay(dir, setOf(MapperDeviation.valueOf(id)))
+                        ContinuousSessionReplay.diff(ContinuousSessionReplay.replay(dir).replayed, switched.replayed).isEmpty()
+                    }
+                }.keys
+        // D2 stopped deciding its own session when GH #405 moved the balanced solve (I405); see its catalogue note.
+        assertEquals(setOf("D2"), undecided)
+    }
+
+    @Test
+    fun `the decisive D4 session completes only with the compensated centre guard`() {
+        val dir = File(parityRoot, DECISIVE_D4_SESSION)
+        assertEquals(Score(0, SessionOutcome.COMPLETE), score(dir, ContinuousSessionReplay.replay(dir)))
+        assertEquals(Score(0, SessionOutcome.PARTIAL), score(dir, MapperDeviationReplay.replay(dir, setOf(MapperDeviation.D4))))
     }
 
     /** The compared-field differences of every parity session under [root], with their recorded and replayed values. */
-    private fun observed(root: File): Map<Key, ContinuousSessionReplay.FrameDiff> =
+    private fun observed(
+        root: File,
+        off: Set<MapperDeviation> = emptySet(),
+    ): Map<Key, ContinuousSessionReplay.FrameDiff> =
         ContinuousSessionFormat
             .sessions(root)
             .flatMap { dir ->
-                ContinuousSessionReplay
-                    .replay(dir)
+                MapperDeviationReplay
+                    .replay(dir, off)
                     .diffs
                     .filter { it.field in COMPARED_FIELDS }
                     .map { Key(dir.name, it.frameIndex, it.field) to it }
@@ -254,7 +387,7 @@ class MapperParityReplayTest {
     }
 
     @Test
-    fun `the parity sessions are nine decodable synthetic sessions`() {
+    fun `the parity sessions are ten decodable synthetic sessions`() {
         val sessions = ContinuousSessionFormat.sessions(parityRoot)
         assertEquals(SESSION_COUNT, sessions.size, sessions.map { it.name }.toString())
         sessions.forEach { dir ->
@@ -400,12 +533,14 @@ class MapperParityReplayTest {
 
         /** The deviations part (b) decides (keep or revert) with truth-scored evidence. */
         val VERDICT_DEVIATIONS = REQUIRED_DEVIATIONS
+        val SWITCHES = MapperDeviation.entries.map { it.name }.toSet()
+        const val DECISIVE_D4_SESSION = "pyspike-d4-regrip-red-blue-cast-v1"
         const val KEEP = "keep"
         val VERDICTS = setOf(KEEP, "reverted")
         val TRUE_OUTCOMES = listOf(SessionOutcome.COMPLETE, SessionOutcome.FAILED)
 
         /** Three part (a) run_spike sessions plus one part (b) session per named deviation. */
-        const val SESSION_COUNT = 9
+        const val SESSION_COUNT = 10
         const val SESSION_MAX_BYTES = 15_000_000L
         const val MAPPER_SOURCE =
             "core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt"

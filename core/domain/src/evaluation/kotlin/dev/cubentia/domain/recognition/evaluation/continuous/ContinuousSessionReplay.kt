@@ -85,12 +85,14 @@ object ContinuousSessionReplay {
         val startingStage: String get() = STARTING_STAGE
     }
 
-    /** Replays the session in [dir] with a fresh mapper. */
-    fun replay(dir: File): Report {
+    /** Replays the session in [dir] with [mapper], which must be fresh (GH #498: tests inject one with a deviation off). */
+    fun replay(
+        dir: File,
+        mapper: ContinuousFaceletMapper = ContinuousFaceletMapper(),
+    ): Report {
         val manifest = ContinuousSessionJson.readManifest(dir)
         val frames = ContinuousSessionJson.readFrames(dir).sortedBy { it.frameIndex }
         val recorded = ContinuousSessionJson.readSnapshots(dir)
-        val mapper = ContinuousFaceletMapper()
         // A skipped frame (the pipeline did not read it) never reached the mapper live, so it does not here either.
         val replayed =
             frames.filterNot { it.skipped }.map { frame ->

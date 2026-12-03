@@ -135,6 +135,11 @@ tasks.withType<Test>().configureEach {
         .dir(rootProject.layout.projectDirectory.dir("Fixtures/continuous/synthetic-complete-v1"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("syntheticContinuousSession")
+    // GH #498: the producer side of the debug timing line, shared with :core:domain's parser test.
+    inputs
+        .file(rootProject.layout.projectDirectory.file("Fixtures/diagnostics/quick-scan-timing-run-lines.txt"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("quickScanTimingLines")
     systemProperty("robolectric.offline", "true")
     // GH #497: opt-in random delays in the scan route tests (ScanScheduleFuzz); without the property nothing is delayed.
     providers.gradleProperty("cubentia.scheduleFuzzMs").orNull?.let { systemProperty("cubentia.scheduleFuzzMs", it) }

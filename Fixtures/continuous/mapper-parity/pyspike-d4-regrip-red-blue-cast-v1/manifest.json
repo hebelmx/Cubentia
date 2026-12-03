@@ -1,0 +1,58 @@
+{
+    "schemaVersion": 1,
+    "sessionId": "pyspike-d4-regrip-red-blue-cast-v1",
+    "synthetic": true,
+    "createdAt": "2026-11-27T00:00:00Z",
+    "device": {
+        "model": "synthetic (pc_spike synth_video.py)",
+        "manufacturer": "synthetic"
+    },
+    "cube": "pc_spike run_spike scenario d4_regrip_red_blue_cast (seed 404)",
+    "lighting": "synthetic pastel palette",
+    "partition": "UNASSIGNED",
+    "model": {
+        "file": "none (synthetic observations)",
+        "sha256": "none",
+        "litertVersion": "none",
+        "delegate": "none",
+        "threads": 0
+    },
+    "buildCommit": "8eeacb12fa015fb4c7579365f82c8130ea0ae94f",
+    "frameCount": 135,
+    "framesWithObservations": 122,
+    "imageEvery": 0,
+    "imageFrames": 0,
+    "geometry": {
+        "rotationDegrees": 0,
+        "analysisWidth": 640,
+        "analysisHeight": 480,
+        "cropLeft": 0,
+        "cropTop": 0,
+        "cropRight": 640,
+        "cropBottom": 480,
+        "uprightWidth": 640,
+        "uprightHeight": 480,
+        "inputSize": 256,
+        "letterboxScale": 0.4,
+        "padLeft": 0,
+        "padTop": 32
+    },
+    "geometryChanges": [],
+    "timing": {
+        "firstTimestampMs": 0,
+        "lastTimestampMs": 4422,
+        "durationMs": 4422,
+        "meanFrameIntervalMs": 33.0
+    },
+    "captureSkips": 0,
+    "droppedFrames": 0,
+    "stopReason": "OPERATOR",
+    "outcome": "PARTIAL",
+    "latencyP50Ms": null,
+    "latencyP95Ms": null,
+    "latencyBaselineP50Ms": null,
+    "defective": false,
+    "defectReasons": [],
+    "bytes": 192342,
+    "goldenRevision": null
+}

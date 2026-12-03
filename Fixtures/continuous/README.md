@@ -25,7 +25,7 @@ Curated Lenovo TB128XU sessions (one complete, one incomplete) are added by the 
 
 ## Mapper parity sessions (#411)
 
-`mapper-parity/` holds nine **synthetic** sessions exported from the Python reference mapper `pc_spike/mapper.py`
+`mapper-parity/` holds ten **synthetic** sessions exported from the Python reference mapper `pc_spike/mapper.py`
 (`_bmad-output/planning-artifacts/research/technical-continuous-facelet-scan-2026-11-24/pc_spike/`). Part (a)
 (`pc_spike/export_parity_sessions.py`) exports three, one per `run_spike.build_scenarios()` scenario with its config and
 seed unchanged:
@@ -36,7 +36,7 @@ seed unchanged:
 | `pyspike-2-pastel-stickerless-awb-drift-v1/` | `2_pastel_stickerless_awb_drift` (AWB drift) | COMPLETE |
 | `pyspike-7-mid-scan-layer-twist-u-v1/` | `7_mid_scan_layer_twist_U` (layer twist) | FAILED |
 
-Part (b) adds six more, one per named deviation, exported by `tools/mapper-parity/export_deviation_sessions.py` from
+Part (b) adds seven more, at least one per named deviation, exported by `tools/mapper-parity/export_deviation_sessions.py` from
 derived scenarios (a changed `ScenarioConfig` and/or a deterministic post-processing of the rendered frames; still synthetic):
 
 | Session | Scenario | Targets | mapper.py outcome |
@@ -45,6 +45,7 @@ derived scenarios (a changed `ScenarioConfig` and/or a deterministic post-proces
 | `pyspike-d2-strong-cast-v1/` | scenario 1 without regrip, gains ramping to exp(0, -0.9, -1.2) (RGB) | D2 | COMPLETE |
 | `pyspike-d3-regrip-cast-drift-v1/` | scenario 4 on the pastel palette, gains ramping over frames 68-88 while the pending fragment lives | D3 | PARTIAL |
 | `pyspike-d4-pastel-strong-cast-v1/` | scenario 2 with its drift off and the D2 gain ramp | D4 | PARTIAL |
+| `pyspike-d4-regrip-red-blue-cast-v1/` | scenario 4 on the pastel palette, gains ramping to exp(-0.9, 0, -0.9) (RGB) (GH #498, decisive) | D4 | PARTIAL (commits nothing; Kotlin completes) |
 | `pyspike-i401-skin-occluder-v1/` | scenario 1 without regrip, a skin-tone patch over two cells of F on frames 14-21 | I401 | FAILED (false twist) |
 | `pyspike-i402-long-hold-v1/` | 525 frames: a tour, a 275-frame hold with a patch over one F cell, then F frontal | I402 | COMPLETE |
 
@@ -54,20 +55,31 @@ Their `frames.jsonl` holds the cell samples mapper.py itself computes for every 
 per-frame differences on `net`, `globalAnchored`, `twistFrame`, `conflictedSlots`, `cue` (plus the session `outcome` and
 `snapshotCount`) to equal, exactly, the list in `mapper-parity/expected-differences.json`; every entry names a deviation from
 its catalogue, and the mapper's KDoc names every catalogued id (the test checks both). On the three part (a) sessions only E3
-produces any (D1 only together with I401); on each part (b) session its named deviation changes at least one compared field
-(switching it to mapper.py's behaviour in the working tree makes the test fail). D1-D4, I401 and I402 are deliberate; E1-E8
-were found by #411 and are not yet reviewed (E3 and E8 are the only ones that produce differences here).
+produces any (D1 only together with I401); every deviation with a verdict, D2 excepted, changes at least one compared field
+of its evidence sessions when it alone is switched. D2 is the exception since I405: switching D2 alone no longer changes its
+session. The D and I entries are deliberate; E1-E8 were found by #411 and are not yet reviewed.
 
-**Verdicts (part b).** Each of D1-D4, I401 and I402 has a `verdict` (`keep` | `reverted`), a one-line `reason` and
+**Deviation switches (GH #498).** `MapperDeviation` (test-only: the `ContinuousFaceletMapper` constructor that takes it is
+`internal`, and the public one sets nothing) switches single deviations back to mapper.py's behaviour: D1-D4, I401, I402,
+I405, I432, I434, E3 and E8. With all of them on, every session here replays as mapper.py predicted it. For each listed entry
+the test switches its labelled deviation off and requires the difference to disappear; an entry that needs more than one
+deviation switched names the others in `alsoCausedBy`, and the test requires that set to be both sufficient and necessary.
+A wrong label fails the test by name.
+
+**Verdicts (part b).** Each of D1-D4, I401, I402 and I432 has a `verdict` (`keep` | `reverted`), a one-line `reason` and
 `evidence` sessions with their true outcome (`FAILED` when the scenario has a real layer twist, else `COMPLETE`) in its
 catalogue entry; the `note` records the measured scores and the attribution. The rule, judged on the last snapshot of every
 evidence session against `labels.json`: `wrong` = committed stickers that differ from truth, `correct` = the session
-outcome equals the true outcome. Kotlin is **not worse** when `kotlinWrong <= pythonWrong` and `pythonCorrect` implies
-`kotlinCorrect`; not worse (a tie included) keeps the Kotlin behaviour, worse on any evidence session reverts it to
-mapper.py's. The test checks every verdict is complete, that each kept id has a listed difference in its evidence sessions,
-and that each kept id is not worse. All six are currently kept (D1, D3 and I401 better than mapper.py on their evidence,
-D2, D4 and I402 a tie). I1037 (Story 10.37 E9, the saved-calibration anchor) is also deliberate but has no verdict, because
-no parity session can carry a saved calibration. `kind`, `state`, `trackedQuads`, the counts and
+outcome equals the true outcome. The current mapper is **not worse** than a reference when `wrong` is no higher and a
+correct reference implies a correct current mapper. The reference is mapper.py (its recorded snapshots) and, since GH #498,
+the Kotlin mapper with only that deviation switched, which judges the deviation alone; not worse (a tie included) keeps the
+Kotlin behaviour. The test checks every verdict is complete, that each kept id has a listed difference in its evidence
+sessions, and that each kept id is not worse against both references. All seven are currently kept. On synthetic evidence D1,
+D3 and I401 score better than mapper.py, D4 does so on `pyspike-d4-regrip-red-blue-cast-v1` only, and D2, I402 and I432 are ties
+(D2's tie against its own switch is empty, see above). Replays of the committed real-phone sessions do not confirm all of
+these verdicts: see `docs/evidence/gh-498/`. The other deliberate entries have no verdict, among them
+I1037 (Story 10.37 E9, the saved-calibration anchor, which no parity session can carry) and I405 (GH #405, the balanced
+solve from 40 ready cells). `kind`, `state`, `trackedQuads`, the counts and
 `pendingFragmentFaces` are not compared. So a plain replay of this folder
 (`./gradlew :core:domain:replayContinuousSession --args='Fixtures/continuous/mapper-parity'`) reports diffs and exits 1:
 that is expected. Never run `--refresh-golden` on it (it would overwrite the Python predictions).
@@ -75,19 +87,20 @@ that is expected. Never run `--refresh-golden` on it (it would overwrite the Pyt
 The folder has no `manifest.json`, so the golden test `ContinuousSessionReplayTest` and the default replay task do not
 see these sessions; `:checkFixtureSize` counts them in the folder total only.
 
-When the test reports unlisted or stale entries, attribute each one by temporarily reverting the suspect Kotlin behaviour in
-the working tree (never committed), re-running the test and restoring it. Then update the `frames` ranges, and for a new
-cause add a catalogue id with its summary and a matching `**<id>**` entry in the `ContinuousFaceletMapper` KDoc.
+When the test reports unlisted or stale entries, attribute each one with the deviation switches (the test names the entry
+and the label that does not account for it). Then update the `frames` ranges, and for a new cause add a catalogue id with its
+summary, a matching `**<id>**` entry in the `ContinuousFaceletMapper` KDoc and, where it changes a decision, a
+`MapperDeviation` switch.
 
-The committed sessions were exported with opencv-python-headless 5.1.0 and numpy 2.5.5 (unpinned; another version can
-change the cell samples). Regenerate (nothing is installed system-wide), then review the diff (only `buildCommit` should
-change):
+The committed sessions were exported with opencv-python-headless 5.1.0 (PyPI package 5.1.0.95) and numpy 2.5.5; another
+version can change the cell samples, so both commands pin them. Regenerate (nothing is installed system-wide), then review
+the diff (only `buildCommit` should change; compare with line endings ignored on a CRLF checkout):
 
 ```sh
 # part (a), from pc_spike/
-uv run --no-project --with opencv-python-headless --with numpy python export_parity_sessions.py
+uv run --no-project --with opencv-python-headless==5.1.0.95 --with numpy==2.5.5 python export_parity_sessions.py
 # part (b), from the repository root
-uv run --no-project --with opencv-python-headless --with numpy python tools/mapper-parity/export_deviation_sessions.py
+uv run --no-project --with opencv-python-headless==5.1.0.95 --with numpy==2.5.5 python tools/mapper-parity/export_deviation_sessions.py
 ```
 
 ## Format (schema 1)

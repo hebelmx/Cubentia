@@ -7,7 +7,7 @@ outcome). Each scenario is a pc_spike synth_video.py ScenarioConfig (from run_sp
 named below) whose rendered frames may get a deterministic synthetic post-processing step before mapper.py sees them.
 The session format, the observation sampling and the snapshot mapping are part (a)'s `export_scenario`, unchanged; only
 its module-level `generate_sequence` is substituted so the post-processing applies. Synthetic frames only, fixed seeds,
-no random post-processing: with the same opencv-python-headless / numpy versions (5.1.0 / 2.5.5) a re-run is
+no random post-processing: with the same opencv-python-headless / numpy versions (5.1.0.95 / 2.5.5) a re-run is
 byte-identical except `buildCommit`.
 
 Scenarios (session id: base scenario and change -> the deviation it targets):
@@ -23,6 +23,9 @@ Scenarios (session id: base scenario and change -> the deviation it targets):
   Kotlin adds the pending fragment's log-AWB into master's at the merge; mapper.py keeps master's.
 - pyspike-d4-pastel-strong-cast-v1: 2_pastel_stickerless_awb_drift with its own drift off and the D2 gain ramp instead
   -> D4. Under the strong cast the raw centre Lab of a returning face is far from its AWB-compensated history.
+- pyspike-d4-regrip-red-blue-cast-v1: 4_mid_solve_f2l_symmetric_regrip on the pastel palette, with gains ramping from 1
+  to exp(-0.9, 0, -0.9) over the whole session -> D4, decisive (GH #498). The current Kotlin mapper completes the cube;
+  with only D4 switched back to the raw centre Lab it commits no sticker.
 - pyspike-i401-skin-occluder-v1: 1_scrambled_stickered_regrip without the regrip, a uniform skin-tone patch (RGB 150,
   100, 80) painted over cells 6 and 7 (bottom line) of the true F face on frames 14-21 -> I401. mapper.py counts the
   covered line as flipped for five frames and reports a layer twist that never happened.
@@ -31,10 +34,11 @@ Scenarios (session id: base scenario and change -> the deviation it targets):
   over cell 1 of the true F face, then F frontal without the patch -> I402. F's per-cell lists pass 256 observations,
   so the capped lists turn back to the true colour at other frames than mapper.py's unbounded ones.
 
-The committed fixtures were exported with opencv-python-headless 5.1.0 and numpy 2.5.5 (unpinned, as for part (a)).
+The committed fixtures were exported with opencv-python-headless 5.1.0 (PyPI 5.1.0.95) and numpy 2.5.5, which the
+command below pins; another version can change the cell samples.
 
 Usage (from the repository root; never install packages system-wide):
-    uv run --no-project --with opencv-python-headless --with numpy python tools/mapper-parity/export_deviation_sessions.py [--out DIR]
+    uv run --no-project --with opencv-python-headless==5.1.0.95 --with numpy==2.5.5 python tools/mapper-parity/export_deviation_sessions.py [--out DIR]
 """
 
 from __future__ import annotations
@@ -136,6 +140,11 @@ def deviation_scenarios() -> List[Tuple[str, ScenarioConfig, Optional[PostProces
             "d4",
             replace(base["2_pastel_stickerless_awb_drift"], name="d4_pastel_strong_cast", awb_drift=False),
             cast_ramp(strong_cast),
+        ),
+        (
+            "d4",
+            replace(base["4_mid_solve_f2l_symmetric_regrip"], name="d4_regrip_red_blue_cast", palette="pastel"),
+            cast_ramp((-0.9, 0.0, -0.9)),
         ),
         ("i401", replace(no_regrip, name="i401_skin_occluder"), cell_patch("F", (6, 7), 14, 8, (150, 100, 80))),
         (
