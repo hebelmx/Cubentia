@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-03-2026 06:34'
+last_updated: '12-03-2026 07:30'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -2762,9 +2762,11 @@ action_items:
     owner: "Dev (Amelia)"
     status: done
     resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b,
-      2026-12-02). PO decision 2026-12-03 (SCP gh-507-wording): unset reads \"Not set
-      sticker, {face} face, position {n}\" and the blank \"?\" is not spoken; built
-      on fix/issue-507-talkback-sticker-wording"
+      2026-12-02). PO decision 2026-12-03 (SCP gh-507-wording): same sentence order
+      for set and unset stickers, and TalkBack stops saying \"Question mark\".
+      Implementation choices: unset reads \"Not set sticker, {face} face, position
+      {n}\" (recommended in docs/evidence/gh-507/README.md) and the blank \"?\" is
+      silent on Scan review too"
     ref: "_bmad-output/implementation-artifacts/spec-gh-321-seeded-editor-scan-fallback.md"
   - id: "issue-321-deferred-editor-saveable-key-initialset"
     epic: 10
@@ -4133,7 +4135,13 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
   - id: "issue-507-deferred-talkback-glyph-letters"
     epic: 10
-    action: "With Color-blind glyphs on, TalkBack speaks the glyph letter after a set sticker (\"capital R\") and reads the fixed centre sticker as only \"capital W\" (medium; #507 wording)"
+    action: "With Color-blind glyphs on, TalkBack speaks the glyph letter after a set sticker (\"capital R\") and reads the fixed centre sticker as only \"capital W\"; other StickerGlyph sites (editor palette swatches, paint mode, recognition diagram, 2D net) were not checked with TalkBack, and there is no glyphs-off capture of the centre sticker as a control (medium; #507 wording)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"
+  - id: "issue-507-deferred-scan-review-selected-shapes"
+    epic: 10
+    action: "Scan review's \"Selected\" line has two shapes: a set sticker reads \"Selected: White sticker, up face, position 1\" and a blank one \"Up face, position 4, needs a color\" (EXPERIENCE.md Accessibility) (low; #507 wording)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"

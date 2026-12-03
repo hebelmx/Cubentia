@@ -2,7 +2,11 @@
 
 Date: 2026-12-03. Build: benchmark variant of branch `fix/issue-507-talkback-sticker-wording` (base
 `86d816da` plus this change). Device: headless emulator `GalaxyS24FE_API36` (1080x2340, 450 dpi, Android 16),
-TalkBack 16.0.0.738667889. No physical device was used, and this is not Samsung TalkBack.
+TalkBack 16.0.0.738667889. No physical device was used, and this is not Samsung TalkBack. The emulator ran on
+port 5580 and was shut down afterwards. The product code captured is that of commit `b8b1e95b`; only tests and
+documents changed after it.
+
+Baseline before the change: [`../gh-507/speech/321-face-naming.txt`](../gh-507/speech/321-face-naming.txt).
 
 Path: Solve, *Scan my cube*, *Capture* once (virtual camera scene, no sticker read), *Enter colors instead*.
 Touches went through the emulator console (`adb emu event mouse`) because `adb shell input tap` bypasses
@@ -22,7 +26,8 @@ Scan review's blank sticker was not captured with TalkBack; its silent "?" and u
 
 With *Color-blind glyphs* on, the painted sticker reads "Red sticker, up face, position 1", then "capital R.
 Button", and focusing the fixed up centre spoke only "capital W" (steps 11 and 13). The unset sticker is
-unaffected (step 12). This change does not touch set stickers.
+unaffected (step 12). This change does not touch set stickers. There is no glyphs-off capture of the centre
+sticker to serve as a control.
 
 Artefacts: `speech/unset-and-painted.txt`, `speech/glyphs-on.txt`, `screens/unset.png`,
 `screens/painted-focused.png`, `screens/glyphs-on.png`.

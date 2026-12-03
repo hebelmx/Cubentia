@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalHaptics
@@ -975,6 +976,14 @@ class ManualCubeEditorTest {
         val label = rule.onNodeWithTag("sticker:9:blank", useUnmergedTree = true).fetchSemanticsNode().config
         assertNull(label.getOrNull(SemanticsProperties.Text))
         assertNull(label.getOrNull(SemanticsProperties.ContentDescription))
+        val layouts = mutableListOf<TextLayoutResult>()
+        label[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(
+            "?",
+            layouts
+                .single()
+                .layoutInput.text.text,
+        )
         rule.onAllNodesWithText("?", useUnmergedTree = true).assertCountEquals(0)
         val node = sticker(9).fetchSemanticsNode().config
         assertEquals(DarkTokens.surfaceStage, node[StickerColorKey])

@@ -859,6 +859,13 @@ class ScanReviewScreenTest {
             val labelBounds = Rect(label.positionInRoot, label.size.toSize())
             val layouts = mutableListOf<TextLayoutResult>()
             label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            assertEquals(
+                "$screen: blank label $index text",
+                "?",
+                layouts
+                    .single()
+                    .layoutInput.text.text,
+            )
             val labelDp =
                 with(label.layoutInfo.density) {
                     layouts

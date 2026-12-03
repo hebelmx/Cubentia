@@ -872,7 +872,7 @@ So that I can solve a real cube without a camera.
 **When** it renders and validation runs
 **Then** each unset sticker shows as the review net's blank well (neutral, no sticker color, dashed edge and "?", DESIGN.md) and TalkBack reads it as "Not set sticker, {face} face, position {n}" (the set sticker's sentence order; the "?" is drawn only and not spoken); tapping it and then a color sets it, as for any sticker; a face counts as entered once all nine of its stickers are set; while any sticker is unset no count or piece error shows, the line names the faces left to enter, and *Accept* stays disabled
 
-*(SCP 2026-12-03 gh-507-wording, PO decision 2026-12-03:* the spoken sentence was "{face} sticker {n}, not set"; set and unset stickers now share one order, with the face named in lower case as a set sticker names it.)*
+*(SCP 2026-12-03 gh-507-wording, PO decision 2026-12-03:* set and unset stickers use the same sentence order, and TalkBack stops saying "Question mark". Implementation choices carrying that out: the exact string (recommended in `docs/evidence/gh-507/README.md`) in place of "{face} sticker {n}, not set", the face named in lower case as a set sticker names it, and the "?" silenced on Scan review's blank too.)*
 
 **Given** an invalid entry once every face is entered
 **When** validation runs
