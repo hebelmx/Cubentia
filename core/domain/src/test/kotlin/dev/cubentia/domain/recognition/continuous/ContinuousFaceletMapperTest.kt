@@ -932,23 +932,10 @@ class ContinuousFaceletMapperTest {
     private val offRefMagenta = RgbColor(196.0, 32.0, 168.0)
 
     @Test
-    fun `partly anchored cube detects a turn bringing an off-REF sticker colour from an unobserved face`() {
-        val (mapper, obsF) = partiallyAnchoredOneOffRef()
-        // Only F stays in view: its top row now carries magenta from a ring-neighbour that was never seen, so neither the
-        // structural check nor a centre prototype knows the colour.
-        val turnedF = obsF.copy(cellRgbs = List(9) { if (it <= 2) offRefMagenta else obsF.cellRgbs[it] })
-        var latched = false
-        for (f in 8 until 15) {
-            if (mapper.processFrame(f, listOf(turnedF)).twistDetected) latched = true
-        }
-        assertTrue(latched, "A real turn bringing an off-REF sticker colour must latch after a partial anchor")
-    }
-
-    @Test
     fun `partly anchored cube with an off-REF sticker colour still rejects a finger over an edge row`() {
         val lightSkin = RgbColor(235.0, 212.0, 198.0)
         val rosySkin = RgbColor(204.0, 120.0, 130.0)
-        // Only the shaded skin gets past the glare rule over F's green, so it is the one the prototypes have to reject.
+        // Only the shaded skin gets past the glare rule over F's green, so it is the one that reaches the colour check.
         val skins = listOf("finger" to fingerSkin, "rosy" to rosySkin, "light" to lightSkin, "shaded" to shadedSkin)
         for ((label, skin) in skins) {
             val (mapper, obsF) = partiallyAnchoredOneOffRef()
@@ -984,12 +971,12 @@ class ContinuousFaceletMapperTest {
     }
 
     @Test
-    fun `skin resting on one sticker of each of two faces does not become a sticker colour`() {
+    fun `skin resting on one sticker of each of two faces then over a row latches no twist`() {
         assertFalse(skinRestingThenOverTopRow(restingOnF = setOf(7), restingOnR = setOf(7)), "Two fingertips latched a twist")
     }
 
     @Test
-    fun `skin resting on several stickers of one face does not become a sticker colour`() {
+    fun `skin resting on several stickers of one face then over a row latches no twist`() {
         assertFalse(skinRestingThenOverTopRow(restingOnF = setOf(5, 6, 7, 8), restingOnR = emptySet()), "One face latched a twist")
     }
 

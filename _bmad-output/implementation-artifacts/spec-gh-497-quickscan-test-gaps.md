@@ -5,7 +5,7 @@ created: '2026-12-03'
 status: 'done'
 baseline_revision: 'cc634b318c53a2e735a4c0dbb48fd53ec6bdb6d9'
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context: []
 warnings: [oversized, multiple-goals]
 deferred:
@@ -24,19 +24,12 @@ deferred:
       app/src/camera/debug/kotlin/dev/cubentia/app/camera/session/ContinuousSessionWriter.kt
     severity: low
   - summary: >-
-      On a cube anchored on 3-5 centres, a turn bringing an off-reference colour seen on only one face, on fewer than three stickers, or on none is still not counted by the colour fallback.
+      On a cube anchored on 3-5 centres, a real turn bringing an off-reference colour from an unobserved face is not counted when structural evidence is inconclusive; open for a product-owner decision.
     evidence: |-
-      twoFaceStickerColours requires at least three matching stickers spanning two faces.
+      A synthetic turn test confirmed the miss. The colour fallback that fixed it was removed after the acceptance review for its false-twist risk from a holding hand; see docs/evidence/gh-497/README.md.
     location: >-
       core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt
-    severity: low
-  - summary: >-
-      On a partly anchored cube, a non-sticker colour resting on at least three stickers across two faces (a holding hand) counts as a sticker colour and can latch a false twist; unchecked on a real device.
-    evidence: |-
-      docs/evidence/gh-497/README.md: skin on three stickers of both faces still latches in the synthetic probe; a physical-device scan with fingers resting on two faces would settle how often it happens.
-    location: >-
-      core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt
-    severity: medium (unverified)
+    severity: medium
 ---
 
 <intent-contract>
@@ -66,7 +59,7 @@ deferred:
 
 ## Code Map
 
-- `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt` -- `twistStickerPrototypes` (~line 1299); the partial-anchor branch returns anchored + observed centres + REF. An off-REF colour never seen as a centre is not a sticker colour there.
+- `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt` (unchanged by this branch) -- `twistStickerPrototypes` (~line 1299); the partial-anchor branch returns anchored + observed centres + REF. An off-REF colour never seen as a centre is not a sticker colour there.
 - `core/domain/src/test/kotlin/.../continuous/ContinuousFaceletMapperTest.kt` -- direct `QuadObservation` tests for #401 (finger, partly off-palette pre-anchor turn ~line 818); `ContinuousStressScenariosTest.kt` already holds the 20-seed S3-logo and S1+awbDrift finger probes and the `ONE_OFF_REF` partial-anchor test; `SyntheticCubeStream.Palette`.
 - `app/src/camera/continuous/kotlin/.../ContinuousScanEngineModule.kt` -- `PipelineEngine.processFrame` calls `ScanDiagnostics.onQuickScanUnread` for an anchored six-face snapshot; `pipeline.mapper` is internal. `ScanDiagnosticsUnreadLineTest` shows the `ShadowLog` pattern (`ScanDiagnostics.resetQuickScanUnread()`). `Fixtures/continuous/synthetic-*` hold observations that can feed the mapper.
 - `app/src/camera/kotlin/.../ContinuousQuickScanScreen.kt` -- private `ContinuousNet` (~line 496): fill, `StickerGlyph` under `colorBlindGlyphs`, conflict border `stickerHighlight`; clears semantics, so pixel capture (`@GraphicsMode(NATIVE)`, as in `ContinuousQuickScanScreenTest`).
@@ -80,8 +73,8 @@ deferred:
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `ContinuousFaceletMapperTest.kt` -- synthetic one-off-REF partial-anchor turn test (source face unobserved) plus a finger negative; run it against unchanged production first.
-- [x] `ContinuousFaceletMapper.kt` -- if it fails, extend the partial-anchor prototypes in `twistStickerPrototypes` with off-REF colours well supported on stickers of at least two observed faces (not centres only); keep finger rejection -- #401.
+- [x] `ContinuousFaceletMapperTest.kt` -- synthetic one-off-REF partial-anchor turn test (source face unobserved) plus a finger negative; run it against unchanged production first. (It failed there; only the negatives are kept.)
+- [ ] `ContinuousFaceletMapper.kt` -- NOT DONE, reverted (see Spec Change Log): if it fails, extend the partial-anchor prototypes in `twistStickerPrototypes` with off-REF colours well supported on stickers of at least two observed faces (not centres only); keep finger rejection -- #401.
 - [x] `ContinuousFaceletMapperTest.kt` -- logo-centre and warm-light off-REF centre probes proving the guard stays on, with a positive control recorded.
 - [x] `app/src/testDebug/kotlin/.../ScanScheduleFuzz.kt`, `app/build.gradle.kts` -- opt-in `-Pcubentia.scheduleFuzzMs=N` random delays on `Dispatchers.IO` and the scan analyzer executor, through one `setupScan()` used where route tests set up `GuidedScanActivity`; off by default.
 - [x] `ScanCameraWait.kt` + route tests -- one synced wait helper; replace bare `waitUntil` in the route tests; wait for the coach-mark read before opening the review.
@@ -90,7 +83,7 @@ deferred:
 - [x] `app/src/testDebug/kotlin/.../camera/ContinuousQuickScanNetDrawingTest.kt` -- pixel test of fill, glyph and conflict outline.
 - [x] `QuickScanSessionPort.kt`, `GuidedScanActivity.kt`, `QuickScanSessionController.kt`, `ContinuousSessionWriter.kt` + tests -- stop analysing the next frames once capture ends; cap-stopped sessions derive outcome and net from the last written snapshot.
 - [x] `core/domain/src/sessionFiles/kotlin/...`, `core/domain/build.gradle.kts`, `app/build.gradle.kts`, `ContinuousSession.kt` -- move the `File` readers out of shipped main into a shared dir compiled by the evaluation source set and the app test source sets.
-- [x] `docs/evidence/10-34/image-replay-emulator.md` -- run the replay test on emulator-5580 with real recorded sessions; record numbers and pass/fail only.
+- [ ] `docs/evidence/10-34/image-replay-emulator.md` (run and recorded; the test fails, item open) -- run the replay test on emulator-5580 with real recorded sessions; record numbers and pass/fail only.
 - [x] `docs/evidence/gh-497/README.md` -- fuzz runs, probes, positive controls.
 
 **Acceptance Criteria:**
@@ -100,7 +93,14 @@ deferred:
 
 ## Spec Change Log
 
+- 2026-12-03, acceptance review: the partial-anchor colour fallback was removed and `ContinuousFaceletMapper.kt` restored to
+  `origin/main`, because it could latch a false twist from a holding hand in release Quick Scan (BETA) and no device check
+  exists. The matrix row "Partial anchor, off-REF turn" is therefore not met; the item is open for a product-owner decision.
+  The turn test was dropped; the negatives and centre probes stay. The image replay item is also open.
+
 ## Review Triage Log
+
+Patches below that concern the two-face colour rule were later removed with that rule (see Spec Change Log).
 
 ### 2026-12-03 — Review pass
 - verdicts: 33 findings — high 0, medium 9, low 22, false 2, maybe-false 0
@@ -147,17 +147,16 @@ deferred:
 
 ## Run Result
 
-2026-12-03: all tasks done. Fuzz, positive controls and gates: `docs/evidence/gh-497/README.md`. Image replay on the emulator
-ran and fails as written on 27 of 35 recorded sessions: `docs/evidence/10-34/image-replay-emulator.md`.
+2026-12-03: two items stay open (partial-anchor off-REF turn; image replay, which fails on 27 of 35 recorded sessions). The
+others are met. Records: `docs/evidence/gh-497/README.md`, `docs/evidence/10-34/image-replay-emulator.md`.
 
 ## Auto Run Result
 
-**Summary.** The in-scope items of GH #497 are met by code, tests or recorded evidence. The image replay ran on the emulator
-and fails as written on 27 of 35 recorded sessions; that result is recorded, not repaired.
+**Summary.** Nine in-scope items of GH #497 are met by code, tests or recorded evidence (for the std-cube guard, its JVM
+part). `issue-401-deferred-partial-anchor-offref-turn` and `epic-10-deferred-10.34-image-replay-never-run` stay open.
 
 **Files changed.**
-- `ContinuousFaceletMapper.kt` -- partly anchored cubes count an off-reference colour on 3+ stickers across 2 faces (#401).
-- `ContinuousFaceletMapperTest.kt` -- partial-anchor turn, finger and fingertip negatives, off-colour centre probes.
+- `ContinuousFaceletMapperTest.kt` -- partial-anchor finger and skin negatives, off-colour centre probes.
 - `QuickScanSessionPort.kt`, `GuidedScanActivity.kt`, `QuickScanSessionController.kt`, `ContinuousSessionWriter.kt` -- camera holds once capture ends; cap-stopped sessions are judged by written data.
 - `ContinuousSession.kt`, `core/domain/src/sessionFiles`, both `build.gradle.kts` -- session file readers out of the shipped jar.
 - `ScanScheduleFuzz.kt`, `ScanCameraWait.kt`, seven route test classes, `ScanRouteWaitGuardTest.kt` -- synced waits and opt-in schedule fuzz.
@@ -165,15 +164,13 @@ and fails as written on 27 of 35 recorded sessions; that result is recorded, not
 - `ContinuousImageReplayDeviceTest.kt` -- summary log line only.
 - `docs/evidence/gh-497/README.md`, `docs/evidence/10-34/image-replay-emulator.md` -- evidence.
 
-**Review.** One pass, 33 findings. Patched entries: medium 3 (two-face colour rule, drain wait test, written-snapshot tests),
-low 4 (stop race, outcome after drain, fuzz value check, evidence wording and old-wait runs). Deferred: see frontmatter.
-Rejected, with reasons: the rows marked `reject` in the Review Triage Log.
+**Review.** One review pass, 33 findings (see the Review Triage Log), then an acceptance review that removed the
+partial-anchor colour fallback. Deferred and open items: see frontmatter.
 
-**Follow-up review recommendation: true.** Unverified risk: the three-sticker, two-face threshold was set during this
-review pass, has had no independent review and no real-device scan; it may admit a holding hand or miss a real turn.
+**Follow-up review recommendation: false.** The unverified colour rule is no longer in the change.
 
-**Verification.** After the review fixes: `./gradlew --no-daemon spotlessCheck build` and `-p build-logic test` successful;
-route tests with `-Pcubentia.scheduleFuzzMs=60 --rerun` 152 tests, 0 failures.
+**Verification.** After the removal: `:core:domain:test`, the app tests and `spotlessCheck` via
+`./gradlew --no-daemon spotlessCheck build`; counts in `docs/evidence/gh-497/README.md`.
 
-**Residual risks.** The deferred items; the physical confirmation of `issue-401-deferred-std-cube-offref-guard-off` stays
-open; the schedule fuzz does not run in CI; no stall was reproduced for the old route waits.
+**Residual risks.** The open and deferred items; the physical confirmation of `issue-401-deferred-std-cube-offref-guard-off`
+stays open; the schedule fuzz does not run in CI; no stall was reproduced for the old route waits.

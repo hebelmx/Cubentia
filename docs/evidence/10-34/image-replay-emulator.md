@@ -1,8 +1,13 @@
 # Story 10.34: image replay on the emulator (GH #497)
 
-**Result: the replay test runs, and fails as written on 27 of 35 recorded sessions; 8 pass.** On the 25 sessions of
-2026-12-01 the model gives the recorded peaks on 4,093 of 4,094 image frames; most failures there come from the test's own
-comparison, not from the model. The test was not changed to make it pass.
+**Result: `epic-10-deferred-10.34-image-replay-never-run` stays open. The replay test was run, and fails as written on 27 of
+35 recorded sessions; 8 pass.** The test was not weakened to make it pass. Two limits apply to this record:
+
+- The failure causes and the per-frame counts below come from a temporary logging variant of the test that was never
+  committed, so they cannot be reproduced from this repository.
+- The run used a build made before the review fixes; it was not repeated.
+
+On the 25 sessions of 2026-12-01 that variant counted the recorded number of peaks on 4,093 of 4,094 image frames.
 
 ## Run
 
