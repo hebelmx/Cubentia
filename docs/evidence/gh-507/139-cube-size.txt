@@ -1,0 +1,6 @@
+Drawn cube bounding box inside the cube3d node [46,586][1034,886] (988 x 300 px), against the ViewPose projection.
+g139-10.png drawn 245 256 canvas 988 300 pred34 [245, 257] pred38 [218, 228]
+g139-moved.png drawn 245 256 canvas 988 300 pred34 [245, 257] pred38 [218, 228]
+g139-20.png drawn 245 256 canvas 988 300 pred34 [245, 257] pred38 [218, 228]
+g139-fresh10.png drawn 245 256 canvas 988 300 pred34 [245, 257] pred38 [218, 228]
+g139-10 / g139-fresh10: font 100%. g139-moved: 100% after one Move. g139-20: 200%.

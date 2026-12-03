@@ -1,0 +1,95 @@
+Emulator TalkBack speech, extracted from logcat (utterance text and double-tap detections only). API 36. A capture without "[double tap detected]" is a missed gesture and counts for nothing. run1 and first1-3: first paint after TalkBack was switched on. firstctl1-3: the same, with a paint that changes no problem.
+
+## tb204-run1.log
+02:02:18.925 [double tap detected]
+02:02:18.992 "White: 8 (one missing) · Red: 10 (one too many)"
+02:02:22.983 "The corner between Up, Back and Left shows opposite colors."
+## tb204-create1.log
+(no speech fragments)
+## tb204-clear1.log
+02:07:37.181 [double tap detected]
+02:07:37.430 "Selected: White sticker, up face, position 2"
+## tb204-create2.log
+02:08:04.532 [double tap detected]
+02:08:05.098 "White: 8 (one missing) · Red: 10 (one too many)"
+02:08:09.030 "The corner between Up, Back and Left shows opposite colors."
+02:08:12.603 "Selected: White sticker, up face, position 2"
+## tb204-clear2.log
+02:08:31.649 [double tap detected]
+02:08:32.163 "Selected: White sticker, up face, position 2"
+## tb204-create3.log
+02:08:58.810 [double tap detected]
+02:08:59.380 "White: 8 (one missing) · Red: 10 (one too many)"
+02:09:03.328 "The corner between Up, Back and Left shows opposite colors."
+02:09:06.902 "Selected: White sticker, up face, position 2"
+## tb204-clear3.log
+02:09:25.863 [double tap detected]
+02:09:25.929 "Selected: White sticker, up face, position 2"
+## tb204-create4.log
+02:09:53.072 [double tap detected]
+02:09:53.156 "White: 8 (one missing) · Red: 10 (one too many)"
+02:09:57.094 "The corner between Up, Back and Left shows opposite colors."
+02:10:00.665 "Selected: White sticker, up face, position 2"
+## tb204-clear4.log
+02:10:20.918 [double tap detected]
+02:10:21.791 "Selected: White sticker, up face, position 2"
+## tb204-create5.log
+(no speech fragments)
+## tb204-clear5.log
+02:11:24.751 [double tap detected]
+02:11:25.051 "Selected: White sticker, up face, position 2"
+## tb204-create6.log
+(no speech fragments)
+## tb204-clear6.log
+(no speech fragments)
+## tb204-create7.log
+02:12:48.997 [double tap detected]
+02:12:49.145 "White: 8 (one missing) · Red: 10 (one too many)"
+02:12:53.090 "The corner between Up, Back and Left shows opposite colors."
+02:12:56.663 "Selected: White sticker, up face, position 2"
+## tb204-clear7.log
+02:13:16.444 [double tap detected]
+02:13:16.534 "Selected: White sticker, up face, position 2"
+## tb204-create8.log
+02:13:43.543 [double tap detected]
+02:13:44.097 "White: 8 (one missing) · Red: 10 (one too many)"
+02:13:48.029 "The corner between Up, Back and Left shows opposite colors."
+02:13:51.602 "Selected: White sticker, up face, position 2"
+## tb204-clear8.log
+02:14:10.714 [double tap detected]
+02:14:11.197 "Selected: White sticker, up face, position 2"
+## tb204-create9.log
+02:14:37.883 [double tap detected]
+02:14:38.449 "White: 8 (one missing) · Red: 10 (one too many)"
+02:14:42.385 "The corner between Up, Back and Left shows opposite colors."
+02:14:45.959 "Selected: White sticker, up face, position 2"
+## tb204-clear9.log
+02:15:05.038 [double tap detected]
+02:15:05.529 "Selected: White sticker, up face, position 2"
+## tb204-create10.log
+02:15:32.188 [double tap detected]
+02:15:32.718 "White: 8 (one missing) · Red: 10 (one too many)"
+02:15:36.661 "The corner between Up, Back and Left shows opposite colors."
+02:15:40.232 "Selected: White sticker, up face, position 2"
+## tb204-clear10.log
+02:15:59.376 [double tap detected]
+02:15:59.454 "Selected: White sticker, up face, position 2"
+## tb204-first1.log
+02:16:39.469 [double tap detected]
+02:16:39.566 "White: 8 (one missing) · Red: 10 (one too many)"
+02:16:43.569 "The corner between Up, Back and Left shows opposite colors."
+## tb204-first2.log
+02:17:28.486 [double tap detected]
+02:17:28.980 "White: 8 (one missing) · Red: 10 (one too many)"
+02:17:32.952 "The corner between Up, Back and Left shows opposite colors."
+## tb204-first3.log
+(no speech fragments)
+## tb204-firstctl1.log
+02:19:17.024 [double tap detected]
+(no speech fragments)
+## tb204-firstctl2.log
+02:19:47.181 [double tap detected]
+(no speech fragments)
+## tb204-firstctl3.log
+02:20:17.135 [double tap detected]
+(no speech fragments)

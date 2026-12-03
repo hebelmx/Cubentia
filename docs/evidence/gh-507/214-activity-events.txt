@@ -1,0 +1,20 @@
+Emulator GalaxyS24FE_API36, "Don't keep activities" on (global always_finish_activities=1, applied by a reboot).
+Excerpt of logcat -b events for com.exxerpro.cubentia; the process id stays the same across destroy and create.
+
+Before the fix (main at 56a68968), Solution Playback open, Home, then return:
+  03:00:55.019  pid 3489  wm_on_create_called  [15914255, MainActivity]
+  03:03:04.291  pid 3489  wm_on_destroy_called [15914255, MainActivity]
+  03:03:10.142  pid 3489  wm_on_create_called  [156955108, MainActivity]
+  Tapping Beginner, then 2-look: header stays "22 moves", Shortest stays selected.
+
+After the fix (203adee0):
+  03:11:01.201  pid 4938  wm_on_create_called  [92432760, MainActivity]
+  03:12:41.887  pid 4938  wm_on_destroy_called [92432760, MainActivity]
+  03:12:47.629  pid 4938  wm_on_create_called  [217755220, MainActivity]
+  Tapping Beginner: "102 moves".
+  03:13:07.774  pid 4938  wm_on_destroy_called [217755220, MainActivity]
+  03:13:13.498  pid 4938  wm_on_create_called  [195999236, MainActivity]
+  Beginner still playing ("102 moves"); 2-look: "81 moves"; Shortest: "22 moves".
+
+Configuration-change recreation before the fix (font scale, night mode; same pid, onDestroy then onCreate):
+the chips already worked (22 -> 102 -> 81 -> 22 moves).
