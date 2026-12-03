@@ -4036,3 +4036,21 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+  - id: "issue-505-deferred-placement-matcher-main-thread"
+    epic: 12
+    action: "The Placement matcher (AppShell.kt placementMatcher) is still built on the main thread in composition for every loaded catalog, whatever the flags (low; deferred from #505)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+  - id: "issue-505-deferred-recognize-matcher-build-window"
+    epic: 12
+    action: "While the first Recognize matcher builds there is no busy state, a late result can overwrite a scanDenied or editor fallback, and the first result is not timed on a device; fix before CASE_RECOGNITION is raised (low; #505)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+  - id: "issue-505-deferred-chooser-2look-heading"
+    epic: 12
+    action: "The Placement chooser now numbers 2-look OLL and PLL 1 and 2 with no Faster last layer group heading as Learn has; optional UX decision (low; #505)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"

@@ -44,17 +44,12 @@ class RecognizeCase private constructor(
             }
         if (assembled !is CornerLastLayer.View) return Recognition.NoFit
         if (assembled.lowerRows.any { (seen, center) -> seen != null && seen != center }) return Recognition.NotAtLastLayer
+        val corners =
+            if (views.size == 2) views.map { (ScanAssembler.lastLayerView(it) as CornerLastLayer.View).view } else null
+        if (corners != null && isSolvedWithUnread(assembled.view, corners)) return Recognition.LastLayerSolved
         // Each corner's own candidates are intersected too, so a sticker the two corners read differently (unseen in
         // the merged view) never lets back a Case one of the corners rules out.
-        val own =
-            if (views.size == 2) {
-                views
-                    .map { (ScanAssembler.lastLayerView(it) as CornerLastLayer.View).view }
-                    .map(matcher::candidates)
-                    .reduce { a, b -> a intersect b }
-            } else {
-                null
-            }
+        val own = corners?.map(matcher::candidates)?.reduce { a, b -> a intersect b }
         return recognize(assembled.view, listOfNotNull(prior, own).reduceOrNull { a, b -> a intersect b })
     }
 
@@ -63,6 +58,15 @@ class RecognizeCase private constructor(
             LastLayerReading.FirstTwoLayersUnsolved -> Recognition.NotAtLastLayer
             is LastLayerReading.View -> recognize(reading.view, null)
         }
+
+    /**
+     * A solved LL with unread stickers (GH #505): the Cases cover every unsolved LL, so when none fits the [merged]
+     * view and solved fits it and each of the two [corners] alone, it is solved. One corner is never enough.
+     */
+    private fun isSolvedWithUnread(
+        merged: LastLayerView,
+        corners: List<LastLayerView>,
+    ): Boolean = matcher.candidates(merged).isEmpty() && (corners + merged).all(matcher::fitsSolved)
 
     private fun recognize(
         view: LastLayerView,

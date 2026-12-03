@@ -80,7 +80,7 @@ class AppShellRecognizeTest {
         launch()
         val algorithm = content.bundle.algorithms.single { it.id.value == "alg-oll-45-a" }
         val state = (LastLayerMatcher.caseState(algorithm, Color.YELLOW) as CaseStateResult.Derived).state
-        rule.runOnIdle {
+        recognize {
             flow.scanDenied()
             flow.editorAccepted(state)
         }
@@ -101,7 +101,7 @@ class AppShellRecognizeTest {
         launch()
         val first = corner(Color.GREEN, Color.ORANGE)
         val second = corner(Color.BLUE, Color.RED)
-        rule.runOnIdle { flow.onCapture(CaseCaptureOutcome.Captured(listOf(first, second))) }
+        recognize { flow.onCapture(CaseCaptureOutcome.Captured(listOf(first, second))) }
         val count = content.bundle.cases.size
         rule.onNodeWithText("This could be one of $count cases").assertIsDisplayed()
         rule.onNodeWithText("OLL 1").performClick()
@@ -114,7 +114,7 @@ class AppShellRecognizeTest {
         rule.runOnIdle { flow.onCapture(CaseCaptureOutcome.Cancelled) }
         rule.onNodeWithText("This could be one of $count cases").assertIsDisplayed()
 
-        rule.runOnIdle { flow.onCapture(CaseCaptureOutcome.Captured(listOf(first, first))) }
+        recognize { flow.onCapture(CaseCaptureOutcome.Captured(listOf(first, first))) }
         rule.onNodeWithText("I couldn't match this to a case. Try another angle or better light.").assertIsDisplayed()
         rule.onNodeWithText("Scan another angle").performClick()
         assertEquals(listOf(1, 2), requests)
@@ -126,7 +126,7 @@ class AppShellRecognizeTest {
     @Test
     fun solvedAndUnsolvedFirstTwoLayersShowTheirMessagesWithPlacementOff() {
         launch()
-        rule.runOnIdle { flow.editorAccepted(CubeState.SOLVED) }
+        recognize { flow.editorAccepted(CubeState.SOLVED) }
         rule.onNodeWithText("Your last layer is already solved.").assertIsDisplayed()
         rule.onNodeWithText("Back to Library").performClick()
         rule.onNodeWithTag("library:recognize").assertIsDisplayed()
@@ -214,6 +214,7 @@ class AppShellRecognizeTest {
             rule.enterEveryFace()
         }
         rule.onNodeWithTag("editor:accept").performScrollTo().performClick()
+        awaitRecognition()
         rule.onNodeWithText("Your last layer is already solved.").assertIsDisplayed()
     }
 
@@ -256,9 +257,20 @@ class AppShellRecognizeTest {
         rule.onNodeWithTag("nav:library").performClick()
     }
 
+    /** Delivers a Recognize input and waits for its result: the matcher is built off the main thread (GH #505). */
+    private fun recognize(input: () -> Unit) {
+        rule.runOnIdle(input)
+        awaitRecognition()
+    }
+
+    private fun awaitRecognition() {
+        rule.waitUntil(5_000) { !flow.pending.value }
+        rule.waitForIdle()
+    }
+
     private fun showUnsolved() {
         val moves = (Notation.parse("F") as NotationResult.Parsed).moves
-        rule.runOnIdle { flow.editorAccepted(CubeState.SOLVED.apply(moves)) }
+        recognize { flow.editorAccepted(CubeState.SOLVED.apply(moves)) }
         rule.onNodeWithText("The first two layers aren't solved yet.").assertIsDisplayed()
     }
 
