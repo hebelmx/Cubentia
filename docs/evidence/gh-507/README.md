@@ -159,3 +159,9 @@ Observation outside this item: at 200% font with the view rotated, the *View rot
 header row and the Move key bar is squeezed to a sliver (`screens/139-face-labels-200.png`); at 100% the
 second key row is clipped (`screens/139-face-labels-100.png`).
 Artefacts: `screens/139-*.png`, `139-cube-size.txt`.
+
+## Review notes (acceptance gate)
+
+- The "text right edge 994 of 1080 px" figure is the text node bound; the visible glyphs end earlier.
+- In the 200 dp, 200% header shot the "Suggested" badge also breaks letter by letter.
+- There is no saved artefact for the scrolled-panel check of the 2-look result line.
