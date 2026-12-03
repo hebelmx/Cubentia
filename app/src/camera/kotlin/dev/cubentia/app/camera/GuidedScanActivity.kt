@@ -671,7 +671,8 @@ class GuidedScanActivity : ComponentActivity() {
         frameSource.savedCalibration { scan.saved }
         frameSource.continuousMode(scan.engine.takeIf { phase == GuidedScanPhase.Continuous }) {
             phase == GuidedScanPhase.Continuous && !scan.analysisHeld && !scan.busy && !scan.confirmDiscard &&
-                scan.session?.holdsAnalysis != true && scan.session?.captureEnded != true
+                // captureEnded first: the session publishes the hold before it clears the ended capture (GH #497).
+                scan.session?.captureEnded != true && scan.session?.holdsAnalysis != true
         }
     }
 

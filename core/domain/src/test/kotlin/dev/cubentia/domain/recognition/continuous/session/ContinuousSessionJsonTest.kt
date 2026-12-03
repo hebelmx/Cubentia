@@ -215,6 +215,24 @@ class ContinuousSessionJsonTest {
         assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(ContinuousScanExport.Partial(handoff), lost))
         assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(ContinuousScanExport.Partial(handoff), null))
         assertEquals(SessionOutcome.FAILED, SessionOutcome.derive(ContinuousScanExport.TwistDetected(3, handoff), tracked))
+        // GH #497: a cap-stopped session is derived from its last snapshot alone.
+        assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(null as ContinuousScanSnapshot?))
+        assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(lost))
+        val twisted =
+            ContinuousScanSnapshot.TwistDetected(
+                2,
+                2,
+                emptyMap(),
+                emptyList(),
+                tracked.trackedQuads,
+                false,
+                ContinuousScanCue.TiltAdjacent,
+                0,
+                0,
+                0,
+                0,
+            )
+        assertEquals(SessionOutcome.FAILED, SessionOutcome.derive(twisted))
     }
 
     @Test

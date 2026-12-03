@@ -66,8 +66,8 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  *   verified structurally against the three ring-neighbour edges around the adjacent turn face (confirming a match,
  *   rejecting when all three neighbours are observed with no match or a visible neighbour's edge did not turn), falling
  *   back to the sticker-colour check (both history and new colour near a sticker prototype) only when structural
- *   evidence is inconclusive (#401); on a cube anchored on 3-5 centres an off-reference colour well supported on stickers of
- *   two observed faces counts as a prototype too (#497); mapper.py counts any non-glare change.
+ *   evidence is inconclusive (#401); on a cube anchored on 3-5 centres an off-reference colour well supported on at least
+ *   three stickers spanning two observed faces counts as a prototype too (#497); mapper.py counts any non-glare change.
  * - **I402** (verdict: keep; tie): per-cell observation lists are capped at [MAX_OBS_PER_CELL] (#402); mapper.py appends
  *   without bound.
  * - **E1**: once a twist is detected, [processFrame] returns at once (no tracking or sampling) and the detecting frame keeps
@@ -1318,8 +1318,9 @@ class ContinuousFaceletMapper {
     }
 
     /**
-     * Sticker colours far from every prototype in [known] that are well supported on stickers of at least two observed faces
-     * (GH #497). One face alone is not enough, so a finger resting on one face does not become a sticker colour.
+     * Sticker colours far from every prototype in [known] whose matching readings are well supported on at least
+     * [MIN_STICKER_COLOUR_CELLS] stickers spanning two observed faces (GH #497). Neither one face alone nor a pair of
+     * stickers is enough, so a finger resting on one face, or two fingertips on two faces, do not become a sticker colour.
      */
     private fun twoFaceStickerColours(
         frag: CubeFragment,
@@ -1334,8 +1335,10 @@ class ContinuousFaceletMapper {
             }
         }
         return candidates
-            .filter { (face, lab) -> candidates.any { (other, o) -> other != face && lab.dist(o) < STICKER_COLOUR_MAX_DE } }
-            .map { it.second }
+            .filter { (_, lab) ->
+                val cluster = candidates.filter { (_, o) -> lab.dist(o) < STICKER_COLOUR_MAX_DE }
+                cluster.size >= MIN_STICKER_COLOUR_CELLS && cluster.distinctBy { it.first }.size >= 2
+            }.map { it.second }
     }
 
     private data class MergeRotScore(
@@ -2022,6 +2025,9 @@ class ContinuousFaceletMapper {
          * cell stable (issue #401).
          */
         const val STICKER_COLOUR_MAX_DE = 14.0
+
+        /** Stickers that must show an off-reference colour before it counts as a sticker colour (GH #497). */
+        const val MIN_STICKER_COLOUR_CELLS = 3
 
         fun isStickerColour(
             lab: LabVec,

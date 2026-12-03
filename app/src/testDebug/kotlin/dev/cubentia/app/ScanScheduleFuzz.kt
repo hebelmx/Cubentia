@@ -24,7 +24,12 @@ import kotlin.random.Random
  * N ms, so a test that waits by luck fails. Without the property nothing here runs and no delay is added.
  */
 internal object ScanScheduleFuzz {
-    val maxMs: Long = System.getProperty("cubentia.scheduleFuzzMs")?.toLongOrNull()?.coerceAtLeast(0) ?: 0
+    val maxMs: Long =
+        System.getProperty("cubentia.scheduleFuzzMs")?.let { set ->
+            requireNotNull(set.toLongOrNull()?.takeIf { it >= 0 }) {
+                "-Pcubentia.scheduleFuzzMs must be a non-negative integer number of milliseconds, was '$set'"
+            }
+        } ?: 0
 
     private val ioStarted = AtomicBoolean()
 

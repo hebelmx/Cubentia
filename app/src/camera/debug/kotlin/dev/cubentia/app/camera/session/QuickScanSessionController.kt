@@ -697,15 +697,16 @@ internal class QuickScanSessionController(
     }
 
     /**
-     * Once per stopped session, with the sheet on the live scan: its derived outcome (W3), from the engine's export, or for
-     * a cap-stopped session from its last written snapshot once the writer has handled every queued frame (GH #497).
+     * Once per stopped session, with the sheet on the live scan and every queued frame handled by the writer (a queued frame
+     * can still trip the size cap): its derived outcome (W3), from the engine's export, or for a cap-stopped session from
+     * its last written snapshot (GH #497).
      */
     private fun askOutcome(capture: ContinuousSessionCapture) {
         if (outcomeAsked === capture || !sheetShown) return
         val writer = capture as? ContinuousSessionWriter
+        // Asked again on the next tick while frames are still queued.
+        if (writer?.drained == false) return
         if (writer?.capStopped == true) {
-            // Asked again on the next tick while frames are still queued.
-            if (!writer.drained) return
             outcomeAsked = capture
             outcome = writer.writtenOutcome()
             return
@@ -794,7 +795,8 @@ internal class QuickScanSessionController(
 
     /** Mirrors what the analyzer thread reads. */
     private fun sync() {
-        recordingCapture = (phase as? SessionPhase.Recording)?.capture
+        // GH #497: the hold is published before the capture is dropped, and the camera reads them in the opposite order, so
+        // the analyzer thread never sees both open as a recording stops.
         holdsAnalysisFlag =
             when (phase) {
                 is SessionPhase.Stopped, is SessionPhase.Busy, SessionPhase.Starting -> true
@@ -804,6 +806,7 @@ internal class QuickScanSessionController(
 
                 else -> labeller != null || handOffHeld
             }
+        recordingCapture = (phase as? SessionPhase.Recording)?.capture
     }
 
     companion object {

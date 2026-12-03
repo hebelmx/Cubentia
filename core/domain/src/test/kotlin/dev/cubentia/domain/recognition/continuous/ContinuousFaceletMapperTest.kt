@@ -895,7 +895,11 @@ class ContinuousFaceletMapperTest {
      * GH #497 (I401): three standard centres (F green, R red, U white) anchor the cube; magenta, the off-REF sticker colour
      * of the face never seen, shows on F and R stickers only. Returns the mapper and F's still observation.
      */
-    private fun partiallyAnchoredOneOffRef(): Pair<ContinuousFaceletMapper, QuadObservation> {
+    private fun partiallyAnchoredOneOffRef(
+        restingOnF: Map<Int, RgbColor> = emptyMap(),
+        restingOnR: Map<Int, RgbColor> = emptyMap(),
+        magenta: Boolean = true,
+    ): Pair<ContinuousFaceletMapper, QuadObservation> {
         val quadU = Quad2D(listOf(Point2D(200.0, 80.0), Point2D(320.0, 80.0), Point2D(320.0, 200.0), Point2D(200.0, 200.0)))
         val quadF = Quad2D(listOf(Point2D(200.0, 200.0), Point2D(320.0, 200.0), Point2D(320.0, 320.0), Point2D(200.0, 320.0)))
         val quadR = Quad2D(listOf(Point2D(320.0, 200.0), Point2D(440.0, 200.0), Point2D(440.0, 320.0), Point2D(320.0, 320.0)))
@@ -908,8 +912,13 @@ class ContinuousFaceletMapperTest {
             cells: List<RgbColor>,
         ) = QuadObservation(quad, cells, List(9) { 0.9 }, sharpness = 0.95, hasGlare = false)
 
-        val obsF = obs(quadF, List(9) { if (it >= 6) offRefMagenta else green })
-        val obsR = obs(quadR, List(9) { if (it >= 6) offRefMagenta else red })
+        fun cells(
+            centre: RgbColor,
+            resting: Map<Int, RgbColor>,
+        ) = List(9) { resting[it] ?: if (magenta && it >= 6) offRefMagenta else centre }
+
+        val obsF = obs(quadF, cells(green, restingOnF))
+        val obsR = obs(quadR, cells(red, restingOnR))
         val obsU = obs(quadU, List(9) { white })
         val mapper = ContinuousFaceletMapper()
         var snap: ContinuousScanSnapshot = mapper.processFrame(0, listOf(obsF, obsR, obsU))
@@ -939,7 +948,9 @@ class ContinuousFaceletMapperTest {
     fun `partly anchored cube with an off-REF sticker colour still rejects a finger over an edge row`() {
         val lightSkin = RgbColor(235.0, 212.0, 198.0)
         val rosySkin = RgbColor(204.0, 120.0, 130.0)
-        for ((label, skin) in listOf("finger" to fingerSkin, "rosy" to rosySkin, "light" to lightSkin)) {
+        // Only the shaded skin gets past the glare rule over F's green, so it is the one the prototypes have to reject.
+        val skins = listOf("finger" to fingerSkin, "rosy" to rosySkin, "light" to lightSkin, "shaded" to shadedSkin)
+        for ((label, skin) in skins) {
             val (mapper, obsF) = partiallyAnchoredOneOffRef()
             val fingeredF = obsF.copy(cellRgbs = List(9) { if (it <= 2) skin else obsF.cellRgbs[it] })
             var twisted = false
@@ -948,6 +959,38 @@ class ContinuousFaceletMapperTest {
             }
             assertFalse(twisted, "$label skin over F's top row must not latch a twist on a partly anchored cube")
         }
+    }
+
+    /** Skin in shade: no brighter than F's green plus the glare margin, so the glare rule does not already discard it. */
+    private val shadedSkin = RgbColor(135.0, 95.0, 78.0)
+
+    /** Skin rests on [restingOnF] and [restingOnR] while the cube anchors, then covers F's top row: true if a twist latched. */
+    private fun skinRestingThenOverTopRow(
+        restingOnF: Set<Int>,
+        restingOnR: Set<Int>,
+    ): Boolean {
+        val (mapper, obsF) =
+            partiallyAnchoredOneOffRef(
+                restingOnF = restingOnF.associateWith { shadedSkin },
+                restingOnR = restingOnR.associateWith { shadedSkin },
+                magenta = false,
+            )
+        val fingeredF = obsF.copy(cellRgbs = List(9) { if (it <= 2) shadedSkin else obsF.cellRgbs[it] })
+        var twisted = false
+        for (f in 8 until 18) {
+            if (mapper.processFrame(f, listOf(fingeredF)).twistDetected) twisted = true
+        }
+        return twisted
+    }
+
+    @Test
+    fun `skin resting on one sticker of each of two faces does not become a sticker colour`() {
+        assertFalse(skinRestingThenOverTopRow(restingOnF = setOf(7), restingOnR = setOf(7)), "Two fingertips latched a twist")
+    }
+
+    @Test
+    fun `skin resting on several stickers of one face does not become a sticker colour`() {
+        assertFalse(skinRestingThenOverTopRow(restingOnF = setOf(5, 6, 7, 8), restingOnR = emptySet()), "One face latched a twist")
     }
 
     @Test
