@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-02-2026 18:10'
+last_updated: '12-03-2026 06:34'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -2253,7 +2253,7 @@ action_items:
       (14.2 AC2 verification gap; R6, AppShellAlgorithmPracticeTest.kt)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-03; SCP 2026-12-03 gh-503-decisions): no I did something else control or mismatch ladder in Algorithm practice or Solution Playback"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-227-choosing-an-entry-level-with-a-live-less"
     epic: 14
@@ -4054,3 +4054,77 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+  - id: "issue-507-deferred-demo-movenote-not-announced"
+    epic: 12
+    action: "The Lesson Demonstration MoveNote is below the fold on a phone and TalkBack stays silent (0 of 6 steps, emulator); needs a design decision and fix (medium; found by the #507 run)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
+  - id: "issue-507-deferred-compact-move-keys-squeezed-200pct"
+    epic: 12
+    action: "At 200% font with a rotated view the compact Lesson Move key bar is squeezed to a sliver (second row clipped at 100%) (medium; found by the #507 run)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
+  - id: "issue-507-deferred-style-memory-null-input"
+    epic: 12
+    action: "SolutionStyles onCleared writes memory.open even when input is null, so destroying a second Activity with no playback would erase a kept playback; no test through AppShell recreation (low; #507 gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
+  - id: "issue-507-deferred-suggested-badge-wrap-200dp"
+    epic: 12
+    action: "At 200 dp width and 200% font the Suggested badge breaks letter by letter in Solution Playback (low; #507 gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-507/README.md"
+  - id: "issue-503-deferred-no-warning-live-practice-or-2look"
+    epic: 12
+    action: "No warning when the picker check replaces a live practice, or when a level choice ends a live 2-look Lesson (low; deferred from #503)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-503-deferred-stage-skip-check-restore"
+    epic: 12
+    action: "Per-Stage skip checks do not restore the Lesson they replace; check exit writes run in the composition scope (low; #503)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-503-deferred-playback-quick-check-pending"
+    epic: 12
+    action: "Playback and practice Quick Check controls stay tappable with no feedback while a capture is pending (low; #503)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-503-deferred-2look-badge-mixed"
+    epic: 12
+    action: "The Faster last layer badge reads In progress when one 2-look Stage is completed and the other skipped (low; #503)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-503-deferred-skip-check-save-failure-silent"
+    epic: 12
+    action: "A failed save of a passed skip-ahead check is not shown (low; #503)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-503-deferred-playback-no-something-else"
+    epic: 12
+    action: "Playback and Algorithm practice have no \"I did something else\" control or mismatch ladder (needs a product-owner decision; relates to epic-14-retro-item-226)"
+    owner: "Dev (Amelia)"
+    status: done
+    resolution: "Not planned (product owner, 2026-12-03; SCP 2026-12-03 gh-503-decisions)"
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-503-deferred-quick-check-during-style-build"
+    epic: 12
+    action: "A Quick Check requested during a style build is dropped when the build loads and playback restarts; predates #503, window slightly wider since (medium)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-503-deferred-skipped-lesson-not-resumed"
+    epic: 12
+    action: "Checkpoints of Stages skipped by placement or a check are no longer resumed after a playback or check; confirm the reach with the product owner (medium; #503 gate)"
+    owner: "Dev (Amelia)"
+    status: done
+    resolution: "Accepted (product owner, 2026-12-03; SCP 2026-12-03 gh-503-decisions): Lessons of since-skipped Stages are not reopened"
+    ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"

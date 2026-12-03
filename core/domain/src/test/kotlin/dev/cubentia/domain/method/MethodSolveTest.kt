@@ -21,6 +21,8 @@ import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.cube.Orientation
 import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.cube.inverse
+import dev.cubentia.domain.lastlayer.LastLayerStep
+import dev.cubentia.domain.predicate.LastLayerStepReached
 import dev.cubentia.domain.predicate.Predicate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -411,6 +413,49 @@ class MethodSolveTest {
         // A Not started status is no preference.
         val notStarted = mapOf(AlgorithmId("alg-oll-45-a") to AlgorithmStatus.NOT_STARTED)
         assertEquals(plain, solved(dot, SolveMethod.TWO_LOOK, statuses = notStarted))
+    }
+
+    @Test
+    fun `a preferred Algorithm wins an equal-length tie of the fallback search`() {
+        // Synthetic content: one 2-look PLL look of T, Ua and a preferred copy of Ua listed last and tagged as another
+        // Case. The cube needs T's corner swap, so the preferred-only search misses and the full search decides.
+        val t = bundle.algorithms.single { it.id.value == "alg-pll-t-a" }
+        val ua = bundle.algorithms.single { it.id.value == "alg-pll-ua-a" }
+        val copy = Algorithm(AlgorithmId("alg-tie-copy"), CaseId("case-pll-ub"), ua.notation)
+        val stage = bundle.twoLookStages.last()
+        val lesson = stage.lessons.last { (it.completion as? LastLayerStepReached)?.step == LastLayerStep.SOLVED_UP_TO_AUF }
+        val content =
+            bundle.copy(
+                algorithms = bundle.algorithms + copy,
+                twoLookStages = listOf(stage.copy(lessons = listOf(lesson))),
+                lessonAlgorithms = bundle.lessonAlgorithms + (lesson.id to listOf(t.id, ua.id, copy.id)),
+            )
+        val state = lastLayer(t.notation, ua.notation)
+        val preferred = mapOf(copy.id to AlgorithmStatus.LEARNING)
+
+        val cases = solved(state, SolveMethod.TWO_LOOK, content, preferred).map(::caseOf)
+
+        assertEquals(2, cases.size)
+        assertTrue("case-pll-ub" in cases, "$cases")
+        assertTrue("case-pll-ua" !in cases, "$cases")
+        // With no preference the content order decides.
+        assertTrue("case-pll-ua" in solved(state, SolveMethod.TWO_LOOK, content).map(::caseOf))
+    }
+
+    @Test
+    fun `a preferred Algorithm whose Notation does not parse falls back to the Case primary`() {
+        listOf("case-oll-45" to lastLayer("F R U R' U' F'"), "case-pll-t" to lastLayer("R U R' U' R' F R2 U' R' U' R U R' F'"))
+            .forEach { (case, state) ->
+                val broken = Algorithm(AlgorithmId("alg-broken"), CaseId(case), "R Q")
+                val content = bundle.copy(algorithms = bundle.algorithms + broken)
+                val preferred = mapOf(broken.id to AlgorithmStatus.LEARNING)
+
+                val segments = solved(state, SolveMethod.FULL_OLL_PLL, content, preferred)
+
+                assertEquals(listOf(case), segments.map(::caseOf))
+                assertTrue(state.apply(segments.flatMap { it.moves }).isSolved)
+                assertTrue(MethodSolve.conforms(segments, SolveMethod.FULL_OLL_PLL, content, preferred))
+            }
     }
 
     @Test

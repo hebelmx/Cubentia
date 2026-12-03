@@ -29,6 +29,7 @@ import dev.cubentia.app.solver.SolverSource
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.recognize.RecognizeFlowViewModel
 import dev.cubentia.app.ui.solve.SolutionStyle
+import dev.cubentia.app.ui.solve.SolutionStyleMemory
 import dev.cubentia.app.ui.solve.SolutionStyleViewModel
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -79,6 +80,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Story 14.2: practicing an Algorithm on the real cube from its Library detail (FR-18, UX Flow 11). */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -114,8 +117,17 @@ class AppShellAlgorithmPracticeTest {
             override suspend fun find(kind: SessionKind): CheckpointLoad =
                 checkpoint?.let { CheckpointLoad.Found(it) } ?: CheckpointLoad.None
         }
+
+    /** While set, the host stops right after publishing a new playback, before the switch to the real cube is dispatched. */
+    @Volatile private var betweenDispatches: CountDownLatch? = null
     private val host =
-        SessionHost(TickingClock(), Dispatchers.Default.limitedParallelism(1), writer = writer, checkpoints = checkpoints)
+        SessionHost(
+            TickingClock(),
+            Dispatchers.Default.limitedParallelism(1),
+            writer = writer,
+            checkpoints = checkpoints,
+            reduced = { if (it is SessionEvent.SolvePlaybackStarted) betweenDispatches?.await(20, TimeUnit.SECONDS) },
+        )
     private var solver: CubeSolver = CubeSolver { SolveResult.Solved(emptyList()) }
     private val solveFlow =
         SolveFlowViewModel(
@@ -125,12 +137,13 @@ class AppShellAlgorithmPracticeTest {
                 override suspend fun load(onGenerating: () -> Unit): SolverLoad = SolverLoad.Ready(solver)
             },
         )
-    private val styles = SolutionStyleViewModel({ SolveByMethod(it) }, MethodSolutionCache())
+    private val styles = SolutionStyleViewModel({ SolveByMethod(it) }, MethodSolutionCache(), SolutionStyleMemory())
     private val recognizeFlow = RecognizeFlowViewModel()
     private val started = mutableListOf<Effect.QuickCheck>()
     private lateinit var back: OnBackPressedDispatcher
 
     @After fun close() {
+        betweenDispatches?.countDown()
         try {
             runBlocking {
                 solveFlow.viewModelScope.coroutineContext.job
@@ -516,6 +529,102 @@ class AppShellAlgorithmPracticeTest {
         // The last step.
         done(setUp.moves.size - setUp.algorithmStart - 2)
         assertQuickCheckHighlighted(true)
+    }
+
+    /** Runs [tap], holding the host between a practice's two dispatches while what is composed there is checked. */
+    private fun assertNoVirtualPlaybackBetweenTheDispatches(tap: () -> Unit) {
+        val latch = CountDownLatch(1)
+        betweenDispatches = latch
+        val revision = host.state.value.revision
+        tap()
+        rule.waitUntil(10000) { host.state.value.revision > revision && !host.state.value.isPhysical }
+        rule.waitForIdle()
+        rule.onNodeWithTag("practice:starting").assertExists()
+        listOf("solvePlayback:screen", "playback:playPause", "playback:scrubber", "playback:followOnMyCube", "practice:again").forEach {
+            rule.onNodeWithTag(it).assertDoesNotExist()
+        }
+        betweenDispatches = null
+        latch.countDown()
+        awaitPhysicalAt(0)
+        rule.onNodeWithTag("practice:starting").assertDoesNotExist()
+        rule.onNodeWithTag("solvePlayback:screen").assertExists()
+    }
+
+    @Test fun `starting a practice composes no virtual playback between its two events`() {
+        launch()
+        openDetail()
+        rule.onNodeWithTag("algorithmDetail:practice").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertNoVirtualPlaybackBetweenTheDispatches {
+            rule.onNodeWithTag("algorithmDetail:practice:setUp").performClick()
+        }
+        counter(0, setUp.moves.size)
+    }
+
+    @Test fun `Again composes no virtual playback between its two events`() {
+        launch()
+        openDetail()
+        practice(fromSetUp = true)
+        done(setUp.moves.size)
+        assertNoVirtualPlaybackBetweenTheDispatches { rule.onNodeWithTag("practice:again").performClick() }
+        counter(0, setUp.moves.size)
+    }
+
+    // Epic 14 retrospective: what a practice offers after a mismatch today. No "I did something else" control is added here.
+
+    @Test fun `a mismatch inside a practice offers the seen strip, Scan all and Undo, and no Lesson mismatch ladder`() {
+        launch(cameraScan = FlagLevel.GA)
+        openDetail()
+        practice(fromSetUp = true)
+        done(setUp.algorithmStart + 1)
+        val position = setUp.algorithmStart + 1
+        // In sync a Lesson would act on this report; a practice does not.
+        assertNotEquals(SyncState.PHYSICAL_MISMATCH, host.state.value.syncState)
+        val inSync = host.state.value
+        runBlocking { host.dispatch { SessionEvent.MismatchReported(it) } }
+        rule.waitForIdle()
+        assertEquals(inSync, host.state.value)
+        observePartial(
+            host.state.value.expected
+                .apply(FaceTurn(Face.U, Turn.CLOCKWISE)),
+        )
+        rule.waitUntil(10000) { host.state.value.syncState == SyncState.PHYSICAL_MISMATCH }
+        rule.waitForIdle()
+        rule.onNodeWithTag("stage:seen").assertExists()
+        rule.onNodeWithTag("playback:scanAll").assertExists()
+        rule.onNodeWithTag("playback:undo").assertExists()
+        rule.onNodeWithTag("lesson:didSomethingElse").assertDoesNotExist()
+        rule.onNodeWithTag("mismatch:ladder").assertDoesNotExist()
+
+        val before = host.state.value
+        runBlocking { host.dispatch { SessionEvent.MismatchReported(it) } }
+        rule.waitForIdle()
+        assertEquals(before, host.state.value)
+        rule.onNodeWithTag("mismatch:ladder").assertDoesNotExist()
+
+        click("playback:undo")
+        awaitPhysicalAt(position - 1)
+        counter(position - 1, setUp.moves.size)
+        done()
+        counter(position, setUp.moves.size)
+        assertEquals(before.expected, host.state.value.expected)
+    }
+
+    @Test fun `with CAMERA_SCAN off a practice mid-Algorithm shows only Done and Back`() {
+        launch()
+        openDetail()
+        practice(fromSetUp = true)
+        done(setUp.algorithmStart + 1)
+        rule.onNodeWithTag("playback:done").assertExists()
+        rule.onNodeWithTag("playback:back").assertExists()
+        listOf(
+            "playback:quickCheck",
+            "playback:scanAll",
+            "playback:undo",
+            "stage:seen",
+            "lesson:didSomethingElse",
+            "mismatch:ladder",
+        ).forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
     }
 
     private fun observePartial(cube: CubeState) {

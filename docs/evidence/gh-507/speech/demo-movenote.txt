@@ -1,0 +1,38 @@
+Emulator TalkBack speech, extracted from logcat (utterance text and double-tap detections only). API 36. Six Step forward double taps. tbdemo-step: phone size 1080x2340 at 450 dpi, MoveNote below the visible part of the transport pane. tbdemo-tall: display overridden to 1080x3100, MoveNote visible.
+
+## tbdemo-step1.log
+02:38:39.636 [double tap detected]
+(no speech fragments)
+## tbdemo-step2.log
+02:38:52.419 [double tap detected]
+(no speech fragments)
+## tbdemo-step3.log
+02:39:05.260 [double tap detected]
+(no speech fragments)
+## tbdemo-step4.log
+02:39:18.178 [double tap detected]
+(no speech fragments)
+## tbdemo-step5.log
+02:39:30.963 [double tap detected]
+(no speech fragments)
+## tbdemo-step6.log
+02:39:43.873 [double tap detected]
+(no speech fragments)
+## tbdemo-tall1.log
+02:42:47.725 [double tap detected]
+(no speech fragments)
+## tbdemo-tall2.log
+02:43:00.931 [double tap detected]
+02:43:00.970 "Turn the Left face clockwise: the left column moves down."
+## tbdemo-tall3.log
+02:43:13.891 [double tap detected]
+02:43:13.952 "Turn the Down face clockwise: the bottom row moves right."
+## tbdemo-tall4.log
+02:43:26.733 [double tap detected]
+02:43:26.778 "Turn the Left face counter-clockwise: the left column moves up."
+## tbdemo-tall5.log
+02:43:39.554 [double tap detected]
+02:43:39.600 "Turn the Down face counter-clockwise: the bottom row moves left."
+## tbdemo-tall6.log
+02:43:52.340 [double tap detected]
+02:43:52.397 "Turn the Front face counter-clockwise: the front layer turns to the left."

@@ -28,7 +28,8 @@ val QuickCheckHighlightedKey = SemanticsPropertyKey<Boolean>("QuickCheckHighligh
  * The Quick Check icon of a Lesson, Solution Playback or Algorithm practice (Story 14.3, #298): one button whose
  * colors switch, so TalkBack focus survives a highlight change. [highlighted] draws the accent container with an
  * onAccent icon, otherwise a transparent container with an inkSecondary icon; [label] ("Quick Check") is the same in
- * both states. [modifier] carries the screen's test tag.
+ * both states. Not [enabled] draws it disabled (`inkDisabled`), as while a capture is pending. [modifier] carries the
+ * screen's test tag.
  */
 @Composable
 fun QuickCheckButton(
@@ -36,16 +37,28 @@ fun QuickCheckButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val tokens = CubentiaTheme.tokens
     FilledIconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.semantics { this[QuickCheckHighlightedKey] = highlighted },
         colors =
             if (highlighted) {
-                IconButtonDefaults.filledIconButtonColors(containerColor = tokens.accent, contentColor = tokens.onAccent)
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = tokens.accent,
+                    contentColor = tokens.onAccent,
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = tokens.inkDisabled,
+                )
             } else {
-                IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = tokens.inkSecondary)
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = tokens.inkSecondary,
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = tokens.inkDisabled,
+                )
             },
     ) {
         Icon(painterResource(R.drawable.ic_camera), contentDescription = label)

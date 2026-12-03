@@ -4260,6 +4260,8 @@ So that I go straight to what I want to learn next.
 **When** it renders
 **Then** it comes from content strings, reads correctly with TalkBack, and fits at 200% font on the Lenovo's 600 dp width
 
+*(SCP 2026-12-03 gh-503-decisions, PO decision 2026-12-03:* the *Faster last layer* summary badge reads *Skipped* when it is not completed and both 2-look Stages are skipped. A Lesson whose Stage has been skipped since its Checkpoint (by choice, check or Placement) is not reopened; nothing is deleted. The picker may say "Starting the check ends your open lesson." when such a lesson is open.)*
+
 ### Story 14.2: Practice an Algorithm on my real cube
 
 As a Learner building muscle memory,
@@ -4291,6 +4293,8 @@ So that I learn it with my hands, not only on screen.
 **Given** a Learner who knows the Case
 **When** they choose *My cube already shows this case*
 **Then** practice starts at the Algorithm with no Recognize or Quick Scan step
+
+*(SCP 2026-12-03 gh-503-decisions, PO decision 2026-12-03:* the "mismatch ladder" in the *Done* criterion does not include an *I did something else* control or ladder in practice or Solution Playback; adding or testing one is not planned (Epic 14 retro item 226).)*
 
 ### Story 14.3: Practice every Lesson step on my real cube, with a Quick Check at any step
 
@@ -4377,6 +4381,8 @@ So that I can watch how I would solve this cube.
 **Given** the method solution's Effect is pending or times out
 **When** shown
 **Then** "Building a step-by-step solution…" shows, and on timeout "Couldn't build that solution in time. The shortest one is still here." keeps *Shortest*
+
+*(SCP 2026-12-03 gh-503-decisions, PO decision 2026-12-03:* a built method solution is kept per input state and set of preferred (*Learning*/*Learned*) Algorithms; a mode switch during a build re-issues it instead of cancelling; when step 1 cannot unlock the styles the hint reads "To change style, close and start a new solve.")*
 
 ### Story 15.4: Warm the method solver once, and give debug builds a 5 s solve deadline
 

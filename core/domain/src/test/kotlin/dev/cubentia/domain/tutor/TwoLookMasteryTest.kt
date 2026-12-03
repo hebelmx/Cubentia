@@ -29,6 +29,21 @@ class TwoLookMasteryTest {
         assertTrue(progress(listOf(attempt, attempt), done).mastered)
     }
 
+    @Test fun `the summary reads skipped only when every two look stage is skipped`() {
+        val (oll, pll) = bundle.twoLookStages.map { it.id }
+        val chosen = listOf(ProgressEvent.StageSkippedByChoice(oll), ProgressEvent.StageSkippedByChoice(pll))
+        assertEquals(StageStatus.SKIPPED, progress(events = chosen).status)
+        assertFalse(progress(events = chosen).completed)
+        val placed = listOf(ProgressEvent.StageSkippedByPlacement(oll), ProgressEvent.StageSkippedByPlacement(pll))
+        assertEquals(StageStatus.SKIPPED_BY_PLACEMENT, progress(events = placed).status)
+        val mixed = listOf(ProgressEvent.StageSkippedByPlacement(oll), ProgressEvent.StageSkippedByCheck(pll))
+        assertEquals(StageStatus.SKIPPED, progress(events = mixed).status)
+        assertEquals(StageStatus.IN_PROGRESS, progress(events = chosen.take(1)).status)
+        val done = bundle.twoLookStages.flatMap { it.lessons }.map { ProgressEvent.LessonCompleted(it.id) }
+        assertEquals(StageStatus.COMPLETED, progress(events = chosen + done).status)
+        assertEquals(StageStatus.IN_PROGRESS, progress(events = chosen + ProgressEvent.ProgressReset(1)).status)
+    }
+
     @Test fun `solves before completion count when the final lesson completes`() {
         val attempts = listOf(attempt, attempt)
         val done = bundle.twoLookStages.flatMap { it.lessons }.map { ProgressEvent.LessonCompleted(it.id) }

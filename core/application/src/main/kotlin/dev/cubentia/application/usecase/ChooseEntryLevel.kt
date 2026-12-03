@@ -1,12 +1,17 @@
 package dev.cubentia.application.usecase
 
+import dev.cubentia.application.port.AttemptLoad
+import dev.cubentia.application.port.AttemptRepository
 import dev.cubentia.application.port.ProgressLoad
 import dev.cubentia.application.port.ProgressRecord
 import dev.cubentia.application.port.ProgressRepository
 import dev.cubentia.application.port.ProgressSave
 import dev.cubentia.application.port.ProgressWrite
+import dev.cubentia.application.session.AttemptRecord
+import dev.cubentia.domain.content.MasteryThresholds
 import dev.cubentia.domain.content.Stage
 import dev.cubentia.domain.content.StageId
+import dev.cubentia.domain.tutor.Mastery
 import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageProgress
 import dev.cubentia.domain.tutor.StageStatus
@@ -27,21 +32,22 @@ enum class EntryLevel {
 /**
  * Single writer for [ProgressEvent.StageSkippedByChoice] (FR-4, FR-19, AD-10): only adds, never
  * downgrades. It skips only planned Stages that are `LOCKED` or `IN_PROGRESS` on the loaded log (with the
- * caller's current-epoch `mastered` Stages, so a `MASTERED` Stage is never skipped) and
+ * current-epoch mastered Stages of the freshly loaded attempts, so a `MASTERED` Stage is never skipped) and
  * unlocks the target Stage only while it is `LOCKED`; it never writes [ProgressEvent.ProgressReset]
  * and never touches Lesson completions, Checkpoints, attempts or Algorithm Statuses.
  */
 class ChooseEntryLevel(
     private val repository: ProgressRepository,
+    private val attempts: AttemptRepository,
 ) {
     suspend operator fun invoke(
         level: EntryLevel,
         courseStages: List<Stage>,
         twoLookStages: List<Stage>,
+        thresholds: MasteryThresholds,
         at: Instant = Instant.fromEpochMilliseconds(0),
         sessionId: String = "",
         revision: Long = -1L,
-        mastered: Set<StageId> = emptySet(),
     ): ProgressWrite {
         val plan =
             when (val planned = plan(level, courseStages, twoLookStages)) {
@@ -54,6 +60,12 @@ class ChooseEntryLevel(
                 ProgressLoad.Failed -> return ProgressWrite.Failed
             }
         val existing = loaded.events
+        val records =
+            when (val result = attempts.all()) {
+                is AttemptLoad.Found -> result.records
+                AttemptLoad.Failed -> return ProgressWrite.Failed
+            }
+        val mastered = Mastery.masteredStages(courseStages + twoLookStages, records, existing, thresholds)
         val skippedEvents =
             plan.skipped
                 .filter { stage ->
@@ -70,8 +82,8 @@ class ChooseEntryLevel(
         val epoch = StageProgress.currentEpoch(existing)
         val actualSessionId = sessionId.ifEmpty { "entry-level:${level.name}:epoch-$epoch" }
         val actualRevision = if (revision >= 0L) revision else 0L
-        val records = newEvents.map { event -> ProgressRecord(actualSessionId, actualRevision, event) }
-        return when (repository.append(records)) {
+        val rows = newEvents.map { event -> ProgressRecord(actualSessionId, actualRevision, event) }
+        return when (repository.append(rows)) {
             ProgressSave.Saved -> ProgressWrite.Written(newEvents)
             ProgressSave.Failed -> ProgressWrite.Failed
         }
@@ -133,6 +145,7 @@ class ChooseEntryLevel(
         fun inMemory(
             events: () -> List<ProgressEvent>,
             onWritten: (List<ProgressEvent>) -> Unit,
+            attempts: () -> List<AttemptRecord> = { emptyList() },
         ): ChooseEntryLevel =
             ChooseEntryLevel(
                 object : ProgressRepository {
@@ -142,6 +155,9 @@ class ChooseEntryLevel(
                         onWritten(records.map { it.event })
                         return ProgressSave.Saved
                     }
+                },
+                object : AttemptRepository {
+                    override suspend fun all(): AttemptLoad = AttemptLoad.Found(attempts())
                 },
             )
     }

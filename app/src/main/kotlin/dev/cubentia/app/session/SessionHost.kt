@@ -39,6 +39,7 @@ import dev.cubentia.application.usecase.TwoLookPractice
 import dev.cubentia.domain.content.AlgorithmId
 import dev.cubentia.domain.content.AlgorithmStatus
 import dev.cubentia.domain.content.ContentBundle
+import dev.cubentia.domain.content.MasteryThresholds
 import dev.cubentia.domain.content.Stage
 import dev.cubentia.domain.content.StageId
 import dev.cubentia.domain.recognition.CalibrationCenters
@@ -327,6 +328,39 @@ class SessionHost internal constructor(
         if (!state.value.isActive) resumeCheckpoint(bundle)
     }
 
+    /**
+     * Ends the whole-Course skip-ahead check (GH #503): records the [passed] Stages, if any, then reopens the Lesson
+     * the check replaced from its Checkpoint, unless the pass skipped that Lesson's Stage.
+     */
+    suspend fun endCheck(
+        bundle: ContentBundle,
+        passed: List<StageId> = emptyList(),
+    ) {
+        withContext(confined) {
+            contentRevision = bundle.contentRevision
+            stages = bundle.stages
+        }
+        endSession()
+        if (passed.isNotEmpty()) passSkipCheck(passed, bundle.stages)
+        if (!state.value.isActive) resumeCheckpoint(bundle)
+    }
+
+    /** Whether the current epoch skips [stageId] at or after [savedAt] (epoch milliseconds). */
+    private fun skippedSince(
+        stageId: StageId,
+        savedAt: Long,
+    ): Boolean =
+        StageProgress.currentEpochEvents(currentProgress.value).any { event ->
+            val skipped =
+                when (event) {
+                    is ProgressEvent.StageSkippedByCheck -> event.stageId
+                    is ProgressEvent.StageSkippedByChoice -> event.stageId
+                    is ProgressEvent.StageSkippedByPlacement -> event.stageId
+                    else -> null
+                }
+            skipped == stageId && event.at.toEpochMilliseconds() >= savedAt
+        }
+
     private suspend fun resumeCheckpoint(bundle: ContentBundle) {
         withContext(confined) {
             contentRevision = bundle.contentRevision
@@ -343,6 +377,8 @@ class SessionHost internal constructor(
         if (checkpoint is CheckpointLoad.Failed) dispatch { SessionEvent.CheckpointLoadFailed(it) }
         if (checkpoint is CheckpointLoad.Found) {
             val stored = checkpoint.checkpoint
+            // A Checkpoint older than a skip of its Stage is not offered again; the row is kept (GH #503).
+            if (skippedSince(StageId(stored.stageId), stored.savedAt)) return
             // A removed Lesson restarts its Stage's first Lesson at the stored cube; a removed Stage stays IDLE.
             val lesson =
                 bundle.stages.flatMap { it.lessons }.firstOrNull { it.id.value == stored.lessonId }
@@ -593,44 +629,61 @@ class SessionHost internal constructor(
         return true
     }
 
-    private val entryLevelUseCase = chooseEntryLevel ?: progress?.let(::ChooseEntryLevel)
+    private val entryLevelUseCase =
+        chooseEntryLevel ?: progress?.let {
+            ChooseEntryLevel(
+                it,
+                attempts
+                    ?: object : AttemptRepository {
+                        override suspend fun all(): AttemptLoad = AttemptLoad.Found(attemptRecords.value)
+                    },
+            )
+        }
     private val memoryEntryLevel =
         ChooseEntryLevel.inMemory(
             events = { currentProgress.value },
             onWritten = { written -> currentProgress.update { it + written } },
+            attempts = { currentAttempts.value },
         )
 
     /**
-     * Records a chosen entry level through the [ChooseEntryLevel] single writer (FR-4, AD-10) without opening or
-     * changing a LearningSession; true when the write (possibly empty) succeeded.
+     * Records a chosen entry level through the [ChooseEntryLevel] single writer (FR-4, AD-10); true when the write
+     * (possibly empty) succeeded. It opens no LearningSession, and ends only a live Lesson (2-look included) whose
+     * Stage the write newly skipped (GH #503).
      */
     suspend fun chooseEntryLevel(
         level: EntryLevel,
         courseStages: List<Stage>,
         twoLookStages: List<Stage>,
-        mastered: Set<StageId> = emptySet(),
+        thresholds: MasteryThresholds,
     ): Boolean {
         val useCase = entryLevelUseCase
-        if (useCase == null) {
-            return withContext(confined) {
-                memoryEntryLevel(level, courseStages, twoLookStages, at = clock.now(), mastered = mastered) is ProgressWrite.Written
-            }
-        }
         val result =
-            try {
-                if (writer != null) {
-                    writer.read { useCase(level, courseStages, twoLookStages, at = clock.now(), mastered = mastered) }
-                } else {
-                    useCase(level, courseStages, twoLookStages, at = clock.now(), mastered = mastered)
+            if (useCase == null) {
+                withContext(confined) { memoryEntryLevel(level, courseStages, twoLookStages, thresholds, at = clock.now()) }
+            } else {
+                try {
+                    if (writer != null) {
+                        writer.read { useCase(level, courseStages, twoLookStages, thresholds, at = clock.now()) }
+                    } else {
+                        useCase(level, courseStages, twoLookStages, thresholds, at = clock.now())
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    ProgressWrite.Failed
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                ProgressWrite.Failed
             }
         if (result !is ProgressWrite.Written) return false
-        refreshProgressAfterWrite(result.events)
+        if (useCase != null) refreshProgressAfterWrite(result.events)
+        endSkippedLesson(result.events)
         return true
+    }
+
+    private suspend fun endSkippedLesson(written: List<ProgressEvent>) {
+        val skipped = written.filterIsInstance<ProgressEvent.StageSkippedByChoice>().mapTo(mutableSetOf()) { it.stageId }
+        val live = state.value
+        if (live.kind?.isTaught == true && live.lesson?.stageId in skipped) endSession()
     }
 
     /** Reloads [attemptRecords] from [attempts], ordered with queued writes when [writer] is present. */

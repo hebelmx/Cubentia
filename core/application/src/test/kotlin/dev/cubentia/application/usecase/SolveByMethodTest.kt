@@ -29,16 +29,20 @@ import dev.cubentia.domain.method.MethodSolve
 import dev.cubentia.domain.method.MethodSolveResult
 import dev.cubentia.domain.method.SegmentTag
 import dev.cubentia.domain.method.SolveMethod
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.time.TimeSource
@@ -258,6 +262,37 @@ class SolveByMethodTest {
             spying(null)(effect(oll45, SolveMethod.TWO_LOOK))
             assertEquals(emptyMap<AlgorithmId, AlgorithmStatus>(), seen)
         }
+
+    @Test
+    fun `a status read that throws or yields nothing is no preference and the solve succeeds`() =
+        runBlocking {
+            listOf<Flow<AlgorithmStatusLoad>>(flow { error("database closed") }, emptyFlow()).forEach { statuses ->
+                var seen: Map<AlgorithmId, AlgorithmStatus>? = null
+                val solve =
+                    unbounded(algorithmStatuses = StatusFlow(statuses), solver = { state, method, content, loaded, go ->
+                        seen = loaded
+                        MethodSolve.solve(state, method, content, loaded, go)
+                    })
+                assertInstanceOf(MethodSolveOutcome.Solved::class.java, solve(effect(oll45, SolveMethod.TWO_LOOK)).outcome)
+                assertEquals(emptyMap<AlgorithmId, AlgorithmStatus>(), seen)
+            }
+        }
+
+    @Test
+    fun `a cancellation from the status read propagates`() {
+        val cancelling = StatusFlow(flow { throw CancellationException("gone") })
+        assertThrows(CancellationException::class.java) {
+            runBlocking { unbounded(algorithmStatuses = cancelling)(effect(oll45, SolveMethod.TWO_LOOK)) }
+        }
+    }
+
+    private class StatusFlow(
+        private val flow: Flow<AlgorithmStatusLoad>,
+    ) : AlgorithmStatusRepository {
+        override fun statuses(): Flow<AlgorithmStatusLoad> = flow
+
+        override suspend fun append(record: AlgorithmStatusRecord): AlgorithmStatusSave = AlgorithmStatusSave.Saved
+    }
 
     @Test
     fun `failed - a Case segment with the wrong Case or a non-set Algorithm, or a Case in a beginner result`() =

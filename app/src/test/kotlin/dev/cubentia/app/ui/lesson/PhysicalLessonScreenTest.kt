@@ -24,8 +24,10 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -67,6 +69,7 @@ import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
+import dev.cubentia.domain.cube.Orientation
 import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.recognition.PhysicalObservation
 import dev.cubentia.domain.tutor.Certainty
@@ -2205,6 +2208,60 @@ class PhysicalLessonScreenTest {
         rule.waitUntil(5_000) { host.state.value.objectiveMet }
         rule.waitForIdle()
         assertQuickCheckHighlighted(false)
+    }
+
+    @Test fun aStagePracticeKeepsAVerifiedResultCardAfterItsGateClosesUntilTheNextDone() {
+        val host = SessionHost(TickingClock())
+        val captured = mutableListOf<Effect.QuickCheck>()
+        val entry = CatalogEntry(longStepEntry.lesson.copy(id = LessonId("practice-stage-03")), longStepEntry.stage, bundle.tutorConfig)
+        rule.setContent {
+            CubentiaTheme {
+                LessonScreen(
+                    host,
+                    entry,
+                    ready.strings,
+                    emptyList(),
+                    {},
+                    quickCheck = QuickCheckCapture { captured += it },
+                    isPractice = true,
+                )
+            }
+        }
+        rule.waitUntil(5_000) { host.state.value.kind == SessionKind.PRACTICE }
+        rule.waitForIdle()
+        enterPhysicalMode(host)
+        val moves = (Notation.parse(longStepEntry.lesson.demonstration) as NotationResult.Parsed).moves
+        runBlocking { host.dispatch { SessionEvent.PhysicalConfirmed(moves.first(), it) } }
+        rule.waitForIdle()
+        // Mid-step the practice offers no Quick Check, until a mismatch.
+        node("lesson:quickCheck").assertDoesNotExist()
+        reportMismatch(host)
+        node("lesson:quickCheck").performScrollTo().performClick()
+        rule.waitUntil(5_000) { captured.isNotEmpty() }
+        val effect = captured.single()
+        val colors =
+            host.state.value.expected
+                .reoriented(Orientation.HOME)
+                .toFacelets()
+                .colors
+        val observed = PhysicalObservation.Partial(effect.faces.associateWith { colors.subList(it.ordinal * 9, it.ordinal * 9 + 9) })
+        runBlocking { host.dispatch { SessionEvent.QuickCheckObserved(effect.effectId, effect.revision, observed, it) } }
+        rule.waitUntil(5_000) { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
+        rule.waitForIdle()
+        // The gate has closed, the held result has not gone with it.
+        assertTrue(!host.state.value.objectiveMet)
+        node("lesson:quickCheck").assertDoesNotExist()
+        // The result card itself, holding the one Certainty chip (not the stage header's bare chip).
+        node("quickCheck:result").assertExists()
+        rule.onAllNodesWithTag("certainty:chip").assertCountEquals(1)
+        node("certainty:chip").assert(hasAnyAncestor(hasTestTag("quickCheck:result")))
+        node("certainty:label").assertTextEquals("Verified")
+
+        node("lesson:done").performScrollTo().performClick()
+        rule.waitUntil(5_000) { host.state.value.quickCheck == null }
+        rule.waitForIdle()
+        node("quickCheck:result").assertDoesNotExist()
+        node("certainty:chip").assertDoesNotExist()
     }
 
     // #298 (PO 2026-11-22): after a mismatch the highlight lasts until the next *Done*.

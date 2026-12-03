@@ -50,7 +50,8 @@ import dev.cubentia.domain.text.Text as ContentText
  * recorded by [onChoose] (disabled while [saving]); [onCheck] opens the whole-Course skip-ahead check (Story 7.7);
  * [onScan], present only while `PLACEMENT` is above OFF (AD-18), runs the Placement flow; with [scanKeepsProgress]
  * (opened from Learn, so the scan is a re-placement, GH #501) it carries the keeps-progress note. Copy never depends on
- * the Learner's progress. Back, from the top bar or the system, calls [onBack] and writes nothing.
+ * the Learner's progress; with [checkEndsLesson] a line under the check warns that starting it ends the open Lesson
+ * (GH #503). Back, from the top bar or the system, calls [onBack] and writes nothing.
  */
 @Composable
 internal fun EntryLevelScreen(
@@ -64,6 +65,7 @@ internal fun EntryLevelScreen(
     scanKeepsProgress: Boolean = false,
     saving: Boolean = false,
     saveFailed: Boolean = false,
+    checkEndsLesson: Boolean = false,
 ) {
     val tokens = CubentiaTheme.tokens
 
@@ -126,6 +128,14 @@ internal fun EntryLevelScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchMin).testTag("entryLevel:check"),
             ) {
                 Text(text("btn.entry-level.check"))
+            }
+            if (checkEndsLesson) {
+                Text(
+                    text("msg.entry-level.check-ends-lesson"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.inkSecondary,
+                    modifier = Modifier.testTag("entryLevel:checkEndsLesson"),
+                )
             }
             Text(
                 text("msg.entry-level.note"),

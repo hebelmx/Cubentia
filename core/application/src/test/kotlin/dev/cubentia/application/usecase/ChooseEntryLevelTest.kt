@@ -1,14 +1,21 @@
 package dev.cubentia.application.usecase
 
+import dev.cubentia.application.port.AttemptLoad
+import dev.cubentia.application.port.AttemptRepository
 import dev.cubentia.application.port.ProgressLoad
 import dev.cubentia.application.port.ProgressRecord
 import dev.cubentia.application.port.ProgressRepository
 import dev.cubentia.application.port.ProgressSave
 import dev.cubentia.application.port.ProgressWrite
+import dev.cubentia.application.session.AttemptEvent
+import dev.cubentia.application.session.AttemptOutcome
+import dev.cubentia.application.session.AttemptRecord
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
+import dev.cubentia.domain.content.Stage
 import dev.cubentia.domain.content.StageId
+import dev.cubentia.domain.tutor.AssistanceLevel
 import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageProgress
 import dev.cubentia.domain.tutor.StageStatus
@@ -45,13 +52,67 @@ class ChooseEntryLevelTest {
         }
     }
 
+    private val thresholds = bundle.tutorConfig.mastery
+
+    private class Attempts(
+        val records: MutableList<AttemptRecord> = mutableListOf(),
+    ) : AttemptRepository {
+        var failLoad = false
+
+        override suspend fun all(): AttemptLoad = if (failLoad) AttemptLoad.Failed else AttemptLoad.Found(records.toList())
+    }
+
+    /** Enough completed reduced-help solves of [stage] to master it. */
+    private fun mastering(stage: Stage) = Attempts().apply { records += solves(stage) }
+
+    private fun solves(stage: Stage) =
+        List(thresholds.solvesRequired) {
+            AttemptRecord(
+                "attempt-$it",
+                "seed",
+                it.toLong(),
+                AttemptEvent.ENDED,
+                "practice-${stage.id.value}",
+                AttemptOutcome.COMPLETED,
+                0,
+                0,
+                AssistanceLevel.REDUCED,
+                t0,
+            )
+        }
+
+    @Test
+    fun `a Stage mastered just before choosing gets no skip event`() =
+        runBlocking {
+            val repo = Repo()
+            val attempts = Attempts()
+            val choose = ChooseEntryLevel(repo, attempts)
+            // Mastered after the use case was built: it reads the attempts at the moment of choosing.
+            attempts.records += solves(course[1])
+
+            choose(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, thresholds, t0)
+
+            val skips = repo.events.filterIsInstance<ProgressEvent.StageSkippedByChoice>().map { it.stageId }
+            assertEquals(listOf(course[0].id, course[2].id, course[3].id), skips)
+        }
+
+    @Test
+    fun `a failed attempt load reports Failed and writes nothing`() =
+        runBlocking {
+            val repo = Repo()
+            val attempts = Attempts().apply { failLoad = true }
+
+            assertEquals(ProgressWrite.Failed, ChooseEntryLevel(repo, attempts)(EntryLevel.TWO_LOOK, course, twoLook, thresholds, t0))
+            assertTrue(repo.records.isEmpty())
+        }
+
     private fun skipped(ids: List<StageId>) = ids.map { ProgressEvent.StageSkippedByChoice(it, t0) }
 
     @Test
     fun `first two layers from a fresh log skips Stages 1 to 4 and unlocks Stage 5`() =
         runBlocking {
             val repo = Repo()
-            val write = ChooseEntryLevel(repo)(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, t0)
+            val write = ChooseEntryLevel(repo, Attempts())(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, thresholds, t0)
 
             val expected = skipped(course.take(4).map { it.id }) + ProgressEvent.StageUnlocked(stage5, t0)
             assertEquals(ProgressWrite.Written(expected), write)
@@ -67,7 +128,7 @@ class ChooseEntryLevelTest {
     fun `beginner method from a fresh log skips Stages 1 to 7 and unlocks 2-look OLL`() =
         runBlocking {
             val repo = Repo()
-            val write = ChooseEntryLevel(repo)(EntryLevel.BEGINNER_METHOD, course, twoLook, t0)
+            val write = ChooseEntryLevel(repo, Attempts())(EntryLevel.BEGINNER_METHOD, course, twoLook, thresholds, t0)
 
             val expected = skipped(course.map { it.id }) + ProgressEvent.StageUnlocked(oll, t0)
             assertEquals(ProgressWrite.Written(expected), write)
@@ -81,7 +142,7 @@ class ChooseEntryLevelTest {
     fun `2-look from a fresh log skips the Course and both 2-look Stages without an unlock`() =
         runBlocking {
             val repo = Repo()
-            val write = ChooseEntryLevel(repo)(EntryLevel.TWO_LOOK, course, twoLook, t0)
+            val write = ChooseEntryLevel(repo, Attempts())(EntryLevel.TWO_LOOK, course, twoLook, thresholds, t0)
 
             val expected = skipped(course.map { it.id } + oll + pll)
             assertEquals(ProgressWrite.Written(expected), write)
@@ -104,7 +165,7 @@ class ChooseEntryLevelTest {
             assertEquals(StageStatus.COMPLETED, before[course[0].id])
             assertEquals(StageStatus.SKIPPED, before[course[1].id])
 
-            val write = ChooseEntryLevel(repo)(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, t0, mastered = mastered)
+            val write = ChooseEntryLevel(repo, mastering(course[2]))(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, thresholds, t0)
 
             val expected = skipped(listOf(course[3].id)) + ProgressEvent.StageUnlocked(stage5, t0)
             assertEquals(ProgressWrite.Written(expected), write)
@@ -123,7 +184,7 @@ class ChooseEntryLevelTest {
             val repo = Repo()
             assertEquals(StageStatus.MASTERED, StageProgress.status(course[0], course, repo.events, mastered))
 
-            val write = ChooseEntryLevel(repo)(EntryLevel.BEGINNER_METHOD, course, twoLook, t0, mastered = mastered)
+            val write = ChooseEntryLevel(repo, mastering(course[0]))(EntryLevel.BEGINNER_METHOD, course, twoLook, thresholds, t0)
 
             val expected = skipped(course.drop(1).map { it.id }) + ProgressEvent.StageUnlocked(oll, t0)
             assertEquals(ProgressWrite.Written(expected), write)
@@ -137,7 +198,7 @@ class ChooseEntryLevelTest {
             val seed = listOf(ProgressEvent.StageSkippedByPlacement(course[0].id, t0), ProgressEvent.StageUnlocked(stage5, t0))
             val repo = Repo(seed)
 
-            val write = ChooseEntryLevel(repo)(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, t0)
+            val write = ChooseEntryLevel(repo, Attempts())(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, thresholds, t0)
 
             assertEquals(ProgressWrite.Written(skipped(course.subList(1, 4).map { it.id })), write)
             assertEquals(1, repo.events.count { it is ProgressEvent.StageUnlocked && it.stageId == stage5 })
@@ -147,11 +208,11 @@ class ChooseEntryLevelTest {
     fun `choosing the same level twice writes nothing new`() =
         runBlocking {
             val repo = Repo()
-            val choose = ChooseEntryLevel(repo)
-            choose(EntryLevel.BEGINNER_METHOD, course, twoLook, t0)
+            val choose = ChooseEntryLevel(repo, Attempts())
+            choose(EntryLevel.BEGINNER_METHOD, course, twoLook, thresholds, t0)
             val count = repo.records.size
 
-            assertEquals(ProgressWrite.Written(emptyList()), choose(EntryLevel.BEGINNER_METHOD, course, twoLook, t0))
+            assertEquals(ProgressWrite.Written(emptyList()), choose(EntryLevel.BEGINNER_METHOD, course, twoLook, thresholds, t0))
             assertEquals(count, repo.records.size)
         }
 
@@ -159,18 +220,34 @@ class ChooseEntryLevelTest {
     fun `a failed write or load reports Failed and a missing target reports UnknownStage`() =
         runBlocking {
             val failing = Repo().apply { failAppend = true }
-            assertEquals(ProgressWrite.Failed, ChooseEntryLevel(failing)(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, t0))
+            assertEquals(
+                ProgressWrite.Failed,
+                ChooseEntryLevel(failing, Attempts())(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, thresholds, t0),
+            )
             assertTrue(failing.records.isEmpty())
             val unloadable = Repo().apply { failLoad = true }
-            assertEquals(ProgressWrite.Failed, ChooseEntryLevel(unloadable)(EntryLevel.TWO_LOOK, course, twoLook, t0))
+            assertEquals(
+                ProgressWrite.Failed,
+                ChooseEntryLevel(unloadable, Attempts())(EntryLevel.TWO_LOOK, course, twoLook, thresholds, t0),
+            )
 
             val repo = Repo()
             assertEquals(
                 ProgressWrite.UnknownStage(stage5),
-                ChooseEntryLevel(repo)(EntryLevel.FIRST_TWO_LAYERS, course.filterNot { it.id == stage5 }, twoLook, t0),
+                ChooseEntryLevel(
+                    repo,
+                    Attempts(),
+                )(EntryLevel.FIRST_TWO_LAYERS, course.filterNot { it.id == stage5 }, twoLook, thresholds, t0),
             )
-            assertTrue(ChooseEntryLevel(repo)(EntryLevel.BEGINNER_METHOD, course, emptyList(), t0) is ProgressWrite.UnknownStage)
-            assertTrue(ChooseEntryLevel(repo)(EntryLevel.TWO_LOOK, course, emptyList(), t0) is ProgressWrite.UnknownStage)
+            assertTrue(
+                ChooseEntryLevel(
+                    repo,
+                    Attempts(),
+                )(EntryLevel.BEGINNER_METHOD, course, emptyList(), thresholds, t0) is ProgressWrite.UnknownStage,
+            )
+            assertTrue(
+                ChooseEntryLevel(repo, Attempts())(EntryLevel.TWO_LOOK, course, emptyList(), thresholds, t0) is ProgressWrite.UnknownStage,
+            )
             assertTrue(repo.records.isEmpty())
         }
 
@@ -180,7 +257,7 @@ class ChooseEntryLevelTest {
             var events = emptyList<ProgressEvent>()
             val choose = ChooseEntryLevel.inMemory(events = { events }, onWritten = { events = events + it })
 
-            choose(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, t0, sessionId = "s", revision = 3L)
+            choose(EntryLevel.FIRST_TWO_LAYERS, course, twoLook, thresholds, t0, sessionId = "s", revision = 3L)
 
             assertEquals(5, events.size)
         }

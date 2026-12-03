@@ -1,0 +1,97 @@
+# Independent identity oracle for the 78 shipped last-layer Cases (Epic 9 retrospective).
+#
+# Source of every entry: the diagrams of Feliks Zemdegs and Andy Klise's CubeSkills OLL and PLL sheets, as
+# kept in this repository's history (git show a4f4400c^:docs/oll-algorithms.odg and pll-algorithms.odg),
+# rendered with LibreOffice. The sheets themselves are third-party and are not committed.
+# No entry was taken from the app's Notation, from case-signatures.txt or from any engine output.
+#
+# OLL entries (case-oll-NN is the sheet's printed number): the yellow squares of the case diagram, read by
+# sampling the rendered picture. U= is the top face as drawn, rows back/middle/front, left to right.
+# B= and F= are the yellow side bars behind and in front, left to right; L= and R= are the side bars on
+# the left and right, back to front. '#' is yellow, '.' is not.
+#
+# PLL entries (named as on the sheet): the piece cycles drawn by the diagram's arrows, read by eye, and
+# cross-checked once against the diagram's side-strip colours. A>B moves the piece in slot A to slot B,
+# the last slot of a cycle moves to the first, and commas separate cycles. Slots are seen from above with
+# F at the bottom: ub ur uf ul are edges, ubl ubr ufr ufl are corners.
+#
+# A disagreement between this file and the matcher is a finding about one of them. Do not repair this file
+# from engine output.
+case-oll-01 U=.../.#./... B=.#. F=.#. L=### R=###
+case-oll-02 U=.../.#./... B=.## F=.## L=### R=.#.
+case-oll-03 U=.../.#./..# B=##. F=.#. L=.## R=##.
+case-oll-04 U=..#/.#./... B=.#. F=##. L=##. R=.##
+case-oll-05 U=.../.##/.## B=##. F=... L=.## R=#..
+case-oll-06 U=.##/.##/... B=... F=##. L=##. R=..#
+case-oll-07 U=.#./##./#.. B=#.. F=.## L=... R=##.
+case-oll-08 U=#../##./.#. B=.## F=#.. L=... R=.##
+case-oll-09 U=.#./##./..# B=..# F=##. L=#.. R=.#.
+case-oll-10 U=..#/##./.#. B=##. F=..# L=..# R=.#.
+case-oll-11 U=.../.##/##. B=##. F=..# L=.#. R=#..
+case-oll-12 U=##./.##/... B=..# F=##. L=.#. R=..#
+case-oll-13 U=.../###/#.. B=##. F=.## L=... R=#..
+case-oll-14 U=.../###/..# B=.## F=##. L=#.. R=...
+case-oll-15 U=.../###/..# B=##. F=.#. L=..# R=#..
+case-oll-16 U=..#/###/... B=.#. F=##. L=#.. R=..#
+case-oll-17 U=#../.#./..# B=.## F=.#. L=.## R=.#.
+case-oll-18 U=#.#/.#./... B=.#. F=### L=.#. R=.#.
+case-oll-19 U=#.#/.#./... B=.#. F=.#. L=.## R=.##
+case-oll-20 U=#.#/.#./#.# B=.#. F=.#. L=.#. R=.#.
+case-oll-21 U=.#./###/.#. B=#.# F=#.# L=... R=...
+case-oll-22 U=.#./###/.#. B=..# F=..# L=#.# R=...
+case-oll-23 U=###/###/.#. B=... F=#.# L=... R=...
+case-oll-24 U=.##/###/.## B=#.. F=#.. L=... R=...
+case-oll-25 U=##./###/.## B=... F=#.. L=... R=#..
+case-oll-26 U=.##/###/.#. B=... F=#.. L=#.. R=..#
+case-oll-27 U=.#./###/##. B=#.. F=..# L=... R=#..
+case-oll-28 U=###/##./#.# B=... F=.#. L=... R=.#.
+case-oll-29 U=#.#/##./.#. B=.#. F=... L=..# R=.##
+case-oll-30 U=##./.##/#.. B=..# F=.## L=.#. R=...
+case-oll-31 U=.##/.##/..# B=#.. F=##. L=.#. R=...
+case-oll-32 U=..#/.##/.## B=##. F=#.. L=.#. R=...
+case-oll-33 U=..#/###/..# B=##. F=##. L=... R=...
+case-oll-34 U=.../###/#.# B=.#. F=.#. L=#.. R=#..
+case-oll-35 U=#../.##/.## B=.#. F=#.. L=.#. R=#..
+case-oll-36 U=#../##./.## B=.#. F=#.. L=... R=##.
+case-oll-37 U=##./##./..# B=... F=##. L=... R=##.
+case-oll-38 U=.##/##./#.. B=#.. F=.#. L=... R=.##
+case-oll-39 U=..#/###/#.. B=##. F=.#. L=... R=..#
+case-oll-40 U=#../###/..# B=.## F=.#. L=..# R=...
+case-oll-41 U=.#./##./#.# B=#.# F=.#. L=... R=.#.
+case-oll-42 U=#.#/##./.#. B=.#. F=#.# L=... R=.#.
+case-oll-43 U=#../##./##. B=.#. F=... L=... R=###
+case-oll-44 U=..#/.##/.## B=.#. F=... L=### R=...
+case-oll-45 U=..#/###/..# B=.#. F=.#. L=#.# R=...
+case-oll-46 U=##./.#./##. B=... F=... L=.#. R=###
+case-oll-47 U=.#./.##/... B=#.. F=##. L=.#. R=#.#
+case-oll-48 U=.#./##./... B=..# F=.## L=#.# R=.#.
+case-oll-49 U=.#./.##/... B=..# F=.## L=### R=...
+case-oll-50 U=.../.##/.#. B=.## F=..# L=### R=...
+case-oll-51 U=.../###/... B=.## F=.## L=#.# R=...
+case-oll-52 U=.#./.#./.#. B=#.. F=#.. L=.#. R=###
+case-oll-53 U=.../.##/.#. B=.#. F=... L=### R=#.#
+case-oll-54 U=.#./.##/... B=... F=.#. L=### R=#.#
+case-oll-55 U=.#./.#./.#. B=... F=... L=### R=###
+case-oll-56 U=.../###/... B=.#. F=.#. L=#.# R=#.#
+case-oll-57 U=#.#/###/#.# B=.#. F=.#. L=... R=...
+case-pll-ub corners=- edges=ul>ur>uf
+case-pll-ua corners=- edges=ur>ul>uf
+case-pll-h corners=- edges=ub>uf,ul>ur
+case-pll-z corners=- edges=ub>ul,uf>ur
+case-pll-aa corners=ubl>ubr>ufr edges=-
+case-pll-ab corners=ubr>ubl>ufr edges=-
+case-pll-e corners=ubl>ufl,ubr>ufr edges=-
+case-pll-ra corners=ubr>ufr edges=ub>ul
+case-pll-ja corners=ubl>ubr edges=ub>ul
+case-pll-t corners=ubr>ufr edges=ul>ur
+case-pll-rb corners=ubl>ubr edges=ur>uf
+case-pll-jb corners=ubr>ufr edges=ur>uf
+case-pll-f corners=ubr>ufr edges=ub>uf
+case-pll-v corners=ubl>ufr edges=ub>ur
+case-pll-na corners=ubr>ufl edges=ul>ur
+case-pll-y corners=ubl>ufr edges=ub>ul
+case-pll-nb corners=ubl>ufr edges=ul>ur
+case-pll-ga corners=ubl>ubr>ufl edges=ub>ul>ur
+case-pll-gc corners=ufr>ubl>ufl edges=ur>uf>ul
+case-pll-gb corners=ubr>ubl>ufl edges=ub>ur>ul
+case-pll-gd corners=ubl>ubr>ufl edges=ub>ul>uf

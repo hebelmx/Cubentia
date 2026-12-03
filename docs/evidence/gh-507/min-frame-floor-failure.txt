@@ -1,0 +1,10 @@
+Temporary change (reverted, never committed): Net2DFrameTimingBenchmark MIN_FRAMES = 100 -> 100000.
+Emulator GalaxyS24FE_API36 only:
+am instrument -w -r -e class dev.cubentia.macrobenchmark.Net2DFrameTimingBenchmark \
+  -e androidx.benchmark.suppressErrors EMULATOR,LOW-BATTERY,UNLOCKED,NOT-PROFILEABLE \
+  dev.cubentia.macrobenchmark/androidx.test.runner.AndroidJUnitRunner
+
+Error in faceTurnsOnNet2D(dev.cubentia.macrobenchmark.Net2DFrameTimingBenchmark):
+java.lang.IllegalStateException: Captured 346 main-thread UI frames for com.exxerpro.cubentia; minimum is 100000
+FAILURES!!!
+Tests run: 1,  Failures: 1

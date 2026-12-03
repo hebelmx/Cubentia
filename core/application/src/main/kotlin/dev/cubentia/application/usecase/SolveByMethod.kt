@@ -54,8 +54,8 @@ sealed interface MethodSolveOutcome {
 /**
  * Runs the method-shaped solve of an [Effect.MethodSolve] (FR-30, AD-21) on [Dispatchers.Default]
  * with a [deadlineMillis] timeout, asking the search to stop once the coroutine is no longer active.
- * Never calls the Solver. The Learner's Algorithm Statuses come from [algorithmStatuses] (none, or a
- * failed load, means no preference). Every result is re-verified before it is returned: the input with
+ * Never calls the Solver. The Learner's Algorithm Statuses come from [algorithmStatuses] (none, a
+ * failed load or a throwing read means no preference). Every result is re-verified before it is returned: the input with
  * all segments applied must be solved, each Stage segment's completion predicate and every earlier one
  * must hold where it ends, and the segments must keep to the method's shape ([MethodSolve.conforms]).
  */
@@ -100,8 +100,15 @@ class SolveByMethod(
         return MethodSolveCompleted(effect.effectId, effect.revision, outcome)
     }
 
+    /** A status read that throws or yields nothing is no preference, never a failed solve (GH #503). */
     private suspend fun statuses(): Map<AlgorithmId, AlgorithmStatus> =
-        (algorithmStatuses?.statuses()?.first() as? AlgorithmStatusLoad.Loaded)?.statuses ?: emptyMap()
+        try {
+            (algorithmStatuses?.statuses()?.first() as? AlgorithmStatusLoad.Loaded)?.statuses ?: emptyMap()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
 
     private suspend fun verified(
         input: CubeState,

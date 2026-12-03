@@ -304,6 +304,7 @@ class ShippedContentTest {
             pll.map { bundle.strings.getValue(it.name.value) },
         )
         assertEquals(FAMILY_COUNTS, bundle.cases.groupingBy { it.family.value }.eachCount())
+        assertEquals(FAMILY_CASES, bundle.cases.groupBy({ it.family.value }, { it.id.value }).mapValues { it.value.toSet() })
     }
 
     @Test
@@ -436,6 +437,33 @@ class ShippedContentTest {
     private companion object {
         val PLL_LETTERS =
             listOf("aa", "ab", "e", "f", "ga", "gb", "gc", "gd", "h", "ja", "jb", "na", "nb", "ra", "rb", "t", "ua", "ub", "v", "y", "z")
+
+        private fun oll(vararg numbers: Int): Set<String> = numbers.map { "case-oll-%02d".format(it) }.toSet()
+
+        private fun pll(vararg names: String): Set<String> = names.map { "case-pll-$it" }.toSet()
+
+        /** Which Cases each family holds, as the section headings of the source sheets group them (Epic 9 retrospective). */
+        val FAMILY_CASES =
+            mapOf(
+                "oll-dot" to oll(1, 2, 3, 4, 17, 18, 19, 20),
+                "oll-cross" to oll(21, 22, 23, 24, 25, 26, 27),
+                "oll-t" to oll(33, 45),
+                "oll-square" to oll(5, 6),
+                "oll-c" to oll(34, 46),
+                "oll-w" to oll(36, 38),
+                "oll-p" to oll(31, 32, 43, 44),
+                "oll-line" to oll(51, 52, 55, 56),
+                "oll-fish" to oll(9, 10, 35, 37),
+                "oll-knight" to oll(13, 14, 15, 16),
+                "oll-awkward" to oll(29, 30, 41, 42),
+                "oll-l-shape" to oll(47, 48, 49, 50, 53, 54),
+                "oll-lightning" to oll(7, 8, 11, 12, 39, 40),
+                "oll-corners-oriented" to oll(28, 57),
+                "pll-edges-only" to pll("h", "ua", "ub", "z"),
+                "pll-corners-only" to pll("aa", "ab", "e"),
+                "pll-adjacent-swap" to pll("f", "ga", "gb", "gc", "gd", "ja", "jb", "ra", "rb", "t"),
+                "pll-diagonal-swap" to pll("na", "nb", "v", "y"),
+            )
 
         /** Cases per family (Story 9.1 Design Notes). */
         val FAMILY_COUNTS =
