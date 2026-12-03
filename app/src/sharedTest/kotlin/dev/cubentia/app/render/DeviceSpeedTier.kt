@@ -7,13 +7,15 @@ package dev.cubentia.app.render
  * reference device, 8 GB, about 7.3e9 bytes reported) passes in 183 s; the Lenovo TB128XU (minimum reference
  * device, 4 GB, about 3.7e9 bytes reported) needs 464.6 s, so the old fixed 300 s limit always failed there.
  * MINIMUM (900 s) gives the Lenovo about 1.9x margin; anything the rule cannot place faster falls to MINIMUM.
+ * HIGH is unmeasured: no 10 GiB-or-larger device has run the test, so its limit equals MID (GitHub #506), never
+ * holding an unmeasured device tighter than the mid tier.
  */
 enum class DeviceSpeedTier(
     val renderSyncTimeoutMillis: Long,
 ) {
     MINIMUM(900_000),
     MID(600_000),
-    HIGH(300_000),
+    HIGH(600_000),
     ;
 
     companion object {

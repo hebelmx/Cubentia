@@ -1,7 +1,9 @@
 """Held-out evaluation of the shadow sticker reader against the Kotlin reads (Story 10.23). No bar; routed to the PO.
 
+Archived tool (see the README): there is no default model.
+
 Usage:
-    uv run --project tools/sticker-model python tools/sticker-model/evaluate.py [--groups FILE] [--name NAME] [--skip-curve]
+    uv run --project tools/sticker-model python tools/sticker-model/evaluate.py --model FILE [--groups FILE] [--name NAME] [--skip-curve]
 
 For every held-out face (the groups in `holdout.json`, or in --groups: a JSON list of group names or an object with a
 `heldout` list), per device x cube x light: stickers correct, uncertain and confidently wrong for the model and for the
@@ -33,7 +35,6 @@ from sticker_common import (
     EVIDENCE,
     HOLDOUT_FILE,
     MODEL_CARD,
-    MODEL_OUTPUT,
     dump_json,
 )
 
@@ -294,12 +295,20 @@ def main() -> int:
     parser.add_argument("--groups", type=Path, default=HOLDOUT_FILE)
     parser.add_argument("--name", default="evaluation")
     parser.add_argument("--kotlin-reads", type=Path, default=EVIDENCE / "kotlin-reads.json")
-    parser.add_argument("--model", type=Path, default=MODEL_OUTPUT)
-    parser.add_argument("--card", type=Path, default=MODEL_CARD)
+    parser.add_argument("--model", type=Path, help="required: the app no longer ships a model (README, archived)")
+    parser.add_argument("--card", type=Path, help="default: model-card.json beside --model, else the committed record")
     parser.add_argument("--skip-curve", action="store_true")
     parser.add_argument("--curve-epochs", type=int)
     parser.add_argument("--reuse-curve", action="store_true", help="keep the learning curve of an earlier <name>.json for the same model")
     args = parser.parse_args()
+    if args.model is None:
+        raise SystemExit(
+            "tools/sticker-model is archived: the app no longer ships the shadow sticker reader, so there is no default "
+            "model. Pass --model FILE (a retrain writes artifacts/sticker_reader.tflite); see the README."
+        )
+    if args.card is None:
+        beside = args.model.with_name("model-card.json")
+        args.card = beside if beside.is_file() else MODEL_CARD
 
     manifest = trainer.load_manifest()
     card = json.loads(args.card.read_text())

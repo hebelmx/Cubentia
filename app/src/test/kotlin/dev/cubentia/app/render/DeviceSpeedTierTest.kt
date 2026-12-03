@@ -23,7 +23,7 @@ class DeviceSpeedTierTest {
     fun aDeviceWithTenGibOrMoreGetsTheHighTier() {
         val tier = DeviceSpeedTier.fromTotalMemoryBytes(16L * GIB)
         assertEquals(DeviceSpeedTier.HIGH, tier)
-        assertEquals(300_000L, tier.renderSyncTimeoutMillis)
+        assertEquals(600_000L, tier.renderSyncTimeoutMillis)
     }
 
     @Test
@@ -44,6 +44,11 @@ class DeviceSpeedTierTest {
     @Test
     fun theMinimumTierGivesTheLenovoRunAtLeastOnePointNineTimesMargin() {
         assertTrue(DeviceSpeedTier.MINIMUM.renderSyncTimeoutMillis >= (LENOVO_RUN_MILLIS * 1.9).toLong())
+    }
+
+    @Test
+    fun theUnmeasuredHighTierIsNeverTighterThanTheMidTier() {
+        assertTrue(DeviceSpeedTier.HIGH.renderSyncTimeoutMillis >= DeviceSpeedTier.MID.renderSyncTimeoutMillis)
     }
 
     @Test
