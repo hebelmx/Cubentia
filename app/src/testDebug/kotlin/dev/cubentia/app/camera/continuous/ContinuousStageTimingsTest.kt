@@ -119,6 +119,58 @@ class ContinuousStageTimingsTest {
     }
 
     @Test
+    fun `an idle gap above the pause threshold leaves the fps span of the run line`() {
+        val t = timings()
+        // Two spans of 10 frames, 100 ms apart, with a minute between them: 20 frames over 2 * 910 ms.
+        for (i in 0..9) t.read(startMs = i * 100L, analyzerMs = 10)
+        for (i in 0..9) t.read(startMs = 60_000 + i * 100L, analyzerMs = 10)
+        val line = t.runLine()!!
+        assertEquals("20", field(line, "frames"))
+        assertEquals("11.0", field(line, "fps"))
+        assertEquals("10.0/10.0/10.0", field(line, "analyzerMs"))
+    }
+
+    @Test
+    fun `a window that spans a pause counts only its analysed time`() {
+        val t = timings()
+        t.read(startMs = 0, analyzerMs = 100)
+        t.read(startMs = 100, analyzerMs = 100)
+        t.read(startMs = 30_000, analyzerMs = 100)
+        // The window interval runs on the clock, so the frame after the pause closes it: 3 frames over 300 ms.
+        assertEquals("10.0", field(windows.single(), "fps"))
+        // The next window starts clean: the pause is not subtracted twice.
+        for (i in 0..4) t.read(startMs = 31_000 + i * 500L, analyzerMs = 100)
+        assertEquals("2.4", field(windows[1], "fps"))
+    }
+
+    @Test
+    fun `only idle time above the threshold is a pause`() {
+        val threshold = ContinuousStageTimings.PAUSE_THRESHOLD_NS / 1_000_000
+        val atThreshold = timings()
+        atThreshold.read(startMs = 0, analyzerMs = 500)
+        atThreshold.read(startMs = 500 + threshold, analyzerMs = 500)
+        assertEquals("1.0", field(atThreshold.runLine()!!, "fps"))
+        val above = timings()
+        above.read(startMs = 0, analyzerMs = 500)
+        above.read(startMs = 501 + threshold, analyzerMs = 500)
+        assertEquals("2.0", field(above.runLine()!!, "fps"))
+    }
+
+    @Test
+    fun `slow analysis and skipped frames are not pauses`() {
+        val slow = timings()
+        slow.read(startMs = 0, analyzerMs = 5_000)
+        slow.read(startMs = 5_000, analyzerMs = 5_000)
+        assertEquals("0.2", field(slow.runLine()!!, "fps"))
+        // Skipped frames 900 ms apart keep the gap between the read frames under the threshold.
+        val skipping = timings()
+        skipping.read(startMs = 0, analyzerMs = 100)
+        for (i in 1..3) skipping.skipped(startMs = i * 900L, analyzerMs = 1)
+        skipping.read(startMs = 3_600, analyzerMs = 100)
+        assertEquals("1.4", field(skipping.runLine()!!, "fps"))
+    }
+
+    @Test
     fun `recording does not allocate`() {
         val bean = ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
         assumeTrue(bean != null && bean.isThreadAllocatedMemorySupported)
