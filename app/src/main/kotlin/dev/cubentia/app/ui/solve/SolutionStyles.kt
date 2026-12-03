@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /** A *Solution style* in Solution Playback (FR-30, Story 15.3): the Solver's shortest solution or a method-shaped one. */
 enum class SolutionStyle(
@@ -112,6 +113,25 @@ data class SolutionStyleState(
 )
 
 /**
+ * The open playback's style input, held for the app process like the session itself (#507): when the Activity is
+ * destroyed with the process alive, the next [SolutionStyleViewModel] takes it back, so the chips keep working.
+ * Use from the main thread.
+ */
+@Singleton
+class SolutionStyleMemory
+    @Inject
+    constructor() {
+        internal var open: OpenPlayback? = null
+    }
+
+internal data class OpenPlayback(
+    val input: CubeState,
+    val shortest: List<Move>,
+    val fromAcceptedScan: Boolean,
+    val state: SolutionStyleState,
+)
+
+/**
  * The *Solution style* of one Solution Playback (Story 15.3, FR-30). A method solution is built only when its chip is
  * tapped, by an `Effect.MethodSolve` run through `SolveByMethod` (never the Solver, re-verified: AD-21), and kept in
  * [cache] for the app process. A loaded solution restarts the `SOLVE_PLAYBACK` session at step 1 through the
@@ -124,6 +144,7 @@ class SolutionStyleViewModel
     constructor(
         private val factory: MethodSolverFactory,
         private val cache: MethodSolutionCache,
+        private val memory: SolutionStyleMemory,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(SolutionStyleState())
         val state: StateFlow<SolutionStyleState> = mutableState.asStateFlow()
@@ -142,6 +163,23 @@ class SolutionStyleViewModel
         /** The pending build's Effect. */
         private var pending: Effect.MethodSolve? = null
         private var effectIds = 0L
+
+        init {
+            memory.open?.let {
+                input = it.input
+                shortest = it.shortest
+                fromAcceptedScan = it.fromAcceptedScan
+                mutableState.value = it.state
+            }
+            memory.open = null
+        }
+
+        override fun onCleared() {
+            // A build dies with this ViewModel's scope, so what is kept shows the style playing, with nothing pending.
+            val state = mutableState.value
+            memory.open =
+                input?.let { OpenPlayback(it, shortest, fromAcceptedScan, state.copy(selected = state.playing, building = null)) }
+        }
 
         /** A new playback of [shortest] from [input] (a Solve tab solve or a *Use my cube* re-solve): back to *Shortest*. */
         fun opened(
