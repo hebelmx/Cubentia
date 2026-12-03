@@ -73,3 +73,5 @@ changed, no cube was confirmed and no Lesson or solve was started. No crash was 
 `font_scale`, `accelerometer_rotation` and `user_rotation` were recorded first. The launch command (`monkey`) left
 auto-rotate on at the Lenovo; it was set back to 0. All three read as recorded afterwards on both devices. Screen
 timeout and lock were not touched.
+
+Note: the emulator logcat shows two of the five rejection reasons (geometry and presence), each logged once; the other three are covered by JVM tests only.

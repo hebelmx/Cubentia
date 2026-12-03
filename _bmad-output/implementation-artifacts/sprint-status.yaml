@@ -4006,3 +4006,33 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-502-editor-solve-follow-ups.md"
+  - id: "issue-501-deferred-ux-doc-suspects-and-picker-note"
+    epic: 12
+    action: "EXPERIENCE.md lacks the suspect-sticker review wording and the keeps-progress note on the picker opened from Learn; amend through bmad-ux or bmad-correct-course (low; deferred from #501)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+  - id: "issue-501-deferred-playback-mismatch-flag"
+    epic: 12
+    action: "Solve playback still clears the after-mismatch highlight before its physical confirm is accepted (SolutionPlayback.kt) (low; deferred from #501)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+  - id: "issue-501-deferred-relearn-solved-picker-note-and-tests"
+    epic: 12
+    action: "The picker opened from the solved outcome of a Learn re-placement has no keeps-progress note, and no test gives up the check from it or restores after process death while that check is open (low; #501)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+  - id: "issue-501-deferred-enter-colors-during-freeze"
+    epic: 12
+    action: "Enter colors instead tapped during the last capture freeze still leaves for the Editor and skips the held review; predates #501 (low)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+  - id: "issue-502-deferred-lesson-test-me-flake"
+    epic: 12
+    action: "LessonScreenTest \"test me tells how each Move did\" failed once in CI at line 1640 (mode:TEST_ME assertIsSelected right after the click) and passed on rerun (PR #526 run 47038588729) (low)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
