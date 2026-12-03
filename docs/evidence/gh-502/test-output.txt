@@ -1,0 +1,204 @@
+./gradlew --no-daemon spotlessCheck build :app:compileDebugAndroidTestKotlin :app:assembleBenchmark: BUILD SUCCESSFUL
+All test result files in the worktree: tests=3542 failures=0 errors=0 skipped=7
+
+dev.cubentia.app.ui.editor.ManualCubeEditorColorPixelTest: tests=3 failures=0 errors=0 skipped=0
+  PASS a face tab's warning dot is drawn in sticker-highlight in dark theme
+  PASS the update-cue ring is drawn in each sticker color's glyph ink
+  PASS a face tab's warning dot is drawn in sticker-highlight in light theme
+dev.cubentia.app.ui.editor.ManualCubeEditorCompactTest: tests=28 failures=0 errors=0 skipped=0
+  PASS at a wide width the full net shows under the face-tab status strip with no hold bands
+  PASS the hold bands around Up show its neighbours' centers and stay hidden from TalkBack
+  PASS wrong counts show the counts line and never a face to check
+  PASS the expanded width class with room for 48dp cells shows the full net
+  PASS the shown face, selection and stickers survive a saved-state restore
+  PASS switching faces clears a selection on another face so hidden stickers are never painted
+  PASS the hold bands around Down and Back show the faces next to them in the net
+  PASS a complete face gets its tab check and a problem face its dot
+  PASS an unresolved face is named with its hold and its tab is marked
+  PASS glyphs show on the visible face while color-blind display is on
+  PASS a cue set on a face the view moved away from never plays on return
+  PASS the Down face to check is held green on top with yellow toward the Learner
+  PASS paint mode sets the shown face's stickers and keeps going across faces
+  PASS painting the last sticker of a face shows the next face with its first sticker selected and announced
+  PASS tapping a sticker on the shown face fixes it and advances from it
+  PASS a turned face's tab says so
+  PASS a wider class still edits one face at a time when the width cannot fit 48dp stickers
+  PASS a fresh Solve entry selects Up 1 with the pulsing cursor and asks for six faces
+  PASS completing Up shows the face-done line for about 1_5 s without moving the layout
+  PASS the update-cue dot carries a ring in each sticker color's glyph ink
+  PASS switching faces lets every non-center sticker of all six faces be painted
+  PASS offending pieces are outlined, their faces marked, and hidden faces still get problem lines
+  PASS the medium width class with room for 48dp cells shows the full net
+  PASS at 320dp every visible sticker and face control is at least 48dp and none overlap
+  PASS the compact width class edits one face at a time even when the net would fit
+  PASS the hold bands keep their sides and colors in a right-to-left layout
+  PASS centers stay fixed and unclickable on every face
+  PASS a locked swatch with its glyph keeps its check inside it at 200 percent
+dev.cubentia.app.ui.editor.ManualCubeEditorStateTest: tests=46 failures=0 errors=0 skipped=0
+  PASS the saver round-trips painted stickers and the selection
+  PASS advance crosses into the next face and the shown face follows
+  PASS a seeded editor validates normally once every sticker is set
+  PASS selecting a face selects its first sticker and ignores out-of-range faces
+  PASS outlines are the union of every positioned problem
+  PASS an impossible corner outlines exactly its stickers
+  PASS painting with nothing selected changes nothing
+  PASS a fresh entry selects the first sticker and shows no problem until every face is entered
+  PASS a seeded editor survives recreation with its unset stickers
+  PASS completing a face while auto-advance moves on records a face-done event
+  PASS a selected sticker takes the painted color and selection advances within the face
+  PASS paint mode applies the unique turn fit and moves the selection and the cue with the face
+  PASS painting or paint mode sets an unset sticker of a seeded editor
+  PASS wrong counts never name a face to check
+  PASS a turn moves the selection and the update cue with their face
+  PASS a restored invalid draft names its face to check at once
+  PASS a seeded editor counts a face entered only once all its stickers are set
+  PASS an entry no turning fits names a face to check
+  PASS a resume puts the selection, the shown face and the turned note back
+  PASS paint mode paints a sticker directly, keeps the selection and records no face-done event
+  PASS a face entered at 180 degrees is turned to the only valid cube and its set stickers turn with it
+  PASS painting the color a sticker already holds still advances
+  PASS wrong counts give one counts line naming each color that is off, in palette order
+  PASS swapped pieces give the parity line
+  PASS advance skips the center
+  PASS update cue serials never restart, even in a new editor
+  PASS a caller's cube shows its lines before its search, which turns nothing until a paint
+  PASS set stickers and complete faces are tracked, a same-color tap included
+  PASS a caller's cube counts every face as entered and selects nothing
+  PASS a valid entry has no problems and yields the exact validated state
+  PASS the last sticker keeps the selection without wrapping
+  PASS a pending turn search turns nothing, shows no problem and keeps the entry invalid
+  PASS faces with problems are the faces of outlined stickers
+  PASS a valid entry as entered is kept even when another turning is also valid
+  PASS a restored fresh draft selects its first unset sticker
+  PASS tapping an earlier sticker fixes it and advances from it
+  PASS repainting back to valid re-enables the valid state
+  PASS a restored editor with a waiting paint searches again and applies the turn
+  PASS centers are not selectable and are forced to home colors
+  PASS a search the stickers have moved past is discarded
+  PASS a half-turn-symmetric face entered at 270 degrees turns by the fit's quarter turn
+  PASS a partly entered last face shows no problem and is not turned until its last sticker is set
+  PASS the saver round-trips fresh, set stickers, turned faces and the face to check
+  PASS the shown face follows the selection and switching faces clears a selection elsewhere
+  PASS several valid turnings name the first involved face to check and mark its tab
+  PASS a twisted corner and a flipped edge give two lines and no outlines
+dev.cubentia.app.ui.editor.ManualCubeEditorTest: tests=54 failures=0 errors=0 skipped=0
+  PASS fixing an invalid entry re-enables Accept with the entered state
+  PASS tapping a sticker then a color paints it and advances the selection
+  PASS an editor opened on new content starts with paint mode off
+  PASS paint mode survives recreation
+  PASS a long-press on another color switches the lock
+  PASS swapped pieces show the parity line and disable Accept
+  PASS a turn search another paint overtakes is discarded
+  PASS a paint that completes a uniquely turnable cube turns and notes it like a plain paint
+  PASS a color tapped before any sticker changes nothing
+  PASS while the turn search is pending nothing turns, no problem shows and Accept is disabled
+  PASS a mirrored corner shows the impossible-piece line with its numbered markers
+  PASS a fresh entry asks for the faces left to enter, shows no problem and keeps Accept disabled
+  PASS at 320dp every swatch keeps a full touch target inside the window and paints
+  PASS a swatch offers TalkBack the lock action once
+  PASS a recreation while the turn search is pending searches again and applies the turn
+  PASS centers are not selectable and stay home colors even from other initial colors
+  PASS a twisted corner with right counts and every piece legal shows its line and names no face
+  PASS painting skips the center and the polite line names the next sticker
+  PASS the full net shows all six face tabs above the net and no hold bands
+  PASS a valid entry is kept as entered even when another turning also fits
+  PASS a partly entered last face names it, shows no problem, and its last sticker turns it
+  PASS a turned note names two faces in URFDLB order
+  PASS an edge line names its two faces
+  PASS wrong counts name each color that is off and the piece they broke, and disable Accept
+  PASS the announcer leaves the live region after a moment
+  PASS the full-net strip dots the face the instruction line names
+  PASS a seeded entry lists the faces left, shows no problem and enables Accept only once every sticker is set
+  PASS a long-press locks a color and pauses the selection
+  PASS a face entered at 180 degrees is turned, noted, and Accept returns the original cube
+  PASS an impossible corner outlines exactly that piece and shows its line
+  PASS a side face to check names its center and white on top
+  PASS the full-net strip says a uniquely turned face was turned to match
+  PASS tapping a full-net tab selects that face's first sticker
+  PASS with haptics off a paint-mode tap gives no tick
+  PASS a plain tap, a long-press or Stop painting on the locked color ends paint mode
+  PASS the full-net strip marks a completed face with its tick
+  PASS a caller's cube shows its problems at once and selects nothing
+  PASS a changed initial set alone starts the editor over with paint mode off
+  PASS painting a sticker its own color still ticks and marks it set
+  PASS a seeded entry keeps its unset stickers across recreation
+  PASS a seeded entry draws unset stickers as blank wells read not set
+  PASS the turn search runs on the default dispatcher unless one is provided
+  PASS tapping an earlier sticker fixes it and advances from it
+  PASS a twisted corner and a flipped edge each get their own line and no outlines
+  PASS a plain tap on another color only ends paint mode, then plain taps paint as before
+  PASS a valid entry enables Accept and each tap returns the exact validated state once
+  PASS glyphs show on every sticker and swatch only while color-blind display is on
+  PASS the full net plays the cue on a sticker whose face the selection has left
+  PASS the last sticker stays selected after it is painted
+  PASS the update cue stays on the painted sticker while the selection advances
+  PASS swatches and stickers have distinct descriptions
+  PASS nine stickers take one long-press and nine taps, with a cue and a tick each and no face-done line
+  PASS entered faces that fit several turnings name the face and its hold, and disable Accept
+  PASS the update cue plays on the painted sticker where its turned face moved it
+dev.cubentia.app.ui.shell.AppShellSolveTest: tests=39 failures=0 errors=0 skipped=0
+  PASS physicalStyleLocksAfterDoneUntilBackToStepOneAndAMethodKeepsFollowing
+  PASS quickScanBetaShowsItsOwnLabelAndInvokesItsAction
+  PASS unacceptedEditorStickersSurviveATabSwitch
+  PASS scrambledSolutionFinishesAndCloseReturnsToSolve
+  PASS quickScanWithoutActionStaysHidden
+  PASS editorRetryAfterTimeoutStartsPlaybackOfTheEnteredCubeAndBackCloses
+  PASS offFlagHidesEvenABoundScanAction
+  PASS aScanHeldOffHomeStartsPlaybackInItsOwnFrame
+  PASS theTurnedNoteSurvivesATabSwitch
+  PASS gaKeepsScanPrimaryWithNoBetaCopy
+  PASS betaMakesManualEntryPrimaryAndExplainsTheScan
+  PASS closingAFreshEditorWithNothingEnteredReturnsHomeAtOnce
+  PASS timeoutKeepsAcceptedStickersAndShowsRecoveryCopy
+  PASS aFailedScanSolveRetriedFromTheEditorKeepsTheScanBaseline
+  PASS firstUsePreparationShowsCopyAndCancelKeepsColors
+  PASS railSolveControlsSitBelowTheStatusBar
+  PASS leavingSolveCancelsARunningSolve
+  PASS quickScanGaWithCameraScanGaShowsNoBetaCopy
+  PASS lessonIsUntouchedDuringPreparationAndReturnsOnClose
+  PASS aStyleRestartFromAnAcceptedScanKeepsTheScanBaseline
+  PASS theSelectedStickerAndShownFaceSurviveATabSwitch
+  PASS solvedEditorEntryOffersLearnAndEndsPlayback
+  PASS aMethodStyleHighlightsThePhysicalQuickCheckAtItsSegmentEndsOnly
+  PASS quickScanOffHidesTheAction
+  PASS solutionStylesOpenOnShortestAndAMethodRestartsAtStepOneWithItsSegmentLabel
+  PASS leavingSolveAfterAFailedScanSolveDropsTheScanBaseline
+  PASS playbackFromAnAcceptedScanPlansAtMostTwoFacesAndUseMyCubeReSolvesAFullMismatch
+  PASS preparingShowsOnTheFirstSolveOnlyWhenTheSourceKeepsItsSolver
+  PASS aTabSwitchWhileTheTurnSearchIsPendingSearchesAgainOnReturn
+  PASS solvedScanReturnsToSolveHome
+  PASS coldStartDiscardsPlaybackSnapshot
+  PASS scanFallBackOpensAFreshEditor
+  PASS physicalPlaybackQuickCheckAndScanAllCanResolveAnAlreadySolvedCube
+  PASS closeAfterInputAsksAndKeepEnteringKeepsTheStickers
+  PASS physicalLastDoneOffersLearn
+  PASS acceptedScanWaitsForCatalogAndStartsPlaybackOnce
+  PASS scanButtonOpensEditorWithTheDenialNote
+  PASS quickScanGaShowsTheBetaLabelWhileCameraScanIsBeta
+  PASS darkRailEditorPaintsThemeSurface
+dev.cubentia.app.ui.solve.SolveFlowViewModelTest: tests=25 failures=0 errors=0 skipped=0
+  PASS confirmingSolvedCubeSkipsSolverAndClearsScanInEitherOrientation()
+  PASS closeAsksOnlyWhenTheEditorHoldsInput()
+  PASS realDeadlineReturnsToEditor()
+  PASS cancellingPreparationKeepsColorsAndAllowsRetry()
+  PASS eachEditorFallbackDropsAPendingScan()
+  PASS acceptedScanStaysPendingUntilTakenOnce()
+  PASS staleGenerationSignalsCannotChangeCancelledOrSupersedingAttempt()
+  PASS scanSolveRecoveryUsesTheHomeFrameAndKeepsTheBaselineOnRetry()
+  PASS generationSignalShowsFirstUseAndStopsAfterReady()
+  PASS anUnacceptedEditorDraftSurvivesLeavingTheSolveTab()
+  PASS loadFailurePreservesColors()
+  PASS fallbackAndDenialAfterASolveUseTheFreshEditorState()
+  PASS confirmingScrambledCubePublishesTheSolution()
+  PASS closingTheEditorDiscardsItsDraft()
+  PASS cancelDiscardsNoncooperativeLateResult()
+  PASS closingTheFallbackEditorOrLeavingSolveClearsTheScanBaseline()
+  PASS secondAcceptSupersedesFirst()
+  PASS timeoutFailureAndInvalidSolutionKeepColors()
+  PASS preparationEndsBeforeVerifiedSolutionIsPublished()
+  PASS theEditorReopensWhereItWasAfterATabSwitch()
+  PASS theEditorOpensFreshOnlyUntilACubeIsAccepted()
+  PASS closingAScanKeptEditorAlwaysAsks()
+  PASS closingANonFreshEditorAsksOnlyAfterAStickerChanges()
+  PASS scanFallbackAndManualEntryOpenTheEditorWithExistingNotes()
+  PASS aFallbackWithStickersSeedsTheEditorInTheHomeFrameWithTheKeptNote()
