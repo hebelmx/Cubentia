@@ -1,5 +1,5 @@
 JUnit result XML, :app:testDebugUnitTest and :core:* (tests, failures+errors, skipped)
-total 3615 failed 0 skipped 7
+total 3663 failed 0 skipped 7
 RoomCalibrationRepositoryTest [5, 0, 0]
 CalibrationTest [2, 0, 0]
 CalibrationViewModelTest [3, 0, 0]

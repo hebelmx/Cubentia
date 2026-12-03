@@ -9,7 +9,7 @@ scope: Minor
 
 # Sprint Change Proposal: product-owner follow-up decisions on #496, #501 and #505
 
-**Bottom line.** The product owner (hebelmx) decided five follow-ups of the first round of 2026-12-03 (`sprint-change-proposal-2026-12-03-po-decisions-496-501-505.md`). This proposal records them and amends `EXPERIENCE.md` and four acceptance criteria in `epics.md`. No new story, no PRD or architecture edit.
+**Bottom line.** The product owner (hebelmx) decided five follow-ups of the first round of 2026-12-03 (`sprint-change-proposal-2026-12-03-po-decisions-496-501-505.md`). This proposal records them and amends `EXPERIENCE.md` and four acceptance criteria in `epics.md`. No new story, no PRD edit; the architecture spine records the second calibration row.
 
 - **Mode:** Batch, run unattended.
 - **Approval:** the product owner's decisions themselves. The wording of this proposal and of its edits has not had a separate review.
@@ -32,7 +32,7 @@ Round one made the Guided 6-face Scan ignore torch-on calibrations, but calibrat
 - **Epics and stories:** epics 10 and 11 keep their scope and order; no story added, removed or reopened. Stories 10.4, 10.5, 10.21 and 10.32 gain a second dated amendment.
 - **UX:** `EXPERIENCE.md` Color Calibration, Quick Scan capture, Recognize capture and the "Quick Scan unavailable" state. `DESIGN.md` unchanged; no new copy or component.
 - **PRD:** not edited. Decision 1 settles the open point of round one on FR-24: a calibration saved from a Guided review with the default torch is now used by the Guided 6-face Scan.
-- **Architecture:** not edited. No new entity, schema change or writer: calibration is still written only through `UpdateCalibration` and `ResetCalibration`. **For a later architecture update** (through `bmad-architecture`): AD-10 says the only deletes are the Learner's scoped resets, and the spine's ER diagram shows zero or one Color Calibration per Learner Profile; now a torch-off save drops the kept row, and up to two calibration rows exist.
+- **Architecture:** AD-10 and the ER diagram amended through `bmad-architecture` (unattended, 2026-12-03) to record the product-owner decision to keep both calibrations: up to two calibration rows in the same table, a save never deletes, the calibration reset erases both. No new entity, schema change or writer: calibration is still written only through `UpdateCalibration` and `ResetCalibration`.
 - **Learner impact:** a Learner whose only calibration was saved with the torch on gets a full six-face Quick Check when the run holds no start-scan colours (for example a run started from Quick Scan). A torch-off calibration already overwritten by a torch-on one before this change cannot be recovered.
 - **Detector run:** every new scan starts its own run of failed frames, also one opened before the previous screen has closed its engine.
 - **Sprint status:** not edited.
@@ -56,6 +56,7 @@ All amendments carry the tag `SCP 2026-12-03 po-followups-496-501-505`.
 | `epics.md`, Story 10.5, route test criterion | Rescan uses a calibration only when not saved torch-on | Adds decision 1 and the kept calibration |
 | `epics.md`, Story 10.21, torch criterion | A partial Quick Check unchanged | Adds decisions 1 to 3 |
 | `epics.md`, Story 10.32, detector-unavailable criterion | Unavailable lasts until the app process restarts | Decision 4 |
+| `ARCHITECTURE-SPINE.md`, AD-10 and ER diagram | At most one Color Calibration | Up to two rows: the latest and the kept torch-off one (decision 2) |
 
 ## 5. Implementation handoff
 

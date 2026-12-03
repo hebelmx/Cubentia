@@ -15,8 +15,9 @@ class RoomCalibrationRepository(
     override suspend fun loadTorchless(): CalibrationLoad = read { database.calibration().loadTorchless() }
 
     /**
-     * GH #501: a torch-on save keeps the torch-off (or untagged) calibration it replaces beside it; a torch-off save
-     * drops any kept one. Both rows change in one transaction, so a failed save changes nothing.
+     * GH #501: a torch-on save over a torch-off (or untagged) calibration copies that one to the kept row first, in one
+     * transaction, so a failed save changes nothing. Nothing is deleted (AD-10): an older kept row stays unread while the
+     * latest one is torch-less, and the next torch-on save over it overwrites it.
      */
     override suspend fun save(calibration: CalibrationCenters): CalibrationWrite =
         attempt {
@@ -27,8 +28,6 @@ class RoomCalibrationRepository(
                         .load()
                         ?.takeIf { it.torchOn != true }
                         ?.let { dao.save(it.copy(id = ColorCalibrationEntity.KEPT_TORCHLESS_ID)) }
-                } else {
-                    dao.dropKeptTorchless()
                 }
                 dao.save(ColorCalibrationEntity.of(calibration))
             }

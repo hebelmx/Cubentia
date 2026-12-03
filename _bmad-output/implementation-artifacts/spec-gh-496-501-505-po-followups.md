@@ -10,8 +10,8 @@ baseline_revision: 'c5768af4d6326ddbd7c6b4d167bd58eb57d29b37'
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      The architecture spine does not describe the second calibration row: AD-10 names only Learner resets as deletes
-      and the ER diagram shows at most one Color Calibration.
+      Resolved 2026-12-03 (see Spec Change Log): the architecture spine did not describe the second calibration row;
+      AD-10 names only Learner resets as deletes and the ER diagram showed at most one Color Calibration.
     evidence: |-
       CalibrationDao.dropKeptTorchless deletes the kept row on a torch-off save. The spine changes only through
       bmad-architecture.
@@ -42,7 +42,7 @@ deferred:
 | Calibrate from Quick Scan review or Settings | device with flash | torch starts on, as before | none |
 | Torch-on save over torch-off or untagged | any entry point | latest = torch-on; the torch-off one is kept and read by torch-less scans | failed save changes nothing |
 | Torch-on save over torch-on with a kept torch-off | repeat | kept torch-off survives | none |
-| Torch-off save | any | it is both latest and torch-less; no older kept one remains | none |
+| Torch-off save | any | it is both latest and torch-less; an older kept one is not read and the next torch-on save over a torch-less latest overwrites it; nothing is deleted | none |
 | Only torch-on ever saved | torch-less scan | as uncalibrated | none |
 | Reset calibration | both stored | both erased | none |
 | Torch-on saved from a Guided review while a torch-off one exists | restarted scan | reads the torch-off one | none |
@@ -88,6 +88,8 @@ deferred:
 - Given a Quick Scan that showed the card after 30 failed frames, when Quick Scan is opened again, then the live scan runs.
 
 ## Spec Change Log
+
+- 2026-12-03, after the acceptance review (coordinator instruction): the delete of the kept row on a torch-off save departed from AD-10, so it is removed and the "Torch-off save" matrix row amended. AD-10 and the ER diagram now record the second row (`bmad-architecture`, unattended; PO decision 2026-12-03 to keep both calibrations), which resolves the deferred item. KEEP: the transactional copy, the torch-less read and the no-migration design.
 
 ## Review Triage Log
 

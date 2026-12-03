@@ -48,7 +48,7 @@ data class ColorCalibrationEntity(
         /** The row of the latest saved calibration. */
         const val LATEST_ID = 1
 
-        /** GH #501: the row of the torch-off calibration kept while the latest one is tagged torch-on. */
+        /** GH #501: the row of the torch-off calibration a torch-on save replaced; not read while the latest is torch-less. */
         const val KEPT_TORCHLESS_ID = 2
 
         fun of(calibration: CalibrationCenters): ColorCalibrationEntity =

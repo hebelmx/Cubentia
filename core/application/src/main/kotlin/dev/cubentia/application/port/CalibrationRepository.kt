@@ -7,8 +7,8 @@ interface CalibrationRepository {
     suspend fun load(): CalibrationLoad
 
     /**
-     * The calibration a scan that never lights the torch reads (GH #501): the latest one unless it is tagged torch-on,
-     * else the torch-off (or untagged) one it was saved over; none when only torch-on ones were saved.
+     * The calibration the Guided 6-face Scan and the partial Quick Check read (GH #501, AD-10): the latest one unless it
+     * is tagged torch-on, else the torch-off (or untagged) one it was saved over; none when only torch-on ones were saved.
      */
     suspend fun loadTorchless(): CalibrationLoad
 

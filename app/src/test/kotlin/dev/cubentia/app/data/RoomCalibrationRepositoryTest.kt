@@ -88,14 +88,18 @@ class RoomCalibrationRepositoryTest {
                 assertEquals(CalibrationLoad.Loaded(relit), repo.load())
                 assertEquals(CalibrationLoad.Loaded(torchless), repo.loadTorchless())
             }
-            // A torch-off save is both, and no older kept one remains behind it.
-            val newer = centers(90.0).copy(torchOn = false)
-            assertEquals(CalibrationWrite.Saved, repo.save(newer))
-            assertEquals(CalibrationLoad.Loaded(newer), repo.load())
-            assertEquals(CalibrationLoad.Loaded(newer), repo.loadTorchless())
-            val lit = centers(70.0).copy(torchOn = true)
-            assertEquals(CalibrationWrite.Saved, repo.save(lit))
-            assertEquals(CalibrationLoad.Loaded(newer), repo.loadTorchless())
+            // A torch-less save is both: the older kept one is never read behind it, and the next torch-on save over it
+            // overwrites that one.
+            listOf(false to 90.0, null to 95.0).forEach { (tag, lightness) ->
+                val newer = centers(lightness).copy(torchOn = tag)
+                assertEquals(CalibrationWrite.Saved, repo.save(newer))
+                assertEquals(CalibrationLoad.Loaded(newer), repo.load())
+                assertEquals(CalibrationLoad.Loaded(newer), repo.loadTorchless())
+                val lit = centers(70.0).copy(torchOn = true)
+                assertEquals(CalibrationWrite.Saved, repo.save(lit))
+                assertEquals(CalibrationLoad.Loaded(lit), repo.load())
+                assertEquals(CalibrationLoad.Loaded(newer), repo.loadTorchless())
+            }
         }
 
     @Test fun onlyTorchOnSavesReadAsNoTorchlessCalibrationAndResetErasesBoth() =
@@ -117,13 +121,24 @@ class RoomCalibrationRepositoryTest {
             val lit = centers(70.0).copy(torchOn = true)
             assertEquals(CalibrationWrite.Saved, repo.save(torchless))
             assertEquals(CalibrationWrite.Saved, repo.save(lit))
-            // The write of the latest row fails, after the kept row has already been changed in the same save.
+            val newer = centers(80.0)
+            assertEquals(CalibrationWrite.Saved, repo.save(newer))
+            // The write of the latest row fails, after the kept row has already been overwritten in the same save.
             database.execute(
                 "CREATE TRIGGER refuse BEFORE INSERT ON color_calibration WHEN NEW.id = 1 BEGIN SELECT RAISE(ABORT, 'refused'); END",
             )
-            assertEquals(CalibrationWrite.Failed, repo.save(centers(90.0)))
-            assertEquals(CalibrationLoad.Loaded(lit), repo.load())
-            assertEquals(CalibrationLoad.Loaded(torchless), repo.loadTorchless())
+            assertEquals(CalibrationWrite.Failed, repo.save(centers(90.0).copy(torchOn = true)))
+            assertEquals(CalibrationLoad.Loaded(newer), repo.load())
+            assertEquals(60.0, database.keptLightness(), 0.0)
+        }
+
+    /** The kept row's white lightness, read directly: no repository read reaches it while the latest one is torch-less. */
+    private suspend fun CubentiaDatabase.keptLightness(): Double =
+        useWriterConnection {
+            it.usePrepared("SELECT white_l FROM color_calibration WHERE id = 2") { row ->
+                check(row.step())
+                row.getDouble(0)
+            }
         }
 
     private suspend fun CubentiaDatabase.execute(sql: String) = useWriterConnection { it.usePrepared(sql) { row -> row.step() } }

@@ -88,16 +88,21 @@ were replaced.
 
 ## Verification
 
-Final run (JDK 25), after the review fixes, on the tree committed with this note.
+Final run (JDK 25) after main was merged (`99c8290c`) and the kept-row delete was removed (acceptance review,
+2026-12-03), on the tree committed with this note.
 
 ```
-./gradlew --no-daemon spotlessApply spotlessCheck build :app:assembleDebugAndroidTest
-BUILD SUCCESSFUL in 8m 55s
-314 actionable tasks: 67 executed, 247 up-to-date
+./gradlew --no-daemon spotlessCheck build
+BUILD SUCCESSFUL in 1m 19s
+276 actionable tasks: 28 executed, 248 up-to-date
 ```
 
-`:app:testDebugUnitTest` and the `:core:*` tests (result XML): 3615 tests, 0 failures, 7 skipped; per class in
+An incremental run, after `spotlessApply spotlessCheck build` passed in 6m 32s before the last comment and document
+edits. `:app:testDebugUnitTest` and the `:core:*` tests (result XML): 3663 tests, 0 failures, 7 skipped; per class in
 `test-results-round-two.txt`. No emulator and no physical device was used.
+
+The second Color Calibration row is recorded in `ARCHITECTURE-SPINE.md` (AD-10 and the ER diagram) through
+`bmad-architecture`; reviews in its `reviews/*-calibration-rows-2026-12-03.md`.
 
 ## Matrix
 
@@ -108,7 +113,7 @@ BUILD SUCCESSFUL in 8m 55s
 | From a Quick Scan review or Settings: torch on | `ContinuousQuickScanRouteTest.aCalibrationOpenedFromTheReviewStartsWithTheTorchOn`; `ScanRouteTest.aTorchOnCalibrationSavedFromSettingsLeavesTheTorchOffOneForTheNextGuidedScan` |
 | Torch-on save over torch-off or untagged, and again over torch-on | `RoomCalibrationRepositoryTest.aTorchOnSaveKeepsTheTorchOffCalibrationItReplaces` |
 | Failed save changes nothing | `RoomCalibrationRepositoryTest.aFailedSaveChangesNeitherRow` |
-| Torch-off save is both; no older kept one | `aTorchOnSaveKeepsTheTorchOffCalibrationItReplaces` |
+| Torch-off save is both; an older kept one is not read and is overwritten by the next torch-on save over a torch-less latest; nothing is deleted | `RoomCalibrationRepositoryTest.aTorchOnSaveKeepsTheTorchOffCalibrationItReplaces` |
 | Only torch-on saved; reset erases both | `onlyTorchOnSavesReadAsNoTorchlessCalibrationAndResetErasesBoth` |
 | Torch-on saved from a Guided review over a torch-off one | `ScanRouteTest.aTorchOnCalibrationSavedFromAGuidedReviewLeavesTheTorchOffOneForTheRestartedScan` |
 | Partial Quick Check, only torch-on stored, run colours present / absent | `QuickCheckRouteTest.aSubsetQuickCheckWithOnlyATorchOnCalibrationReusesTheStartScanColors`, `aSubsetQuickCheckWithOnlyATorchOnCalibrationAndNoStartScanColorsScansAllSixFaces`; `ScanRouteTest` partial Quick Check tests |

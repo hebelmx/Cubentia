@@ -21,9 +21,6 @@ interface CalibrationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(entity: ColorCalibrationEntity)
 
-    @Query("DELETE FROM color_calibration WHERE id = ${ColorCalibrationEntity.KEPT_TORCHLESS_ID}")
-    suspend fun dropKeptTorchless()
-
     @Query("DELETE FROM color_calibration")
     suspend fun reset()
 }
