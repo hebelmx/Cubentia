@@ -112,7 +112,8 @@ components:
     typography: '{typography.label}'
   button-secondary:
     background: transparent
-    border: '{colors.hairline}'
+    border: '{colors.ink-secondary}'
+    borderDisabled: '{colors.hairline}'
     text: '{colors.ink-primary}'
     rounded: '{rounded.md}'
   step-card:
@@ -167,6 +168,7 @@ The chrome is restrained so that the cube is the subject.
 **Contrast (WCAG AA, NFR-7):**
 - **Text:** `ink-primary` and `ink-secondary` meet 4.5:1 on every surface token, in both themes.
 - **Status tokens:** meet 3:1 as icons and 4.5:1 as chip text.
+- **Secondary button border:** every enabled outlined button has a 1dp `ink-secondary` border, at least 3:1 on every surface token in both themes; a disabled one keeps the faint `hairline`, which stays the color of dividers and surface edges (PO decision 2026-12-03, #508).
 - **Cube highlight:** about 7:1 against `cubie-body`.
 - **Scan grid:** `scan-grid` (#FFFFFF) is drawn at 70% opacity over the camera feed, with a 1dp dark halo. It does not change with the theme.
 
