@@ -2,7 +2,6 @@ package dev.cubentia.app.ui.solve
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -69,45 +68,57 @@ fun SolveScreen(
     Column(modifier) {
         when (val current = phase) {
             SolvePhase.Home -> {
-                val guidedBeta = scanBeta && onScan != null
-                if (guidedBeta || onQuickScan != null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-                        if (guidedBeta) EnterColors(strings, flow::enterColors)
-                        onScan?.let {
-                            ScanButton(
-                                strings,
-                                it,
-                                ContentText("btn.solve.scan"),
-                                "solve:scan",
-                                guidedBeta,
-                                outlined = guidedBeta,
+                // The free cube places the header: above the stage, or beside it in a short landscape window (GH-519).
+                FreeCubeScreen(freeCube, showDebugToggles, Modifier.fillMaxSize(), strings) {
+                    val guidedBeta = scanBeta && onScan != null
+                    if (guidedBeta || onQuickScan != null) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                            if (guidedBeta) EnterColors(strings, flow::enterColors)
+                            onScan?.let {
+                                ScanButton(
+                                    strings,
+                                    it,
+                                    ContentText("btn.solve.scan"),
+                                    "solve:scan",
+                                    guidedBeta,
+                                    outlined = guidedBeta,
+                                )
+                            }
+                            onQuickScan?.let {
+                                ScanButton(
+                                    strings,
+                                    it,
+                                    ContentText("btn.solve.quick-scan"),
+                                    "solve:quickScan",
+                                    quickScanBeta,
+                                    outlined = true,
+                                )
+                            }
+                            if (!guidedBeta) EnterColors(strings, flow::enterColors)
+                        }
+                        if (guidedBeta || (quickScanBeta && onQuickScan != null)) {
+                            val tag = if (guidedBeta) "solve:scan:betaNote" else "solve:quickScan:betaNote"
+                            BetaNote(
+                                strings.resolve(ContentText("msg.feature.camera.beta-note")),
+                                Modifier.padding(horizontal = Spacing.s4).testTag(tag),
                             )
                         }
-                        onQuickScan?.let {
-                            ScanButton(strings, it, ContentText("btn.solve.quick-scan"), "solve:quickScan", quickScanBeta, outlined = true)
+                    } else {
+                        // Wraps when the two buttons do not fit one row, as in the narrow side pane at 200% font scale.
+                        FlowRow {
+                            onScan?.let {
+                                ScanButton(strings, it, ContentText("btn.solve.scan"), "solve:scan", beta = false, outlined = false)
+                            }
+                            EnterColors(strings, flow::enterColors)
                         }
-                        if (!guidedBeta) EnterColors(strings, flow::enterColors)
                     }
-                    if (guidedBeta || (quickScanBeta && onQuickScan != null)) {
-                        val tag = if (guidedBeta) "solve:scan:betaNote" else "solve:quickScan:betaNote"
-                        BetaNote(
-                            strings.resolve(ContentText("msg.feature.camera.beta-note")),
-                            Modifier.padding(horizontal = Spacing.s4).testTag(tag),
+                    if (pausesLesson) {
+                        Text(
+                            strings.resolve(ContentText("msg.solve.pauses-lesson")),
+                            Modifier.padding(horizontal = Spacing.s4).testTag("solve:pauseNote"),
                         )
                     }
-                } else {
-                    Row {
-                        onScan?.let { ScanButton(strings, it, ContentText("btn.solve.scan"), "solve:scan", beta = false, outlined = false) }
-                        EnterColors(strings, flow::enterColors)
-                    }
                 }
-                if (pausesLesson) {
-                    Text(
-                        strings.resolve(ContentText("msg.solve.pauses-lesson")),
-                        Modifier.padding(horizontal = Spacing.s4).testTag("solve:pauseNote"),
-                    )
-                }
-                Box(Modifier.weight(1f)) { FreeCubeScreen(freeCube, showDebugToggles, Modifier.fillMaxSize(), strings) }
             }
 
             is SolvePhase.Editing -> {

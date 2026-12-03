@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,7 +73,9 @@ import kotlinx.coroutines.delay
 
 /**
  * The free cube (FR-1, FR-3): the cube stage (toolbar, frame label, 2D net, name caption) over the
- * Move key bar and the Haptics switch, then the debug toggles when [showDebugToggles].
+ * Move key bar and the Haptics switch, then the debug toggles when [showDebugToggles]. The caller's
+ * [header] sits above them. In a short landscape window the stage takes the full height instead, with
+ * the header and the controls scrolling in a pane beside it (GH-519).
  */
 @Composable
 fun FreeCubeScreen(
@@ -78,6 +83,7 @@ fun FreeCubeScreen(
     showDebugToggles: Boolean,
     modifier: Modifier = Modifier,
     strings: ContentStrings = ContentStrings(emptyMap()),
+    header: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val preferenceStore = LocalPreferenceStore.current
     val hapticsEnabled = LocalHaptics.current
@@ -101,52 +107,113 @@ fun FreeCubeScreen(
             notice++
         }
     }
+    val stage: @Composable (Modifier) -> Unit = { stageModifier ->
+        CubeStage(
+            viewModel = viewModel,
+            caption = caption,
+            front = front,
+            onMoveIntent = commit,
+            strings = strings,
+            onClearCaption = {
+                caption = null
+                front = null
+            },
+            modifier = stageModifier.testTag("freeCube:stage"),
+        )
+    }
+    val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
+        Column(
+            modifier = controlsModifier,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+        ) {
+            MoveKeyBar(
+                onMove = { commit(MoveIntent(it)) },
+                onShowName = { caption = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            LabelledSwitch(R.string.free_cube_haptics, "freeCube:haptics", hapticsEnabled, {
+                preferenceStore.update(
+                    Preference
+                        .Haptics(it),
+                )
+            })
+            if (showDebugToggles) {
+                DebugToggles(viewModel)
+            }
+        }
+    }
+    // The window can cross between the two layouts while composed (rotation, split screen): the stage
+    // and the controls move with their state, and the renderer's one Android view moves with the stage.
+    val movableStage = remember { movableContentOf { slot: @Composable (Modifier) -> Unit, m: Modifier -> slot(m) } }
+    val movableControls = remember { movableContentOf { slot: @Composable (Modifier) -> Unit, m: Modifier -> slot(m) } }
     BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(tokens.surfaceBase)
-                .safeDrawingPadding()
-                .padding(Spacing.s4),
+                .safeDrawingPadding(),
     ) {
-        // The controls take at most half the height (scrolling when they need more), and never so
-        // much that the stage drops below its minimum, e.g. at 200% font scale (AC2, story 12.1).
-        // In a short window (landscape, split screen) they still keep CONTROLS_MIN so the Move keys stay reachable.
-        val half = (maxHeight - Spacing.s3) / 2
-        val controlsMax = max(min(half, maxHeight - Spacing.s3 - STAGE_MIN), min(half, CONTROLS_MIN)).coerceAtLeast(0.dp)
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-        ) {
-            CubeStage(
-                viewModel = viewModel,
-                caption = caption,
-                front = front,
-                onMoveIntent = commit,
-                strings = strings,
-                onClearCaption = {
-                    caption = null
-                    front = null
-                },
-                modifier = Modifier.fillMaxWidth().weight(1f).testTag("freeCube:stage"),
-            )
-            Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = controlsMax).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+        val sideBySide = maxWidth > maxHeight && maxHeight < SHORT_WINDOW_HEIGHT && maxWidth >= SIDE_BY_SIDE_MIN_WIDTH
+        if (sideBySide) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(Spacing.s4).semantics { isTraversalGroup = true },
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
             ) {
-                MoveKeyBar(
-                    onMove = { commit(MoveIntent(it)) },
-                    onShowName = { caption = it },
-                    modifier = Modifier.fillMaxWidth(),
+                movableStage(
+                    stage,
+                    Modifier.weight(STAGE_SHARE).fillMaxHeight().semantics { traversalIndex = 1f },
                 )
-                LabelledSwitch(R.string.free_cube_haptics, "freeCube:haptics", hapticsEnabled, {
-                    preferenceStore.update(
-                        Preference
-                            .Haptics(it),
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f - STAGE_SHARE)
+                            .fillMaxHeight()
+                            // A scroll container is its own traversal group, which would keep the header and
+                            // the Move keys together: TalkBack keeps the header, stage, keys order.
+                            .semantics { isTraversalGroup = false }
+                            .verticalScroll(rememberScrollState())
+                            .testTag("freeCube:pane"),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+                ) {
+                    if (header != null) {
+                        Column(
+                            modifier =
+                                Modifier.fillMaxWidth().semantics {
+                                    isTraversalGroup = true
+                                    traversalIndex = 0f
+                                },
+                            content = header,
+                        )
+                    }
+                    movableControls(
+                        controls,
+                        Modifier.fillMaxWidth().semantics {
+                            isTraversalGroup = true
+                            traversalIndex = 2f
+                        },
                     )
-                })
-                if (showDebugToggles) {
-                    DebugToggles(viewModel)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                header?.invoke(this)
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(Spacing.s4)) {
+                    // The controls take at most half the height (scrolling when they need more), and never so
+                    // much that the stage drops below its minimum, e.g. at 200% font scale (AC2, story 12.1).
+                    // In a short window (split screen) they still keep CONTROLS_MIN so the Move keys stay reachable.
+                    val half = (maxHeight - Spacing.s3) / 2
+                    val controlsMax =
+                        max(min(half, maxHeight - Spacing.s3 - STAGE_MIN), min(half, CONTROLS_MIN)).coerceAtLeast(0.dp)
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    ) {
+                        movableStage(stage, Modifier.fillMaxWidth().weight(1f))
+                        movableControls(
+                            controls,
+                            Modifier.fillMaxWidth().heightIn(max = controlsMax).verticalScroll(rememberScrollState()),
+                        )
+                    }
                 }
             }
         }
@@ -343,3 +410,12 @@ private val STAGE_MIN = 280.dp
 
 /** The controls' floor in a short window: two rows of Move keys. */
 private val CONTROLS_MIN = Spacing.touchMin * 2
+
+/** Below this height (the compact-height breakpoint) a landscape window lays the stage and controls side by side. */
+private val SHORT_WINDOW_HEIGHT = 480.dp
+
+/** The narrowest window with room for two panes: the stage pane still fits its toolbar's four 48dp buttons. */
+private val SIDE_BY_SIDE_MIN_WIDTH = 520.dp
+
+/** The stage's share of the side-by-side width; wide enough to keep its header on one row at 200% font scale on a phone. */
+private const val STAGE_SHARE = 0.55f
