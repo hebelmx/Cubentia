@@ -147,8 +147,10 @@ data class SessionState internal constructor(
     /** The adaptive level *Back to my usual help* dismissed, per step. Reset only by `LessonStarted`. */
     val assistanceDismissed: Map<Int, AssistanceLevel>,
     /**
-     * The steps whose adaptive demonstration has played (`StepDemonstrated`), so none replays when the screen
-     * is reopened. Reset only by `LessonStarted` and `PracticeStarted`; empty in [IDLE] and Solve Playback.
+     * The steps whose adaptive demonstration has started (`StepDemonstrated`), so none replays when the screen
+     * is reopened; recorded at the start, so an interrupted one is not replayed either. Emptied by
+     * `LessonStarted`, `PracticeStarted`, `SolvePlaybackStarted` and an applied `CheckpointRestored`; empty in
+     * [IDLE] and Solve Playback.
      */
     val demonstratedSteps: Set<Int> = emptySet(),
     /** The expected state of the physical cube (AD-5); mirrors [virtual] in physical mode. */

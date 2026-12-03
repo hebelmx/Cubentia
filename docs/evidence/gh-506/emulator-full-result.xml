@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='UTF-8' ?>
-<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-03T15:16:31" hostname="localhost">
-  <testsuite name="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" tests="4" failures="0" errors="0" skipped="0" time="76.028" timestamp="2026-12-03T15:16:31" hostname="localhost">
+<testsuites tests="4" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-03T15:41:41" hostname="localhost">
+  <testsuite name="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" tests="4" failures="0" errors="0" skipped="0" time="77.971" timestamp="2026-12-03T15:41:41" hostname="localhost">
     <properties>
       <property name="device" value="emulator-5580" />
     </properties>
-    <testcase name="endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="75.577" />
+    <testcase name="endToEndPipelineMeetsPhysicalR8LatencyBudgetAndRejectsNegatives" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="77.518" />
     <testcase name="pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.344" />
     <testcase name="aReleasedDetectorReopensANewNativeSessionForTheNextScan" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.081" />
-    <testcase name="copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.026" />
+    <testcase name="copyModelInputIsFalseBeforeAnyDetectAndFillsInputBytesAfterDetectRgb" classname="dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest" time="0.028" />
   </testsuite>
 </testsuites>

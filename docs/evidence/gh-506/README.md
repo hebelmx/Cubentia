@@ -29,12 +29,15 @@ are out of scope.
 ## Emulator parity runs
 
 `GalaxyS24FE_API36` AVD (Android 16, x86_64) on `emulator-5580`, started headless and read-only, shut down afterwards.
+The `jpg-only` and `full` runs were made after the review fix that drops the JPEG fallback (only the `.png` name counts);
+`absent` and `partial` predate it.
 
 `ANDROID_SERIAL=emulator-5580 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.cubentia.app.camera.LiteRtStickerCenterDetectorDeviceTest`
 
 | Run | Stills on device | Result | Files |
 | --- | --- | --- | --- |
 | absent | none | 4 tests, 0 failed, parity test skipped (assumption) | `emulator-absent-*` |
+| jpg-only | the 3 JPEG fixtures, no PNG | 4 tests, 0 failed, parity test skipped: a JPEG does not count | `emulator-jpg-only-*` |
 | partial | 1 of 3 | parity test failed, naming the 2 missing files | `emulator-partial-*` |
 | full | 3 of 3, PNG (`emulator-stills.txt`) | 4 tests passed, none skipped | `emulator-full-*` |
 
@@ -45,15 +48,28 @@ are out of scope.
 | `sm-s721u1_stla_bar-cool-2/corner-2` | 28 | 28 | 0.0001 px |
 
 The peak counts of the first two stills differ from the 2026-11-25 table in
-`docs/evidence/10-31/litert-v2-int8-benchmark.md` (30 and 29); the figures here are the test's current expectations.
+`docs/evidence/10-31/litert-v2-int8-benchmark.md` (30 and 29). Commit `c4cd2584` (2026-11-28) gave the PC peak decoder the
+app's plateau tie-break and regenerated the expected peaks, which explains the 27 / 27.
+`_bmad-output/implementation-artifacts/spec-issue-435-decode-peaks-plateau.md` records 0.0001 px on the Lenovo TB128XU
+(arm64) against those expectations. The Galaxy S24 FE was not re-measured against them.
 
 Logcat files have the stack-trace frames removed.
 
 ## Limits
 
-- An x86_64 emulator does not prove arm64. The 0.01 px tolerance rests on the 0.0001 px measured on both physical devices
-  on 2026-11-25 (10-31 evidence); it was not re-measured on them.
+- An x86_64 emulator does not prove arm64, and this change ran on no arm64 device. The 0.01 px tolerance rests on the
+  0.0001 px of the Lenovo TB128XU against the current expectations (2026-11-28, spec-issue-435; the detector class has
+  changed since) and of both physical devices against the earlier ones (2026-11-25, 10-31 evidence).
+- The release-tag instrumentation run (`release.yml`, `.github/scripts/run-instrumentation.sh`) uses an emulator and
+  pushes no stills, so it still skips parity.
 - The fail branch for a physical device with no stills is proven only by the JVM policy test. The opt-out argument was not
   exercised on a device.
 - A physical-device run of the whole debug instrumented suite now needs the stills pushed, or the opt-out argument.
-- No device with 10 GiB of RAM or more has run the render sync test.
+- No device with 10 GiB of RAM or more has run the render sync test. Recommendation: keep the 600 s HIGH tier until one
+  does, then set its limit from that time.
+
+## CI headroom
+
+On the latest successful main-line run on 2026-12-03 (push of `91fe7ea8`, run 47122829044) the R8 and release011 job took
+about 5.5 min and the app release job about 8 min, both with a 25 min limit. The new steps are not yet timed on GitHub
+Actions.

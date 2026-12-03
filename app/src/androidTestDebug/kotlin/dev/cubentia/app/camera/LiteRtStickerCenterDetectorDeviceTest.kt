@@ -59,10 +59,11 @@ class LiteRtStickerCenterDetectorDeviceTest {
     @Test
     fun pcToAndroidPeakParityAndThreeFaceLatticeRecoveryOnTuningStills() {
         val dir = File(TUNING_STILLS_DIR)
+        // Only the lossless PNG counts: a JPEG decoded on the device does not reach the parity tolerance.
         val missing =
             TUNING_EXPECTATIONS
-                .filterNot { File(dir, it.fileName).isFile || File(dir, it.fileName.replace(".jpg", ".png")).isFile }
-                .map { it.fileName }
+                .map { pushedPngName(it) }
+                .filterNot { File(dir, it).isFile }
         val allowMissing =
             InstrumentationRegistry.getArguments().getString(TuningStillsPolicy.ALLOW_MISSING_ARGUMENT) == "true"
         val decision = TuningStillsPolicy.decide(missing.size, TUNING_EXPECTATIONS.size, isEmulator(), allowMissing)
@@ -85,8 +86,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
                 .submit {
                     assertFalse("Inference must run off the main thread", Looper.myLooper() == Looper.getMainLooper())
                     for (expected in TUNING_EXPECTATIONS) {
-                        val pngFile = File(dir, expected.fileName.replace(".jpg", ".png"))
-                        val file = if (pngFile.isFile) pngFile else File(dir, expected.fileName)
+                        val file = File(dir, pushedPngName(expected))
                         val opts = BitmapFactory.Options().apply { inScaled = false }
                         val bmp = requireNotNull(BitmapFactory.decodeFile(file.absolutePath, opts)) { "Failed to decode $file" }
                         val w = bmp.width
@@ -432,6 +432,9 @@ class LiteRtStickerCenterDetectorDeviceTest {
         val overlaysChecked: Int,
     )
 
+    /** The name a tuning still is pushed under: the lossless PNG of the JPEG fixture [TuningStillExpectation.fileName] names. */
+    private fun pushedPngName(still: TuningStillExpectation): String = still.fileName.replace(".jpg", ".png")
+
     private fun maxPeakParityErrorPx(
         expected: List<Point2D>,
         actual: List<Point2D>,
@@ -631,7 +634,11 @@ class LiteRtStickerCenterDetectorDeviceTest {
         const val TAG = "LiteRtCenterDeviceTest"
         const val TUNING_STILLS_DIR = "/data/local/tmp/cubentia-10-31-tuning"
 
-        /** Both physical devices measured 0.0001 px on 2026-11-25 (docs/evidence/10-31). */
+        /**
+         * 0.0001 px measured on the Lenovo TB128XU (arm64) against the current expectations on 2026-11-28
+         * (spec-issue-435-decode-peaks-plateau.md); the Galaxy S24 FE was last measured on 2026-11-25, against the
+         * earlier expectations (docs/evidence/10-31).
+         */
         const val MAX_PARITY_ERROR_PX = 0.01
         const val ROW_PADDING = 32
         const val SENTINEL: Byte = 0x5A

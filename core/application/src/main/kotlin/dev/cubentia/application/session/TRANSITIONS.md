@@ -218,7 +218,8 @@ never a mistake, whatever `Assess.classify` says of it: it adds nothing to `step
 set `cleanSteps` to 0 for being Harmful.
 
 The app plays the shown step's Moves once on the net when the step escalates to `DEMONSTRATE` (any
-session interaction cancels it) and records that with `StepDemonstrated(step)`. In a Lesson or Practice
+session interaction cancels it) and records its start with `StepDemonstrated(step)`, so an interrupted one is not
+replayed. In a Lesson or Practice
 session it adds a step of the Lesson to `demonstratedSteps` and changes nothing else: no `revision`,
 and the last Move's feedback, the Diagnosis, `guidedRecovery` and `restoreNote` all stay. The field is
 snapshotted, so the demonstration is not replayed after the screen or the process is reopened;

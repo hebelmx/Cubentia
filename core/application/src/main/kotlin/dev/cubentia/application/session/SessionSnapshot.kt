@@ -42,7 +42,7 @@ data class SessionSnapshot(
      * here so that replacement still counts as an error. `null` outside LL practice and in older snapshots.
      */
     val practiceEntry: String? = null,
-    /** The steps whose adaptive demonstration has played; empty in older snapshots. */
+    /** The steps whose adaptive demonstration has started (an interrupted one is not replayed); empty in older snapshots. */
     val demonstratedSteps: Set<Int> = emptySet(),
     /** Written by an ordinary session end; restore treats it as no snapshot. */
     val ended: Boolean = false,

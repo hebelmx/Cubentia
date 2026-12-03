@@ -602,8 +602,9 @@ private fun LessonBody(
     }
     // Adaptive assistance's demonstrate level shows the turn (FR-13): when a step escalates to it, the
     // step's Moves play once on the net like the Hint Ladder's top rung, as the running demonstration,
-    // so any session interaction stops it. The session records the played step (StepDemonstrated), so reopening
-    // the screen or restoring the process does not replay it; a new Lesson re-arms it.
+    // so any session interaction stops it. The session records the step as its demonstration is started
+    // (StepDemonstrated), so reopening the screen or restoring the process does not replay it, not even an
+    // interrupted one; a new Lesson re-arms it.
     val escalated = session.assistance == AssistanceLevel.DEMONSTRATE
     val shownStep = session.stepIndex
     LaunchedEffect(escalated, shownStep) {

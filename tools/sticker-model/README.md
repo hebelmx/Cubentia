@@ -6,7 +6,9 @@
 > describes the tool as it was. Today there is no default model: `evaluate.py` needs `--model`, the two model-file tests
 > in `test_model.py` skip until a model is trained, and `train_sticker_model.py` writes its model, card and provenance
 > under the gitignored `artifacts/` (the committed `model-card.json` and `docs/evidence/10-23/` provenance stay as the
-> record). The `StickerModelContract` steps below no longer apply.
+> record). The `StickerModelContract` steps below no longer apply. `evaluate.py` still writes `<name>.json` and
+> `<name>.md` into `docs/evidence/10-23/` with the default name `evaluation`, so pass `--name` to keep the committed
+> record from being overwritten.
 
 Seeded data assembly, synthetic faces, training, LiteRT export and held-out evaluation for
 `app/src/camera/debug/sticker/assets/sticker_reader.tflite` (Story 10.23, SCP 2026-11-22 quick-scan-sticker-reader,

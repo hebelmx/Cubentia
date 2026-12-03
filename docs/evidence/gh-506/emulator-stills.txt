@@ -1,7 +1,7 @@
 total 276
--rw-rw-rw- 1 shell shell  59201 2026-12-03 09:13 lenovo-tb128xu_stka_bar-warm_corner-1.png
--rw-rw-rw- 1 shell shell  54229 2026-12-03 09:15 lenovo-tb128xu_stlb_bar-warm_corner-1.png
--rw-rw-rw- 1 shell shell 149146 2026-12-03 09:15 sm-s721u1_stla_bar-cool-2_corner-2.png
+-rw-rw-rw- 1 shell shell  59201 2026-12-03 09:40 lenovo-tb128xu_stka_bar-warm_corner-1.png
+-rw-rw-rw- 1 shell shell  54229 2026-12-03 09:40 lenovo-tb128xu_stlb_bar-warm_corner-1.png
+-rw-rw-rw- 1 shell shell 149146 2026-12-03 09:40 sm-s721u1_stla_bar-cool-2_corner-2.png
 168cece82a0f18aca224579cad00cc7de8ba48f5276aba04187ef78f3df203a5  lenovo-tb128xu_stka_bar-warm_corner-1.png
 f1972d5bf9f0402f48ada355b0c2f3fcf64934ec43636126b6c76754b2f4dedc  lenovo-tb128xu_stlb_bar-warm_corner-1.png
 ffc5a62e6dd839bb3061483a9c9ed561ee950b09578d572fac371ccead8c277d  sm-s721u1_stla_bar-cool-2_corner-2.png
