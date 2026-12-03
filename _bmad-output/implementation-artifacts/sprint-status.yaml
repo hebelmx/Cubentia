@@ -3946,3 +3946,21 @@ action_items:
     owner: "Dev (Amelia)"
     status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md"
+  - id: "issue-519-deferred-narrow-short-landscape"
+    epic: 12
+    action: "Short landscape windows narrower than 520 dp (small phone, large display size, narrow split screen) keep the stacked Solve layout and can still draw a tiny cube (medium; deferred from #519)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
+  - id: "issue-519-deferred-200pct-side-pane-polish"
+    epic: 12
+    action: "Side-by-side Solve layout at 200% font: header buttons touch, a long-press Move name shrinks the cube canvas, and there are no tests at the 480 and 520 dp thresholds (low; deferred from #519 acceptance gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
+  - id: "issue-519-deferred-keyflow-talkback-ux-doc"
+    epic: 12
+    action: "Run the Key Flow suite on an emulator before the next release tag (flows 3 and 6 rotate the Solve tab), note a TalkBack pass as owed, and describe the short-landscape Solve layout in EXPERIENCE.md through bmad-ux (low; deferred from #519 acceptance gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
