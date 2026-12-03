@@ -24,8 +24,10 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -2249,12 +2251,16 @@ class PhysicalLessonScreenTest {
         // The gate has closed, the held result has not gone with it.
         assertTrue(!host.state.value.objectiveMet)
         node("lesson:quickCheck").assertDoesNotExist()
+        // The result card itself, holding the one Certainty chip (not the stage header's bare chip).
+        node("quickCheck:result").assertExists()
         rule.onAllNodesWithTag("certainty:chip").assertCountEquals(1)
+        node("certainty:chip").assert(hasAnyAncestor(hasTestTag("quickCheck:result")))
         node("certainty:label").assertTextEquals("Verified")
 
         node("lesson:done").performScrollTo().performClick()
         rule.waitUntil(5_000) { host.state.value.quickCheck == null }
         rule.waitForIdle()
+        node("quickCheck:result").assertDoesNotExist()
         node("certainty:chip").assertDoesNotExist()
     }
 
