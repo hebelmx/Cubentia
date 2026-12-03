@@ -3,7 +3,7 @@ name: RubikXplorer
 description: A precise, instrument-like cube tutor. Neutral graphite chrome so the six sticker colors carry the color, one signal-violet accent, honest state indicators, light and dark designed equally.
 status: final
 created: 2026-10-29
-updated: 2026-11-22
+updated: 2026-12-03
 sources:
   - ../../prds/prd-RubikXplorer-2026-10-29/prd.md
   - ../../architecture/architecture-RubikXplorer-2026-10-29/ARCHITECTURE-SPINE.md
@@ -266,9 +266,9 @@ No pill-shaped buttons. Sticker squares in 2D nets and diagrams use `rounded.xs`
   - An *uncertain* sticker gets a dashed `accent` ring and a small "?" badge.
   - A *blank* sticker (a close call left for the Learner) is a `surface-stage-dark` well with a dashed `sticker-highlight` edge and a "?", with no sticker color, so it can never be read as white.
   - The *next sticker to mark* (the selected one) has the solid `accent` ring, which pulses slowly: opacity 100% → 35% → 100%, about 1.5 s per cycle. With reduce motion the ring is static at 3dp.
-  - *Update cue:* when a color is set, the sticker scales to about 110% and settles in about 200 ms, and a small ✓ in `on-accent` on an `accent` dot fades out over it. With reduce motion, only the ✓ shows. *(SCP 2026-11-20, #253)* The dot has a 1.5dp `cubie-body` ring, so it stays legible on every sticker color, green included; the contrast test checks the ring against all six sticker tokens (≥ 3:1).
+  - *Update cue:* when a color is set, the sticker scales to about 110% and settles in about 200 ms, and a small ✓ in `on-accent` on an `accent` dot fades out over it. With reduce motion, only the ✓ shows. *(SCP 2026-11-20, #253; ring ink per PO decision 2026-11-20, SCP 2026-12-03 po-decisions-508-documents)* The dot has a 1.5dp ring in that sticker's glyph ink (`sticker-white` on red and blue, `cubie-body` on the other four), so it stays legible on every sticker color; the contrast test checks each ring against its sticker fill (≥ 3:1).
   - *Paint mode* (SCP 2026-11-20, #249): the locked palette swatch gets a 3dp solid `accent` outline and the same ✓ badge as a retake-selected face; the other swatches stay as they are. The instruction line names the locked color with its glyph swatch. The next-sticker pulse is hidden while painting.
-  - *Editor face tabs and hold* (SCP 2026-11-20, #253): a face tab whose stickers are all set shows a small ✓ in `ink-secondary`; a tab a validation message points at shows a small dot in `sticker-highlight` (never red). Around the face being edited, a 6dp band beside each edge shows the neighbouring center's sticker color with its glyph, so the hold can be read at a glance. The face-done line ("Front done ✓ → Right") is `meta`, shows about 1.5 s, and does not move the layout.
+  - *Editor face tabs and hold* (SCP 2026-11-20, #253): a face tab whose stickers are all set shows a small ✓ in `ink-secondary`; a tab a validation message points at shows a small dot in `sticker-highlight` (never red). The tabs show in both layouts: where one face shows at a time they pick it, and above the full net they are a status strip (same ✓, dot and spoken states) whose current tab is the selected sticker's face; tapping a tab there selects that face's first sticker (PO decision 2026-11-20, SCP 2026-12-03 po-decisions-508-documents). In the one-face layout only, around the face being edited, a 6dp band beside each edge shows the neighbouring center's sticker color with its glyph, so the hold can be read at a glance; the full net has no hold bands. The face-done line ("Front done ✓ → Right") is `meta`, shows about 1.5 s, and does not move the layout.
   - *Numbered markers* from Scan review are reused in the Editor for suspect stickers (SCP 2026-11-20).
   - An *invalid piece* follows the cube-highlight rule: a 3dp `sticker-highlight` outline with a 1dp `cubie-body` inner stroke, plus its label. `status-invalid` red is not used on the cube body, where it has about 2.6:1 contrast.
   - *Close* is a normal, enabled outlined button with `ink-primary` text, never greyed.

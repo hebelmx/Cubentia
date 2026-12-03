@@ -18,13 +18,6 @@ deferred:
     location: >-
       core/domain/src/main/kotlin/dev/cubentia/domain/recognition/ScanAssembler.kt (lastLayerView)
     severity: high (unverified)
-  - summary: >-
-      Accepting a Placement suggestion ignores the Boolean that SessionHost.placeFromScan returns, so a failed progress write still starts the course.
-    evidence: |-
-      Pre-existing from Story 11.2 (the same onAccept body is at AppShell.kt L389 in baseline 7b1e10e); 11.3 only lets the Placement screen run outside Welcome. placeFromScan returns false on ProgressWrite.Failed and the caller calls startCourse anyway, with no save-failure message.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt (PlacementScreen onAccept)
-    severity: medium
 ---
 
 <intent-contract>
@@ -230,4 +223,6 @@ Status: done
 
 **Verification:** `./gradlew :app:testDebugUnitTest --tests *AppShellRecognizeTest --tests *CaseRecognitionRouteTest --tests *QuickScanScreenTest` BUILD SUCCESSFUL (AppShellRecognizeTest 8/8, CaseRecognitionRouteTest 4/4); `./gradlew spotlessApply spotlessCheck build` BUILD SUCCESSFUL; `./gradlew -p build-logic test` BUILD SUCCESSFUL.
 
-**Residual risks:** device session C (human gate) still pending: sticker order against the real unwarp (deferred, high unverified); the pre-existing Placement save-failure path (deferred).
+**Residual risks:** device session C (human gate) still pending: sticker order against the real unwarp (deferred, high unverified).
+
+*Pruned 2026-12-03 (Epic 11 retro item 106, GitHub #508):* the Placement save-failure deferral and its residual-risk clause were removed from this spec because `cf8306a`, a fix commit made before the story merged, closed them. The review record above is left as written.

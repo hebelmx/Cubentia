@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-03-2026 07:30'
+last_updated: '12-03-2026 16:18'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -1081,7 +1081,7 @@ action_items:
       prunes the spec deferrals it closes"
     owner: "SM (orchestrator)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03 (SCP po-decisions-508-documents): spec-11-3 lines pruned; pruning rule in _bmad/custom/bmad-build.toml and bmad-build-auto.toml."
     ref: "_bmad-output/implementation-artifacts/epic-11-retro-2026-11-18.md"
   - id: "epic-10-deferred-10.8-full-oq8-matrix"
     epic: 10
@@ -1372,7 +1372,7 @@ action_items:
       and never persisted (medium; deferred from #172, SessionHost.kt:198)"
     owner: "PO (hebelmx)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03 (SCP po-decisions-508-documents, PO approval 2026-12-03): AD-9 Run-scan colors bullet and Ownership Matrix row."
     ref: "_bmad-output/implementation-artifacts/spec-gh-172-reuse-start-scan-colors.md"
   - id: "issue-172-deferred-refresh-run-colors-on-full-check"
     epic: 10
@@ -1709,7 +1709,7 @@ action_items:
       no hold bands (PO decisions 2026-11-20; deferred from #253)"
     owner: "PO (hebelmx)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03 (SCP po-decisions-508-documents, PO decisions 2026-11-20): DESIGN.md cue ring in the sticker glyph ink; full-net status strip, hold bands in the one-face layout only."
     ref: "_bmad-output/implementation-artifacts/spec-gh-253-cube-editor-any-face-orientation.md"
   - id: "issue-249-deferred-device-paint-mode-talkback"
     epic: 10
@@ -2408,7 +2408,7 @@ action_items:
       deferred from #252, EXPERIENCE.md:313)"
     owner: "PO (BMad)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03 (SCP po-decisions-508-documents, PO approval 2026-12-03): EXPERIENCE.md Flow 10 steps 3-4 and the Re-placement row."
     ref: "_bmad-output/implementation-artifacts/spec-gh-252-re-placement-keeps-progress.md"
   - id: "issue-252-deferred-picker-scan-keeps-progress-note"
     epic: 11
@@ -2582,7 +2582,7 @@ action_items:
       (medium; deferred from #325, GuidedScanCloseRouteTest.kt:125)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03 (PO decision 2026-12-03: keep the app behaviour; SCP po-decisions-508-documents): EXPERIENCE.md now says Discard lands on the Learn Stage list."
     ref: "_bmad-output/implementation-artifacts/spec-gh-325-guided-scan-close-asks-before-discarding-faces.md"
   - id: "issue-325-deferred-close-discard-back-keep-untested"
     epic: 10
@@ -2984,7 +2984,7 @@ action_items:
       update them after the PO device run (low; deferred from #314)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03 (SCP po-decisions-508-documents): release-gates-v1.0.md gate 3 states the tiered limit; the 2026-11-23 device-session record is annotated only."
     ref: "_bmad-output/implementation-artifacts/spec-gh-314-render-sync-test-tiered-timeout.md"
   - id: "issue-314-deferred-high-tier-unmeasured"
     epic: 12
@@ -3036,7 +3036,7 @@ action_items:
       description remains)"
     owner: "PO (BMad)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #508 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03 (SCP po-decisions-508-documents, PO approval 2026-12-03): EXPERIENCE.md Component Patterns row Quick Check result card, as built (Story 10.29)."
     ref: "_bmad-output/implementation-artifacts/spec-10-29-solution-playback-shows-the-same-quick-check-result-as-lesso.md"
   - id: "epic-10-deferred-10.29-unknown-after-mismatch-actions"
     epic: 10
@@ -3818,7 +3818,7 @@ action_items:
       (PO decision 2026-11-27)"
     owner: "Architect (Winston)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Done 2026-12-03 (SCP po-decisions-508-documents, PO approval 2026-12-03): AD-9 Saved-calibration torch rule restored as main behaves after PR #533."
     ref: "_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md"
   - id: "issue-415-deferred-device-before-after"
     epic: 10
