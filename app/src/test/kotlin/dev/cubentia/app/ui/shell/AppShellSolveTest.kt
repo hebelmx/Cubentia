@@ -220,6 +220,8 @@ class AppShellSolveTest {
             },
             dev.cubentia.app.solver
                 .MethodSolutionCache(),
+            dev.cubentia.app.ui.solve
+                .SolutionStyleMemory(),
         )
 
     private fun click(tag: String) {

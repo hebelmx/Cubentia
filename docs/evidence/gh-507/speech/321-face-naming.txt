@@ -1,0 +1,21 @@
+Emulator TalkBack speech, extracted from logcat (utterance text and double-tap detections only). API 36. Unset sticker, painted sticker, unset sticker, face tab.
+
+## tb321.log
+02:24:21.185 "Selected"
+02:24:22.062 "Up sticker 1, not set"
+02:24:24.114 "Question mark"
+02:24:25.245 "Button"
+02:24:26.290 "Double-tap to toggle"
+02:24:38.404 "Not selected"
+02:24:39.436 "White sticker, up face, position 1"
+02:24:42.247 "Button"
+02:24:43.286 "Double-tap to toggle"
+02:24:46.517 "Not selected"
+02:24:47.573 "Up sticker 3, not set"
+02:24:49.653 "Question mark"
+02:24:50.761 "Button"
+02:24:51.810 "Double-tap to toggle"
+02:24:54.557 "selected. "
+02:24:55.445 "Up face"
+02:24:56.399 "Tab"
+02:24:57.049 "1 of 6. In list. 6 items"

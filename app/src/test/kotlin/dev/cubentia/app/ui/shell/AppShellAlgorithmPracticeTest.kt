@@ -29,6 +29,7 @@ import dev.cubentia.app.solver.SolverSource
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.recognize.RecognizeFlowViewModel
 import dev.cubentia.app.ui.solve.SolutionStyle
+import dev.cubentia.app.ui.solve.SolutionStyleMemory
 import dev.cubentia.app.ui.solve.SolutionStyleViewModel
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -125,7 +126,7 @@ class AppShellAlgorithmPracticeTest {
                 override suspend fun load(onGenerating: () -> Unit): SolverLoad = SolverLoad.Ready(solver)
             },
         )
-    private val styles = SolutionStyleViewModel({ SolveByMethod(it) }, MethodSolutionCache())
+    private val styles = SolutionStyleViewModel({ SolveByMethod(it) }, MethodSolutionCache(), SolutionStyleMemory())
     private val recognizeFlow = RecognizeFlowViewModel()
     private val started = mutableListOf<Effect.QuickCheck>()
     private lateinit var back: OnBackPressedDispatcher

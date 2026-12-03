@@ -70,6 +70,7 @@ import dev.cubentia.app.ui.recognize.RecognizeScreen
 import dev.cubentia.app.ui.settings.SettingsScreen
 import dev.cubentia.app.ui.solve.ResolveState
 import dev.cubentia.app.ui.solve.SegmentLabels
+import dev.cubentia.app.ui.solve.SolutionStyleMemory
 import dev.cubentia.app.ui.solve.SolutionStyleViewModel
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.solve.SolvePhase
@@ -179,7 +180,11 @@ fun AppShell(
     solveDeadline: SolveDeadline = SolveDeadline.RELEASE,
     solutionStyles: SolutionStyleViewModel =
         remember(solveDeadline) {
-            SolutionStyleViewModel({ SolveByMethod(it, deadlineMillis = solveDeadline.millis) }, MethodSolutionCache())
+            SolutionStyleViewModel(
+                { SolveByMethod(it, deadlineMillis = solveDeadline.millis) },
+                MethodSolutionCache(),
+                SolutionStyleMemory(),
+            )
         },
 ) {
     PreferenceProvider(preferenceStore) {

@@ -1,6 +1,10 @@
 package dev.cubentia.app.ui.solve
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.cubentia.app.solver.MethodSolutionCache
 import dev.cubentia.app.solver.MethodSolverFactory
 import dev.cubentia.application.usecase.MethodSolveFunction
@@ -49,6 +53,7 @@ class SolutionStyleViewModelTest {
     private val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
     private val scopes = mutableListOf<Job>()
     private val cache = MethodSolutionCache()
+    private val memory = SolutionStyleMemory()
 
     private val move = FaceTurn(Face.R, Turn.CLOCKWISE)
     private val input = CubeState.SOLVED.apply(move)
@@ -87,10 +92,15 @@ class SolutionStyleViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(): SolutionStyleViewModel =
-        SolutionStyleViewModel(MethodSolverFactory { SolveByMethod(it, deadline, search) }, cache)
+    private fun viewModel(): SolutionStyleViewModel = newViewModel().also { it.opened(input, shortest, fromAcceptedScan = false) }
+
+    private fun newViewModel(): SolutionStyleViewModel =
+        SolutionStyleViewModel(MethodSolverFactory { SolveByMethod(it, deadline, search) }, cache, memory)
             .also { scopes += it.viewModelScope.coroutineContext.job }
-            .also { it.opened(input, shortest, fromAcceptedScan = false) }
+
+    /** A ViewModel owned by [store], so clearing it is what destroying the Activity does. */
+    private fun viewModelIn(store: ViewModelStore): SolutionStyleViewModel =
+        ViewModelProvider(store, viewModelFactory { initializer { newViewModel() } })[SolutionStyleViewModel::class.java]
 
     private fun SolutionStyleViewModel.tap(style: SolutionStyle) = choose(style, bundle, { revision }) { restarts += it }
 
@@ -274,6 +284,36 @@ class SolutionStyleViewModelTest {
         vm.left()
         assertNull(vm.input)
         assertEquals(SolutionStyleState(), vm.state.value)
+    }
+
+    @Test fun aPlaybackOutlivesItsDestroyedActivity() {
+        val store = ViewModelStore()
+        val first = viewModelIn(store)
+        first.opened(input, shortest, fromAcceptedScan = true)
+        first.tap(SolutionStyle.BEGINNER)
+        val loaded = first.awaitState { it.playing == SolutionStyle.BEGINNER }
+        awaitRestarts(1)
+        held.set(true)
+        first.tap(SolutionStyle.TWO_LOOK)
+        store.clear()
+        held.set(false)
+
+        val next = viewModelIn(ViewModelStore())
+        assertEquals(input, next.input)
+        assertTrue(next.fromAcceptedScan)
+        assertEquals(loaded, next.state.value)
+        next.tap(SolutionStyle.SHORTEST)
+        awaitRestarts(2)
+        assertEquals(shortest, restarts[1])
+    }
+
+    @Test fun aClosedPlaybackIsNotTakenBackByTheNextActivity() {
+        val store = ViewModelStore()
+        val first = viewModelIn(store)
+        first.opened(input, shortest, fromAcceptedScan = false)
+        first.left()
+        store.clear()
+        assertNull(viewModelIn(ViewModelStore()).input)
     }
 
     @Test fun theSuggestionFollowsProgress() {
