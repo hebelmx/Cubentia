@@ -615,11 +615,12 @@ private fun LessonBody(
                 scope.launch { demonstrateStep(host, renderer, demonstration, shownStep, reduceMotion, onPlayingMove, onPlayingState) }
         }
     }
-    val send: ((Instant) -> SessionEvent) -> Unit = { event ->
+    val sendThen: ((Instant) -> SessionEvent, (List<Presentation>) -> Unit) -> Unit = { event, reduced ->
         stopReorientation()
         physicalInstruction = null
         scope.launch {
             val presentation = host.dispatch(event).presentation
+            reduced(presentation)
             renderer.submit(presentation.toItems())
             presentation.filterIsInstance<Presentation.Instruct>().lastOrNull()?.let {
                 // Compose the cleared value first, or a repeated instruction is no change to the live region.
@@ -628,6 +629,7 @@ private fun LessonBody(
             }
         }
     }
+    val send: ((Instant) -> SessionEvent) -> Unit = { event -> sendThen(event) {} }
     val pulse = if (isPhysical) 0f else rememberObjectivePulse(decision.satisfied, reduceMotion)
     val mode = session.teachingMode
     val stepMove =
@@ -656,6 +658,11 @@ private fun LessonBody(
             }
     // #298: after a mismatch the highlight lasts until the next *Done*.
     val quickCheckSuggestion = rememberQuickCheckSuggestion(session.syncState, lesson.id)
+    // A *Done* or Move key confirm. Only an applied one returns presentation: one the reducer ignores keeps the highlight
+    // (GH #501).
+    val confirmMove: (Move) -> Unit = { move ->
+        sendThen({ SessionEvent.PhysicalConfirmed(move, it) }) { if (it.isNotEmpty()) quickCheckSuggestion.done() }
+    }
     val panel: @Composable (Modifier) -> Unit = { panelModifier ->
         LessonPanel(
             objective = strings.resolve(lesson.objective),
@@ -725,10 +732,7 @@ private fun LessonBody(
             onConfirmEnter = { showManualEditor = true },
             onDone = {
                 showMoveKeyBar = false
-                stepMove?.let { move ->
-                    quickCheckSuggestion.done()
-                    send { SessionEvent.PhysicalConfirmed(move, it) }
-                }
+                stepMove?.let(confirmMove)
             },
             onDidSomethingElse = { showMoveKeyBar = true },
             onMismatchReported = { send { SessionEvent.MismatchReported(it) } },
@@ -818,8 +822,7 @@ private fun LessonBody(
             val onMoveKey: (Move) -> Unit = { move ->
                 if (isPhysical) {
                     showMoveKeyBar = false
-                    quickCheckSuggestion.done()
-                    send { SessionEvent.PhysicalConfirmed(move, it) }
+                    confirmMove(move)
                 } else {
                     send { SessionEvent.MoveCommitted(MoveIntent(move).move, it) }
                 }

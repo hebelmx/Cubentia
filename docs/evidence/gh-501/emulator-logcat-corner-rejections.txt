@@ -1,0 +1,5 @@
+emulator-5580 (GalaxyS24FE_API36), debug build, LiteRtCornerDetectorDeviceTest (am instrument, both tests): OK (2 tests)
+logcat lines matching "Corner model output rejected" over the whole run, with their count:
+
+  1 I LiteRtCornerDetector: Corner model output rejected: keypoints that are not a cube
+  1 I LiteRtCornerDetector: Corner model output rejected: presence below the threshold

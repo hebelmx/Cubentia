@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -237,6 +238,9 @@ private fun labelInset(direction: LayoutDirection): PaddingValues {
     return PaddingValues(start = button.calculateStartPadding(direction), end = button.calculateEndPadding(direction))
 }
 
+/** Material 3's own padding around the `RadioButton` circle. */
+private val RADIO_PADDING = 2.dp
+
 /** One option of a mutually exclusive group; the whole row, label included, selects it. */
 @Composable
 private fun SettingRadio(
@@ -255,7 +259,13 @@ private fun SettingRadio(
             .padding(inset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.testTag("settings:$tag:radio"))
+        // The radio pads its own circle: pull it back so the circle starts where the labels do (GH #501). `offset`
+        // mirrors in right-to-left and moves nothing else.
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.offset(x = -RADIO_PADDING).testTag("settings:$tag:radio"),
+        )
         Text(stringResource(labelId))
     }
 }

@@ -591,6 +591,14 @@ private fun ShellContent(
         }
     }
 
+    // Giving up the whole-Course check returns to where its picker was: Learn's picker stays (with no abandon line on
+    // it), Placement's solved outcome shows again from its surviving phase (GH #501), Welcome gets its abandon line.
+    fun giveUpCourseCheck() {
+        if (entryLevelFrom == "learn") return
+        if (entryLevelFrom != "placement") welcomeAbandoned = true
+        entryLevelFrom = null
+    }
+
     fun startStageOne() {
         startCourse(
             ready
@@ -615,7 +623,11 @@ private fun ShellContent(
     // still set once neither is the active screen is a late scan outcome (or a denial) for a flow the Learner already
     // left, so it is dropped instead of rendering.
     val recognizeOffersPlacement = tab == Tab.LIBRARY && openAlgorithm == null && recognizePhase != RecognizePhase.Idle
-    val placementStale = openSkipCheck != null || (welcome == false && !recognizeOffersPlacement && !placementFromLearn)
+    // The skip-ahead check opened from the solved outcome's picker keeps the run underneath, for giving it up (GH #501).
+    val checkOverPlacement = openSkipCheck != null && entryLevelFrom == "placement"
+    val placementStale =
+        !checkOverPlacement &&
+            (openSkipCheck != null || (welcome == false && !recognizeOffersPlacement && !placementFromLearn))
     // A Placement run from Learn ends once its phase returns to Idle after having left it.
     LaunchedEffect(placementPhase) {
         if (placementPhase != PlacementPhase.Idle) {
@@ -628,14 +640,30 @@ private fun ShellContent(
     LaunchedEffect(placementStale, placementPhase, placementScanState) {
         if (placementStale && (placementPhase != PlacementPhase.Idle || placementScanState != null)) placementFlow.reset()
     }
+    // The solved outcome's picker outlives its Placement phase only across process death: its caller is dropped (GH #501).
+    val entryLevelOrphaned = entryLevelFrom == "placement" && placementPhase == PlacementPhase.Idle
+    LaunchedEffect(entryLevelOrphaned) { if (entryLevelOrphaned) entryLevelFrom = null }
     val placementScan = onPlacementScan.takeIf { ready != null && flags.isEnabled(FeatureFlag.PLACEMENT) }
     if (ready != null && placementScan != null && placementPhase != PlacementPhase.Idle && !placementStale &&
         entryLevelFrom != "placement"
     ) {
-        // A re-placement from Learn (GH #252): a Course Stage the Learner already reached opens without any write.
+        // A re-placement from Learn (GH #252): a Stage the Learner already reached, 2-look included (GH #501), opens
+        // without any write. While an accept write saves, the progress the result showed decides, not the refreshed one.
         val course = ready.bundle.stages
+        val allStages = course + ready.bundle.twoLookStages
+        val shownProgress = placementFlow.shownProgress ?: progressEvents
         val reachedFromLearn: (Stage) -> Boolean = { stage ->
-            placementFromLearn && stage in course && StageProgress.status(stage, course, progressEvents) != StageStatus.LOCKED
+            // A 2-look Stage is reached only with the whole Course finished: until then Learn has no row to open and the
+            // accept write still has Course Stages to skip.
+            val courseFirst =
+                stage in course ||
+                    course.none {
+                        val status = StageProgress.status(it, course, shownProgress)
+                        status == StageStatus.LOCKED || status == StageStatus.IN_PROGRESS
+                    }
+            // A Course Stage is judged as Learn shows it, with the Course list alone: a 2-look event unlocks none.
+            val judgedWith = if (stage in course) course else allStages
+            placementFromLearn && courseFirst && StageProgress.status(stage, judgedWith, shownProgress) != StageStatus.LOCKED
         }
 
         fun openReached(stage: Stage) {
@@ -655,11 +683,11 @@ private fun ShellContent(
                     if (target == course.first()) {
                         placementFlow.accepted(target.id)
                         startStageOne()
-                    } else if (!faster && reachedFromLearn(target)) {
+                    } else if (reachedFromLearn(target)) {
                         openReached(target)
                     } else {
                         // Runs in the view model's scope so recreating the Activity mid-write keeps the outcome.
-                        placementFlow.accept(target.id, faster) {
+                        placementFlow.accept(target.id, faster, shownProgress) {
                             host.placeFromScan(target.id, if (target in course) course else course + target)
                         }
                     }
@@ -681,7 +709,7 @@ private fun ShellContent(
         )
         return
     }
-    if (ready != null && entryLevelFrom != null && openSkipCheck == null) {
+    if (ready != null && entryLevelFrom != null && !entryLevelOrphaned && openSkipCheck == null) {
         val fromLearn = entryLevelFrom == "learn"
         EntryLevelScreen(
             strings = ready.strings,
@@ -712,6 +740,7 @@ private fun ShellContent(
                     }
                 },
             scanBeta = flags.showsBeta(FeatureFlag.PLACEMENT),
+            scanKeepsProgress = fromLearn,
             saving = entryLevelSaving,
             saveFailed = entryLevelFailed,
             modifier = modifier,
@@ -881,11 +910,7 @@ private fun ShellContent(
                 scope.launch { host.endSession() }
                 if (!wasSatisfied) {
                     if (isCourse) {
-                        // Given up from Learn's picker: back to the picker, with no abandon line on it.
-                        if (entryLevelFrom != "learn") {
-                            entryLevelFrom = null
-                            welcomeAbandoned = true
-                        }
+                        giveUpCourseCheck()
                     } else if (stageId != null) {
                         stageAbandoned = stageId
                     }
@@ -903,6 +928,9 @@ private fun ShellContent(
                 openSkipCheck = null
                 if (isCourse) {
                     entryLevelFrom = null
+                    // Passing ends a Placement run kept under the check (GH #501), so its outcome does not show again.
+                    placementFlow.reset()
+                    placementFromLearn = false
                     welcome = false
                     welcomeAbandoned = false
                     tab = Tab.LEARN
@@ -935,10 +963,7 @@ private fun ShellContent(
             openSkipCheck = null
             scope.launch { host.endSession() }
             if (isCourse) {
-                if (entryLevelFrom != "learn") {
-                    entryLevelFrom = null
-                    welcomeAbandoned = true
-                }
+                giveUpCourseCheck()
             } else if (stageId != null) {
                 stageAbandoned = stageId
             }

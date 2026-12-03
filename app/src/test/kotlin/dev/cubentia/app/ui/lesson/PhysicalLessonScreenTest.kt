@@ -87,6 +87,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Acceptance criteria tests for Story 8.2: Follow a Lesson on my real cube.
@@ -2251,6 +2252,84 @@ class PhysicalLessonScreenTest {
         assertTrue(host.state.value.expected != midStep)
         assertTrue(!host.state.value.objectiveMet)
         assertQuickCheckHighlighted(false)
+    }
+
+    // GH #501: a confirm the reducer ignores keeps the highlight.
+
+    @Test fun aDoneTheReducerIgnoresKeepsTheAfterMismatchHighlight() {
+        val host = heldHost()
+        openLessonMidStep(host, mutableListOf())
+        reportMismatch(host)
+        node("mismatch:matchesAfterAll").performScrollTo().performClick()
+        rule.waitUntil(5_000) { host.state.value.syncState == SyncState.PHYSICAL_PREDICTED }
+        rule.waitForIdle()
+        assertQuickCheckHighlighted(true)
+
+        assertIgnoredConfirmKeepsTheHighlight(host, "lesson:done")
+    }
+
+    @Test fun aMoveKeyTheReducerIgnoresKeepsTheAfterMismatchHighlight() {
+        val host = heldHost()
+        openLessonMidStep(host, mutableListOf())
+        reportMismatch(host)
+        assertQuickCheckHighlighted(true)
+        // Rung 1's Move keys; the Quick Check icon is not on that rung.
+        node("mismatch:nextQuestion").performScrollTo().performClick()
+        rule.waitForIdle()
+
+        assertIgnoredConfirmKeepsTheHighlight(host, "moveKey:D")
+    }
+
+    private val reduced = mutableListOf<SessionEvent>()
+
+    /** Runs blocks inline, except while [holding]: then they wait in [held], so a tap's dispatch can be reduced late. */
+    private class HoldingDispatcher : CoroutineDispatcher() {
+        var holding = false
+        val held = ArrayDeque<Runnable>()
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            if (holding) held.add(block) else block.run()
+        }
+    }
+
+    private val sessionDispatcher = HoldingDispatcher()
+
+    private fun heldHost() = SessionHost(TickingClock(), sessionDispatcher, reduced = { reduced += it })
+
+    /**
+     * Taps [tag] with the session's dispatcher held, moves the session to the confirm card, then lets the tap's Move reach
+     * the reducer, which ignores it there; confirms the cube matches and expects the highlight still on.
+     */
+    private fun assertIgnoredConfirmKeepsTheHighlight(
+        host: SessionHost,
+        tag: String,
+    ) {
+        val expected = host.state.value.expected
+        node(tag).performScrollTo()
+        rule.waitForIdle()
+        reduced.clear()
+        sessionDispatcher.holding = true
+        node(tag).performClick()
+        rule.waitUntil(5_000) { sessionDispatcher.held.isNotEmpty() }
+        sessionDispatcher.holding = false
+        runBlocking {
+            host.dispatch { SessionEvent.ModeSwitched(CubeMode.VIRTUAL, it) }
+            host.dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
+        }
+        assertEquals(SyncState.PHYSICAL_AWAITING_CONFIRM, host.state.value.syncState)
+        rule.runOnIdle { while (sessionDispatcher.held.isNotEmpty()) sessionDispatcher.held.removeFirst().run() }
+        rule.waitForIdle()
+        assertTrue("$tag dispatched no Move", reduced.any { it is SessionEvent.PhysicalConfirmed && it.move != null })
+        assertEquals(SyncState.PHYSICAL_AWAITING_CONFIRM, host.state.value.syncState)
+        runBlocking { host.dispatch { SessionEvent.PhysicalConfirmed(null, it) } }
+        rule.waitForIdle()
+
+        assertEquals(SyncState.PHYSICAL_PREDICTED, host.state.value.syncState)
+        assertEquals(expected, host.state.value.expected)
+        assertQuickCheckHighlighted(true)
     }
 
     @Test fun theAfterMismatchHighlightSurvivesRecreationUntilTheNextDone() {

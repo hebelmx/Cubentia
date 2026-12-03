@@ -20,6 +20,17 @@ internal object CornerModelTransform {
     const val CROP_RADIUS_MULTIPLIER = dev.cubentia.app.camera.CORNER_MODEL_CROP_RADIUS_MULTIPLIER
     const val DEFAULT_PRESENCE_THRESHOLD = 0.55f
 
+    /** Why [decode] returned null (GH #501), so a mis-exported model shows in device diagnostics. */
+    enum class Rejection(
+        val reason: String,
+    ) {
+        SHORT_OUTPUT("output shorter than $OUTPUT_FLOATS floats"),
+        NON_FINITE("a non-finite value"),
+        OUT_OF_RANGE("a value outside [0, 1]"),
+        LOW_PRESENCE("presence below the threshold"),
+        GEOMETRY("keypoints that are not a cube"),
+    }
+
     /** Maps upright normalized crop coords `(u, v) in [0, 1]^2` to frame pixels `(x, y)` using the inverse of ViewfinderGrid rotation. */
     fun cropToFrame(
         u: Double,
@@ -135,21 +146,27 @@ internal object CornerModelTransform {
      * any normalized keypoint coordinate outside the closed range `[0, 1]` (never clamped), on low presence, or on
      * invalid geometry. The model head is a sigmoid (`tools/corner-model/train_corner_model.py`), so a value outside
      * `[0, 1]` means a wrong or mis-exported model and is rejected rather than clamped.
+     * Only the first [OUTPUT_FLOATS] values are read. Every null reports why to [onRejected]; nothing here throws.
      */
     fun decode(
         output: FloatArray,
         guide: CornerGuide,
         presenceThreshold: Float = DEFAULT_PRESENCE_THRESHOLD,
+        onRejected: (Rejection) -> Unit = {},
     ): CornerLocator.Location? {
-        if (output.size < OUTPUT_FLOATS) return null
+        fun rejected(why: Rejection): CornerLocator.Location? {
+            onRejected(why)
+            return null
+        }
+        if (output.size < OUTPUT_FLOATS) return rejected(Rejection.SHORT_OUTPUT)
         for (i in 0 until OUTPUT_FLOATS) {
-            if (!output[i].isFinite()) return null
+            if (!output[i].isFinite()) return rejected(Rejection.NON_FINITE)
         }
         for (i in 0 until OUTPUT_FLOATS) {
-            if (output[i] !in 0f..1f) return null
+            if (output[i] !in 0f..1f) return rejected(Rejection.OUT_OF_RANGE)
         }
         val presence = output[0]
-        if (presence < presenceThreshold) return null
+        if (presence < presenceThreshold) return rejected(Rejection.LOW_PRESENCE)
         val center = guide.vertices().last()
         val half = guide.radius * CROP_RADIUS_MULTIPLIER
         val rot = Math.floorMod(guide.rotationDegrees, 360)
@@ -159,7 +176,7 @@ internal object CornerModelTransform {
                 val v = output[2 + idx * 2].toDouble()
                 cropToFrame(u, v, center.x, center.y, half, rot)
             }
-        if (!CornerLocator.isValidCubeGeometry(points, guide)) return null
+        if (!CornerLocator.isValidCubeGeometry(points, guide)) return rejected(Rejection.GEOMETRY)
         return CornerLocator.Location(guide.quads(points), presence.toDouble())
     }
 }

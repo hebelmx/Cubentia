@@ -13,6 +13,7 @@ import dev.cubentia.domain.lastlayer.LastLayerMatcher
 import dev.cubentia.domain.text.Text
 import dev.cubentia.domain.tutor.Placement
 import dev.cubentia.domain.tutor.PlacementOutcome
+import dev.cubentia.domain.tutor.ProgressEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,6 +68,19 @@ class PlacementFlowViewModel private constructor(
     private val mutableAcceptance = MutableStateFlow<PlacementAcceptance>(PlacementAcceptance.Idle)
     val acceptance = mutableAcceptance.asStateFlow()
 
+    private var acceptShown: List<ProgressEvent>? = null
+
+    /**
+     * The progress the result showed when its accept write started, while that write is saving or saved (GH #501): the
+     * result decides from it until navigation, so the write's own refresh never flips it. Null: read live progress.
+     * Held here so it survives an Activity recreation; read it where [acceptance] is observed.
+     */
+    val shownProgress: List<ProgressEvent>?
+        get() =
+            acceptShown.takeIf {
+                mutableAcceptance.value == PlacementAcceptance.Saving || mutableAcceptance.value is PlacementAcceptance.Saved
+            }
+
     /** Bumped by [reset], so a write still saving when the flow is reset cannot report into the next one. */
     private var acceptEpoch = 0
 
@@ -78,14 +92,19 @@ class PlacementFlowViewModel private constructor(
         mutablePhase.value = next
     }
 
-    /** Runs the accept write [save] in this view model's scope; ignored while a write is already saving. */
+    /**
+     * Runs the accept write [save] in this view model's scope, keeping the progress the result [shown] for
+     * [shownProgress]; ignored while a write is already saving.
+     */
     fun accept(
         stageId: StageId,
         faster: Boolean,
+        shown: List<ProgressEvent>? = null,
         save: suspend () -> Boolean,
     ) {
         if (mutableAcceptance.value == PlacementAcceptance.Saving) return
         val epoch = acceptEpoch
+        acceptShown = shown
         mutableAcceptance.value = PlacementAcceptance.Saving
         viewModelScope.launch {
             val saved =

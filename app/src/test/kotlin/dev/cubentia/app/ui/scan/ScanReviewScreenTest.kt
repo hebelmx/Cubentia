@@ -881,6 +881,45 @@ class ScanReviewScreenTest {
     @Test fun `secondary buttons draw ink-primary on surface-base in the dark theme on a light window`() =
         assertSecondaryButtonsLegible(darkTheme = true, tokens = DarkTokens)
 
+    // GH #501: the calibration offer and retake mode's *Cancel* are the same secondary button.
+
+    @Test fun `the calibration offer and retake Cancel draw as secondary buttons in the light theme`() =
+        assertOfferAndCancelLegible(darkTheme = false, tokens = LightTokens)
+
+    @Test fun `the calibration offer and retake Cancel draw as secondary buttons in the dark theme`() =
+        assertOfferAndCancelLegible(darkTheme = true, tokens = DarkTokens)
+
+    private fun assertOfferAndCancelLegible(
+        darkTheme: Boolean,
+        tokens: CubentiaTokens,
+    ) {
+        calibrate = {}
+        retake = {}
+        launch(darkTheme = darkTheme)
+        assertLabelOnSurface("review:calibrate:offer", tokens)
+        assertHairlineBorder("review:calibrate:offer", tokens)
+        rule.onNodeWithTag("review:retakeFaces").performScrollTo().performClick()
+        assertLabelOnSurface("review:retake:cancel", tokens)
+        assertHairlineBorder("review:retake:cancel", tokens)
+    }
+
+    /** The middle of the left edge is the button's border. */
+    private fun assertHairlineBorder(
+        tag: String,
+        tokens: CubentiaTokens,
+    ) {
+        val pixels =
+            rule
+                .onNodeWithTag(tag)
+                .performScrollTo()
+                .captureToImage()
+                .toPixelMap()
+        val edge = pixels[0, pixels.height / 2]
+        val expected = tokens.hairline
+        val channels = listOf(edge.red - expected.red, edge.green - expected.green, edge.blue - expected.blue)
+        assertTrue("$tag border $edge is not hairline $expected", channels.all { abs(it) <= INK_TOLERANCE })
+    }
+
     @Test fun `close stays enabled and ink-primary after an edit and while painting`() {
         launch(darkTheme = true)
         rule.onNodeWithTag("swatch:WHITE").performScrollTo().performClick()
@@ -1416,7 +1455,8 @@ class ScanReviewScreenTest {
         review = suspectReview()
         launch()
         val reason = "Each color should appear on exactly nine stickers. The camera may have misread a sticker."
-        rule.onNodeWithTag("review:instruction").assertTextEquals("$reason Check the outlined piece.")
+        assertEquals(2, review.suspects.size)
+        rule.onNodeWithTag("review:instruction").assertTextEquals("$reason Check the outlined stickers.")
         val line = rule.onNodeWithTag("review:problem:0").performScrollTo()
         line.assertTextEquals(reason)
         assertEquals(
@@ -1424,6 +1464,24 @@ class ScanReviewScreenTest {
                 "Back face, position 6; Left face, position 4.",
             line.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single(),
         )
+    }
+
+    @Test fun `wrong counts with exactly one suspect point at the outlined sticker`() {
+        // Only the yellow at 39 measures close to another color (orange).
+        val measured =
+            miscounted.mapIndexed { index, color -> if (index == 39) Lab(70.0, 30.0, 70.0) else labs.getValue(color) }
+        review =
+            ScanReview.from(
+                ScanResult.Full(Facelets(miscounted), List(54) { StickerConfidence.CONFIDENT }, measured),
+                CalibrationCenters(labs),
+            )
+        assertEquals(listOf(39), review.suspects.map { it.index })
+        launch()
+        rule
+            .onNodeWithTag("review:instruction")
+            .assertTextEquals(
+                "Each color should appear on exactly nine stickers. The camera may have misread a sticker. Check the outlined sticker.",
+            )
     }
 
     @Test fun `painting the last blank that leaves the counts off focuses the counts line led by the top suspect`() {

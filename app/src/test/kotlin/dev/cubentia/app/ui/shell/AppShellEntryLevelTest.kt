@@ -58,6 +58,7 @@ import dev.cubentia.domain.cube.ValidationResult
 import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageProgress
 import dev.cubentia.domain.tutor.StageStatus
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -69,6 +70,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Instant
 
 /** Story 14.1 (FR-4, AD-10, AD-18, UX Flow 8): the entry-level picker and the Learn *Find my place* sheet. */
 @RunWith(RobolectricTestRunner::class)
@@ -97,6 +99,12 @@ class AppShellEntryLevelTest {
     private lateinit var back: OnBackPressedDispatcher
     private var scanCount = 0
     private var failWrite = false
+
+    /** Holds the next append until completed with its result; later appends are not held. */
+    private var heldWrite: CompletableDeferred<ProgressSave>? = null
+
+    /** Without the serial writer a second write can overtake a held one, to refresh progress while it is held. */
+    private var serialHost = true
     private val records = mutableListOf<ProgressRecord>()
     private val events get() = records.map { it.event }
     private val repository =
@@ -105,11 +113,22 @@ class AppShellEntryLevelTest {
 
             override suspend fun append(records: List<ProgressRecord>): ProgressSave {
                 if (failWrite) return ProgressSave.Failed
+                heldWrite?.let { held ->
+                    heldWrite = null
+                    if (held.await() != ProgressSave.Saved) return ProgressSave.Failed
+                }
                 this@AppShellEntryLevelTest.records.addAll(records)
                 return ProgressSave.Saved
             }
         }
-    private val host = SessionHost(clock = TickingClock(), confined = Dispatchers.Main.immediate, writer = writer, progress = repository)
+    private val host by lazy {
+        SessionHost(
+            clock = TickingClock(),
+            confined = Dispatchers.Main.immediate,
+            writer = writer.takeIf { serialHost },
+            progress = repository,
+        )
+    }
 
     @After
     fun closeWriter() {
@@ -720,6 +739,157 @@ class AppShellEntryLevelTest {
         rule.assertClickablesLabelled("Find my place")
         rule.assertClickablesAtLeast48dp("Find my place")
         rule.assertNoTextOverflow("Find my place")
+    }
+
+    // GH #501: the picker's keeps-progress note.
+
+    @Test
+    fun `the picker opened from Learn shows the keeps-progress note with Not sure Scan my cube`() {
+        show(welcome = false, placement = true)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:scan").performScrollTo().assertIsDisplayed()
+        rule
+            .onNodeWithTag("entryLevel:scan:keepsProgress")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextEquals("This keeps your progress. Stages you've finished stay as they are.")
+    }
+
+    @Test
+    fun `the picker opened from Welcome shows no keeps-progress note`() {
+        show(placement = true)
+        openPickerFromWelcome()
+        rule.onNodeWithTag("entryLevel:scan").assertExists()
+        rule.onNodeWithTag("entryLevel:scan:keepsProgress").assertDoesNotExist()
+    }
+
+    @Test
+    fun `with PLACEMENT off the picker opened from Learn shows no keeps-progress note`() {
+        show(welcome = false)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:scan").assertDoesNotExist()
+        rule.onNodeWithTag("entryLevel:scan:keepsProgress").assertDoesNotExist()
+    }
+
+    // GH #501: the reached decision holds while the accept write saves.
+
+    /** Taps *Start* on a Middle layer suggestion with its write held, then lets another write reach that Stage. */
+    private fun startThenRefreshProgress(): CompletableDeferred<ProgressSave> {
+        serialHost = false
+        seedCompleted(*stageLessons(0))
+        show(welcome = false, placement = true)
+        scanFromSheet("lesson-04-01")
+        rule.onNodeWithTag("placement:suggestion", useUnmergedTree = true).assertTextEquals("Start at Middle layer?")
+        val held = CompletableDeferred<ProgressSave>()
+        heldWrite = held
+        rule.onNodeWithTag("placement:start").performClick()
+        rule.waitUntil(5_000) { heldWrite == null }
+        runBlocking(Dispatchers.Main.immediate) { assertTrue(host.placeFromScan(bundle.stages[3].id, bundle.stages)) }
+        rule.waitForIdle()
+        assertEquals(StageStatus.IN_PROGRESS, StageProgress.status(bundle.stages[3], bundle.stages, host.progressEvents.value))
+        return held
+    }
+
+    private fun assertStillSuggested() {
+        rule.onNodeWithTag("placement:suggestion", useUnmergedTree = true).assertTextEquals("Start at Middle layer?")
+        rule.onNodeWithTag("placement:start").assertExists()
+        rule.onNodeWithTag("placement:alreadyReached", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("placement:openStage").assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress refreshing before the Start write is reported saved keeps the suggestion and Start`() {
+        val held = startThenRefreshProgress()
+        assertStillSuggested()
+
+        held.complete(ProgressSave.Saved)
+        waitForTag("stageDetail:title")
+        rule.onNodeWithTag("stageDetail:title").assertTextContains("Middle layer")
+    }
+
+    @Test
+    fun `after a failed Start write the result reads live progress again`() {
+        val held = startThenRefreshProgress()
+        assertStillSuggested()
+
+        held.complete(ProgressSave.Failed)
+        waitForTag("placement:openStage")
+        rule.onNodeWithTag("placement:alreadyReached", useUnmergedTree = true).assertTextEquals("You've already reached Middle layer.")
+        rule.onNodeWithTag("placement:start").assertDoesNotExist()
+    }
+
+    // GH #501: an already reached 2-look Stage opens without a write.
+
+    /** The whole Course skipped by choice, which satisfies the Stage before the first 2-look Stage. */
+    private fun seedCourseSkipped() =
+        bundle.stages.forEach {
+            records +=
+                ProgressRecord("seed", records.size + 1L, ProgressEvent.StageSkippedByChoice(it.id, Instant.fromEpochMilliseconds(0)))
+        }
+
+    private fun assertTwoLookOpensWithoutWriting(pick: () -> Unit) {
+        seedCourseSkipped()
+        val seeded = records.toList()
+        val first = bundle.twoLookStages.first()
+        assertTrue(StageProgress.status(first, bundle.stages + bundle.twoLookStages, events) != StageStatus.LOCKED)
+        show(welcome = false, placement = true)
+        scanFromSheet("lesson-05-01")
+
+        pick()
+
+        waitForTag("stageDetail:title")
+        rule.onNodeWithTag("stageDetail:title").assertTextContains(bundle.strings.getValue(first.title.value))
+        runBlocking { writer.flush() }
+        assertEquals(seeded, records)
+    }
+
+    @Test
+    fun `a Learn re-placement's Faster last layer opens an already reached 2-look Stage and writes nothing`() =
+        assertTwoLookOpensWithoutWriting { rule.onNodeWithTag("placement:fasterLastLayer").performScrollTo().performClick() }
+
+    @Test
+    fun `a Learn re-placement's reached 2-look chooser row opens it and writes nothing`() =
+        assertTwoLookOpensWithoutWriting {
+            val tag = "placement:stage:${bundle.twoLookStages.first().id.value}"
+            rule.onNodeWithTag("placement:chooseAnother").performScrollTo().performClick()
+            waitForTag(tag)
+            rule.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+
+    @Test
+    fun `a Learn re-placement's Faster last layer to a LOCKED 2-look Stage still adds its events`() {
+        seedCompleted(*stageLessons(0))
+        val seeded = records.toList()
+        val first = bundle.twoLookStages.first()
+        assertEquals(StageStatus.LOCKED, StageProgress.status(first, bundle.stages + bundle.twoLookStages, events))
+        show(welcome = false, placement = true)
+        scanFromSheet("lesson-05-01")
+        rule.onNodeWithTag("placement:fasterLastLayer").performScrollTo().performClick()
+
+        waitForTag("learn:fasterLastLayer")
+        assertEquals(seeded, records.take(seeded.size))
+        assertEquals(first.id, events.filterIsInstance<ProgressEvent.StageUnlocked>().single().stageId)
+    }
+
+    @Test
+    fun `a 2-look Stage unlocked ahead of an unfinished Course is not reached, so the accept write still skips the Course`() {
+        seedCompleted(*stageLessons(0))
+        records +=
+            ProgressRecord(
+                "seed",
+                records.size + 1L,
+                ProgressEvent.StageSkippedByChoice(bundle.stages.last().id, Instant.fromEpochMilliseconds(0)),
+            )
+        val seeded = records.toList()
+        val first = bundle.twoLookStages.first()
+        assertTrue(StageProgress.status(first, bundle.stages + bundle.twoLookStages, events) != StageStatus.LOCKED)
+        show(welcome = false, placement = true)
+        scanFromSheet("lesson-05-01")
+        rule.onNodeWithTag("placement:fasterLastLayer").performScrollTo().performClick()
+
+        waitForTag("learn:fasterLastLayer")
+        assertEquals(seeded, records.take(seeded.size))
+        assertTrue(events.drop(seeded.size).any { it is ProgressEvent.StageSkippedByPlacement && it.stageId == bundle.stages[1].id })
     }
 
     private companion object {

@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import dev.cubentia.app.content.LessonCatalog
 import dev.cubentia.app.data.SerialWriter
 import dev.cubentia.app.preferences.PreferenceStore
+import dev.cubentia.app.random.KotlinRandomSource
 import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.TickingClock
@@ -50,12 +51,14 @@ import dev.cubentia.application.port.ProgressRecord
 import dev.cubentia.application.port.ProgressRepository
 import dev.cubentia.application.port.ProgressSave
 import dev.cubentia.application.preference.Preferences
+import dev.cubentia.application.usecase.StagePractice
 import dev.cubentia.domain.content.ContentLoadError
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
 import dev.cubentia.domain.content.FaceletString
 import dev.cubentia.domain.content.FaceletStringResult
+import dev.cubentia.domain.content.Lesson
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
@@ -84,6 +87,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLog
+import kotlin.random.Random
 import dev.cubentia.domain.cube.Color as DomainColor
 
 @RunWith(RobolectricTestRunner::class)
@@ -110,6 +114,9 @@ class AppShellPlacementTest {
             writer,
         )
     private val flow = PlacementFlowViewModel()
+
+    /** The view model the next composition of the shell gets; a test swaps it to restore as after process death. */
+    private var shellFlow = flow
     private lateinit var back: OnBackPressedDispatcher
     private var view: android.view.View? = null
     private var scanCount = 0
@@ -135,6 +142,15 @@ class AppShellPlacementTest {
             }
         }
     private val host = SessionHost(clock = TickingClock(), confined = Dispatchers.Main.immediate, writer = writer, progress = repository)
+
+    /** The shipped practices, with the whole-Course check's scramble pinned to one turn: U' passes it. */
+    private val oneTurnCourseCheck =
+        object : StagePractice(KotlinRandomSource(Random(1))) {
+            override fun courseSkipCheckLesson(): Lesson {
+                val scrambled = CubeState.SOLVED.apply(FaceTurn(Face.U, Turn.CLOCKWISE))
+                return super.courseSkipCheckLesson().copy(entryState = FaceletString.encode(scrambled.toFacelets()))
+            }
+        }
 
     @After
     fun closeWriter() {
@@ -553,6 +569,132 @@ class AppShellPlacementTest {
         assertTrue(records.isEmpty())
     }
 
+    // GH #501: giving up the check opened from the solved outcome's picker returns to that outcome.
+
+    private fun openCheckFromSolvedPicker() {
+        show()
+        startScan()
+        deliver(ScanOutcome.Accepted(CubeState.SOLVED))
+        rule.onNodeWithTag("placement:canAlreadySolve").performClick()
+        waitForTag("entryLevel")
+        rule.onNodeWithTag("entryLevel:scan:keepsProgress").assertDoesNotExist()
+        rule.onNodeWithTag("entryLevel:check").performClick()
+        waitForTag("lesson")
+        rule.onNodeWithTag("placement:screen").assertDoesNotExist()
+    }
+
+    private fun assertBackOnSolvedOutcome() {
+        waitForTag("placement:prompt")
+        assertPrompt("Your cube is solved.", "Scramble it and scan again, or start Stage 1.")
+        rule.onNodeWithTag("lesson").assertDoesNotExist()
+        rule.onNodeWithTag("entryLevel").assertDoesNotExist()
+        rule.onNodeWithTag("welcome").assertDoesNotExist()
+        runBlocking { writer.flush() }
+        assertTrue(records.isEmpty())
+        assertFalse(preferences.preferences.value.onboarded)
+    }
+
+    @Test
+    fun `closing the check opened from the solved outcome's picker returns to that outcome without writing`() {
+        openCheckFromSolvedPicker()
+        rule.onNodeWithTag("lesson:close").performClick()
+        assertBackOnSolvedOutcome()
+    }
+
+    @Test
+    fun `system Back in the check opened from the solved outcome's picker returns to that outcome without writing`() {
+        openCheckFromSolvedPicker()
+        rule.runOnIdle { back.onBackPressed() }
+        assertBackOnSolvedOutcome()
+    }
+
+    @Test
+    fun `passing the check opened from the solved outcome's picker ends the Placement run and lands on Learn`() {
+        openCheckFromSolvedPicker()
+        rule.onNodeWithTag("moveKey:U'").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("lesson:next").performClick()
+
+        waitForTag("learn:topBar")
+        rule.onNodeWithTag("placement:screen").assertDoesNotExist()
+        rule.onNodeWithTag("entryLevel").assertDoesNotExist()
+        assertEquals(PlacementPhase.Idle, flow.phase.value)
+        rule.waitUntil(5_000) {
+            host.progressEvents.value.count { it is ProgressEvent.StageSkippedByCheck } == bundle.stages.size
+        }
+    }
+
+    @Test
+    fun `passing the check from a Learn re-placement's solved picker lands on Learn, not on the old outcome`() {
+        records +=
+            ProgressRecord(
+                "seed",
+                1L,
+                ProgressEvent.LessonCompleted(
+                    bundle.stages
+                        .first()
+                        .lessons
+                        .first()
+                        .id,
+                ),
+            )
+        show(awaitWelcome = false)
+        waitForTag("learn:findMyPlace")
+        rule.onNodeWithTag("learn:findMyPlace").performClick()
+        waitForTag("findMyPlace:scan")
+        rule.onNodeWithTag("findMyPlace:scan").performClick()
+        deliver(ScanOutcome.Accepted(CubeState.SOLVED))
+        rule.onNodeWithTag("placement:canAlreadySolve").performClick()
+        waitForTag("entryLevel")
+        rule.onNodeWithTag("entryLevel:check").performClick()
+        waitForTag("lesson")
+        rule.onNodeWithTag("moveKey:U'").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("lesson:next").performClick()
+
+        waitForTag("learn:topBar")
+        rule.onNodeWithTag("placement:screen").assertDoesNotExist()
+        assertEquals(PlacementPhase.Idle, flow.phase.value)
+    }
+
+    @Test
+    fun `recreating on the solved outcome's picker keeps it and its Back to the outcome`() {
+        val restoration = StateRestorationTester(rule)
+        show(restoration = restoration)
+        startScan()
+        deliver(ScanOutcome.Accepted(CubeState.SOLVED))
+        rule.onNodeWithTag("placement:canAlreadySolve").performClick()
+        waitForTag("entryLevel")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        waitForTag("entryLevel")
+        rule.onNodeWithTag("entryLevel:back").performClick()
+        waitForTag("placement:prompt")
+        assertPrompt("Your cube is solved.", "Scramble it and scan again, or start Stage 1.")
+    }
+
+    @Test
+    fun `restored after process death with an Idle Placement phase, the solved outcome's picker does not show`() {
+        val restoration = StateRestorationTester(rule)
+        show(restoration = restoration)
+        startScan()
+        deliver(ScanOutcome.Accepted(CubeState.SOLVED))
+        rule.onNodeWithTag("placement:canAlreadySolve").performClick()
+        waitForTag("entryLevel")
+
+        // A new process: saved UI state is restored, the Placement view model starts Idle.
+        shellFlow = PlacementFlowViewModel()
+        restoration.emulateSavedInstanceStateRestore()
+
+        waitForTag("welcome")
+        rule.onNodeWithTag("entryLevel").assertDoesNotExist()
+        // The caller is cleared, so a later Placement result shows instead of staying hidden under a stale picker.
+        rule.runOnIdle { shellFlow.onScanOutcome(ScanOutcome.Accepted(CubeState.SOLVED)) }
+        waitForTag("placement:prompt")
+        rule.onNodeWithTag("entryLevel").assertDoesNotExist()
+    }
+
     @Test
     @Config(qualifiers = "w600dp-h960dp")
     fun `the solved outcome's controls are labelled, 48dp, and fit at 200 percent on 600dp`() {
@@ -938,8 +1080,9 @@ class AppShellPlacementTest {
                         flags = testFlags(placement = enabled),
                         showWelcome = true,
                         preferenceStore = preferences,
-                        placementFlow = flow,
+                        placementFlow = shellFlow,
                         onPlacementScan = if (hasScan) ({ scanCount++ }) else null,
+                        stagePractice = oneTurnCourseCheck,
                     )
                 }
             }

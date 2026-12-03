@@ -12,6 +12,7 @@ import dev.cubentia.domain.lastlayer.LastLayerMatcher
 import dev.cubentia.domain.lastlayer.LastLayerMatcherResult
 import dev.cubentia.domain.text.Text
 import dev.cubentia.domain.tutor.PlacementOutcome
+import dev.cubentia.domain.tutor.ProgressEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +55,36 @@ class PlacementFlowViewModelTest {
         assertEquals(1, saves)
         gate.complete(true)
         assertEquals(PlacementAcceptance.Saved(stage, false), vm.acceptance.value)
+    }
+
+    @Test fun theShownProgressIsHeldWhileSavingAndAfterSavedUntilConsumed() {
+        val gate = CompletableDeferred<Boolean>()
+        val shown = listOf<ProgressEvent>(ProgressEvent.StageSkippedByChoice(stage))
+        vm.accept(stage, faster = false, shown = shown) { gate.await() }
+        assertEquals(PlacementAcceptance.Saving, vm.acceptance.value)
+        assertEquals(shown, vm.shownProgress)
+        gate.complete(true)
+        assertEquals(PlacementAcceptance.Saved(stage, false), vm.acceptance.value)
+        assertEquals(shown, vm.shownProgress)
+        vm.consumeSaved()
+        assertNull(vm.shownProgress)
+    }
+
+    @Test fun aResetDropsTheShownProgress() {
+        val gate = CompletableDeferred<Boolean>()
+        vm.accept(stage, faster = false, shown = emptyList()) { gate.await() }
+        assertEquals(emptyList<ProgressEvent>(), vm.shownProgress)
+        vm.reset()
+        assertNull(vm.shownProgress)
+    }
+
+    @Test fun aFailedSaveDropsTheShownProgress() {
+        val gate = CompletableDeferred<Boolean>()
+        vm.accept(stage, faster = false, shown = emptyList()) { gate.await() }
+        assertEquals(emptyList<ProgressEvent>(), vm.shownProgress)
+        gate.complete(false)
+        assertEquals(PlacementAcceptance.Failed, vm.acceptance.value)
+        assertNull(vm.shownProgress)
     }
 
     @Test fun aThrowingSaveEndsFailed() {

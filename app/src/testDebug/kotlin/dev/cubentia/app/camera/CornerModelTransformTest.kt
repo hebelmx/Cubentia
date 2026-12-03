@@ -1,6 +1,7 @@
 package dev.cubentia.app.camera
 
 import dev.cubentia.app.camera.corner.CornerModelTransform
+import dev.cubentia.app.camera.corner.LiteRtCornerDetector
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -223,6 +224,52 @@ class CornerModelTransformTest {
         val (_, validLocated) = readWith(output)
         assertNotNull(validLocated)
         assertEquals(3, validLocated!!.quads.size)
+    }
+
+    @Test
+    fun `decode returns null for an output shorter than 15 floats and reads only the first 15 of a longer one (GH #501)`() {
+        val (guide, output) = validOutput(0)
+        for (size in listOf(0, 1, CornerModelTransform.OUTPUT_FLOATS - 1)) {
+            val rejections = mutableListOf<CornerModelTransform.Rejection>()
+            assertNull(CornerModelTransform.decode(output.copyOf(size), guide, onRejected = rejections::add), "size=$size")
+            assertEquals(listOf(CornerModelTransform.Rejection.SHORT_OUTPUT), rejections, "size=$size")
+        }
+        val longer = output.copyOf(CornerModelTransform.OUTPUT_FLOATS + 3)
+        longer[CornerModelTransform.OUTPUT_FLOATS] = Float.NaN
+        longer[CornerModelTransform.OUTPUT_FLOATS + 1] = 7f
+        val expected = checkNotNull(CornerModelTransform.decode(output, guide))
+        val decoded = checkNotNull(CornerModelTransform.decode(longer, guide))
+        assertEquals(expected.score, decoded.score)
+        assertEquals(expected.quads, decoded.quads)
+    }
+
+    @Test
+    fun `the corner detector logs each rejection reason once for its lifetime (GH #501)`() {
+        val (guide, output) = validOutput(0)
+        val logged = mutableListOf<String>()
+        val detector = LiteRtCornerDetector(logged::add) { ByteBuffer.allocate(0) }
+        val rejected =
+            listOf(
+                output.copyOf(3),
+                output.copyOf().also { it[3] = Float.NaN },
+                output.copyOf().also { it[0] = 1.2f },
+                output.copyOf().also { it[0] = 0.1f },
+                FloatArray(CornerModelTransform.OUTPUT_FLOATS) { 0.5f }.also { it[0] = 0.99f },
+            )
+        repeat(3) { rejected.forEach { assertNull(detector.decodeLogged(it, guide)) } }
+        assertNotNull(detector.decodeLogged(output, guide))
+        detector.close()
+        rejected.forEach { assertNull(detector.decodeLogged(it, guide)) }
+        assertEquals(CornerModelTransform.Rejection.entries.map { "Corner model output rejected: ${it.reason}" }, logged)
+    }
+
+    @Test
+    fun `a rejection log that throws, as Log does off a device, never escapes (GH #501)`() {
+        val (guide, output) = validOutput(0)
+        val throwing = LiteRtCornerDetector({ error("no logcat") }) { ByteBuffer.allocate(0) }
+        assertNull(throwing.decodeLogged(output.copyOf(3), guide))
+        // The default logger is android.util.Log, which is not mocked on this plain JVM.
+        assertNull(LiteRtCornerDetector { ByteBuffer.allocate(0) }.decodeLogged(output.copyOf(3), guide))
     }
 
     private fun validOutput(

@@ -783,6 +783,7 @@
   "msg.scan.review-title": "Review your scan",
   "msg.scan.review-hint-blanks": "{count, plural, one {# sticker needs a color. Tap the flashing one, then its color.} other {# stickers need a color. Tap the flashing one, then its color.}}",
   "msg.scan.review-hint-invalid": "{problem} Check the outlined piece.",
+  "msg.scan.review-hint-suspects": "{problem} {count, plural, one {Check the outlined sticker.} other {Check the outlined stickers.}}",
   "msg.scan.review-hint-ready": "Everything was read. Compare with your cube, then Accept.",
   "msg.scan.review-hint-fixed": "All set. Compare with your cube, then Accept.",
   "msg.scan.sticker-needs-color": "{face} face, position {position}, needs a color",
