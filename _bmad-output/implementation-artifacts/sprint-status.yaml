@@ -2491,6 +2491,7 @@ action_items:
       the cause (low; deferred from #329, RecorderRules.kt:370)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder UI. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-329-recorder-dark-faces-hint.md"
   - id: "issue-329-deferred-no-jpeg-says-detector-missed"
     epic: 10
@@ -2499,6 +2500,7 @@ action_items:
       deferred from #329, FixtureRecorderScreen.kt:351)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder UI. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-329-recorder-dark-faces-hint.md"
   - id: "issue-329-deferred-evidence-floor-constant-drift"
     epic: 10
@@ -2553,6 +2555,7 @@ action_items:
       deferred from #330, FixtureRecorderScreen.kt:423)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder hold JSON. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-330-recorder-hold-settle-after-ev.md"
   - id: "issue-330-deferred-evindex-without-ev-step"
     epic: 10
@@ -2560,6 +2563,7 @@ action_items:
       be compared across devices; add an evStep field (low; deferred from #330, LiveFixture.kt:209)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder hold JSON. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-330-recorder-hold-settle-after-ev.md"
   - id: "issue-330-deferred-settle-null-holds-refit"
     epic: 10
@@ -2568,6 +2572,7 @@ action_items:
       (low; deferred from #330)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): no further corner recording; the existing holds stay as recorded evidence. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-330-recorder-hold-settle-after-ev.md"
   - id: "issue-325-deferred-find-my-place-discard-lands-stage-list"
     epic: 10
@@ -2808,6 +2813,7 @@ action_items:
       from 10.28, FixtureRecorderScreen.kt:415)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder retired; the nine-of-each-colour rule lives on in StickerTruthCheck. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-10-28-the-fixture-recorder-checks-nine-of-each-colour-before-it-sa.md"
   - id: "epic-10-deferred-10.28-count-check-write-retry"
     epic: 10
@@ -2816,6 +2822,7 @@ action_items:
       holds and offer a retry as saveOverride does (medium; deferred from 10.28, FixtureRecorderScreen.kt:471)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder retired; the nine-of-each-colour rule lives on in StickerTruthCheck. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-10-28-the-fixture-recorder-checks-nine-of-each-colour-before-it-sa.md"
   - id: "epic-10-deferred-10.28-epic-10-context-drift"
     epic: 10
@@ -2839,6 +2846,7 @@ action_items:
       deferred from 10.28, FixtureRecorderScreen.kt)"
     owner: "PO (BMad)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder retired; the nine-of-each-colour rule lives on in StickerTruthCheck. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-10-28-the-fixture-recorder-checks-nine-of-each-colour-before-it-sa.md"
   - id: "epic-12-deferred-12.4-green-release-device-run"
     epic: 12
@@ -2881,6 +2889,7 @@ action_items:
       #318, FixtureRecorderScreen.kt:380)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder UI behaviour. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-318-recorder-keypoints-only-save-explains.md"
   - id: "issue-318-deferred-missed-hold-untested"
     epic: 10
@@ -2890,6 +2899,7 @@ action_items:
       from #318, FixtureRecorderScreen.kt:181)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder UI behaviour. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-318-recorder-keypoints-only-save-explains.md"
   - id: "issue-318-deferred-missed-hold-reset-race"
     epic: 10
@@ -2899,6 +2909,7 @@ action_items:
       deferred from #318, FixtureRecorderScreen.kt:412)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder UI behaviour. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-318-recorder-keypoints-only-save-explains.md"
   - id: "issue-318-deferred-status-retake-clause-cut"
     epic: 10
@@ -2907,6 +2918,7 @@ action_items:
       and the Retake button stay visible) (low; deferred from #318, FixtureRecorderScreen.kt:881)"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Obsolete (SCP 2026-11-26 retire-recorder section 4.5; Story 10.35, commit b6b081cd, retired the fixture recorder): recorder UI behaviour. Closed as obsolete, not as a fixed bug."
     ref: "_bmad-output/implementation-artifacts/spec-gh-318-recorder-keypoints-only-save-explains.md"
   - id: "scp-2026-11-24-quick-scan-port-stories"
     epic: 10
@@ -4187,3 +4199,33 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-497-quickscan-test-gaps.md"
+  - id: "issue-498-deferred-real-sessions-deviation-verdicts"
+    epic: 12
+    action: "Recorded real-phone sessions do not confirm the D2, D3, D4 or I401 keep verdicts (D3 off scores better on 4 sessions, D4 off on 3) and give no I402 data; needs a product-owner decision or new labelled clips."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-d2-no-deciding-evidence"
+    epic: 12
+    action: "The D2 keep verdict has no synthetic evidence that D2 decides on its own since I405."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-matrix-recommendations-stale"
+    epic: 12
+    action: "The hand-written release recommendations in docs/spikes/oq-8-recognition-matrix.md predate the regenerated tables (all-device Guided median target now MISSED)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-sticker-read-evaluations-stale"
+    epic: 12
+    action: "docs/evidence/10-23/evaluation.md and evaluation-10-20.md predate the regenerated Kotlin sticker reads of the evaluation-only two-corner reader."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+  - id: "issue-498-deferred-parity-part-a-exporter-unpinned"
+    epic: 12
+    action: "The part (a) parity exporter docstring under planning artifacts still documents the unpinned uv command."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"

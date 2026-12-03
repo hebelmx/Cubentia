@@ -26,6 +26,11 @@ tasks.test {
         .optional()
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("continuousSessions")
+    // GH #498: the parser side of the debug timing line, shared with :app's producer test.
+    inputs
+        .file(rootProject.layout.projectDirectory.file("Fixtures/diagnostics/quick-scan-timing-run-lines.txt"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("quickScanTimingLines")
 }
 
 // ShippedContentTest scans every Text(...) call in :app and :core:* main sources, and the :app strings.xml files,
@@ -178,6 +183,17 @@ tasks.register<JavaExec>("replayContinuousSession") {
     mainClass.set("dev.cubentia.domain.recognition.evaluation.continuous.ContinuousSessionReplayMainKt")
     workingDir = rootDir
     args("Fixtures/continuous")
+}
+
+// GH #498: replays the committed real-phone sessions with each mapper deviation switched off. On demand only, never in check.
+// The switches are internal to the main sources, so this runs on the test classpath.
+tasks.register<JavaExec>("reportMapperDeviations") {
+    group = "verification"
+    description = "Replays recorded continuous sessions with each mapper deviation off and writes the comparison report."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("dev.cubentia.domain.recognition.evaluation.continuous.MapperDeviationReportMainKt")
+    workingDir = rootDir
+    args("docs/evidence/quick-scan-2026-12", "docs/evidence/gh-498/real-session-deviations.md")
 }
 
 // Story 10.34: regenerates the synthetic stand-in sessions under Fixtures/continuous from SyntheticCubeStream. On demand.

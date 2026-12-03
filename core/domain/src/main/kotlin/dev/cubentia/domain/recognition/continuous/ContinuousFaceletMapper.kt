@@ -45,28 +45,37 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * shading-invariant CIELAB + WHITE-referenced hue + exact 8-per-color balanced solver, local cubie invariant reopening,
  * mid-scan layer-twist detection, and canonical `Orientation.HOME` handoff export.
  *
+ * Tests can restore mapper.py's behaviour at one site of D1-D4, I401, I402, I405, I432, I434, E3 and E8 through the internal
+ * constructor ([MapperDeviation], GitHub #498); the public constructor sets no switch.
+ *
  * Deviations from mapper.py (GitHub #411). Each id is catalogued in `Fixtures/continuous/mapper-parity/expected-differences.json`;
  * `MapperParityReplayTest` pins the per-frame differences of its synthetic sessions: three run_spike scenarios (part a; there
- * only E3 produces any) and one scenario per named deviation (part b), on which each of D1-D4, I401, I402 and I432 changes a
- * compared field; the part (b) sessions also show E3 cue differences in every session and E8 differences in
- * `pyspike-d4-pastel-strong-cast-v1`. D1-D4, I401, I402 and I432 are deliberate and each carries a verdict decided by truth labels: Kotlin is kept
- * where it is not worse than mapper.py on its evidence session (no more wrong stickers, the true outcome whenever mapper.py
- * reaches it). E1-E8 are differences found by #411 and not yet reviewed. I1037, I412, I433 and I436 are deliberate and
- * change no compared field in the existing parity sessions.
+ * only E3 produces any) and the part (b) scenarios built per named deviation, on which each of D1-D4, I401, I402 and I432
+ * has a listed compared difference (some only jointly with another deviation, `alsoCausedBy` in that file); the part (b)
+ * sessions also show E3 cue differences in every session, E8 differences in `pyspike-d4-pastel-strong-cast-v1` and I434
+ * differences in two regrip sessions. D1-D4, I401, I402 and I432 are deliberate and each carries a verdict decided by
+ * truth labels: Kotlin is kept where on its evidence sessions it is not worse (no more wrong stickers, the true outcome
+ * whenever the other side reaches it) than mapper.py and than Kotlin with only that deviation switched off. E1-E8 are
+ * differences found by #411 and not yet reviewed. I1037, I412, I433 and I436 are deliberate and change no compared field
+ * in the existing parity sessions.
  * - **D1** (verdict: keep; Kotlin detects an early twist mapper.py misses): a face whose outer line looks twisted adds no
  *   observations on that frame, and the frame's AWB step is withheld when any face is line-twisted; mapper.py records them
  *   until the 5-frame twist streak fires and always applies the step.
  * - **D2** (verdict: keep; tie): the zero-mean log-AWB is bounded by scaling all channels jointly to max |channel| 0.36;
- *   mapper.py clips each channel to ±0.36.
+ *   mapper.py clips each channel to ±0.36. Since I405 its own evidence session replays identically with it on or off.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
  * - **D3** (verdict: keep; Kotlin completes a scan mapper.py leaves empty): a merge rescales pending's `rgbAwb` by master's
  *   AWB scale and adds pending's log-AWB into master's; mapper.py copies `rgb_awb` unchanged and leaves master's log-AWB alone.
- * - **D4** (verdict: keep; tie): the shared-edge contradiction guard compares the AWB-compensated centre Lab; mapper.py the
- *   raw centre Lab.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
+ * - **D4** (verdict: keep; Kotlin completes a scan the raw guard leaves empty): the shared-edge contradiction guard
+ *   compares the AWB-compensated centre Lab; mapper.py the raw centre Lab.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
  * - **I401** (verdict: keep; Kotlin completes where mapper.py reports a false twist): a candidate outer-line twist is
  *   verified structurally against the three ring-neighbour edges around the adjacent turn face (confirming a match,
  *   rejecting when all three neighbours are observed with no match or a visible neighbour's edge did not turn), falling
  *   back to the sticker-colour check (both history and new colour near a sticker prototype) only when structural
  *   evidence is inconclusive (#401); mapper.py counts any non-glare change.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
  * - **I402** (verdict: keep; tie): per-cell observation lists are capped at [MAX_OBS_PER_CELL] (#402); mapper.py appends
  *   without bound.
  * - **E1**: once a twist is detected, [processFrame] returns at once (no tracking or sampling) and the detecting frame keeps
@@ -106,6 +115,8 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  * - **I434** (GH #434 B4): [filterPlausibleQuads] lowers the relative-area cutoff from `0.28 * maxA` to `0.18 * maxA`
  *   (keeping the `2800.0` px² absolute floor and `quadQuality > 0.0` check) so steeply foreshortened/skewed side faces
  *   fitted by [FaceLatticeFitter] are not silently discarded downstream; mapper.py uses `0.28 * maxA`.
+ * - **I405** (GH #405; no verdict): the balanced 8-per-colour solve runs once 40 of the 48 non-centre cells are ready;
+ *   mapper.py runs it only with all 48 and reads cells one by one below that.
  * - **I412** (GH #412): [processFrame] accepts an optional `frameIntervalMs: Long? = null`. When provided,
  *   [matchToTracked] scales its displacement tolerance by the elapsed interval since the fragment's last tracked update
  *   (clamped to `[0.42, 0.90] * edgeLen`, with centre-colour evidence for matches beyond the nominal distance).
@@ -115,7 +126,25 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  *   mapper.py uses fixed 30 fps per-frame constants.
  * - **I1037-E6** (Story 10.37): tracking-only quads update matched geometry without supplying color evidence.
  */
-class ContinuousFaceletMapper {
+class ContinuousFaceletMapper internal constructor(
+    spikeBehaviour: Set<MapperDeviation>,
+) {
+    /** The production mapper: every deviation from `mapper.py` in effect. */
+    constructor() : this(emptySet())
+
+    // GH #498: each flag restores mapper.py's behaviour at one deviation's site; all false in production.
+    private val spikeD1 = MapperDeviation.D1 in spikeBehaviour
+    private val spikeD2 = MapperDeviation.D2 in spikeBehaviour
+    private val spikeD3 = MapperDeviation.D3 in spikeBehaviour
+    private val spikeD4 = MapperDeviation.D4 in spikeBehaviour
+    private val spikeI401 = MapperDeviation.I401 in spikeBehaviour
+    private val spikeI402 = MapperDeviation.I402 in spikeBehaviour
+    private val spikeI405 = MapperDeviation.I405 in spikeBehaviour
+    private val spikeI432 = MapperDeviation.I432 in spikeBehaviour
+    private val spikeI434 = MapperDeviation.I434 in spikeBehaviour
+    private val spikeE3 = MapperDeviation.E3 in spikeBehaviour
+    private val spikeE8 = MapperDeviation.E8 in spikeBehaviour
+
     private data class LabVec(
         val l: Double,
         val a: Double,
@@ -174,6 +203,7 @@ class ContinuousFaceletMapper {
     private class CubeFragment(
         val fragId: Int,
         private val recomputeCounter: RobustRecomputeCounter,
+        private val obsCap: Int,
     ) {
         private val obs: Array<ArrayList<CellObs>> = Array(Face.entries.size * 9) { ArrayList() }
         private val robustCache: Array<RobustLab?> = arrayOfNulls(Face.entries.size * 9)
@@ -223,7 +253,7 @@ class ContinuousFaceletMapper {
             val idx = face.ordinal * 9 + cellIdx
             val lst = obs[idx]
             // Kept (GH #411 I402): the cap bounds per-frame time and heap on a long scan; its long-hold evidence ends equal to mapper.py.
-            if (lst.size >= MAX_OBS_PER_CELL) {
+            if (lst.size >= obsCap) {
                 var minIdx = 0
                 for (i in 1 until lst.size) {
                     // <= keeps the latest index among equal minimum qualities.
@@ -753,7 +783,8 @@ class ContinuousFaceletMapper {
         return (CubeValidator.validate(Facelets(all)) as? ValidationResult.Valid)?.state
     }
 
-    private fun newFragment(): CubeFragment = CubeFragment(nextFragId++, robustRecomputeCounter)
+    private fun newFragment(): CubeFragment =
+        CubeFragment(nextFragId++, robustRecomputeCounter, obsCap = if (spikeI402) Int.MAX_VALUE else MAX_OBS_PER_CELL)
 
     /**
      * Story 10.37 E9 (I1037): once centre evidence exists, a change of the applied torch turns the saved calibration off
@@ -809,7 +840,8 @@ class ContinuousFaceletMapper {
             // Deliberate deviation I434 (GH #434 B4): 0.18 * maxA (vs mapper.py's 0.28 * maxA) keeps steeply foreshortened side faces.
             // Geometry-only detections cannot raise the minimum size for faces supplying color.
             val referenceArea = if (finite[i].trackingOnly) maxA else maxColorArea
-            if (!a.isFinite() || a < 2800.0 || a < 0.18 * referenceArea) continue
+            val minAreaFraction = if (spikeI434) SPIKE_MIN_AREA_FRACTION else MIN_AREA_FRACTION
+            if (!a.isFinite() || a < 2800.0 || a < minAreaFraction * referenceArea) continue
             val (qAng, _) = ProjectiveGeometry.quadQuality(finite[i].quad)
             if (!qAng.isFinite() || qAng <= 0.0) continue
             out.add(finite[i])
@@ -971,8 +1003,8 @@ class ContinuousFaceletMapper {
                                 (cRgb.g * awbScaleG).coerceIn(0.0, 255.0),
                                 (cRgb.b * awbScaleB).coerceIn(0.0, 255.0),
                             )
-                        val curAwbLab = LabVec.from(ContinuousColorModel.shadingInvariantLab(awbRgb))
-                        if (curAwbLab.dist(hist.lab) > 26.0) continue
+                        val guardLab = if (spikeD4) cLab else LabVec.from(ContinuousColorModel.shadingInvariantLab(awbRgb))
+                        if (guardLab.dist(hist.lab) > 26.0) continue
                     }
                 }
 
@@ -1050,7 +1082,7 @@ class ContinuousFaceletMapper {
             nextLogAwb[0] += stepR
             nextLogAwb[1] += stepG
             nextLogAwb[2] += stepB
-            normalizeLogAwbInPlace(nextLogAwb)
+            normalizeLogAwbInPlace(nextLogAwb, clipPerChannel = spikeD2)
         }
 
         fun compensatedObservations(logAwb: DoubleArray): Map<Face, Triple<List<RgbColor>, List<LabVec>, List<Double>>> {
@@ -1145,7 +1177,9 @@ class ContinuousFaceletMapper {
                         withheldCells[fname] = rawFlippedCells
                     }
                     val lineTwist =
-                        if (matchedEdge != null && stableCells >= 4) {
+                        if (spikeI401 && matchedEdge != null && stableCells >= 4) {
+                            true
+                        } else if (matchedEdge != null && stableCells >= 4) {
                             // Kept (GH #411 I401): structural ring-neighbour check first, colour fallback otherwise.
                             var allSourcesObserved = true
                             var anyMatchedSource = false
@@ -1245,13 +1279,13 @@ class ContinuousFaceletMapper {
         // Parity D1 / E1 (GH #411): mapper.py applies the AWB step, records line-twisted faces and updates the trackers here
         // whatever the twist state.
         if (!twistDetected) {
-            if (lineTwistedFaces.isEmpty() && withheldCells.isEmpty()) {
+            if ((spikeD1 || lineTwistedFaces.isEmpty()) && withheldCells.isEmpty()) {
                 nextLogAwb.copyInto(frag.logAwb)
             }
             // Withheld colors may have skewed the proposed AWB step. Record the remaining cells with the last trusted AWB.
             val recordedObs = if (withheldCells.isEmpty()) pendingObs else compensatedObservations(frag.logAwb)
             for ((fname, triple) in recordedObs) {
-                if (fname in lineTwistedFaces) continue
+                if (!spikeD1 && fname in lineTwistedFaces) continue
                 val (rgbsAwb, labs, quals) = triple
                 val withheld = withheldCells[fname]
                 for (ci in 0 until 9) {
@@ -1436,9 +1470,9 @@ class ContinuousFaceletMapper {
         }
 
         // Kept (GH #411 D3): adding pending's log-AWB keeps the cast that drifted while pending was alive (mapper.py loses it).
-        val mergeAwbScaleR = exp(-m.logAwb[0])
-        val mergeAwbScaleG = exp(-m.logAwb[1])
-        val mergeAwbScaleB = exp(-m.logAwb[2])
+        val mergeAwbScaleR = if (spikeD3) 1.0 else exp(-m.logAwb[0])
+        val mergeAwbScaleG = if (spikeD3) 1.0 else exp(-m.logAwb[1])
+        val mergeAwbScaleB = if (spikeD3) 1.0 else exp(-m.logAwb[2])
         val mergeFaces = HashSet<Face>(pConf)
         for (pf in p.tracked.keys) {
             if (p.obsList(pf, 4).size >= 2) mergeFaces.add(pf)
@@ -1460,10 +1494,12 @@ class ContinuousFaceletMapper {
                 m.observedFaces.add(mSlot.face)
             }
         }
-        for (c in 0 until 3) {
-            m.logAwb[c] += p.logAwb[c]
+        if (!spikeD3) {
+            for (c in 0 until 3) {
+                m.logAwb[c] += p.logAwb[c]
+            }
+            normalizeLogAwbInPlace(m.logAwb, clipPerChannel = spikeD2)
         }
-        normalizeLogAwbInPlace(m.logAwb)
 
         val newTracked = LinkedHashMap<Face, TrackedFace>()
         for ((pf, tf) in p.tracked) {
@@ -1663,19 +1699,22 @@ class ContinuousFaceletMapper {
                     val cellLab = r.lab.toDomainLab()
                     val dists =
                         DoubleArray(6) { k ->
-                            ContinuousColorModel.whiteReferencedHueDistance(
+                            ContinuousColorModel.hueDistance(
                                 lab = cellLab,
                                 proto = protoLabs[k],
                                 whiteA = whiteProto.a,
                                 whiteB = whiteProto.b,
                                 isWhiteProto = protoColors[k] == Color.WHITE,
+                                spikeLowChromaCutoff = spikeI432,
                             )
                         }
                     readyCells.add(ReadyCell(slot.face, slot.cellIndex, r.qualitySum, dists))
                 }
             }
 
-            if (readyCells.size >= 40) {
+            // Deliberate deviation I405 (GH #405): the balanced solve runs from 40 ready cells; mapper.py needs all 48.
+            val minBalancedCells = if (spikeI405) SPIKE_MIN_BALANCED_CELLS else MIN_BALANCED_CELLS
+            if (readyCells.size >= minBalancedCells) {
                 val costMat =
                     Array(readyCells.size) { i ->
                         val d = readyCells[i].dists
@@ -1810,7 +1849,7 @@ class ContinuousFaceletMapper {
             }
         }
         val curMaster = master
-        val confirmedCount = curMaster?.confirmedFaces()?.size ?: 0
+        val confirmedCount = (if (spikeE3) curMaster?.observedFaces?.size else curMaster?.confirmedFaces()?.size) ?: 0
         if (curMaster == null || confirmedCount < Face.entries.size) {
             val missing = Face.entries.size - confirmedCount
             return if (anyGlare) {
@@ -1820,7 +1859,8 @@ class ContinuousFaceletMapper {
             }
         }
         if (conflictedSlots.isNotEmpty()) {
-            val firstFace = conflictedSlots.sorted().first().face
+            val ordered = if (spikeE8) conflictedSlots.sortedWith(SPIKE_SLOT_ORDER) else conflictedSlots.sorted()
+            val firstFace = ordered.first().face
             return ContinuousScanCue.ResolveConflict(firstFace)
         }
         if (committed == Facelets.SIZE) {
@@ -2002,8 +2042,22 @@ class ContinuousFaceletMapper {
             prototypes: List<LabVec>?,
         ): Boolean = prototypes == null || prototypes.any { lab.dist(it) < STICKER_COLOUR_MAX_DE }
 
-        /** Zero-mean, then joint scaling to max |channel| 0.36. Parity D2 (GH #411): mapper.py clips each channel instead. */
-        fun normalizeLogAwbInPlace(logAwb: DoubleArray) {
+        const val MIN_BALANCED_CELLS = 40
+        const val SPIKE_MIN_BALANCED_CELLS = 48
+        const val MIN_AREA_FRACTION = 0.18
+        const val SPIKE_MIN_AREA_FRACTION = 0.28
+
+        /** mapper.py sorts conflicted slots by face letter, then cell (switch [MapperDeviation.E8]). */
+        val SPIKE_SLOT_ORDER: Comparator<FaceSlot> = compareBy({ it.face.name }, { it.cellIndex })
+
+        /**
+         * Zero-mean, then joint scaling to max |channel| 0.36. Parity D2 (GH #411): mapper.py clips each channel instead
+         * ([clipPerChannel], GH #498 switch [MapperDeviation.D2]).
+         */
+        fun normalizeLogAwbInPlace(
+            logAwb: DoubleArray,
+            clipPerChannel: Boolean,
+        ) {
             // Kept (GH #411 D2): joint scaling keeps the cast direction past the bound; clipping was not better on its evidence.
             val meanAwb = (logAwb[0] + logAwb[1] + logAwb[2]) / 3.0
             var maxAbsAwb = 0.0
@@ -2012,7 +2066,11 @@ class ContinuousFaceletMapper {
                 val a = abs(logAwb[c])
                 if (a > maxAbsAwb) maxAbsAwb = a
             }
-            if (maxAbsAwb > 0.36) {
+            if (clipPerChannel) {
+                for (c in 0 until 3) {
+                    logAwb[c] = logAwb[c].coerceIn(-0.36, 0.36)
+                }
+            } else if (maxAbsAwb > 0.36) {
                 val scale = 0.36 / maxAbsAwb
                 for (c in 0 until 3) {
                     logAwb[c] *= scale

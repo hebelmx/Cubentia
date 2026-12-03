@@ -20,6 +20,10 @@ internal fun interface NanoClock {
  * window restarts. [runLine] covers every frame since construction, keeping the latest [runCapacity] samples per stage
  * for its percentiles while its counts and fps cover every frame.
  *
+ * GH #498: fps counts analysed time only. When more than [PAUSE_THRESHOLD_NS] pass between one frame's end and the next
+ * frame's start, analysis was paused and that whole gap leaves the fps span (the window interval still runs on the
+ * clock). Only idle time counts: a skipped frame is a recorded frame, and a slow analysis lies inside its own frame.
+ *
  * Body, fixed field order (numbers and fixed words only, AD-13): `frames= read= fps= detectorMs= inferenceMs= fitMs=
  * sampleMs= mapMs= analyzerMs= fitted= observations=`; stage values are nearest-rank `p50/p90/max` in ms with one
  * decimal, `-` for a stage with no samples. Access is synchronized: the run line is read on the main thread.
@@ -75,6 +79,7 @@ internal class ContinuousStageTimings(
         private var observations = 0L
         var firstStartNs = 0L
         private var lastEndNs = 0L
+        private var pausedNs = 0L
 
         fun add(
             startNs: Long,
@@ -87,7 +92,11 @@ internal class ContinuousStageTimings(
             fittedFaces: Int,
             observed: Int,
         ) {
-            if (frames == 0L) firstStartNs = startNs
+            if (frames == 0L) {
+                firstStartNs = startNs
+            } else if (startNs - lastEndNs > PAUSE_THRESHOLD_NS) {
+                pausedNs += startNs - lastEndNs
+            }
             frames++
             lastEndNs = endNs
             put(DETECTOR, detectorNs)
@@ -120,10 +129,11 @@ internal class ContinuousStageTimings(
             observations = 0
             firstStartNs = 0
             lastEndNs = 0
+            pausedNs = 0
         }
 
         fun body(): String {
-            val spanNs = lastEndNs - firstStartNs
+            val spanNs = lastEndNs - firstStartNs - pausedNs
             val fps = if (spanNs > 0) format(frames * 1e9 / spanNs) else "-"
             return listOf(
                 "frames=$frames",
@@ -156,6 +166,12 @@ internal class ContinuousStageTimings(
     companion object {
         /** A window line at most once per 2 s of clock. */
         const val WINDOW_INTERVAL_NS = 2_000_000_000L
+
+        /**
+         * Idle time between two frames above which analysis was paused (a screen over the scan, the app in the
+         * background): far above any camera frame interval, far below a human pause.
+         */
+        const val PAUSE_THRESHOLD_NS = 1_000_000_000L
 
         /** The run line's percentiles cover the latest 4096 samples per stage. */
         const val RUN_CAPACITY = 4096

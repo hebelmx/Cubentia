@@ -30,21 +30,21 @@
           "trueOutcome": "FAILED"
         }
       ],
-      "note": "Part (a) sessions: no compared difference; reverting D1 alone makes Kotlin miss pyspike-7's frame-83 twist (the twisted samples enter history and I401 no longer counts the blend as a sticker colour), so D1 and I401 cancel there. pyspike-d1-early-twist-u-v1 (U twist at frame 32): mapper.py records the twisted top rows while its streak builds and never detects the twist; Kotlin detects it at frame 36. Truth: Kotlin wrong 0 / FAILED (correct), mapper.py wrong 0 / PARTIAL (not correct): not worse, keep. Attribution: with D1 switched to mapper.py's behaviour in the working tree (line-twisted faces recorded, AWB step applied) Kotlin also ends PARTIAL and MapperParityReplayTest fails with 144 entries: the 119 D1 entries of pyspike-d1-early-twist-u-v1 stale and 25 unlisted pyspike-7 entries (the missed frame-83 twist)."
+      "note": "Part (a) sessions: no compared difference; reverting D1 alone makes Kotlin miss pyspike-7's frame-83 twist (the twisted samples enter history and I401 no longer counts the blend as a sticker colour), so D1 and I401 cancel there. pyspike-d1-early-twist-u-v1 (U twist at frame 32): mapper.py records the twisted top rows while its streak builds and never detects the twist; Kotlin detects it at frame 36. Truth: Kotlin wrong 0 / FAILED (correct), mapper.py wrong 0 / PARTIAL (not correct): not worse, keep. Attribution: the test-only switch MapperDeviation.D1 (GH #498) removes every D1 entry, as MapperParityReplayTest checks. First found by #411: with D1 switched to mapper.py's behaviour in the working tree (line-twisted faces recorded, AWB step applied) Kotlin also ends PARTIAL and MapperParityReplayTest fails with 144 entries: the 119 D1 entries of pyspike-d1-early-twist-u-v1 stale and 25 unlisted pyspike-7 entries (the missed frame-83 twist)."
     },
     {
       "id": "D2",
       "deliberate": true,
       "summary": "normalizeLogAwbInPlace bounds the zero-mean log-AWB by scaling all three channels jointly so the largest |channel| is 0.36 (keeps the chromaticity direction); mapper.py clips each channel to [-0.36, 0.36] independently.",
       "verdict": "keep",
-      "reason": "joint scaling keeps the cast direction when the log-AWB passes the bound; per-channel clipping distorts it and is never better here",
+      "reason": "joint scaling keeps the cast direction when the log-AWB passes the bound; per-channel clipping distorts it and was not better on its evidence",
       "evidence": [
         {
           "session": "pyspike-d2-strong-cast-v1",
           "trueOutcome": "COMPLETE"
         }
       ],
-      "note": "Part (a) sessions: no compared difference (|log_awb| peaks at 0.315 < 0.36). pyspike-d2-strong-cast-v1 (gains ramping to exp(0, -0.9, -1.2)): the zero-mean log-AWB passes 0.36 on two channels; the bounds differ and Kotlin commits B5 one frame earlier (net and cue frame 116). Truth: Kotlin wrong 0 / COMPLETE, mapper.py wrong 0 / COMPLETE (both correct): tie, keep. Attribution: with per-channel clipping in the working tree the 2 D2 entries go stale and MapperParityReplayTest fails."
+      "note": "Part (a) sessions: no compared difference (|log_awb| peaks at 0.315 < 0.36). pyspike-d2-strong-cast-v1 (gains ramping to exp(0, -0.9, -1.2)): the zero-mean log-AWB passes 0.36 on two channels and the bounds differ. Since GH #405 (commit d14b9b72, deviation I405) the production mapper replays this session identically with D2 on or off: the frame-116 difference from mapper.py (46 vs 40 committed) is joint, and clears only with D2, I405 and I432 all switched (GH #498 switches; every one of the three is needed). The verdict's tie on this session is therefore not decided by D2 alone. Truth: Kotlin wrong 0 / COMPLETE, mapper.py wrong 0 / COMPLETE (both correct): tie, keep. On recorded sessions D2 does change decisions: docs/evidence/gh-498/. The recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/)."
     },
     {
       "id": "D3",
@@ -58,21 +58,25 @@
           "trueOutcome": "COMPLETE"
         }
       ],
-      "note": "Part (a) sessions: no compared difference (pyspike-1 merges once with |log_awb| < 0.02). pyspike-d3-regrip-cast-drift-v1 (pastel F2L regrip, gains ramping to exp(0, -0.6, -0.9) over frames 68-88 while the pending fragment lives; it merges at 87 with log_awb (0.19, -0.04, -0.16)): from frame 88 mapper.py keeps cueing KeepTurningRealign and never anchors again, Kotlin anchors at 95 and completes. Truth: Kotlin wrong 0 / COMPLETE (correct), mapper.py wrong 0 / PARTIAL with 0 committed (not correct): not worse, keep. Attribution: with the merge AWB rescale and log-AWB add removed in the working tree Kotlin matches mapper.py there and MapperParityReplayTest fails with the 128 D3 entries stale. Reverting D4 alone also moves 4 of them (cue 94-95, net and globalAnchored 95), but D3 is the first cause: D3 alone removes them all."
+      "note": "Part (a) sessions: no compared difference (pyspike-1 merges once with |log_awb| < 0.02). pyspike-d3-regrip-cast-drift-v1 (pastel F2L regrip, gains ramping to exp(0, -0.6, -0.9) over frames 68-88 while the pending fragment lives; it merges at 87 with log_awb (0.19, -0.04, -0.16)): from frame 88 mapper.py keeps cueing KeepTurningRealign and never anchors again, Kotlin anchors at 95 and completes. Truth: Kotlin wrong 0 / COMPLETE (correct), mapper.py wrong 0 / PARTIAL with 0 committed (not correct): not worse, keep. Attribution: the test-only switch MapperDeviation.D3 (GH #498) removes every D3 entry, as MapperParityReplayTest checks. First found by #411: with the merge AWB rescale and log-AWB add removed in the working tree Kotlin matches mapper.py there and MapperParityReplayTest fails with the 128 D3 entries stale. The D4 switch alone also removes 4 of them (cue 94-95, net and globalAnchored 95), which name D4 in alsoCausedBy. The recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/)."
     },
     {
       "id": "D4",
       "deliberate": true,
       "summary": "The shared-edge contradiction guard in attachBySharedEdge compares the candidate centre against the confirmed face's history in AWB-compensated shading-invariant Lab; mapper.py compares the raw (uncompensated) centre Lab.",
       "verdict": "keep",
-      "reason": "comparing the AWB-compensated centre with the AWB-compensated history compares like with like; the raw centre under a strong cast is not, and it is never better here",
+      "reason": "comparing the AWB-compensated centre with the AWB-compensated history compares like with like; with the raw centre under a strong red and blue cast the scan commits nothing",
       "evidence": [
         {
           "session": "pyspike-d4-pastel-strong-cast-v1",
           "trueOutcome": "COMPLETE"
+        },
+        {
+          "session": "pyspike-d4-regrip-red-blue-cast-v1",
+          "trueOutcome": "COMPLETE"
         }
       ],
-      "note": "Part (a) sessions: no compared difference. pyspike-d4-pastel-strong-cast-v1 (pastel, own drift off, gains ramping to exp(0, -0.9, -1.2)): late in the scan mapper.py's raw-Lab guard refuses returning faces and it falls into the pending cues (frames 113-119), Kotlin keeps ResolveConflict(U). Truth: Kotlin wrong 3 / PARTIAL, mapper.py wrong 3 / PARTIAL (neither correct): tie, keep. Attribution: with the raw centre Lab in the guard in the working tree MapperParityReplayTest fails with 11 stale entries: the 7 D4 entries and 4 D3 entries of pyspike-d3-regrip-cast-drift-v1 (see D3)."
+      "note": "Part (a) sessions: no compared difference. pyspike-d4-pastel-strong-cast-v1 (pastel, own drift off, gains ramping to exp(0, -0.9, -1.2)): late in the scan mapper.py's raw-Lab guard refuses returning faces and it falls into the pending cues (frames 113-119), Kotlin keeps ResolveConflict(U); clearing those cues takes D4 and I434 switched together. Truth: Kotlin wrong 3 / PARTIAL, mapper.py wrong 3 / PARTIAL (neither correct): tie. pyspike-d4-regrip-red-blue-cast-v1 (GH #498, pastel F2L regrip, gains ramping to exp(-0.9, 0, -0.9)): decisive. Truth: Kotlin wrong 0 / COMPLETE (correct); mapper.py, and Kotlin with only D4 switched off, wrong 0 / PARTIAL with 0 committed (not correct). The session was picked from a 60-variant search (docs/evidence/gh-498/README.md): it shows D4 can decide an outcome, not how often it does. The recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/)."
     },
     {
       "id": "I401",
@@ -86,7 +90,7 @@
           "trueOutcome": "COMPLETE"
         }
       ],
-      "note": "Part (a) sessions: no compared difference on its own (see D1 for the interaction). pyspike-i401-skin-occluder-v1 (skin-tone patch over F cells 6-7 on frames 14-21): mapper.py counts the covered line as flipped for five frames and reports a twist at frame 18; Kotlin's guard rejects the skin colour and completes. Truth: Kotlin wrong 0 / COMPLETE (correct), mapper.py wrong 0 / FAILED (not correct): not worse, keep. Attribution: with the sticker-colour guard off in the working tree Kotlin also fails at frame 18 and MapperParityReplayTest fails with the 445 I401 entries stale."
+      "note": "Part (a) sessions: no compared difference on its own (see D1 for the interaction). pyspike-i401-skin-occluder-v1 (skin-tone patch over F cells 6-7 on frames 14-21): mapper.py counts the covered line as flipped for five frames and reports a twist at frame 18; Kotlin's guard rejects the skin colour and completes. Truth: Kotlin wrong 0 / COMPLETE (correct), mapper.py wrong 0 / FAILED (not correct): not worse, keep. Attribution: the test-only switch MapperDeviation.I401 (GH #498) removes every I401 entry, as MapperParityReplayTest checks. First found by #411: with the sticker-colour guard off in the working tree Kotlin also fails at frame 18 and MapperParityReplayTest fails with the 445 I401 entries stale. The recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/)."
     },
     {
       "id": "I402",
@@ -100,7 +104,13 @@
           "trueOutcome": "COMPLETE"
         }
       ],
-      "note": "Part (a) sessions: no compared difference (longest per-cell list 84). pyspike-i402-long-hold-v1 (525 frames, a 275-frame hold with a magenta patch over F cell 1, then F frontal without it): F's lists pass 256, so Kotlin's capped list lets the patch uncommit F1 one frame earlier (frame 423) and the true colour back three frames earlier (frames 482-484). Truth: Kotlin wrong 0 / COMPLETE, mapper.py wrong 0 / COMPLETE (both correct): tie, keep. Attribution: with the cap removed in the working tree the 8 I402 entries go stale and MapperParityReplayTest fails."
+      "note": "Part (a) sessions: no compared difference (longest per-cell list 84). pyspike-i402-long-hold-v1 (525 frames, a 275-frame hold with a magenta patch over F cell 1, then F frontal without it): F's lists pass 256, so Kotlin's capped list lets the patch uncommit F1 one frame earlier (frame 423) and the true colour back three frames earlier (frames 482-484). Truth: Kotlin wrong 0 / COMPLETE, mapper.py wrong 0 / COMPLETE (both correct): tie, keep. Attribution: the test-only switch MapperDeviation.I402 (GH #498) removes every I402 entry, as MapperParityReplayTest checks. First found by #411: with the cap removed in the working tree the 8 I402 entries go stale and MapperParityReplayTest fails."
+    },
+    {
+      "id": "I405",
+      "deliberate": true,
+      "summary": "Issue #405 (commit d14b9b72): the exact balanced 8-per-colour solve runs once 40 of the 48 non-centre cells are ready; mapper.py runs it only with all 48 and reads cells one by one below that.",
+      "note": "Catalogued by GH #498: it was missing here and in the mapper KDoc. No difference of its own is listed: its only compared effect is joint with D2 and I432 on pyspike-d2-strong-cast-v1 frame 116 (see D2). It has no verdict. On recorded sessions: docs/evidence/gh-498/."
     },
     {
       "id": "E1",
@@ -186,7 +196,7 @@
           "trueOutcome": "COMPLETE"
         }
       ],
-      "note": "Part (a) sessions: no compared difference. pyspike-d4-pastel-strong-cast-v1 frame 107: Kotlin commits the true labels U0=Y and L6=W (2 fewer conflicts: [U2, U8, D0, D3, D7] vs mapper.py [U0, U2, U8, D0, D3, D7, L6]); Truth: Kotlin wrong 3 / PARTIAL, mapper.py wrong 3 / PARTIAL (tie, keep). Covered by ContinuousColorModelTest."
+      "note": "Part (a) sessions: no compared difference. pyspike-d4-pastel-strong-cast-v1 frame 107: Kotlin commits the true labels U0=Y and L6=W (2 fewer conflicts: [U2, U8, D0, D3, D7] vs mapper.py [U0, U2, U8, D0, D3, D7, L6]); Truth: Kotlin wrong 3 / PARTIAL, mapper.py wrong 3 / PARTIAL (tie, keep). Covered by ContinuousColorModelTest. The D2 switch alone also removes the two frame-107 entries, which name D2 in alsoCausedBy (GH #498)."
     },
     {
       "id": "I433",
@@ -198,7 +208,7 @@
       "id": "I434",
       "deliberate": true,
       "summary": "Issue #434 (B4): filterPlausibleQuads lowers the relative-area cutoff from 0.28 * maxA to 0.18 * maxA (keeping the 2800.0 px^2 absolute floor and quadQuality > 0.0 check) so steeply foreshortened/skewed side faces fitted by FaceLatticeFitter are not silently discarded; mapper.py uses 0.28 * maxA.",
-      "note": "Part (a) sessions: no compared difference. Part (b): pyspike-d3-regrip-cast-drift-v1 frame 84 admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment one frame earlier, changing cue TiltAdjacent -> KeepTurningRealign; final outcome and net are unchanged (0 wrong / COMPLETE)."
+      "note": "Part (a) sessions: no compared difference. Part (b): pyspike-d3-regrip-cast-drift-v1 frame 84 admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment one frame earlier, changing cue TiltAdjacent -> KeepTurningRealign; final outcome and net are unchanged (0 wrong / COMPLETE). pyspike-d4-regrip-red-blue-cast-v1 frame 84 admits such a face too. The D4-labelled cue entries of pyspike-d4-pastel-strong-cast-v1 (frames 113-119) clear only with D4 and I434 switched together, so they name I434 in alsoCausedBy."
     },
     {
       "id": "I412",
@@ -338,7 +348,11 @@
         ]
       ],
       "deviation": "D2",
-      "reason": "joint log-AWB scaling vs per-channel clipping past the 0.36 bound: Kotlin commits B5 one frame earlier."
+      "reason": "Kotlin commits six more stickers on this frame than mapper.py: joint effect of the log-AWB bound (D2), the balanced solve from 40 ready cells (I405) and the low-chroma blend (I432).",
+      "alsoCausedBy": [
+        "I405",
+        "I432"
+      ]
     },
     {
       "session": "pyspike-d2-strong-cast-v1",
@@ -350,7 +364,11 @@
         ]
       ],
       "deviation": "D2",
-      "reason": "the sticker count of the same frame (41 vs 40)."
+      "reason": "the sticker count of the same frame (46 vs 40).",
+      "alsoCausedBy": [
+        "I405",
+        "I432"
+      ]
     },
     {
       "session": "pyspike-d2-strong-cast-v1",
@@ -398,6 +416,21 @@
       "frames": [
         [
           95,
+          95
+        ]
+      ],
+      "deviation": "D3",
+      "reason": "Kotlin re-anchors at frame 95 and completes the net; mapper.py commits nothing.",
+      "alsoCausedBy": [
+        "D4"
+      ]
+    },
+    {
+      "session": "pyspike-d3-regrip-cast-drift-v1",
+      "field": "net",
+      "frames": [
+        [
+          96,
           134
         ]
       ],
@@ -410,6 +443,21 @@
       "frames": [
         [
           95,
+          95
+        ]
+      ],
+      "deviation": "D3",
+      "reason": "Kotlin anchored from frame 95; mapper.py not.",
+      "alsoCausedBy": [
+        "D4"
+      ]
+    },
+    {
+      "session": "pyspike-d3-regrip-cast-drift-v1",
+      "field": "globalAnchored",
+      "frames": [
+        [
+          96,
           134
         ]
       ],
@@ -422,11 +470,30 @@
       "frames": [
         [
           88,
+          93
+        ],
+        [
+          96,
           134
         ]
       ],
       "deviation": "D3",
       "reason": "after the frame-87 merge mapper.py's master keeps a stale log-AWB, loses tracking and cues KeepTurningRealign; Kotlin cues the side count, then AllVerified."
+    },
+    {
+      "session": "pyspike-d3-regrip-cast-drift-v1",
+      "field": "cue",
+      "frames": [
+        [
+          94,
+          95
+        ]
+      ],
+      "deviation": "D3",
+      "reason": "after the frame-87 merge mapper.py's master keeps a stale log-AWB, loses tracking and cues KeepTurningRealign; Kotlin cues the side count, then AllVerified.",
+      "alsoCausedBy": [
+        "D4"
+      ]
     },
     {
       "session": "pyspike-d3-regrip-cast-drift-v1",
@@ -466,7 +533,10 @@
         ]
       ],
       "deviation": "D4",
-      "reason": "mapper.py's raw-Lab guard refuses returning faces under the strong cast and it cues TiltAdjacent / KeepTurningRealign; Kotlin keeps ResolveConflict(U)."
+      "reason": "mapper.py's raw-Lab guard and 0.28 area cutoff: it cues TiltAdjacent / KeepTurningRealign under the strong cast; Kotlin keeps ResolveConflict(U).",
+      "alsoCausedBy": [
+        "I434"
+      ]
     },
     {
       "session": "pyspike-d4-pastel-strong-cast-v1",
@@ -518,7 +588,10 @@
         ]
       ],
       "deviation": "I432",
-      "reason": "smooth low-chroma blend commits the true labels U0=Y and L6=W on frame 107 where mapper.py's hard 6.0 cutoff leaves them uncommitted."
+      "reason": "smooth low-chroma blend commits the true labels U0=Y and L6=W on frame 107 where mapper.py's hard 6.0 cutoff leaves them uncommitted.",
+      "alsoCausedBy": [
+        "D2"
+      ]
     },
     {
       "session": "pyspike-d4-pastel-strong-cast-v1",
@@ -530,7 +603,86 @@
         ]
       ],
       "deviation": "I432",
-      "reason": "smooth low-chroma blend resolves U0 and L6 on frame 107 ([U2, U8, D0, D3, D7] vs mapper.py [U0, U2, U8, D0, D3, D7, L6])."
+      "reason": "smooth low-chroma blend resolves U0 and L6 on frame 107 ([U2, U8, D0, D3, D7] vs mapper.py [U0, U2, U8, D0, D3, D7, L6]).",
+      "alsoCausedBy": [
+        "D2"
+      ]
+    },
+    {
+      "session": "pyspike-d4-regrip-red-blue-cast-v1",
+      "field": "outcome",
+      "frames": [
+        [
+          -1,
+          -1
+        ]
+      ],
+      "deviation": "D4",
+      "reason": "Kotlin COMPLETE (the true outcome), mapper.py PARTIAL."
+    },
+    {
+      "session": "pyspike-d4-regrip-red-blue-cast-v1",
+      "field": "net",
+      "frames": [
+        [
+          95,
+          134
+        ]
+      ],
+      "deviation": "D4",
+      "reason": "Kotlin attaches the returning face and completes the net; mapper.py's raw-Lab guard refuses it and commits nothing."
+    },
+    {
+      "session": "pyspike-d4-regrip-red-blue-cast-v1",
+      "field": "globalAnchored",
+      "frames": [
+        [
+          95,
+          134
+        ]
+      ],
+      "deviation": "D4",
+      "reason": "Kotlin anchored from frame 95; mapper.py not."
+    },
+    {
+      "session": "pyspike-d4-regrip-red-blue-cast-v1",
+      "field": "cue",
+      "frames": [
+        [
+          92,
+          134
+        ]
+      ],
+      "deviation": "D4",
+      "reason": "the cue of the same frames follows the attachment mapper.py refuses."
+    },
+    {
+      "session": "pyspike-d4-regrip-red-blue-cast-v1",
+      "field": "cue",
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          18,
+          19
+        ]
+      ],
+      "deviation": "E3",
+      "reason": "mapper.py counts observed faces, Kotlin confirmed faces: fewer remaining sides on the first frame and while a newly observed face is not yet confirmed."
+    },
+    {
+      "session": "pyspike-d4-regrip-red-blue-cast-v1",
+      "field": "cue",
+      "frames": [
+        [
+          84,
+          84
+        ]
+      ],
+      "deviation": "I434",
+      "reason": "filterPlausibleQuads admits a foreshortened second face (0.18..0.28 * maxA) into the pending fragment on frame 84."
     },
     {
       "session": "pyspike-i401-skin-occluder-v1",

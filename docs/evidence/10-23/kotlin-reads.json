@@ -33,19 +33,11 @@
             "self": [
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -61,7 +53,15 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -70,19 +70,11 @@
             ],
             "second": [
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -90,7 +82,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -98,31 +98,23 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -138,7 +130,15 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -166,16 +166,16 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -186,16 +186,16 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
@@ -204,54 +204,50 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -259,20 +255,24 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -292,7 +292,15 @@
             ],
             "self": [
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -300,27 +308,19 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -330,7 +330,7 @@
             ],
             "second": [
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -338,27 +338,27 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -366,10 +366,18 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -377,27 +385,19 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -455,7 +455,7 @@
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
@@ -476,8 +476,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -493,10 +493,10 @@
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
@@ -516,7 +516,7 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -524,15 +524,15 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -564,8 +564,8 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -602,8 +602,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -615,18 +615,18 @@
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "ORANGE",
@@ -641,8 +641,8 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -654,15 +654,15 @@
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -694,8 +694,8 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
@@ -720,20 +720,20 @@
             ],
             "second": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
@@ -744,11 +744,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -756,7 +756,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
@@ -771,12 +771,12 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -784,11 +784,11 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -816,15 +816,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -844,7 +844,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
@@ -854,15 +854,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -879,29 +879,29 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -918,10 +918,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ]
@@ -942,7 +942,7 @@
             ],
             "self": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -950,7 +950,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -962,7 +962,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -970,17 +970,17 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
             "second": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -988,7 +988,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1000,7 +1000,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1008,18 +1008,18 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1027,7 +1027,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1039,7 +1039,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1047,11 +1047,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ]
@@ -1072,15 +1072,7 @@
             ],
             "self": [
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1088,37 +1080,45 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
             "second": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1126,38 +1126,38 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1165,23 +1165,23 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ]
@@ -1206,7 +1206,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1222,7 +1222,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1244,7 +1244,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1260,7 +1260,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1276,14 +1276,14 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1299,7 +1299,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1332,7 +1332,7 @@
             ],
             "self": [
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1344,7 +1344,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1356,11 +1356,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1370,7 +1370,7 @@
             ],
             "second": [
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1382,7 +1382,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1394,11 +1394,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1406,10 +1406,10 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1421,7 +1421,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1433,11 +1433,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1466,7 +1466,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1478,7 +1478,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1494,8 +1494,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "BLUE",
+                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
@@ -1504,7 +1504,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1516,7 +1516,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1532,18 +1532,18 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "BLUE",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "YELLOW",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1555,7 +1555,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1571,8 +1571,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "BLUE",
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -1600,11 +1600,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1624,7 +1624,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 }
             ],
@@ -1634,19 +1634,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "GREEN",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1658,15 +1654,19 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
@@ -1674,14 +1674,14 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1698,10 +1698,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 }
             ]
@@ -1730,7 +1730,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1750,7 +1750,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1760,24 +1760,24 @@
             ],
             "second": [
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -1785,10 +1785,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1796,27 +1796,27 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -1824,10 +1824,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1852,7 +1852,7 @@
             ],
             "self": [
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1861,7 +1861,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -1872,15 +1872,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1890,7 +1890,7 @@
             ],
             "second": [
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1898,7 +1898,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1910,15 +1910,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1926,10 +1926,10 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1938,7 +1938,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -1949,15 +1949,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -1986,8 +1986,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
@@ -2002,8 +2002,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -2021,15 +2021,15 @@
             "second": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -2040,8 +2040,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -2056,19 +2056,19 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -2079,7 +2079,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
+                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -2137,11 +2137,11 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -2174,19 +2174,19 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -2214,7 +2214,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -2243,10 +2243,6 @@
             "self": [
                 {
                     "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2254,7 +2250,23 @@
                     "confidence": "CONFIDENT"
                 },
                 {
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
+                },
+                {
                     "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -2262,20 +2274,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
@@ -2292,15 +2292,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2312,18 +2304,22 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2331,15 +2327,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2347,11 +2339,19 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
                     "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
                 }
             ]
@@ -2377,15 +2377,15 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -2404,7 +2404,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 }
             ],
@@ -2414,39 +2414,39 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
@@ -2454,15 +2454,15 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -2478,10 +2478,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 }
             ]
@@ -2502,7 +2502,7 @@
             ],
             "self": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2510,7 +2510,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2522,25 +2522,25 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2548,7 +2548,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2557,29 +2557,29 @@
                 },
                 {
                     "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2587,7 +2587,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -2599,20 +2603,16 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -2632,15 +2632,11 @@
             ],
             "self": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -2648,37 +2644,37 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -2686,38 +2682,38 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -2725,24 +2721,28 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
                 }
             ]
         },
@@ -2817,7 +2817,7 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
@@ -2825,18 +2825,18 @@
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "ORANGE",
@@ -2856,7 +2856,7 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
@@ -2864,11 +2864,11 @@
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -2946,8 +2946,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "color": "YELLOW",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -2955,18 +2955,18 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "color": "YELLOW",
+                    "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -2986,7 +2986,7 @@
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -3002,7 +3002,7 @@
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 }
             ]
         },
@@ -3023,7 +3023,7 @@
             "self": [
                 {
                     "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -3043,7 +3043,7 @@
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
@@ -3064,16 +3064,16 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "BLUE",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
@@ -3089,37 +3089,29 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -3127,8 +3119,16 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
@@ -3153,18 +3153,18 @@
             "self": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "WHITE",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -3176,8 +3176,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -3190,20 +3190,20 @@
             ],
             "second": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -3214,7 +3214,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3226,22 +3226,22 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "WHITE",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -3253,8 +3253,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -3310,7 +3310,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3336,19 +3336,19 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3356,7 +3356,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
@@ -3376,18 +3376,18 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3416,11 +3416,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3433,18 +3433,18 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
@@ -3454,11 +3454,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3478,26 +3478,26 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3510,18 +3510,18 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ]
@@ -3580,12 +3580,12 @@
             ],
             "second": [
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
@@ -3593,15 +3593,15 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "YELLOW",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
@@ -3616,7 +3616,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "ORANGE",
@@ -3636,7 +3636,7 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -3715,7 +3715,7 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -3723,7 +3723,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -3746,7 +3746,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -3841,14 +3841,14 @@
             "second": [
                 {
                     "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -3861,22 +3861,22 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "ORANGE",
@@ -3884,11 +3884,11 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
@@ -3900,7 +3900,7 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -3908,7 +3908,7 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -3975,38 +3975,38 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -4014,19 +4014,19 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -4034,7 +4034,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -4042,7 +4042,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 }
             ]
         },
@@ -4066,12 +4066,12 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
@@ -4101,78 +4101,78 @@
             "second": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
                     "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 }
             ]
         },
@@ -4196,11 +4196,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4234,11 +4234,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4266,18 +4266,18 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4388,15 +4388,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "YELLOW",
@@ -4412,7 +4412,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "BLUE",
@@ -4432,7 +4432,7 @@
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 }
             ]
         },
@@ -4498,8 +4498,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
@@ -4526,7 +4526,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -4628,7 +4628,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
+                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4637,7 +4637,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -4645,18 +4645,18 @@
                 },
                 {
                     "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
@@ -4676,7 +4676,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -4712,7 +4712,7 @@
             ],
             "self": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4732,7 +4732,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4740,17 +4740,17 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 }
             ],
             "second": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4770,26 +4770,26 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4809,20 +4809,20 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 }
             ]
         },
@@ -4846,15 +4846,23 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4864,14 +4872,6 @@
                 {
                     "color": "RED",
                     "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -4881,18 +4881,10 @@
             "second": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "YELLOW",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4900,38 +4892,54 @@
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4940,15 +4948,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -4976,19 +4976,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -4996,16 +4988,24 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
@@ -5014,19 +5014,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5034,38 +5026,38 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5073,16 +5065,24 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -5127,7 +5127,7 @@
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
@@ -5149,34 +5149,34 @@
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "BLUE",
                     "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "YELLOW",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "YELLOW",
@@ -5196,19 +5196,19 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -5264,18 +5264,18 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
                 }
             ],
             "second": [
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
@@ -5283,7 +5283,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -5291,7 +5291,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -5302,47 +5302,47 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "YELLOW",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "YELLOW",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "YELLOW",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -5366,8 +5366,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
@@ -5409,7 +5409,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -5436,19 +5436,19 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -5468,11 +5468,11 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 }
             ]
         },
@@ -5496,15 +5496,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5521,7 +5521,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -5535,14 +5535,14 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5566,22 +5566,22 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "BLUE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5598,7 +5598,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -5630,7 +5630,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -5650,7 +5650,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5661,23 +5661,23 @@
             "second": [
                 {
                     "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "YELLOW",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -5685,10 +5685,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5696,27 +5696,27 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -5724,10 +5724,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5752,7 +5752,7 @@
             ],
             "self": [
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5760,45 +5760,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                }
-            ],
-            "second": [
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5810,15 +5772,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5826,10 +5788,48 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "second": [
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
+                }
+            ],
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5837,27 +5837,27 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -5924,7 +5924,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
+                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -5937,10 +5937,10 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
+                    "color": "ORANGE",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -5948,7 +5948,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
+                    "color": "BLUE",
                     "confidence": "UNCERTAIN"
                 },
                 {
@@ -5956,7 +5956,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
@@ -5976,7 +5976,7 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -6054,8 +6054,8 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
@@ -6086,7 +6086,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -6197,15 +6197,15 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "BLUE",
@@ -6216,7 +6216,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -6236,7 +6236,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -6276,16 +6276,16 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -6301,7 +6301,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -6314,12 +6314,12 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -6339,30 +6339,30 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "color": "WHITE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -6378,7 +6378,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -6402,8 +6402,8 @@
             ],
             "self": [
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -6430,7 +6430,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6440,7 +6440,7 @@
             ],
             "second": [
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6449,15 +6449,15 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -6465,10 +6465,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6476,11 +6476,11 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
-                    "color": "ORANGE",
-                    "confidence": "UNCERTAIN"
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -6488,15 +6488,15 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -6504,10 +6504,10 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6532,35 +6532,35 @@
             ],
             "self": [
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6570,7 +6570,7 @@
             ],
             "second": [
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6578,7 +6578,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6590,15 +6590,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6606,38 +6606,38 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6701,54 +6701,15 @@
             "second": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "GREEN",
                     "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "ORANGE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "GREEN",
-                    "confidence": "CONFIDENT"
-                }
-            ],
-            "secondRead": "cal",
-            "gated": [
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
@@ -6760,7 +6721,46 @@
                 },
                 {
                     "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "YELLOW",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "BLUE",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                }
+            ],
+            "secondRead": "norm",
+            "gated": [
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "BLUE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -6854,11 +6854,11 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6866,7 +6866,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
@@ -6894,11 +6894,11 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
@@ -6976,15 +6976,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "BLUE",
+                    "color": "ORANGE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -6996,7 +6996,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "YELLOW",
@@ -7024,7 +7024,7 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -7090,15 +7090,11 @@
             ],
             "second": [
                 {
-                    "color": "WHITE",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
-                },
-                {
-                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7107,34 +7103,38 @@
                 },
                 {
                     "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -7146,19 +7146,19 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
@@ -7183,15 +7183,15 @@
             "self": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -7210,7 +7210,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7221,14 +7221,14 @@
             "second": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7248,7 +7248,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7256,19 +7256,19 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
-                    "confidence": "UNCERTAIN"
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -7287,7 +7287,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7312,35 +7312,35 @@
             ],
             "self": [
                 {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
-                {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7350,7 +7350,7 @@
             ],
             "second": [
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7358,7 +7358,7 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "RED",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7370,15 +7370,15 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7386,38 +7386,38 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
-                {
-                    "color": "BLUE",
-                    "confidence": "CONFIDENT"
-                },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "ORANGE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "RED",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "YELLOW",
+                    "color": "GREEN",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "BLUE",
+                    "color": "WHITE",
                     "confidence": "CONFIDENT"
                 },
                 {
@@ -7481,11 +7481,11 @@
             "second": [
                 {
                     "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "color": "ORANGE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "RED",
@@ -7496,27 +7496,27 @@
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "RED",
-                    "confidence": "UNCERTAIN"
+                    "color": "ORANGE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "YELLOW",
                     "confidence": "CONFIDENT"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "UNCERTAIN"
+                    "color": "BLUE",
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "RED",
@@ -7536,7 +7536,7 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "ORANGE",
@@ -7548,11 +7548,11 @@
                 },
                 {
                     "color": "BLUE",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "UNCERTAIN"
+                    "confidence": "CONFIDENT"
                 }
             ]
         },
@@ -7615,11 +7615,11 @@
                 },
                 {
                     "color": "RED",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
@@ -7631,7 +7631,7 @@
                 },
                 {
                     "color": "GREEN",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
@@ -7646,7 +7646,7 @@
                     "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -7674,11 +7674,11 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -7740,43 +7740,43 @@
             ],
             "second": [
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
                     "confidence": "UNCERTAIN"
                 },
                 {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "WHITE",
-                    "confidence": "CONFIDENT"
-                },
-                {
-                    "color": "RED",
+                    "color": "BLUE",
                     "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "ORANGE",
+                    "confidence": "CONFIDENT"
+                },
+                {
+                    "color": "WHITE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "GREEN",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "BLUE",
+                    "confidence": "UNCERTAIN"
+                },
+                {
+                    "color": "ORANGE",
+                    "confidence": "CONFIDENT"
                 }
             ],
-            "secondRead": "cal",
+            "secondRead": "norm",
             "gated": [
                 {
                     "color": "WHITE",
@@ -8824,7 +8824,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "ORANGE",
@@ -8832,7 +8832,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -8844,7 +8844,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",
@@ -9210,7 +9210,7 @@
             "gated": [
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "YELLOW",
@@ -9230,7 +9230,7 @@
                 },
                 {
                     "color": "ORANGE",
-                    "confidence": "CONFIDENT"
+                    "confidence": "UNCERTAIN"
                 },
                 {
                     "color": "WHITE",

@@ -100,6 +100,19 @@ object ContinuousColorModel {
         whiteA: Double,
         whiteB: Double,
         isWhiteProto: Boolean,
+    ): Double = hueDistance(lab, proto, whiteA, whiteB, isWhiteProto, spikeLowChromaCutoff = false)
+
+    /**
+     * [whiteReferencedHueDistance], or with [spikeLowChromaCutoff] `mapper.py`'s hard branch at `cx < 6.0 || cp < 6.0`
+     * instead of the smooth blend (GH #498, switch [MapperDeviation.I432]).
+     */
+    internal fun hueDistance(
+        lab: Lab,
+        proto: Lab,
+        whiteA: Double,
+        whiteB: Double,
+        isWhiteProto: Boolean,
+        spikeLowChromaCutoff: Boolean,
     ): Double {
         val dL = lab.l - proto.l
         if (isWhiteProto) {
@@ -112,7 +125,7 @@ object ContinuousColorModel {
         val cx = hypot(uxx, uxy)
         val cp = hypot(upx, upy)
         val cMin = min(cx, cp)
-        if (cMin <= LOW_CHROMA_MIN) {
+        if (if (spikeLowChromaCutoff) cMin < LOW_CHROMA_MIN else cMin <= LOW_CHROMA_MIN) {
             return weightedEuclideanLabDistance(dL, lab, proto)
         }
         val cosT = ((uxx * upx + uxy * upy) / (cx * cp)).coerceIn(-1.0, 1.0)
@@ -120,7 +133,7 @@ object ContinuousColorModel {
         val dHue = 2.0 * sqrt(cx * cp) * sinHalf
         val dRad = abs(cx - cp)
         val dHueDist = sqrt(0.25 * dL * dL + (1.80 * dHue) * (1.80 * dHue) + (0.22 * dRad) * (0.22 * dRad))
-        if (cMin >= LOW_CHROMA_MAX) {
+        if (spikeLowChromaCutoff || cMin >= LOW_CHROMA_MAX) {
             return dHueDist
         }
         val dEuc = weightedEuclideanLabDistance(dL, lab, proto)

@@ -4,6 +4,7 @@ import dev.cubentia.domain.recognition.evaluation.quickscan.QuickScanMeasurement
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 
 class QuickScanMeasurementTest {
     @Test
@@ -46,10 +47,17 @@ class QuickScanMeasurementTest {
         assertEquals(QuickScanMeasurement.Report(1, 0, 0, 0), report)
     }
 
-    private val timing =
-        "D/CubentiaScanDiag: quickScan timing run frames=120 read=110 fps=29.8 detectorMs=21.0/30.5/41.2 " +
-            "inferenceMs=18.0/26.1/37.9 fitMs=0.4/0.9/2.1 sampleMs=1.2/2.0/3.3 mapMs=0.3/0.6/1.0 analyzerMs=24.0/33.8/45.0 " +
-            "fitted=140 observations=135 device=SM-S721U1"
+    /**
+     * GH #498: the parser side of the shared fixture of debug `quickScan timing run` lines: a full run, then a run of one
+     * skipped frame. `ScanDiagnosticsTimingLineTest` (`:app`) pins that the app emits exactly these lines.
+     */
+    private val timingLines: List<String> =
+        generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "Fixtures/diagnostics/quick-scan-timing-run-lines.txt") }
+            .first { it.isFile }
+            .readLines()
+            .filter { it.isNotBlank() }
+    private val timing = "D/CubentiaScanDiag: ${timingLines[0]}"
     private val runLine =
         "D/CubentiaScanDiag: quickScan run elapsedMs=9000 fallbackFaces=0 repromptFaces=0 corrections=0 outcome=ACCEPTED device=SM-S721U1"
 
@@ -61,15 +69,15 @@ class QuickScanMeasurementTest {
         assertEquals(2, report.runsMissingTimings)
         val t = report.runTimings.single()
         assertEquals(2, t.run)
-        assertEquals(120, t.frames)
-        assertEquals(110, t.read)
-        assertEquals(29.8, t.fps)
-        assertEquals(QuickScanMeasurement.Percentiles(21.0, 30.5, 41.2), t.detectorMs)
-        assertEquals(QuickScanMeasurement.Percentiles(18.0, 26.1, 37.9), t.inferenceMs)
-        assertEquals(QuickScanMeasurement.Percentiles(0.4, 0.9, 2.1), t.fitMs)
-        assertEquals(QuickScanMeasurement.Percentiles(1.2, 2.0, 3.3), t.sampleMs)
-        assertEquals(QuickScanMeasurement.Percentiles(0.3, 0.6, 1.0), t.mapMs)
-        assertEquals(QuickScanMeasurement.Percentiles(24.0, 33.8, 45.0), t.analyzerMs)
+        assertEquals(11, t.frames)
+        assertEquals(10, t.read)
+        assertEquals(11.0, t.fps)
+        assertEquals(QuickScanMeasurement.Percentiles(15.0, 19.0, 20.0), t.detectorMs)
+        assertEquals(QuickScanMeasurement.Percentiles(13.0, 17.0, 18.0), t.inferenceMs)
+        assertEquals(QuickScanMeasurement.Percentiles(0.5, 0.9, 1.0), t.fitMs)
+        assertEquals(QuickScanMeasurement.Percentiles(1.0, 1.8, 2.0), t.sampleMs)
+        assertEquals(QuickScanMeasurement.Percentiles(0.5, 0.9, 1.0), t.mapMs)
+        assertEquals(QuickScanMeasurement.Percentiles(25.0, 29.0, 30.0), t.analyzerMs)
     }
 
     @Test
@@ -82,17 +90,14 @@ class QuickScanMeasurementTest {
 
     @Test
     fun `dash fields parse as null`() {
-        val skippedOnly =
-            "quickScan timing run frames=1 read=0 fps=- detectorMs=- inferenceMs=- fitMs=- sampleMs=- mapMs=- " +
-                "analyzerMs=3.0/3.0/3.0 fitted=0 observations=0 device=SM-S721U1"
-        val t = QuickScanMeasurement.measure(sequenceOf(skippedOnly, runLine)).runTimings.single()
+        val t = QuickScanMeasurement.measure(sequenceOf(timingLines[1], runLine)).runTimings.single()
         assertEquals(null, t.fps)
         assertEquals(null, t.detectorMs)
         assertEquals(null, t.inferenceMs)
         assertEquals(null, t.fitMs)
         assertEquals(null, t.sampleMs)
         assertEquals(null, t.mapMs)
-        assertEquals(QuickScanMeasurement.Percentiles(3.0, 3.0, 3.0), t.analyzerMs)
+        assertEquals(QuickScanMeasurement.Percentiles(0.0, 0.0, 0.0), t.analyzerMs)
     }
 
     @Test
@@ -104,7 +109,7 @@ class QuickScanMeasurementTest {
             markdown,
         )
         assertTrue(
-            "| 1 | 120 | 110 | 29.8 | 21.0/30.5/41.2 | 18.0/26.1/37.9 | 0.4/0.9/2.1 | 1.2/2.0/3.3 | 0.3/0.6/1.0 | 24.0/33.8/45.0 |" in
+            "| 1 | 11 | 10 | 11.0 | 15.0/19.0/20.0 | 13.0/17.0/18.0 | 0.5/0.9/1.0 | 1.0/1.8/2.0 | 0.5/0.9/1.0 | 25.0/29.0/30.0 |" in
                 markdown,
             markdown,
         )
