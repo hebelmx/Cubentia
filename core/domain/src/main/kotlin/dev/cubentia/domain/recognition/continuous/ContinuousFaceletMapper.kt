@@ -63,15 +63,19 @@ internal const val MASTER_UNMATCHED_GRACE_FRAMES = 3
  *   until the 5-frame twist streak fires and always applies the step.
  * - **D2** (verdict: keep; tie): the zero-mean log-AWB is bounded by scaling all channels jointly to max |channel| 0.36;
  *   mapper.py clips each channel to ±0.36. Since I405 its own evidence session replays identically with it on or off.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
  * - **D3** (verdict: keep; Kotlin completes a scan mapper.py leaves empty): a merge rescales pending's `rgbAwb` by master's
  *   AWB scale and adds pending's log-AWB into master's; mapper.py copies `rgb_awb` unchanged and leaves master's log-AWB alone.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
  * - **D4** (verdict: keep; Kotlin completes a scan the raw guard leaves empty): the shared-edge contradiction guard
  *   compares the AWB-compensated centre Lab; mapper.py the raw centre Lab.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
  * - **I401** (verdict: keep; Kotlin completes where mapper.py reports a false twist): a candidate outer-line twist is
  *   verified structurally against the three ring-neighbour edges around the adjacent turn face (confirming a match,
  *   rejecting when all three neighbours are observed with no match or a visible neighbour's edge did not turn), falling
  *   back to the sticker-colour check (both history and new colour near a sticker prototype) only when structural
  *   evidence is inconclusive (#401); mapper.py counts any non-glare change.
+ *   Recorded real-phone sessions do not confirm this verdict (docs/evidence/gh-498/).
  * - **I402** (verdict: keep; tie): per-cell observation lists are capped at [MAX_OBS_PER_CELL] (#402); mapper.py appends
  *   without bound.
  * - **E1**: once a twist is detected, [processFrame] returns at once (no tracking or sampling) and the detecting frame keeps

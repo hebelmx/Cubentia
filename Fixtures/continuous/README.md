@@ -62,9 +62,10 @@ session. The D and I entries are deliberate; E1-E8 were found by #411 and are no
 **Deviation switches (GH #498).** `MapperDeviation` (test-only: the `ContinuousFaceletMapper` constructor that takes it is
 `internal`, and the public one sets nothing) switches single deviations back to mapper.py's behaviour: D1-D4, I401, I402,
 I405, I432, I434, E3 and E8. With all of them on, every session here replays as mapper.py predicted it. For each listed entry
-the test switches its labelled deviation off and requires the difference to disappear; an entry that needs more than one
-deviation switched names the others in `alsoCausedBy`, and the test requires that set to be both sufficient and necessary.
-A wrong label fails the test by name.
+the test requires that switching its labelled deviation off, together with any others it needs, removes the difference, and
+that the label is needed for that. `alsoCausedBy` names the other deviations involved: every other one whose switch alone
+removes the difference, and, where the label alone does not remove it, those that must be switched with it (each of them
+needed). A wrong label, a needless name or an unnamed switch that alone removes the difference fails the test by name.
 
 **Verdicts (part b).** Each of D1-D4, I401, I402 and I432 has a `verdict` (`keep` | `reverted`), a one-line `reason` and
 `evidence` sessions with their true outcome (`FAILED` when the scenario has a real layer twist, else `COMPLETE`) in its

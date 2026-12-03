@@ -24,13 +24,16 @@ Findings:
   and I432 switched together.
 - **The D2 verdict is empty on its synthetic evidence.** Switching D2 alone changes nothing there since I405.
 - One D4 cue entry of `pyspike-d4-pastel-strong-cast-v1` (frames 113-119) needs I434 switched as well.
+- Some entries are removed by either of two switches and name the second in `alsoCausedBy`: D4 alone also removes the
+  D3-labelled entries of frames 94-95 of the D3 session, and D2 alone the two I432 entries of frame 107.
 
 ## Decisive D4 session
 
 `pyspike-d4-regrip-red-blue-cast-v1`: the current mapper commits 54 stickers, 0 wrong, COMPLETE; with D4 switched it commits
 none (PARTIAL), as mapper.py does. It was picked from 60 synthetic variants (6 base scenarios, 5 casts, 2 cast windows). It
 was the only variant that decided the outcome, and none favoured the switched side. It shows that D4 can matter, not how
-often it does.
+often it does. Its manifest records `buildCommit` `8eeacb12` although that commit's exporter lacks the scenario: it was
+exported from the working tree before the change was committed.
 
 ## Recorded real-phone sessions
 

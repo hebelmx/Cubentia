@@ -39,12 +39,12 @@ import java.io.File
  * the counts and `pendingFragmentFaces`.
  *
  * GH #498: every cited deviation has a test-only switch ([MapperDeviation]) that restores mapper.py's behaviour. With every
- * switch on, the replay equals mapper.py on every parity session. With only X switched, every difference labelled X stops
- * occurring; an entry that cannot names its overlapping causes in `alsoCausedBy`, and then it must still occur with X alone,
- * stop occurring with X and all of them, and still occur when any one of them is left out. Each verdict is also scored alone:
- * on every evidence session the production mapper must be not worse than the mapper with only X switched.
+ * switch on, the replay equals mapper.py on every parity session. A listed difference labelled X must stop occurring with
+ * only X switched, or else with X and the deviations it names in `alsoCausedBy` that do not stop it alone, each of them
+ * and X being needed. Every other switch that alone stops it must be named in `alsoCausedBy` too. Each verdict is also
+ * scored alone: on every evidence session the production mapper must be not worse than the mapper with only X switched.
  *
- * Part (b): each of [VERDICT_DEVIATIONS] carries a `verdict` (`keep` | `reverted`), a `reason` and `evidence` sessions with
+ * Part (b) sessions target one deviation each, D4 two. Each of [VERDICT_DEVIATIONS] carries a `verdict` (`keep` | `reverted`), a `reason` and `evidence` sessions with
  * their true outcome. A kept deviation must cite at least one listed difference in its evidence sessions (it bites there),
  * and on every evidence session Kotlin must be not worse than mapper.py against the `labels.json` truth: no more wrong
  * committed stickers in the last snapshot, and the true outcome whenever mapper.py reaches it.
@@ -87,7 +87,7 @@ class MapperParityReplayTest {
         val differences: Map<Key, String>,
         val problems: List<String>,
         val verdicts: Map<String, Verdict> = emptyMap(),
-        /** The overlapping causes of the differences that stay when their labelled deviation alone is switched. */
+        /** The `alsoCausedBy` deviations of the differences that more than their labelled deviation is a cause of. */
         val overlaps: Map<Key, Set<String>> = emptyMap(),
     )
 
@@ -219,38 +219,41 @@ class MapperParityReplayTest {
     /** The compared differences from mapper.py of every parity session when the deviations [off] are switched. */
     private fun occurring(off: Set<MapperDeviation>): Set<Key> = occurringCache.getOrPut(off) { observed(parityRoot, off).keys }
 
-    /** Every listed difference whose label, or overlapping causes, the switches do not bear out; empty when all do. */
+    /** Every listed difference whose label or `alsoCausedBy` the switches do not bear out; empty when all do. */
     private fun labelProblems(expected: Expected): List<String> =
         expected.differences.flatMap { (key, label) ->
             val own = MapperDeviation.entries.firstOrNull { it.name == label }
-            val overlap =
+            val named =
                 expected.overlaps[key]
                     .orEmpty()
                     .map(MapperDeviation::valueOf)
                     .toSet()
-            when {
-                own == null -> {
-                    listOf("$key cites $label, which has no switch")
-                }
-
-                overlap.isEmpty() -> {
-                    listOfNotNull(
-                        "$key is labelled $label but still occurs with only $label switched".takeIf { key in occurring(setOf(own)) },
-                    )
-                }
-
-                else -> {
-                    val all = overlap + own
-                    listOfNotNull(
-                        "$key lists alsoCausedBy $overlap but stops with $label switched alone".takeIf { key !in occurring(setOf(own)) },
-                        "$key still occurs with $all switched".takeIf { key in occurring(all) },
-                    ) +
-                        overlap
-                            .filter { key !in occurring(all - it) }
-                            .map { "$key lists $it in alsoCausedBy but stops without it" }
-                }
-            }
+            if (own == null) listOf("$key cites $label, which has no switch") else causeProblems(key, own, named)
         }
+
+    /** What the switches contradict about [key] being caused by its label [own] and the [named] deviations. */
+    private fun causeProblems(
+        key: Key,
+        own: MapperDeviation,
+        named: Set<MapperDeviation>,
+    ): List<String> {
+        val alone = MapperDeviation.entries.filter { key !in occurring(setOf(it)) }.toSet()
+        val unnamed =
+            (alone - named - own).map { "$key stops with $it switched alone, which is neither its label nor in alsoCausedBy" }
+        // The named deviations that only stop the difference together with the label.
+        val joint = named - alone
+        if (own in alone) {
+            return unnamed + joint.map { "$key lists $it in alsoCausedBy but it does not stop it and $own needs no help" }
+        }
+        if (joint.isEmpty()) return unnamed + "$key is labelled $own but still occurs with only $own switched"
+        val all = joint + own
+        return unnamed +
+            listOfNotNull(
+                "$key still occurs with $all switched".takeIf { key in occurring(all) },
+                "$key is labelled $own but stops without it".takeIf { key !in occurring(all - own) },
+            ) +
+            joint.filter { key !in occurring(all - it) }.map { "$key lists $it in alsoCausedBy but stops without it" }
+    }
 
     @Test
     fun `with every deviation switched the replay equals mapper py on every parity session`() {
@@ -269,26 +272,47 @@ class MapperParityReplayTest {
     @Test
     fun `a wrong label and a wrong overlapping cause are reported by name`() {
         val expected = readExpected(File(parityRoot, EXPECTED_FILE))
+
+        fun problems(
+            key: Key,
+            label: String,
+            vararg also: String,
+        ): List<String> =
+            labelProblems(
+                expected.copy(
+                    differences = mapOf(key to label),
+                    overlaps = if (also.isEmpty()) emptyMap() else mapOf(key to linkedSetOf(*also)),
+                ),
+            )
         val outcome = Key("pyspike-d3-regrip-cast-drift-v1", -1, "outcome")
         assertEquals("D3", expected.differences[outcome])
         assertEquals(
-            listOf("$outcome is labelled D4 but still occurs with only D4 switched"),
-            labelProblems(expected.copy(differences = mapOf(outcome to "D4"), overlaps = emptyMap())),
+            listOf(
+                "$outcome stops with D3 switched alone, which is neither its label nor in alsoCausedBy",
+                "$outcome is labelled D4 but still occurs with only D4 switched",
+            ),
+            problems(outcome, "D4"),
         )
         assertEquals(
-            listOf(
-                "$outcome lists alsoCausedBy [I434] but stops with D3 switched alone",
-                "$outcome lists I434 in alsoCausedBy but stops without it",
-            ),
-            labelProblems(expected.copy(differences = mapOf(outcome to "D3"), overlaps = mapOf(outcome to setOf("I434")))),
+            listOf("$outcome lists I434 in alsoCausedBy but it does not stop it and D3 needs no help"),
+            problems(outcome, "D3", "I434"),
+        )
+        val shared = Key("pyspike-d3-regrip-cast-drift-v1", 95, "net")
+        assertEquals(setOf("D4"), expected.overlaps[shared])
+        assertEquals(
+            listOf("$shared stops with D4 switched alone, which is neither its label nor in alsoCausedBy"),
+            problems(shared, "D3"),
         )
         val joint = Key("pyspike-d2-strong-cast-v1", 116, "net")
         assertEquals(setOf("I405", "I432"), expected.overlaps[joint])
         assertEquals(
             listOf("$joint lists E8 in alsoCausedBy but stops without it"),
-            labelProblems(
-                expected.copy(differences = mapOf(joint to "D2"), overlaps = mapOf(joint to linkedSetOf("I405", "I432", "E8"))),
-            ),
+            problems(joint, "D2", "I405", "I432", "E8"),
+        )
+        // An irrelevant label on a joint entry whose real causes are all named.
+        assertEquals(
+            listOf("$joint is labelled E8 but stops without it"),
+            problems(joint, "E8", "D2", "I405", "I432"),
         )
     }
 
@@ -539,7 +563,7 @@ class MapperParityReplayTest {
         val VERDICTS = setOf(KEEP, "reverted")
         val TRUE_OUTCOMES = listOf(SessionOutcome.COMPLETE, SessionOutcome.FAILED)
 
-        /** Three part (a) run_spike sessions plus one part (b) session per named deviation. */
+        /** Three part (a) run_spike sessions plus seven part (b) sessions: one each for D1-D3, I401 and I402, two for D4. */
         const val SESSION_COUNT = 10
         const val SESSION_MAX_BYTES = 15_000_000L
         const val MAPPER_SOURCE =
