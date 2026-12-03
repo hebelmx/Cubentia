@@ -98,7 +98,8 @@ internal object FasterLastLayer {
      * The looks of [method] from [bundle], or null when the content has none usable.
      * 2-look: each `bundle.twoLookStages` Lesson's completion step is a look holding that Lesson's
      * Algorithms; Lessons sharing a step share the look. Full: `ORIENTED` with one Algorithm per OLL
-     * Case, then `SOLVED_UP_TO_AUF` with one per PLL Case: the first preferred, otherwise the primary.
+     * Case, then `SOLVED_UP_TO_AUF` with one per PLL Case: the first preferred, otherwise the primary
+     * (also when the preferred one's Notation does not parse).
      */
     fun looksOf(
         method: SolveMethod,
@@ -141,8 +142,9 @@ internal object FasterLastLayer {
             val algorithms =
                 bundle.cases.filter { it.set == set }.map { case ->
                     val own = bundle.algorithms.filter { it.caseId == case.id }
-                    val chosen = own.firstOrNull { isPreferred(it, statuses) } ?: own.firstOrNull { it.isPrimary } ?: return null
-                    parsed(chosen, statuses) ?: return null
+                    own.firstOrNull { isPreferred(it, statuses) }?.let { parsed(it, statuses) }
+                        ?: own.firstOrNull { it.isPrimary }?.let { parsed(it, statuses) }
+                        ?: return null
                 }
             return if (algorithms.isEmpty()) null else Look(step, algorithms)
         }
@@ -266,7 +268,8 @@ internal object FasterLastLayer {
                     Missing -> Unit
                 }
             }
-            return breadthFirst(start, look.algorithms, reached)
+            // The sort is stable: preferred ones first, so one wins an equal-length tie (GH #503).
+            return breadthFirst(start, look.algorithms.sortedByDescending { it.preferred }, reached)
         }
 
         private class Node(

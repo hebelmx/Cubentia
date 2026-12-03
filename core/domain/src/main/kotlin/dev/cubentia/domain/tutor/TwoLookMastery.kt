@@ -40,8 +40,18 @@ object TwoLookMastery {
             when {
                 mastered -> StageStatus.MASTERED
                 completed -> StageStatus.COMPLETED
-                else -> StageStatus.IN_PROGRESS
+                else -> skippedStatus(twoLookStages, events) ?: StageStatus.IN_PROGRESS
             }
         return TwoLookProgress(completed, count, solvesRequired, mastered, status)
+    }
+
+    /** Skipped only when every 2-look Stage is (GH #503); by placement only when all of them are by placement. */
+    private fun skippedStatus(
+        twoLookStages: List<Stage>,
+        events: List<ProgressEvent>,
+    ): StageStatus? {
+        val statuses = twoLookStages.map { StageProgress.status(it, twoLookStages, events) }
+        if (statuses.isEmpty() || statuses.any { it != StageStatus.SKIPPED && it != StageStatus.SKIPPED_BY_PLACEMENT }) return null
+        return if (statuses.all { it == StageStatus.SKIPPED_BY_PLACEMENT }) StageStatus.SKIPPED_BY_PLACEMENT else StageStatus.SKIPPED
     }
 }

@@ -43,6 +43,10 @@ import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.solve.SolvePhase
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.application.port.AlgorithmStatusLoad
+import dev.cubentia.application.port.AlgorithmStatusRecord
+import dev.cubentia.application.port.AlgorithmStatusRepository
+import dev.cubentia.application.port.AlgorithmStatusSave
 import dev.cubentia.application.port.CheckpointLoad
 import dev.cubentia.application.port.CheckpointRepository
 import dev.cubentia.application.port.CheckpointSave
@@ -59,14 +63,28 @@ import dev.cubentia.application.session.SessionKind
 import dev.cubentia.application.session.SessionSnapshot
 import dev.cubentia.application.session.SessionState
 import dev.cubentia.application.session.reduce
+import dev.cubentia.application.usecase.MethodSolveFunction
+import dev.cubentia.domain.content.AlgorithmId
+import dev.cubentia.domain.content.AlgorithmStatus
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
+import dev.cubentia.domain.cube.Axis
+import dev.cubentia.domain.cube.CubeRotation
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.FaceTurn
+import dev.cubentia.domain.cube.Move
+import dev.cubentia.domain.cube.Notation
+import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.cube.Orientation
+import dev.cubentia.domain.cube.SliceTurn
 import dev.cubentia.domain.cube.Turn
+import dev.cubentia.domain.cube.WideTurn
+import dev.cubentia.domain.cube.inverse
+import dev.cubentia.domain.method.MethodSolve
+import dev.cubentia.domain.method.MethodSolveResult
+import dev.cubentia.domain.method.SegmentTag
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -92,6 +111,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import dev.cubentia.domain.cube.Color as CubeColor
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -160,6 +181,7 @@ class AppShellSolveTest {
         )
 
     @After fun close() {
+        searchHeld.set(false)
         try {
             runBlocking {
                 flow.viewModelScope.coroutineContext.job
@@ -212,11 +234,30 @@ class AppShellSolveTest {
         rule.waitForIdle()
     }
 
+    /** The Learner's Algorithm Statuses the method solve reads. */
+    @Volatile private var learning: Map<AlgorithmId, AlgorithmStatus> = emptyMap()
+    private val statusRepository =
+        object : AlgorithmStatusRepository {
+            override fun statuses() = flow { emit(AlgorithmStatusLoad.Loaded(learning)) }
+
+            override suspend fun append(record: AlgorithmStatusRecord) = AlgorithmStatusSave.Saved
+        }
+
+    /** While held, a method search runs until it is cancelled or released. */
+    private val searchHeld = AtomicBoolean(false)
+    private val searches = AtomicInteger(0)
+    private val search =
+        MethodSolveFunction { state, method, content, statuses, shouldContinue ->
+            searches.incrementAndGet()
+            while (searchHeld.get() && shouldContinue()) Thread.sleep(2)
+            if (shouldContinue()) MethodSolve.solve(state, method, content, statuses, shouldContinue) else MethodSolveResult.Stopped
+        }
     private val styles =
         dev.cubentia.app.ui.solve.SolutionStyleViewModel(
             {
+                // A held search must not time out while the test drives the screen.
                 dev.cubentia.application.usecase
-                    .SolveByMethod(it)
+                    .SolveByMethod(it, deadlineMillis = 60_000, solver = search, algorithmStatuses = statusRepository)
             },
             dev.cubentia.app.solver
                 .MethodSolutionCache(),
@@ -1275,6 +1316,181 @@ class AppShellSolveTest {
         rule.waitForIdle()
         dev.cubentia.app.ui.solve.SolutionStyle.entries
             .forEach { chip(it).assertIsNotEnabled() }
+        // Virtual *Back* cannot move the real cube, so the hint names the way that does (GH #503).
+        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Close and solve your cube again to change style")
+    }
+
+    private fun holdABeginnerBuild() {
+        searchHeld.set(true)
+        click("solutionStyle:BEGINNER")
+        rule.waitUntil(10000) { searches.get() == 1 }
+        assertEquals(dev.cubentia.app.ui.solve.SolutionStyle.BEGINNER, styles.state.value.building)
+    }
+
+    @Test fun aDoneDuringAPendingBuildCancelsItAtOnceAndLocksTheStyle() {
+        val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
+        show()
+        startPlaybackFromTheEditor(cube, shortest)
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+        holdABeginnerBuild()
+
+        click("playback:done")
+        // Cancelled while the search is still held.
+        rule.waitUntil(10000) { styles.state.value.building == null }
+        rule.waitForIdle()
+        chip(dev.cubentia.app.ui.solve.SolutionStyle.SHORTEST).assertIsSelected()
+        dev.cubentia.app.ui.solve.SolutionStyle.entries
+            .forEach { chip(it).assertIsNotEnabled() }
         rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Go back to step 1 to change style")
+        searchHeld.set(false)
+        rule.waitForIdle()
+        assertEquals(shortest, host.state.value.solution)
+        assertEquals(1, searches.get())
+    }
+
+    @Test fun aModeSwitchDuringAPendingBuildKeepsItBuildingAndItLoads() {
+        val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
+        show()
+        startPlaybackFromTheEditor(cube, shortest)
+        holdABeginnerBuild()
+
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical && searches.get() == 2 }
+        rule.waitForIdle()
+        rule.onNodeWithTag("solutionStyle:BEGINNER:building", useUnmergedTree = true).assertExists()
+        searchHeld.set(false)
+        rule.waitUntil(10000) { host.state.value.solution != shortest && host.state.value.isPhysical }
+        rule.waitForIdle()
+        chip(dev.cubentia.app.ui.solve.SolutionStyle.BEGINNER).assertIsSelected()
+        rule.onNodeWithTag("solutionStyle:BEGINNER:building", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun turns(notation: String): List<Move> = (Notation.parse(notation) as NotationResult.Parsed).moves
+
+    /** [lastLayer] undone from a solved cube seen yellow on the held D face, as the dot cube of di/MethodSolverWiringTest. */
+    private fun lastLayerCube(lastLayer: String): CubeState =
+        CubeState.SOLVED
+            .reoriented(Orientation.of(Face.D, Face.F))
+            .apply(turns(lastLayer).inverse())
+            .reoriented(Orientation.HOME)
+
+    /** An edges-dot last layer, and the face turns that solve it as seen from home. */
+    private val dot = "F R U R' U' F' f R U R' U' f'"
+    private val dotTurns = "F L D L' D' F' B D R D' R' B'"
+
+    private fun faceTurns(
+        cube: CubeState,
+        notation: String,
+    ): List<FaceTurn> = turns(notation).map { it as FaceTurn }.also { assertTrue(cube.apply(it).isSolved) }
+
+    @Test fun thePreferredCasesPlayWhenTheirAlgorithmsAreLearning() {
+        learning =
+            mapOf(
+                AlgorithmId("alg-oll-45-a") to AlgorithmStatus.LEARNING,
+                AlgorithmId("alg-oll-44-a") to AlgorithmStatus.LEARNING,
+            )
+        val cube = lastLayerCube(dot)
+        val solverTurns = faceTurns(cube, dotTurns)
+        show()
+        startPlaybackFromTheEditor(cube, solverTurns)
+        click("solutionStyle:TWO_LOOK")
+        rule.waitUntil(10000) { host.state.value.solution != solverTurns }
+        rule.waitForIdle()
+        val cases =
+            styles.state.value.segments
+                .mapNotNull { (it.tag as? SegmentTag.OfCase)?.caseId?.value }
+        assertEquals(listOf("case-oll-45", "case-oll-44"), cases.take(2))
+        assertTrue(cube.apply(host.state.value.solution).isSolved)
+    }
+
+    @Test fun aTwoLookSolutionPlaysEveryRotationWideAndSliceMoveOnTheRealCube() {
+        followAMethodOnTheRealCube(dev.cubentia.app.ui.solve.SolutionStyle.TWO_LOOK)
+    }
+
+    @Test fun aFullOllAndPllSolutionPlaysEveryRotationWideAndSliceMoveOnTheRealCube() {
+        followAMethodOnTheRealCube(dev.cubentia.app.ui.solve.SolutionStyle.FULL_OLL_PLL)
+    }
+
+    private fun followAMethodOnTheRealCube(style: dev.cubentia.app.ui.solve.SolutionStyle) {
+        // The dot, then the H permutation.
+        val cube = lastLayerCube("$dot M2 U M2 U2 M2 U M2")
+        val solverTurns = faceTurns(cube, "$dotTurns L2 R2 U L2 R2 D2 L2 R2 U L2 R2")
+        val started = mutableListOf<dev.cubentia.application.session.Effect.QuickCheck>()
+        show(
+            cameraScan = FlagLevel.GA,
+            quickCheck =
+                dev.cubentia.app.scan
+                    .QuickCheckCapture { started += it },
+        )
+        startPlaybackFromTheEditor(cube, solverTurns)
+        click("solutionStyle:" + style.name)
+        rule.waitUntil(10000) { host.state.value.solution != solverTurns }
+        rule.waitForIdle()
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+        val solution = host.state.value.solution
+        assertTrue("$solution", CubeRotation(Axis.Z, Turn.HALF) in solution)
+        assertTrue("$solution", solution.any { it is WideTurn })
+        assertTrue("$solution", solution.any { it is SliceTurn })
+        val ends =
+            dev.cubentia.app.ui.solve
+                .segmentLabels(styles.state.value.segments, bundle)!!
+                .ends
+        val checkAt = ends.first { it < solution.size }
+
+        fun step(
+            tag: String,
+            position: Int,
+        ) {
+            val before = host.state.value.revision
+            click(tag)
+            rule.waitUntil(10000) { host.state.value.revision > before }
+            rule.waitForIdle()
+            rule.onNodeWithTag("playback:counter").assertTextEquals("$position / ${solution.size}")
+        }
+        solution.forEachIndexed { index, move ->
+            step("playback:done", index + 1)
+            if (move !is FaceTurn) {
+                val after = host.state.value.expected
+                step("playback:back", index)
+                step("playback:done", index + 1)
+                assertEquals(after, host.state.value.expected)
+            }
+            if (index + 1 == checkAt) answerAQuickCheckAsExpected(started)
+        }
+        assertTrue(host.state.value.expected.isSolved)
+    }
+
+    private fun answerAQuickCheckAsExpected(started: List<dev.cubentia.application.session.Effect.QuickCheck>) {
+        click("playback:quickCheck")
+        rule.waitUntil(10000) { started.isNotEmpty() }
+        val check = started.last()
+        val colors =
+            host.state.value.expected
+                .reoriented(Orientation.HOME)
+                .toFacelets()
+                .colors
+        runBlocking {
+            host.dispatch {
+                SessionEvent.QuickCheckObserved(
+                    check.effectId,
+                    check.revision,
+                    dev.cubentia.domain.recognition.PhysicalObservation
+                        .Partial(check.faces.associateWith { colors.subList(it.ordinal * 9, it.ordinal * 9 + 9) }),
+                    it,
+                )
+            }
+        }
+        rule.waitUntil(10000) { host.state.value.pendingQuickCheck == null }
+        rule.waitForIdle()
+        assertEquals(
+            true,
+            host.state.value.quickCheck
+                ?.matchesExpected,
+        )
+        assertEquals(false, host.state.value.offersFullScan)
     }
 }

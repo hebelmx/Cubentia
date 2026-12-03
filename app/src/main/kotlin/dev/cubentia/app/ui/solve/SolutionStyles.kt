@@ -7,6 +7,8 @@ import dev.cubentia.app.solver.MethodSolutionCache
 import dev.cubentia.app.solver.MethodSolverFactory
 import dev.cubentia.application.session.Effect
 import dev.cubentia.application.usecase.MethodSolveOutcome
+import dev.cubentia.domain.content.AlgorithmId
+import dev.cubentia.domain.content.AlgorithmStatus
 import dev.cubentia.domain.content.ContentBundle
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Move
@@ -158,11 +160,16 @@ class SolutionStyleViewModel
             private set
 
         private var shortest: List<Move> = emptyList()
-        private var build: Job? = null
 
-        /** The pending build's Effect. */
-        private var pending: Effect.MethodSolve? = null
+        /** The pending build. */
+        private var pending: Build? = null
         private var effectIds = 0L
+
+        /** The latest restart of the playback; each waits for the one before it, so they never overlap. */
+        private var restarting: Job? = null
+
+        /** Bumped when a playback opens or closes, so a restart still queued for an earlier one is dropped. */
+        private var playbacks = 0
 
         init {
             memory.open?.let {
@@ -188,6 +195,7 @@ class SolutionStyleViewModel
             fromAcceptedScan: Boolean,
         ) {
             cancelBuild()
+            playbacks++
             this.input = input
             this.shortest = shortest.toList()
             this.fromAcceptedScan = fromAcceptedScan
@@ -197,28 +205,46 @@ class SolutionStyleViewModel
         /** Playback closed: any build is cancelled and every message cleared. */
         fun left() {
             cancelBuild()
+            playbacks++
             input = null
             shortest = emptyList()
             fromAcceptedScan = false
             mutableState.value = SolutionStyleState()
         }
 
-        /** The session moved to [revision]: a build issued at another revision is stale and cancelled (AD-3). */
-        fun sessionMoved(revision: Long) {
-            val issued = pending ?: return
-            if (revision == issued.revision) return
-            cancelBuild()
-            mutableState.update { it.copy(selected = it.playing, building = null) }
+        /**
+         * The session moved to [revision] with its cube [expected] to be there. A revision no newer than the one a
+         * pending build was issued at changes nothing. Otherwise the build is stale (AD-3): it is issued again at the
+         * new revision while the cube is still its input (a mode switch), and cancelled once it is not.
+         */
+        fun sessionMoved(
+            revision: Long,
+            expected: CubeState,
+        ) {
+            val current = pending ?: return
+            // Not issued yet: the build is waiting for a restart and reads the revision once that is done.
+            val issued = current.issued
+            if (issued != null && revision <= issued.revision) return
+            if (expected != current.request.from) {
+                cancelBuild()
+                revert()
+            } else if (issued != null) {
+                cancelBuild()
+                start(current.request)
+            }
         }
 
         /**
-         * The Learner tapped [style]. [revision] reads the session's current revision; [restart] starts the
-         * `SOLVE_PLAYBACK` session again on the given Moves from [input].
+         * The Learner tapped [style]; [statuses] are the Learner's Algorithm Statuses. [revision] reads the session's
+         * current revision and [expected] the cube it expects; [restart] starts the `SOLVE_PLAYBACK` session again on
+         * the given Moves from [input].
          */
         fun choose(
             style: SolutionStyle,
             bundle: ContentBundle,
+            statuses: Map<AlgorithmId, AlgorithmStatus>,
             revision: () -> Long,
+            expected: () -> CubeState? = { null },
             restart: suspend (List<Move>) -> Unit,
         ) {
             val from = input ?: return
@@ -237,43 +263,63 @@ class SolutionStyleViewModel
                 load(SolutionStyle.SHORTEST, emptyList(), shortest, restart)
                 return
             }
-            cache[from.toFacelets(), method]?.let { segments ->
+            cache[from.toFacelets(), method, statuses]?.let { segments ->
                 load(style, segments, segments.flatMap { it.moves }, restart)
                 return
             }
-            val effect = Effect.MethodSolve(++effectIds, revision(), from, method)
-            pending = effect
             mutableState.value = current.copy(selected = style, building = style, message = null)
-            build =
+            start(BuildRequest(style, method, from, bundle, statuses, revision, expected, restart))
+        }
+
+        /** Runs [request]'s `Effect.MethodSolve`, issued once any restart in flight is done. */
+        private fun start(request: BuildRequest) {
+            val build = Build(request)
+            pending = build
+            build.job =
                 viewModelScope.launch {
-                    val completed = factory.create(bundle)(effect)
-                    if (pending != effect) return@launch
+                    restarting?.join()
+                    if (pending !== build) return@launch
+                    val effect = Effect.MethodSolve(++effectIds, request.revision(), request.from, request.method)
+                    build.issued = effect
+                    val completed = factory.create(request.bundle)(effect)
+                    if (pending !== build) return@launch
                     pending = null
-                    build = null
-                    if (revision() != completed.revision) {
-                        mutableState.update { it.copy(selected = it.playing, building = null) }
+                    if (request.revision() != completed.revision) {
+                        // The result is discarded; the same cube is asked again, so a mode switch loses no build.
+                        if (request.expected() == request.from) start(request) else revert()
                         return@launch
                     }
-                    when (val outcome = completed.outcome) {
-                        is MethodSolveOutcome.Solved -> {
-                            if (outcome.segments.isEmpty()) {
-                                fallBack(failed(style), restart)
-                            } else {
-                                cache[from.toFacelets(), method] = outcome.segments
-                                load(style, outcome.segments, outcome.segments.flatMap { it.moves }, restart)
-                            }
-                        }
-
-                        MethodSolveOutcome.TimedOut -> {
-                            fallBack(Text("msg.playback.style.timed-out"), restart)
-                        }
-
-                        MethodSolveOutcome.Failed -> {
-                            fallBack(failed(style), restart)
-                        }
-                    }
+                    finish(request, completed.outcome)
                 }
         }
+
+        private fun finish(
+            request: BuildRequest,
+            outcome: MethodSolveOutcome,
+        ) {
+            val style = request.style
+            when (outcome) {
+                is MethodSolveOutcome.Solved -> {
+                    if (outcome.segments.isEmpty()) {
+                        fallBack(failed(style), request.restart)
+                    } else {
+                        cache[request.from.toFacelets(), request.method, request.statuses] = outcome.segments
+                        load(style, outcome.segments, outcome.segments.flatMap { it.moves }, request.restart)
+                    }
+                }
+
+                MethodSolveOutcome.TimedOut -> {
+                    fallBack(Text("msg.playback.style.timed-out"), request.restart)
+                }
+
+                MethodSolveOutcome.Failed -> {
+                    fallBack(failed(style), request.restart)
+                }
+            }
+        }
+
+        /** The chip goes back to the style playing, with nothing pending. */
+        private fun revert() = mutableState.update { it.copy(selected = it.playing, building = null) }
 
         private fun failed(style: SolutionStyle): Text = Text("msg.playback.style.failed", mapOf("method" to Text(style.label)))
 
@@ -285,8 +331,22 @@ class SolutionStyleViewModel
             restart: suspend (List<Move>) -> Unit,
         ) {
             mutableState.value = SolutionStyleState(selected = style, playing = style, segments = segments)
-            // Not the build's job: a later tap must not cut a restart short between its events.
-            viewModelScope.launch { restart(moves) }
+            enqueue(moves, restart)
+        }
+
+        /** Restarts the playback on [moves] after any earlier restart. */
+        private fun enqueue(
+            moves: List<Move>,
+            restart: suspend (List<Move>) -> Unit,
+        ) {
+            val previous = restarting
+            val playback = playbacks
+            // Not a build's job: a later tap must not cut a restart short between its events.
+            restarting =
+                viewModelScope.launch {
+                    previous?.join()
+                    if (playback == playbacks) restart(moves)
+                }
         }
 
         /** *Shortest* is kept: back to it with [message], restarting only when a method solution was playing. */
@@ -296,12 +356,32 @@ class SolutionStyleViewModel
         ) {
             val wasPlaying = mutableState.value.playing
             mutableState.value = SolutionStyleState(message = message)
-            if (wasPlaying != SolutionStyle.SHORTEST) viewModelScope.launch { restart(shortest) }
+            if (wasPlaying != SolutionStyle.SHORTEST) enqueue(shortest, restart)
         }
 
         private fun cancelBuild() {
+            val build = pending
             pending = null
-            build?.cancel()
-            build = null
+            build?.job?.cancel()
+        }
+
+        private class BuildRequest(
+            val style: SolutionStyle,
+            val method: SolveMethod,
+            val from: CubeState,
+            val bundle: ContentBundle,
+            val statuses: Map<AlgorithmId, AlgorithmStatus>,
+            val revision: () -> Long,
+            val expected: () -> CubeState?,
+            val restart: suspend (List<Move>) -> Unit,
+        )
+
+        private class Build(
+            val request: BuildRequest,
+        ) {
+            var job: Job? = null
+
+            /** The Effect issued; null while waiting for a restart. */
+            var issued: Effect.MethodSolve? = null
         }
     }

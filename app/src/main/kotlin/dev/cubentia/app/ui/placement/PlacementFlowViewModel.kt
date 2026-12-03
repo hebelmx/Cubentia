@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.scan.ScanOutcome
+import dev.cubentia.application.usecase.EntryLevel
 import dev.cubentia.application.usecase.PlaceFromScan
 import dev.cubentia.domain.content.Stage
 import dev.cubentia.domain.content.StageId
@@ -48,6 +49,19 @@ sealed interface PlacementAcceptance {
         val stageId: StageId,
         val faster: Boolean,
     ) : PlacementAcceptance
+}
+
+/** The entry-level write (Story 14.1); held like [PlacementAcceptance] so an Activity recreation mid-write keeps it. */
+sealed interface EntryLevelWrite {
+    data object Idle : EntryLevelWrite
+
+    data object Saving : EntryLevelWrite
+
+    data object Failed : EntryLevelWrite
+
+    data class Saved(
+        val level: EntryLevel,
+    ) : EntryLevelWrite
 }
 
 @HiltViewModel
@@ -107,14 +121,7 @@ class PlacementFlowViewModel private constructor(
         acceptShown = shown
         mutableAcceptance.value = PlacementAcceptance.Saving
         viewModelScope.launch {
-            val saved =
-                try {
-                    save()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
-                }
+            val saved = succeeded(save)
             if (epoch == acceptEpoch) {
                 mutableAcceptance.value = if (saved) PlacementAcceptance.Saved(stageId, faster) else PlacementAcceptance.Failed
             }
@@ -127,6 +134,40 @@ class PlacementFlowViewModel private constructor(
         mutableAcceptance.value = PlacementAcceptance.Idle
         return saved
     }
+
+    private val mutableEntryLevelWrite = MutableStateFlow<EntryLevelWrite>(EntryLevelWrite.Idle)
+
+    /** Separate from [acceptance] and kept by [reset]: the Placement run ending never drops an entry-level write. */
+    val entryLevelWrite = mutableEntryLevelWrite.asStateFlow()
+
+    /** Runs the write [save] of [level] in this view model's scope; ignored while one is saving or not yet consumed. */
+    fun chooseEntryLevel(
+        level: EntryLevel,
+        save: suspend () -> Boolean,
+    ) {
+        if (mutableEntryLevelWrite.value != EntryLevelWrite.Idle) return
+        mutableEntryLevelWrite.value = EntryLevelWrite.Saving
+        viewModelScope.launch {
+            mutableEntryLevelWrite.value = if (succeeded(save)) EntryLevelWrite.Saved(level) else EntryLevelWrite.Failed
+        }
+    }
+
+    /** Returns a finished entry-level write ([EntryLevelWrite.Saved] or [EntryLevelWrite.Failed]) once, clearing it. */
+    fun consumeEntryLevelWrite(): EntryLevelWrite? {
+        val write = mutableEntryLevelWrite.value
+        if (write == EntryLevelWrite.Idle || write == EntryLevelWrite.Saving) return null
+        mutableEntryLevelWrite.value = EntryLevelWrite.Idle
+        return write
+    }
+
+    private suspend fun succeeded(save: suspend () -> Boolean): Boolean =
+        try {
+            save()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
 
     /** Clears a shown save failure, as when the Learner scans again. */
     fun clearSaveFailure() {

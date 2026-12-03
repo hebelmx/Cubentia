@@ -59,6 +59,7 @@ import dev.cubentia.app.ui.library.AlgorithmDetailScreen
 import dev.cubentia.app.ui.library.LibraryFilterSaver
 import dev.cubentia.app.ui.library.LibraryScreen
 import dev.cubentia.app.ui.library.RequestedAlgorithmStatus
+import dev.cubentia.app.ui.placement.EntryLevelWrite
 import dev.cubentia.app.ui.placement.PlacementAcceptance
 import dev.cubentia.app.ui.placement.PlacementFlowViewModel
 import dev.cubentia.app.ui.placement.PlacementPhase
@@ -117,7 +118,6 @@ import dev.cubentia.domain.lastlayer.RecognitionDiagramResult
 import dev.cubentia.domain.playback.AlgorithmPractice
 import dev.cubentia.domain.playback.AlgorithmPracticeResult
 import dev.cubentia.domain.recognition.PhysicalObservation
-import dev.cubentia.domain.tutor.Mastery
 import dev.cubentia.domain.tutor.StageProgress
 import dev.cubentia.domain.tutor.StageStatus
 import dev.cubentia.domain.tutor.TeachingMode
@@ -272,6 +272,8 @@ private fun ShellContent(
     // unless its Moves are the session's.
     var practiceAlgorithm by rememberSaveable { mutableStateOf<String?>(null) }
     var practiceRun by rememberSaveable { mutableIntStateOf(0) }
+    // True between a practice's start and its switch to Physical-cube Mode; not saved, so recreation never holds.
+    var practiceStarting by remember { mutableStateOf(false) }
     var openLesson by rememberSaveable { mutableStateOf<String?>(null) }
     var openPractice by rememberSaveable { mutableStateOf<String?>(null) }
     var practiceEpoch by rememberSaveable { mutableIntStateOf(0) }
@@ -300,7 +302,8 @@ private fun ShellContent(
     var findMyPlace by rememberSaveable { mutableStateOf(false) }
     var placementFromLearn by rememberSaveable { mutableStateOf(false) }
     var placementLeftIdle by rememberSaveable { mutableStateOf(false) }
-    var entryLevelSaving by remember { mutableStateOf(false) }
+    val entryLevelWrite by placementFlow.entryLevelWrite.collectAsState()
+    val entryLevelSaving = entryLevelWrite == EntryLevelWrite.Saving || entryLevelWrite is EntryLevelWrite.Saved
     var entryLevelFailed by rememberSaveable { mutableStateOf(false) }
 
     // One Recognize matcher per loaded catalog, built only once a Recognize input waits (GH #505).
@@ -411,12 +414,22 @@ private fun ShellContent(
         if (ready != null && practice != null) {
             solutionStyles.left()
             practiceAlgorithm = algorithm.id.value
-            host.dispatch { SessionEvent.SolvePlaybackStarted(practice.start, practice.moves, it, ready.bundle.tutorConfig) }
-            host.dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
-            practiceRun++
+            practiceStarting = true
+            try {
+                host.dispatch { SessionEvent.SolvePlaybackStarted(practice.start, practice.moves, it, ready.bundle.tutorConfig) }
+                host.dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
+                practiceRun++
+            } finally {
+                practiceStarting = false
+            }
         }
     }
     if (ready != null && session.kind == SessionKind.SOLVE_PLAYBACK) {
+        // No virtual playback shows while a practice is still switching to the real cube (GH #503).
+        if (practiceStarting) {
+            Box(modifier.fillMaxSize().background(CubentiaTheme.tokens.surfaceBase).testTag("practice:starting"))
+            return
+        }
         val practiced = ready.bundle.algorithms.firstOrNull { it.id.value == practiceAlgorithm }
         // Whichever variant of the marked Algorithm the session plays (from the set-up or the Case): an *Again* restart
         // need not be in step with the marker.
@@ -449,7 +462,7 @@ private fun ShellContent(
                     }
                 }
             }
-        LaunchedEffect(session.revision) { solutionStyles.sessionMoved(session.revision) }
+        LaunchedEffect(session.revision) { solutionStyles.sessionMoved(session.revision, session.expected) }
         val styles by solutionStyles.state.collectAsState()
         val suggested =
             remember(ready, progressEvents, attemptRecords) {
@@ -483,7 +496,18 @@ private fun ShellContent(
                 suggestedStyle = suggested,
                 // The real cube has left the start (after *Done*): the style changes only back at step 1.
                 styleLocked = solutionStyles.input?.let { session.expected != it } ?: false,
-                onChooseStyle = { style -> solutionStyles.choose(style, ready.bundle, { host.state.value.revision }, restartPlayback) },
+                // Back reaches the start only through a physical history that began there.
+                stepOneReachable = session.isPhysical && session.entry == solutionStyles.input,
+                onChooseStyle = { style ->
+                    solutionStyles.choose(
+                        style,
+                        ready.bundle,
+                        algorithmStatuses,
+                        { host.state.value.revision },
+                        { host.state.value.expected },
+                        restartPlayback,
+                    )
+                },
                 segments = practiceSegments ?: segmentLabels,
                 quickCheck = quickCheck,
                 requestQuickCheck = { full ->
@@ -567,37 +591,38 @@ private fun ShellContent(
         placementFromLearn = false
     }
 
-    // Records the chosen entry level (Story 14.1) in the shell's scope; navigates only once the write succeeded.
+    // Records the chosen entry level (Story 14.1) in the view model's scope, so recreating the Activity mid-write keeps
+    // the outcome; navigation follows only once the write succeeded.
     fun chooseEntryLevel(level: EntryLevel) {
         val bundle = ready?.bundle ?: return
-        if (entryLevelSaving) return
-        entryLevelSaving = true
+        if (placementFlow.entryLevelWrite.value != EntryLevelWrite.Idle) return
         entryLevelFailed = false
-        scope.launch {
-            // A MASTERED Stage is never skipped (AD-10): pass the current-epoch mastered Stages.
-            val mastered =
-                Mastery.masteredStages(
-                    bundle.stages + bundle.twoLookStages,
-                    attemptRecords,
-                    progressEvents,
-                    bundle.tutorConfig.mastery,
-                )
-            val saved = host.chooseEntryLevel(level, bundle.stages, bundle.twoLookStages, mastered)
-            entryLevelSaving = false
-            if (!saved) {
+        placementFlow.chooseEntryLevel(level) {
+            host.chooseEntryLevel(level, bundle.stages, bundle.twoLookStages, bundle.tutorConfig.mastery)
+        }
+    }
+
+    // An entry-level write finished, possibly started in a composition lost to recreation.
+    LaunchedEffect(entryLevelWrite) {
+        when (val write = placementFlow.consumeEntryLevelWrite()) {
+            is EntryLevelWrite.Saved -> {
+                welcomeAbandoned = false
+                startCourse(null)
+                // Levels 1 and 2 land on the Learn Stage list (level 2 at *Faster last layer*); 2-look opens the OLL Library.
+                scrollToTwoLook = write.level == EntryLevel.BEGINNER_METHOD
+                if (write.level == EntryLevel.TWO_LOOK) {
+                    tab = Tab.LIBRARY
+                    openAlgorithm = null
+                    libraryFilter = LibraryFilter(set = CaseSet.OLL)
+                    libraryGrid.requestScrollToItem(0)
+                }
+            }
+
+            EntryLevelWrite.Failed -> {
                 entryLevelFailed = true
-                return@launch
             }
-            welcomeAbandoned = false
-            startCourse(null)
-            // Levels 1 and 2 land on the Learn Stage list (level 2 at *Faster last layer*); 2-look opens the OLL Library.
-            scrollToTwoLook = level == EntryLevel.BEGINNER_METHOD
-            if (level == EntryLevel.TWO_LOOK) {
-                tab = Tab.LIBRARY
-                openAlgorithm = null
-                libraryFilter = LibraryFilter(set = CaseSet.OLL)
-                libraryGrid.requestScrollToItem(0)
-            }
+
+            else -> {}
         }
     }
 
@@ -730,7 +755,7 @@ private fun ShellContent(
                 skipCheckEpoch++
             },
             onBack = {
-                if (!entryLevelSaving) {
+                if (placementFlow.entryLevelWrite.value == EntryLevelWrite.Idle) {
                     entryLevelFrom = null
                     entryLevelFailed = false
                 }
@@ -751,6 +776,8 @@ private fun ShellContent(
                 },
             scanBeta = flags.showsBeta(FeatureFlag.PLACEMENT),
             scanKeepsProgress = fromLearn,
+            // The check restores a Course Lesson from its Checkpoint; a 2-look Lesson has none (GH #503).
+            checkEndsLesson = session.kind == SessionKind.TWO_LOOK,
             saving = entryLevelSaving,
             saveFailed = entryLevelFailed,
             modifier = modifier,
@@ -917,7 +944,7 @@ private fun ShellContent(
                     host.state.value.decision
                         ?.satisfied == true
                 openSkipCheck = null
-                scope.launch { host.endSession() }
+                scope.launch { if (isCourse) host.endCheck(ready.bundle) else host.endSession() }
                 if (!wasSatisfied) {
                     if (isCourse) {
                         giveUpCourseCheck()
@@ -945,10 +972,7 @@ private fun ShellContent(
                     welcomeAbandoned = false
                     tab = Tab.LEARN
                     selectedStage = null
-                    scope.launch {
-                        host.endSession()
-                        host.passSkipCheck(ready.bundle.stages.map { it.id }, ready.bundle.stages)
-                    }
+                    scope.launch { host.endCheck(ready.bundle, ready.bundle.stages.map { it.id }) }
                 } else if (currentStageId != null) {
                     stageAbandoned = null
                     val stageIndex = ready.bundle.stages.indexOfFirst { it.id == currentStageId }
@@ -971,7 +995,10 @@ private fun ShellContent(
             val isCourse = openSkipCheck == "course"
             val stageId = openSkipCheck
             openSkipCheck = null
-            scope.launch { host.endSession() }
+            scope.launch {
+                val bundle = ready?.bundle
+                if (isCourse && bundle != null) host.endCheck(bundle) else host.endSession()
+            }
             if (isCourse) {
                 giveUpCourseCheck()
             } else if (stageId != null) {

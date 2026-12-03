@@ -3,6 +3,8 @@ package dev.cubentia.app.ui.shell
 import android.app.Application
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,11 +23,17 @@ import dev.cubentia.app.ui.lesson.QuickCheckHighlightedKey
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.port.FlagLevel
 import dev.cubentia.application.session.Effect
+import dev.cubentia.application.session.SessionEvent
 import dev.cubentia.application.session.SessionKind
 import dev.cubentia.application.session.SyncState
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
+import dev.cubentia.domain.cube.Face
+import dev.cubentia.domain.cube.FaceTurn
+import dev.cubentia.domain.cube.Orientation
+import dev.cubentia.domain.cube.Turn
+import dev.cubentia.domain.recognition.PhysicalObservation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
@@ -97,6 +105,61 @@ class AppShellLessonQuickCheckTest {
             .performClick()
         rule.waitUntil(5_000) { started.isNotEmpty() }
         assertTrue(host.state.value.pendingQuickCheck != null)
+    }
+
+    @Test fun `while a capture is awaited the Quick Check icon and the mismatch Scan all are disabled and Done stays enabled`() {
+        openTwoLookLessonInPhysicalMode(FlagLevel.GA)
+
+        fun tapQuickCheck() {
+            val before = started.size
+            rule.onNodeWithTag("lesson:quickCheck").performScrollTo().performClick()
+            rule.waitUntil(5_000) { started.size > before && host.state.value.pendingQuickCheck != null }
+            rule.waitForIdle()
+        }
+
+        fun cancel() {
+            runBlocking { host.dispatch { SessionEvent.QuickCheckCancelled(started.last().effectId, it) } }
+            rule.waitUntil(5_000) { host.state.value.pendingQuickCheck == null }
+            rule.waitForIdle()
+        }
+        tapQuickCheck()
+        rule.onNodeWithTag("lesson:quickCheck").assertIsNotEnabled()
+        rule.onNodeWithTag("lesson:done").assertIsEnabled()
+        cancel()
+        rule.onNodeWithTag("lesson:quickCheck").assertIsEnabled()
+
+        // A mismatching result brings Scan all; a further capture disables both until its result.
+        tapQuickCheck()
+        val effect = started.last()
+        val colors =
+            host.state.value.expected
+                .apply(FaceTurn(Face.U, Turn.CLOCKWISE))
+                .reoriented(Orientation.HOME)
+                .toFacelets()
+                .colors
+        runBlocking {
+            host.dispatch {
+                SessionEvent.QuickCheckObserved(
+                    effect.effectId,
+                    effect.revision,
+                    PhysicalObservation.Partial(
+                        effect.faces.associateWith { face ->
+                            colors.subList(face.ordinal * 9, face.ordinal * 9 + 9)
+                        },
+                    ),
+                    it,
+                )
+            }
+        }
+        rule.waitUntil(5_000) { host.state.value.offersFullScan }
+        rule.waitForIdle()
+        rule.onNodeWithTag("mismatch:scanAll").assertIsEnabled()
+        tapQuickCheck()
+        rule.onNodeWithTag("lesson:quickCheck").assertIsNotEnabled()
+        rule.onNodeWithTag("mismatch:scanAll").assertIsNotEnabled()
+        cancel()
+        rule.onNodeWithTag("lesson:quickCheck").assertIsEnabled()
+        rule.onNodeWithTag("mismatch:scanAll").assertIsEnabled()
     }
 
     @Test fun `CAMERA_SCAN OFF shows no camera control and Done still advances a 2-look Lesson`() {

@@ -67,6 +67,7 @@ fun SolvePlaybackScreen(
     styles: SolutionStyleState? = null,
     suggestedStyle: SolutionStyle? = null,
     styleLocked: Boolean = false,
+    stepOneReachable: Boolean = true,
     onChooseStyle: (SolutionStyle) -> Unit = {},
     segments: SegmentLabels? = null,
     title: String? = null,
@@ -115,7 +116,9 @@ fun SolvePlaybackScreen(
                     }
                 }
             }
-            styles?.let { SolutionStyleChips(it, suggestedStyle, styleLocked, strings, onChooseStyle) }
+            styles?.let {
+                SolutionStyleChips(it, suggestedStyle, styleLocked, strings, onChooseStyle, stepOneReachable = stepOneReachable)
+            }
             SolutionPlayback(
                 playback,
                 strings,
@@ -148,7 +151,8 @@ fun SolvePlaybackScreen(
 /**
  * The *Solution style* control (Story 15.3, UX-DR14): one chip per [SolutionStyle], the [suggested] one badged, a
  * progress mark on the chip [state] is building, and one status line for the pending build, a timeout or failure
- * message, or, while [locked] (the real cube has left the start), the hint to go back to step 1.
+ * message, or, while [locked] (the real cube has left the start), the hint to go back to step 1, or, when step 1 is not
+ * reachable from here ([stepOneReachable]), to close and solve the cube again (GH #503).
  */
 @Composable
 internal fun SolutionStyleChips(
@@ -158,6 +162,7 @@ internal fun SolutionStyleChips(
     strings: ContentStrings,
     onChoose: (SolutionStyle) -> Unit,
     modifier: Modifier = Modifier,
+    stepOneReachable: Boolean = true,
 ) {
     val tokens = CubentiaTheme.tokens
     val groupLabel = strings.resolve(ContentText("msg.playback.style.label"))
@@ -182,7 +187,8 @@ internal fun SolutionStyleChips(
             when {
                 state.building != null -> ContentText("msg.playback.style.building")
                 state.message != null -> state.message
-                locked -> ContentText("msg.playback.style.locked")
+                locked && stepOneReachable -> ContentText("msg.playback.style.locked")
+                locked -> ContentText("msg.playback.style.locked-solve-again")
                 else -> null
             }
         status?.let {

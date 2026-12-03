@@ -9,6 +9,8 @@ import dev.cubentia.app.solver.MethodSolutionCache
 import dev.cubentia.app.solver.MethodSolverFactory
 import dev.cubentia.application.usecase.MethodSolveFunction
 import dev.cubentia.application.usecase.SolveByMethod
+import dev.cubentia.domain.content.AlgorithmId
+import dev.cubentia.domain.content.AlgorithmStatus
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
@@ -26,6 +28,7 @@ import dev.cubentia.domain.text.Text
 import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageAttempt
 import dev.cubentia.domain.tutor.TwoLookMastery
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -102,7 +105,15 @@ class SolutionStyleViewModelTest {
     private fun viewModelIn(store: ViewModelStore): SolutionStyleViewModel =
         ViewModelProvider(store, viewModelFactory { initializer { newViewModel() } })[SolutionStyleViewModel::class.java]
 
-    private fun SolutionStyleViewModel.tap(style: SolutionStyle) = choose(style, bundle, { revision }) { restarts += it }
+    private fun SolutionStyleViewModel.tap(
+        style: SolutionStyle,
+        statuses: Map<AlgorithmId, AlgorithmStatus> = emptyMap(),
+        restart: suspend (List<Move>) -> Unit = { restarts += it },
+    ) = choose(style, bundle, statuses, { revision }, { input }, restart)
+
+    private fun SolutionStyleViewModel.awaitPlaying(style: SolutionStyle) = awaitState { it.building == null && it.playing == style }
+
+    private fun awaitSearches(count: Int) = runBlocking { withTimeout(10_000) { while (searches.get() < count) delay(5) } }
 
     private fun SolutionStyleViewModel.awaitState(predicate: (SolutionStyleState) -> Boolean): SolutionStyleState =
         runBlocking { withTimeout(10_000) { state.first(predicate) } }
@@ -243,7 +254,7 @@ class SolutionStyleViewModelTest {
     @Test fun aResultForAnOlderSessionRevisionIsDiscardedWithNoMessage() {
         held.set(true)
         val vm = viewModel()
-        vm.tap(SolutionStyle.BEGINNER)
+        vm.choose(SolutionStyle.BEGINNER, bundle, emptyMap(), { revision }, { CubeState.SOLVED }) { restarts += it }
         revision++
         held.set(false)
         val shown = vm.awaitState { it.building == null }
@@ -256,14 +267,102 @@ class SolutionStyleViewModelTest {
         held.set(true)
         val vm = viewModel()
         vm.tap(SolutionStyle.BEGINNER)
-        vm.sessionMoved(revision)
+        // A revision no newer than the one the build was issued at changes nothing, whatever the cube.
+        vm.sessionMoved(revision, CubeState.SOLVED)
+        vm.sessionMoved(revision - 1, CubeState.SOLVED)
         assertEquals(SolutionStyle.BEGINNER, vm.state.value.building)
-        vm.sessionMoved(revision + 1)
+        vm.sessionMoved(revision + 1, CubeState.SOLVED)
         assertEquals(SolutionStyleState(), vm.state.value)
         held.set(false)
         Thread.sleep(100)
         assertTrue(restarts.isEmpty())
         assertEquals(SolutionStyleState(), vm.state.value)
+    }
+
+    @Test fun aSessionMoveThatKeepsTheCubeIssuesTheBuildAgainAtTheNewRevision() {
+        held.set(true)
+        val vm = viewModel()
+        vm.tap(SolutionStyle.BEGINNER)
+        awaitSearches(1)
+        revision++
+        vm.sessionMoved(revision, input)
+        assertEquals(SolutionStyle.BEGINNER, vm.state.value.building)
+        awaitSearches(2)
+        held.set(false)
+        vm.awaitPlaying(SolutionStyle.BEGINNER)
+        awaitRestarts(1)
+        Thread.sleep(50)
+        assertEquals(1, restarts.size)
+    }
+
+    @Test fun aResultOutOfDateForTheSameCubeIsAskedForAgain() {
+        held.set(true)
+        val vm = viewModel()
+        vm.tap(SolutionStyle.BEGINNER)
+        awaitSearches(1)
+        revision++
+        held.set(false)
+        vm.awaitPlaying(SolutionStyle.BEGINNER)
+        awaitRestarts(1)
+        assertEquals(2, searches.get())
+    }
+
+    @Test fun aCachedMethodIsBuiltAgainOnlyWhenThePreferredAlgorithmsDiffer() {
+        val one = AlgorithmId("alg-pll-t-a")
+        val learning = mapOf(one to AlgorithmStatus.LEARNING)
+        val vm = viewModel()
+
+        fun playAgain(
+            style: SolutionStyle,
+            statuses: Map<AlgorithmId, AlgorithmStatus>,
+        ) {
+            vm.tap(SolutionStyle.SHORTEST)
+            vm.tap(style, statuses)
+            vm.awaitPlaying(style)
+        }
+        playAgain(SolutionStyle.TWO_LOOK, emptyMap())
+        assertEquals(1, searches.get())
+        // Not Started prefers nothing, so it is the same set.
+        playAgain(SolutionStyle.TWO_LOOK, mapOf(one to AlgorithmStatus.NOT_STARTED))
+        assertEquals(1, searches.get())
+        playAgain(SolutionStyle.TWO_LOOK, learning)
+        assertEquals(2, searches.get())
+        // Learning to Learned keeps the preferred set.
+        playAgain(SolutionStyle.TWO_LOOK, mapOf(one to AlgorithmStatus.LEARNED))
+        assertEquals(2, searches.get())
+        // The beginner method ignores Algorithm Statuses.
+        playAgain(SolutionStyle.BEGINNER, emptyMap())
+        playAgain(SolutionStyle.BEGINNER, learning)
+        assertEquals(3, searches.get())
+    }
+
+    @Test fun aBuildTappedWhileARestartIsInFlightWaitsForItAndRestartsNeverOverlap() {
+        val gate = CompletableDeferred<Unit>()
+        val log: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val vm = viewModel()
+        vm.tap(SolutionStyle.BEGINNER) {
+            log += "first in"
+            gate.await()
+            log += "first out"
+        }
+        vm.awaitPlaying(SolutionStyle.BEGINNER)
+        runBlocking { withTimeout(10_000) { while (log.isEmpty()) delay(5) } }
+        vm.tap(SolutionStyle.TWO_LOOK) {
+            log += "second in"
+            log += "second out"
+        }
+        Thread.sleep(100)
+        assertEquals(SolutionStyle.TWO_LOOK, vm.state.value.building)
+        assertEquals(1, searches.get())
+        // The restart in flight moves the session; the waiting build reads the revision only afterwards.
+        revision++
+        vm.sessionMoved(revision, input)
+        assertEquals(SolutionStyle.TWO_LOOK, vm.state.value.building)
+        gate.complete(Unit)
+        vm.awaitPlaying(SolutionStyle.TWO_LOOK)
+        runBlocking { withTimeout(10_000) { while (log.size < 4) delay(5) } }
+        assertEquals(listOf("first in", "first out", "second in", "second out"), log.toList())
+        assertEquals(2, searches.get())
     }
 
     @Test fun aUseMyCubeReSolveResetsTheStyleCancelsABuildAndClearsMessages() {
