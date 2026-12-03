@@ -84,10 +84,12 @@ private fun SemanticsNode.describe(): String {
     return "node ${config.getOrNull(SemanticsProperties.TestTag) ?: "(untagged)"} under $tags: $config"
 }
 
-/** A wrapped line must stop at a word boundary, including whitespace trimmed by the paragraph. */
-internal fun ComposeTestRule.assertNoMidWordBreaks() {
-    onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-        .fetchSemanticsNodes()
+/** A wrapped line must stop at a word boundary, including whitespace trimmed by the paragraph. [within] limits the check. */
+internal fun ComposeTestRule.assertNoMidWordBreaks(within: SemanticsMatcher? = null) {
+    val isText = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+    val nodes = onAllNodes(within?.and(isText) ?: isText, useUnmergedTree = true).fetchSemanticsNodes()
+    assertTrue("no text to check for ${within?.description}", within == null || nodes.isNotEmpty())
+    nodes
         .forEach { node ->
             val results = mutableListOf<TextLayoutResult>()
             assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results) == true)
