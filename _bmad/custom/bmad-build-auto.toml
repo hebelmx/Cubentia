@@ -1,0 +1,7 @@
+# Team override for bmad-build-auto (bmad-customize). Epic 11 retro item 106 (GitHub #508), product-owner approved 2026-12-03.
+
+[workflow]
+
+persistent_facts = [
+  "Spec deferral pruning: a fix commit made before a story or issue merges also prunes, in the same commit, the spec entries it closes: the matching `deferred` frontmatter entry and any 'residual risk' line or clause that still calls the problem open. Record the pruning and the fixing change in the spec; leave review and triage logs as written. A deferral that is only partly fixed is rewritten to what remains, not removed.",
+]
