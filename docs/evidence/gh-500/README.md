@@ -84,6 +84,9 @@ reported success with the parity case skipped ([XML](cornerr8-emulator-no-stills
 exited 1 on that result (`3 cases passed but ... declares 4`), and also on an empty results directory.
 Pillow 12.3.0 from PyPI (the pin in `release.yml`) decodes the 3 JPEGs to the same RGB bytes as the PC's Pillow.
 
+Rerun after the review patches, on the same AVD with the debug APK already installed (as after the release workflow's
+debug suite, though that suite itself was not run first): exit 0, 4 of 4 cases passed, none skipped.
+
 Timed command (the venv holds Pillow 12.3.0):
 
 ```bash
