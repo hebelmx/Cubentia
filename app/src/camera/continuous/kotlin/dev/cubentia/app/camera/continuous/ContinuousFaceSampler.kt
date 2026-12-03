@@ -21,8 +21,9 @@ import kotlin.math.sqrt
  *
  * Intended for single-threaded use on `analyzerExecutor`: reuses warp and per-cell scratch buffers
  * across frames and steps the projective homography incrementally along each scanline.
+ * Open only so tests can substitute [sample] (GH #496).
  */
-internal class ContinuousFaceSampler {
+internal open class ContinuousFaceSampler {
     private val warpRgb = ByteArray(SIDE * SIDE * 3)
     private val warpGray = FloatArray(SIDE * SIDE)
     private val warpInside = BooleanArray(SIDE * SIDE)
@@ -45,7 +46,7 @@ internal class ContinuousFaceSampler {
      * Sample [face] (whose quad is in upright crop pixels) directly from [frame] (at sensor [rotationDegrees])
      * into a neutral [QuadObservation] ready for `ContinuousFaceletMapper.processFrame`.
      */
-    fun sample(
+    open fun sample(
         frame: YuvFrame,
         rotationDegrees: Int,
         face: FittedFace,

@@ -23,13 +23,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
-import java.io.File
-import java.io.RandomAccessFile
 import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
 import kotlin.math.roundToInt
 
 /**
@@ -215,42 +210,29 @@ class ContinuousScanPipelineShortFrameTest {
     }
 
     @Test
-    fun `an Error from sampling is not a bad frame - it reaches the caller and is not counted`(
-        @TempDir dir: File,
-    ) {
-        // A memory-mapped Y plane whose file is truncated after mapping: reading it faults, which the JVM throws as
-        // InternalError (an Error), with no change to the sampler. Platforms that do not fault this way skip the test.
-        val good = goodFrame()
-        val yFile = File(dir, "y.bin")
-        // Windows refuses to truncate a mapped file (IOException): the setup itself is part of the assumption.
-        val mapping =
-            runCatching {
-                RandomAccessFile(yFile, "rw").use { raf ->
-                    raf.write(
-                        ByteArray(good.y.buffer.capacity()).also {
-                            good.y.buffer
-                                .duplicate()
-                                .apply { clear() }
-                                .get(it)
-                        },
-                    )
-                    val mapped = raf.channel.map(FileChannel.MapMode.READ_ONLY, 0, raf.length())
-                    raf.setLength(0)
-                    mapped
+    fun `an Error from sampling is not a bad frame - it reaches the caller and is not counted`() {
+        val fatal = Error("not a bad frame")
+        var samples = 0
+        val sampler =
+            object : ContinuousFaceSampler() {
+                override fun sample(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    face: FittedFace,
+                ): QuadObservation? {
+                    samples++
+                    throw fatal
                 }
             }
-        assumeTrue(mapping.isSuccess, "a mapped file could not be truncated here: ${mapping.exceptionOrNull()}")
-        val yBuffer = mapping.getOrThrow()
-        val faulting = YuvFrame(YuvPlane(yBuffer, WIDTH, 1), good.u, good.v, good.left, good.top, good.right, good.bottom)
-        val direct = runCatching { ContinuousFaceSampler().sample(faulting, rotationDegrees = 0, face = face) }.exceptionOrNull()
-        assumeTrue(direct is Error, "reading a truncated mapping did not throw an Error here: $direct")
-
         val detector = CountingDetector(face)
         val tap = RecordingTap()
-        val pipeline = ContinuousScanPipeline(detector).apply { this.tap = tap }
-        assertThrows(Error::class.java) {
-            pipeline.processFrame(0, faulting, rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
-        }
+        val pipeline = ContinuousScanPipeline(detector, sampler = sampler).apply { this.tap = tap }
+        val thrown =
+            assertThrows(Error::class.java) {
+                pipeline.processFrame(0, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
+            }
+        assertSame(fatal, thrown)
+        assertEquals(1, samples)
         assertEquals(0, detector.failedFrames)
         assertTrue(tap.events.isEmpty())
     }

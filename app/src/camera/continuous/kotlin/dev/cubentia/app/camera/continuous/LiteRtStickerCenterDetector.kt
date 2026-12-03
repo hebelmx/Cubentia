@@ -28,6 +28,14 @@ internal interface StickerCenterInferenceSession {
     fun close()
 }
 
+/** How [LiteRtStickerCenterDetector.detect] fills the model input; the seam that lets JVM tests drive a null fill (GH #496). */
+internal typealias StickerCenterYuvInputFill = (
+    YuvFrame,
+    Int,
+    ByteArray,
+    StickerCenterModelTransform.YuvInputScratch,
+) -> StickerCenterModelTransform.LetterboxParams?
+
 /**
  * LiteRT v2 INT8 sticker-center heatmap detector (`com.google.ai.edge.litert`, AD-9 / Story 10.31).
  *
@@ -44,6 +52,7 @@ internal class LiteRtStickerCenterDetector
     internal constructor(
         private val loadModel: () -> ByteBuffer,
         private val openSession: (ByteBuffer) -> StickerCenterInferenceSession?,
+        private val fillYuvInput: StickerCenterYuvInputFill = StickerCenterModelTransform::fillYuvInput,
     ) : StickerCenterDetector {
         internal constructor(loadModel: () -> ByteBuffer) : this(loadModel, { openLiteRtSession(it) })
 
@@ -99,7 +108,7 @@ internal class LiteRtStickerCenterDetector
                 val active = ensureSession() ?: return StickerCenterDetection.EMPTY
                 return try {
                     val params =
-                        StickerCenterModelTransform.fillYuvInput(frame, rotationDegrees, inputBytes, yuvScratch)
+                        fillYuvInput(frame, rotationDegrees, inputBytes, yuvScratch)
                             ?: run {
                                 // GH #403: a frame it cannot read is a skipped frame, counted once like a failed conversion.
                                 recordFailedFrame()
@@ -258,12 +267,17 @@ internal class LiteRtStickerCenterDetector
             return session
         }
 
-        /** Closes the session once and latches [unavailable] (GH #404), so a closed detector never reads as an empty view. */
+        /**
+         * Closes the session once and latches [unavailable] (GH #404), so a closed detector never reads as an empty view.
+         * [copyModelInput] no longer hands out the last model input, and a session close that throws still leaves the
+         * detector fully closed (GH #496).
+         */
         internal fun close() {
             synchronized(lock) {
                 closed = true
                 unavailable = true
-                session?.close()
+                inputValid = false
+                runCatching { session?.close() }
                 session = null
             }
         }

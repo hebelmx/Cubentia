@@ -1,0 +1,64 @@
+dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetectorFailureTest: tests=17 failures=0 errors=0 skipped=0
+  PASSED  a short U or V plane skips inference()
+  PASSED  corrupt model buffer or LinkageError returns empty without crashing()
+  PASSED  a session close that throws still leaves the detector fully closed()
+  PASSED  the pipeline advances past a bad frame and processes the next valid frame()
+  PASSED  a valid frame after a partly converted bad frame gives inference the same input as a fresh detector()
+  PASSED  missing model asset returns empty on every frame and attempts load only once()
+  PASSED  empty or degenerate crop dimensions return empty without touching model loader()
+  PASSED  closing a healthy detector mid-scan leaves the pipeline's last snapshot untouched()
+  PASSED  an input that could not be filled skips the frame, counted once, and the next fillable frame runs()
+  PASSED  short Y planes at every rotation are counted even when Android logging is unavailable()
+  PASSED  a tensor contract mismatch latches unavailable without loading again()
+  PASSED  a healthy session runs once per frame and is closed exactly once()
+  PASSED  an inference-time failure disables the detector after a single attempt()
+  PASSED  close after a good frame drops the model input and leaves the buffer untouched()
+  PASSED  the model-input copy is the last good frame's input and the detection carries the letterbox it used()
+  PASSED  an Error is not a bad frame - it reaches the caller and is not counted()
+  PASSED  a closed detector reads unavailable and the pipeline skips its frames()
+
+dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetectorThreadGuardTest: tests=2 failures=0 errors=0 skipped=0
+  PASSED  an app that is not debuggable does not check the thread
+  PASSED  a debuggable app throws on the main thread and detects from a background thread
+
+dev.cubentia.app.camera.continuous.ContinuousFaceSamplerTest: tests=18 failures=0 errors=0 skipped=0
+  PASSED  uniform neutral stickers do not trigger glare at the washout boundary in RGB and YUV()
+  PASSED  continuous edge-coordinate quad aligns to exact geometric pixel center with zero half-pixel drift across all rotations()
+  PASSED  localized highlights and washed-out samples lower only the affected cell quality in RGB and YUV()
+  PASSED  negative crop bounds, Int overflow, and degenerate pipeline frames are guarded without advancing state()
+  PASSED  pastel lighting variations and sparse contamination of white do not trigger glare in RGB and YUV()
+  PASSED  pipeline tracks a face while the crop edge clips stickers and samples them again when restored()
+  PASSED  stickered black-body center cell tolerates 2-3 px homography offset without border clipping and still rejects centered logos()
+  PASSED  mostly washed-out sticker still triggers glare with a few darker samples in RGB and YUV()
+  PASSED  samples 9 cell colors accurately and resists a dark center logo()
+  PASSED  rotated YUV frames read the same pixels as the upright image on both axes()
+  PASSED  sharpness excludes any Laplacian stencil touching the clipped part of the warp()
+  PASSED  tracking-only fits keep their geometry without collecting sticker colors()
+  PASSED  clean bright stickers stay readable without triggering glare in RGB and YUV()
+  PASSED  compact near-neutral majority triggers glare even with low contrast in RGB and YUV()
+  PASSED  degenerate inputs return null and pipeline maps tracked quads to view fractions()
+  PASSED  samples rotated and cropped semi-planar YUV_420_888 frames accurately across all 4 rotations()
+  PASSED  perspective projection masks only the clipped region and rejects five usable cells before reading planes()
+  PASSED  retains RGB faces with six to nine valid sample regions()
+
+dev.cubentia.app.camera.continuous.ContinuousScanPipelineShortFrameTest: tests=5 failures=0 errors=0 skipped=0
+  PASSED  an Error from sampling is not a bad frame - it reaches the caller and is not counted()
+  PASSED  the LiteRT detector adds a sampler failure to its own failed-frame count without throwing on plain JVM()
+  PASSED  a frame the sampler cannot read is skipped and counted once, and the next valid frame is processed()
+  PASSED  the real detector passes the short frame and the sampler then throws on it, so the pipeline path is exercised()
+  PASSED  the saved calibration and the torch state of each frame reach the mapper()
+
+dev.cubentia.app.camera.CameraXFrameSourceTest: tests=10 failures=0 errors=0 skipped=0
+  PASSED  onlyTheContinuousReadReadsTheWholeFrame
+  PASSED  continuousReadGuardsThrowingProcessFrameAndPropagatesErrors
+  PASSED  meteringIncludesAfAeAndAwb
+  PASSED  continuousReadGuardsThrowingImageProxyAndKeepsAnalyzerAlive
+  PASSED  deliversLocatedStatsAndLogsTheLatticeForAReadableDimFace
+  PASSED  continuousFramesUseTheAnalyzerAndStopDuringTheCompletionHold
+  PASSED  continuousFramesCarryTheCurrentSavedCalibrationAndTheAppliedTorch
+  PASSED  cornerFramesUseTheInjectedDetectorInsteadOfTheHeuristic
+  PASSED  deliversTheLocatedLatticeReadingWhenTheFaceIsOffTheDrawnGrid
+  PASSED  continuousReadGuardsThrowingFrameDoneAndDeliversTheNextFrame
+
+Final full run (after the review fixes):
+all :app:testDebugUnitTest: tests=1864 failures=0 errors=0 skipped=7 (all skips in ContinuousScanPipelineIntervalTest)
