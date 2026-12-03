@@ -3976,3 +3976,15 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-504-3d-cube-gesture-tests.md"
+  - id: "issue-494-deferred-learn-you-stage-rows-mid-word"
+    epic: 12
+    action: "The Learn Stage list row and the You tab Stage row still break \"Cube fundamentals\" mid-word at 200% font in portrait on the Galaxy S24 FE (medium; deferred from #494)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-494-200pct-mid-word-breaks.md"
+  - id: "issue-494-deferred-very-narrow-200pct-widths"
+    epic: 12
+    action: "Portrait widths well below 384 dp at 200% font may not fit the longest Stage title word; add a 320 dp test run, and optionally assert TalkBack order for the stacked header (low; deferred from #494)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-494-200pct-mid-word-breaks.md"

@@ -45,6 +45,7 @@ import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.beta.BetaNote
+import dev.cubentia.app.ui.components.TitleWithTrailing
 import dev.cubentia.app.ui.shell.WindowWidthClass
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.content.AlgorithmId
@@ -107,37 +108,47 @@ fun LibraryScreen(
             fun text(key: String) = strings.resolve(ContentText(key))
             val sections = AlgorithmLibrary.sections(catalog.bundle.cases, catalog.bundle.algorithms, filter, statuses)
             Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.nav_library),
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                        color = ink,
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
-                    if (onRecognize != null) {
-                        val label = text("btn.library.recognize-case")
-                        val beta = if (recognizeBeta) text("msg.feature.beta") else null
-                        OutlinedButton(
-                            onClick = onRecognize,
-                            modifier =
-                                Modifier.testTag("library:recognize").semantics {
-                                    if (beta != null) contentDescription = "$label, $beta"
-                                },
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(label)
-                                if (beta != null) {
-                                    BetaLabel(
-                                        beta,
-                                        LocalContentColor.current,
-                                        MaterialTheme.typography.labelMedium,
-                                        Modifier.testTag("library:recognize:beta"),
-                                    )
+                TitleWithTrailing(
+                    modifier = Modifier.fillMaxWidth(),
+                    spacing = 8.dp,
+                    title = {
+                        Text(
+                            stringResource(R.string.nav_library),
+                            modifier = Modifier.semantics { heading() },
+                            color = ink,
+                            style = MaterialTheme.typography.headlineLarge,
+                        )
+                    },
+                    trailing =
+                        onRecognize?.let { recognize ->
+                            {
+                                val label = text("btn.library.recognize-case")
+                                val beta = if (recognizeBeta) text("msg.feature.beta") else null
+                                OutlinedButton(
+                                    onClick = recognize,
+                                    modifier =
+                                        Modifier.testTag("library:recognize").semantics {
+                                            if (beta != null) contentDescription = "$label, $beta"
+                                        },
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(label)
+                                        if (beta != null) {
+                                            BetaLabel(
+                                                beta,
+                                                LocalContentColor.current,
+                                                MaterialTheme.typography.labelMedium,
+                                                Modifier.testTag("library:recognize:beta"),
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                }
+                        },
+                )
                 if (onRecognize != null && recognizeBeta) {
                     BetaNote(text("msg.feature.camera.beta-note"), Modifier.testTag("library:recognize:betaNote"))
                 }

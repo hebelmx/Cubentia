@@ -44,6 +44,8 @@ import dev.cubentia.app.R
 import dev.cubentia.app.content.CatalogEntry
 import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.content.ContentStrings
+import dev.cubentia.app.ui.components.TitleWithTrailing
+import dev.cubentia.app.ui.components.wholeWords
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.app.ui.trend.TrendRow
@@ -483,17 +485,24 @@ private fun TwoLookLockedContent(
                     contentDescription = stringResource(R.string.stage_detail_back),
                 )
             }
-            Text(
-                text =
-                    strings.resolve(
-                        dev.cubentia.domain.content
-                            .TextKey("msg.learn.faster-last-layer"),
-                    ),
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.inkPrimary,
-                modifier = Modifier.weight(1f).semantics { heading() },
+            TitleWithTrailing(
+                modifier = Modifier.weight(1f),
+                spacing = Spacing.s2,
+                title = {
+                    val title =
+                        strings.resolve(
+                            dev.cubentia.domain.content
+                                .TextKey("msg.learn.faster-last-layer"),
+                        )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = tokens.inkPrimary,
+                        modifier = Modifier.semantics { heading() }.wholeWords(title, MaterialTheme.typography.titleLarge),
+                    )
+                },
+                trailing = { StageStatusBadge(status = StageStatus.LOCKED, tag = "learn:twoLookLocked:status") },
             )
-            StageStatusBadge(status = StageStatus.LOCKED, tag = "learn:twoLookLocked:status")
         }
         Text(
             text =
@@ -572,29 +581,38 @@ fun StageDetailScreen(
                     contentDescription = stringResource(R.string.stage_detail_back),
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .semantics(mergeDescendants = true) { heading() }
-                        .testTag("stageDetail:title"),
-            ) {
-                Text(
-                    text = stageNumber.toString(),
-                    style = CubentiaTheme.textStyles.data,
-                    color = tokens.inkSecondary,
-                )
-                Text(
-                    text = strings.resolve(stage.title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = tokens.inkPrimary,
-                )
-            }
-            StageStatusBadge(
-                status = status,
-                tag = "stageDetail:status",
+            TitleWithTrailing(
+                modifier = Modifier.weight(1f),
+                spacing = Spacing.s2,
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        modifier =
+                            Modifier
+                                .semantics(mergeDescendants = true) { heading() }
+                                .testTag("stageDetail:title"),
+                    ) {
+                        Text(
+                            text = stageNumber.toString(),
+                            style = CubentiaTheme.textStyles.data,
+                            color = tokens.inkSecondary,
+                        )
+                        val name = strings.resolve(stage.title)
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = tokens.inkPrimary,
+                            modifier = Modifier.wholeWords(name, MaterialTheme.typography.titleLarge),
+                        )
+                    }
+                },
+                trailing = {
+                    StageStatusBadge(
+                        status = status,
+                        tag = "stageDetail:status",
+                    )
+                },
             )
         }
         if (courseControls) {
