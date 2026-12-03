@@ -2,13 +2,41 @@
 title: 'GH-497: close the Quick Scan test gaps and edge cases'
 type: 'chore'
 created: '2026-12-03'
-status: 'in-review'
+status: 'done'
 baseline_revision: 'cc634b318c53a2e735a4c0dbb48fd53ec6bdb6d9'
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context: []
 warnings: [oversized, multiple-goals]
-deferred: []
+deferred:
+  - summary: >-
+      The image replay test fails as written on 27 of 35 recorded sessions.
+    evidence: |-
+      docs/evidence/10-34/image-replay-emulator.md: colour classes flip on about 1e-14 px peak noise in FaceLatticeFitter input (30 frames), one replayed peak lies in letterbox padding, and sessions recorded before 08d95086 cannot match the current decoder peak counts.
+    location: >-
+      app/src/androidTestDebug/kotlin/dev/cubentia/app/camera/ContinuousImageReplayDeviceTest.kt
+    severity: medium
+  - summary: >-
+      A session writer failure leaves the saved outcome and net judged by the engine export, which may be ahead of the written frames.
+    evidence: |-
+      ContinuousSessionWriter.fail() stops with OPERATOR, so finish() does not treat it like a cap; pre-existing behaviour.
+    location: >-
+      app/src/camera/debug/kotlin/dev/cubentia/app/camera/session/ContinuousSessionWriter.kt
+    severity: low
+  - summary: >-
+      On a cube anchored on 3-5 centres, a turn bringing an off-reference colour seen on only one face, on fewer than three stickers, or on none is still not counted by the colour fallback.
+    evidence: |-
+      twoFaceStickerColours requires at least three matching stickers spanning two faces.
+    location: >-
+      core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt
+    severity: low
+  - summary: >-
+      On a partly anchored cube, a non-sticker colour resting on at least three stickers across two faces (a holding hand) counts as a sticker colour and can latch a false twist; unchecked on a real device.
+    evidence: |-
+      docs/evidence/gh-497/README.md: skin on three stickers of both faces still latches in the synthetic probe; a physical-device scan with fingers resting on two faces would settle how often it happens.
+    location: >-
+      core/domain/src/main/kotlin/dev/cubentia/domain/recognition/continuous/ContinuousFaceletMapper.kt
+    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -74,6 +102,43 @@ deferred: []
 
 ## Review Triage Log
 
+### 2026-12-03 — Review pass
+- verdicts: 33 findings — high 0, medium 9, low 22, false 2, maybe-false 0
+- findings:
+  - `[low]` `[patch]` (blind) A Recording to Stopped transition can let the camera analyse one more frame — sync() cleared the capture before publishing the hold and the predicate read the hold first; both orders swapped.
+  - `[low]` `[patch]` (blind) An operator stop followed by a size cap while draining shows the engine outcome on the sheet — write() overwrites the stop reason with SIZE_CAP; askOutcome now waits for the drain for every stop reason.
+  - `[low]` `[reject]` (blind) A size cap can leave the live hand-off ahead of the saved session — only when the size cap rejects the very completing frame; the saved record following the written data is what the action item asks, and reconciling the hand-off needs new behaviour.
+  - `[low]` `[defer]` (blind) A write failure leaves the saved outcome judged by an engine ahead of the data — pre-existing: fail() stops with OPERATOR and finish() uses the export, as before this change; the session is marked WRITE_FAILED.
+  - `[medium]` `[patch]` (blind) The two-face colour rule admits a finger or hand spanning two faces — reproduced with two fingertips; a cluster now needs at least 3 stickers across 2 faces; skin on 3+ stickers still latches (deferred item added).
+  - `[low]` `[defer]` (blind) An off-REF colour seen on only one face is still missed and unrecorded; fixture docs describe the old rule — the miss predates this change (recorded as deferred); the I401 catalogue summary names a sticker prototype generically and stays true.
+  - `[medium]` `[patch]` (blind) The written-snapshot outcome and net are barely tested — size-cap test with a coloured written net and a rejected Complete frame, plus one-argument derive tests.
+  - `[low]` `[reject]` (blind) The route-test guards leave bypasses (other file names, direct buildActivity, no File-reader guard) — no current offender except one deliberate staged-lifecycle test; wider source scans add machinery for unlikely cases.
+  - `[low]` `[patch]` (blind) Fuzz runs: a mistyped value silently disables the fuzz; no seed; spec command lacks --rerun — a non-integer value now fails; seed rejected (thread schedules do not replay from a seed); the spec-text part rejected as an edit to this spec.
+  - `[low]` `[patch]` (blind) The gh-497 evidence claims more than it shows — opening sentence limited to the listed controls; final-code fuzz runs recorded.
+  - `[medium]` `[defer]` (blind) The failing image replay has no tracked follow-up — the replay test, decoder history and fitter are unchanged by this story; deferred item added.
+  - `[low]` `[patch]` (blind) The image replay evidence is hard to re-check — build commit stated; the uncommitted logging variant and pass-only summary line are disclosed or minor and were not changed.
+  - `[low]` `[reject]` (blind) The net drawing test samples one colour and one border edge — the item asks the drawing to be pinned; presence of fill, glyph and outline is tested, stronger glyph matching is more than a direct correction.
+  - `[medium]` `[patch]` (edge) Skin on stickers of two faces becomes a sticker prototype — same fix as the blind two-face row.
+  - `[low]` `[patch]` (edge) A queued frame trips the size cap after the outcome was asked — same fix as the blind operator-stop row.
+  - `[low]` `[defer]` (edge) A write failure can record COMPLETE from the engine export — same deferred item as the blind write-failure row.
+  - `[false]` `[reject]` (edge) A dead writer thread leaves the cap outcome unresolved — write() never throws and the loop releases in a finally; the thread ends only by the test kill() or an Error, which as an uncaught exception ends the app process.
+  - `[low]` `[patch]` (edge) A non-numeric or negative fuzz value passes unfuzzed — now fails with a message.
+  - `[low]` `[reject]` (edge) One route test builds GuidedScanActivity directly, outside setupScan — aRecreationBeforeTheCalibrationHasLoaded drives the lifecycle in stages and pins its own analyzer schedule with a latch.
+  - `[medium]` `[patch]` (gap) The drain wait before a cap outcome is never exercised — latched writer-thread test added.
+  - `[medium]` `[patch]` (gap) Nothing separates the last written from the last staged snapshot on a cap, or checks a partial net — size-cap test added.
+  - `[low]` `[patch]` (gap) One-argument SessionOutcome.derive is only checked for partial and complete — null, untracked and twist cases added.
+  - `[medium]` `[patch]` (gap) The two-face requirement is not pinned — one-face skin negative added; it fails with the filter removed.
+  - `[medium]` `[patch]` (gap other) Skin on two faces qualifies as a sticker prototype — same fix as the blind two-face row.
+  - `[low]` `[patch]` (gap other) A size cap can override an operator stop after the outcome was asked — same fix as the blind operator-stop row.
+  - `[low]` `[defer]` (intent) The partial-anchor fix covers only colours seen on two faces — same deferred item as the one-face miss.
+  - `[low]` `[patch]` (intent) The std-cube probes use a single warm centre and the evidence does not say the physical check stays open — both stated in the evidence.
+  - `[low]` `[patch]` (intent) The old waits were not fuzzed before being replaced — baseline route tests re-run under the fuzz, 3 runs, nothing reproduced; recorded.
+  - `[low]` `[patch]` (intent) The fuzz mechanism differs, one test bypasses it, one fuzz run on final code — final-code runs recorded; mechanism is test-only by intent; bypass as in the edge row.
+  - `[low]` `[reject]` (intent) The wait guard does not require setupScan — coverage of future tests by an opt-in fuzz does not justify another source scan.
+  - `[low]` `[reject]` (intent) The camera hold is tested through the fake frame source and the written derivation covers caps only — the predicate is the changed code and is what the fake exercises; write failure is deferred separately.
+  - `[false]` `[reject]` (intent) Session readers went to a third directory with no test pinning it — the readers are compiled by the evaluation source set, one of the two placements the action names, and no File reader remains in main recognition.
+  - `[medium]` `[defer]` (intent) The image replay is run but not shown to pass in general — same deferred item as the blind replay row.
+
 ## Verification
 
 **Commands:**
@@ -84,3 +149,31 @@ deferred: []
 
 2026-12-03: all tasks done. Fuzz, positive controls and gates: `docs/evidence/gh-497/README.md`. Image replay on the emulator
 ran and fails as written on 27 of 35 recorded sessions: `docs/evidence/10-34/image-replay-emulator.md`.
+
+## Auto Run Result
+
+**Summary.** The in-scope items of GH #497 are met by code, tests or recorded evidence. The image replay ran on the emulator
+and fails as written on 27 of 35 recorded sessions; that result is recorded, not repaired.
+
+**Files changed.**
+- `ContinuousFaceletMapper.kt` -- partly anchored cubes count an off-reference colour on 3+ stickers across 2 faces (#401).
+- `ContinuousFaceletMapperTest.kt` -- partial-anchor turn, finger and fingertip negatives, off-colour centre probes.
+- `QuickScanSessionPort.kt`, `GuidedScanActivity.kt`, `QuickScanSessionController.kt`, `ContinuousSessionWriter.kt` -- camera holds once capture ends; cap-stopped sessions are judged by written data.
+- `ContinuousSession.kt`, `core/domain/src/sessionFiles`, both `build.gradle.kts` -- session file readers out of the shipped jar.
+- `ScanScheduleFuzz.kt`, `ScanCameraWait.kt`, seven route test classes, `ScanRouteWaitGuardTest.kt` -- synced waits and opt-in schedule fuzz.
+- `ScanEngineUnreadWiringTest.kt`, `ContinuousQuickScanNetDrawingTest.kt`, session and replay tests -- missing coverage.
+- `ContinuousImageReplayDeviceTest.kt` -- summary log line only.
+- `docs/evidence/gh-497/README.md`, `docs/evidence/10-34/image-replay-emulator.md` -- evidence.
+
+**Review.** One pass, 33 findings. Patched entries: medium 3 (two-face colour rule, drain wait test, written-snapshot tests),
+low 4 (stop race, outcome after drain, fuzz value check, evidence wording and old-wait runs). Deferred: see frontmatter.
+Rejected, with reasons: the rows marked `reject` in the Review Triage Log.
+
+**Follow-up review recommendation: true.** Unverified risk: the three-sticker, two-face threshold was set during this
+review pass, has had no independent review and no real-device scan; it may admit a holding hand or miss a real turn.
+
+**Verification.** After the review fixes: `./gradlew --no-daemon spotlessCheck build` and `-p build-logic test` successful;
+route tests with `-Pcubentia.scheduleFuzzMs=60 --rerun` 152 tests, 0 failures.
+
+**Residual risks.** The deferred items; the physical confirmation of `issue-401-deferred-std-cube-offref-guard-off` stays
+open; the schedule fuzz does not run in CI; no stall was reproduced for the old route waits.

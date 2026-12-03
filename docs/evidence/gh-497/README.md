@@ -74,7 +74,8 @@ stressed. The move to one synced wait is therefore a precaution for these waits,
 
 ## Build gates
 
-Run at commit `9c01d81b`, before the review fixes.
+First run at commit `9c01d81b`; `spotlessCheck build` and the build-logic tests were run again, successfully, on the code of
+`214e4cfb` (after the review fixes), followed by the fuzzed route tests alone (152 tests, 0 failures, 0 skipped).
 
 | Command | Outcome |
 | --- | --- |
