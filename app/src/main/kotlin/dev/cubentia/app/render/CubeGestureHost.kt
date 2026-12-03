@@ -93,6 +93,8 @@ internal fun cubeGestureInput(
                         }
                     }
                     val second = event.changes.firstOrNull { it.id == secondId }
+                    // A frozen pair's event holds at least one of its pointers; one with neither cancels, never commits (#504).
+                    if (primary == null && second == null) break
                     if (primary?.isConsumed == true || second?.isConsumed == true) break
                     if (primary != null && (primary.position - first).getDistance() >= viewConfiguration.touchSlop) moved = true
                     if (second != null && pathB.isNotEmpty()) {

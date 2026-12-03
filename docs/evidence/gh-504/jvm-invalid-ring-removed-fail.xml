@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest" tests="2" skipped="0" failures="2" errors="0" timestamp="2026-12-03T02:46:13.414Z" hostname="localhost" time="3.138">
+  <properties/>
+  <testcase name="only invalid stickers draw the outline ring in light theme" classname="dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest" time="2.975">
+    <failure message="java.lang.AssertionError: sticker 8 at (825, 308): expected Color(0.654902, 0.5921569, 1.0, 1.0, sRGB IEC61966-2.1), drew Color(0.95686275, 0.9607843, 0.9411765, 1.0, sRGB IEC61966-2.1)" type="java.lang.AssertionError">java.lang.AssertionError: sticker 8 at (825, 308): expected Color(0.654902, 0.5921569, 1.0, 1.0, sRGB IEC61966-2.1), drew Color(0.95686275, 0.9607843, 0.9411765, 1.0, sRGB IEC61966-2.1)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest.assertColor-g2O1Hgs(StickerReviewNetOutlinePixelTest.kt:103)
+	at dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest.assertRings(StickerReviewNetOutlinePixelTest.kt:90)
+	at dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest.only invalid stickers draw the outline ring in light theme(StickerReviewNetOutlinePixelTest.kt:43)
+</failure>
+  </testcase>
+  <testcase name="only invalid stickers draw the outline ring in dark theme" classname="dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest" time="0.116">
+    <failure message="java.lang.AssertionError: sticker 8 at (825, 308): expected Color(0.654902, 0.5921569, 1.0, 1.0, sRGB IEC61966-2.1), drew Color(0.95686275, 0.9607843, 0.9411765, 1.0, sRGB IEC61966-2.1)" type="java.lang.AssertionError">java.lang.AssertionError: sticker 8 at (825, 308): expected Color(0.654902, 0.5921569, 1.0, 1.0, sRGB IEC61966-2.1), drew Color(0.95686275, 0.9607843, 0.9411765, 1.0, sRGB IEC61966-2.1)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest.assertColor-g2O1Hgs(StickerReviewNetOutlinePixelTest.kt:103)
+	at dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest.assertRings(StickerReviewNetOutlinePixelTest.kt:90)
+	at dev.cubentia.app.ui.editor.StickerReviewNetOutlinePixelTest.only invalid stickers draw the outline ring in dark theme(StickerReviewNetOutlinePixelTest.kt:45)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

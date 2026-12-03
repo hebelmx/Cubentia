@@ -1064,11 +1064,16 @@ class LessonScreenTest {
                 .onAllNodes(
                     SemanticsMatcher("stage controls") { node ->
                         val tag = node.config.getOrNull(SemanticsProperties.TestTag).orEmpty()
-                        tag.startsWith("moveKey:") || tag.startsWith("toolbar:") || tag == "stage:viewRotated"
+                        tag.startsWith("moveKey:") || tag.startsWith("toolbar:") || tag == "stage:viewRotated" ||
+                            tag == "stage:frame"
                     },
                     useUnmergedTree = true,
                 ).fetchSemanticsNodes()
         assertTrue(controls.isNotEmpty())
+        assertTrue(
+            "the frame badge is checked",
+            controls.any { it.config[SemanticsProperties.TestTag] == "stage:frame" && !it.boundsInRoot.isEmpty },
+        )
         controls.forEach { control ->
             val bounds = control.boundsInRoot
             if (!bounds.isEmpty) {

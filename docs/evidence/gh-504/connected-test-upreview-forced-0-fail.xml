@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-12-03T02:45:32" hostname="localhost">
+  <testsuite name="dev.cubentia.app.render.CubeGhostOutlinePixelTest" tests="1" failures="1" errors="0" skipped="0" time="25.133" timestamp="2026-12-03T02:45:32" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5580" />
+    </properties>
+    <testcase name="frontFaceGhostDrawsTheOutlineAndNeverPulses" classname="dev.cubentia.app.render.CubeGhostOutlinePixelTest" time="25.133">
+      <failure>java.lang.AssertionError: ghost outline at (450, 211): expected #A797FF, drew #009057
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.cubentia.app.render.CubeGhostOutlinePixelTest.assertColor-g2O1Hgs(CubeGhostOutlinePixelTest.kt:156)
+	at dev.cubentia.app.render.CubeGhostOutlinePixelTest.frontFaceGhostDrawsTheOutlineAndNeverPulses(CubeGhostOutlinePixelTest.kt:131)
+</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

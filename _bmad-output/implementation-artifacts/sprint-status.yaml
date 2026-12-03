@@ -3964,3 +3964,15 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
+  - id: "issue-504-deferred-ghost-pixel-test-not-in-pr-ci"
+    epic: 12
+    action: "Pull-request CI only compiles CubeGhostOutlinePixelTest; it runs in the release instrumentation gate or by hand on an emulator (medium; deferred from #504)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-504-3d-cube-gesture-tests.md"
+  - id: "issue-504-deferred-invalid-ring-wording-red-vs-violet"
+    epic: 12
+    action: "EXPERIENCE.md:141, epics.md and UX-DR16 still say the invalid-piece ring is red (status-invalid); the shipped ring is violet per DESIGN.md:273 and the PO decision of 2026-11-16. Fix the wording through bmad-ux or bmad-correct-course (medium; deferred from #504 acceptance gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-504-3d-cube-gesture-tests.md"
