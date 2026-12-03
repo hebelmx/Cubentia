@@ -96,3 +96,7 @@ Both were stale; neither drift comes from this change.
   it (`secondRead` `cal` to `norm`); 2 of the 12 live faces changed too. Over 648 stickers the `self` read goes from 558 to
   450 correct (confident and wrong: 46 to 144), and `gated` from 558 to 450 (23 to 135).
   `docs/evidence/10-23/evaluation.md` and `evaluation-10-20.md` were computed from earlier reads and were not re-evaluated.
+  This drift is in the two-corner reader that only the evaluation tools call; shipped Quick Scan is
+  `ContinuousFaceletMapper`, which takes only a threshold constant from `QuickScanClassification`. The `self` read
+  changes because an unmatched saved calibration is no longer used to fill colors missing from the first hold
+  (Story 10.21). `evaluation.md` and `evaluation-10-20.md` predate the regenerated reads and were not re-run.

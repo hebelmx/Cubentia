@@ -207,6 +207,8 @@ The product Kotlin pipeline scored 432/432 sticker reads on the A2 fixtures, wit
 
 ## Release recommendations
 
+Note (2026-12-03, GH #498): the tables above were regenerated and now include logs added after these recommendations were written, including 2026-11-20 cool-light runs without truth. The all-device Guided median target now reads MISSED. The recommendations below date from 2026-11-18 data and have not been revisited.
+
 PO decisions from device session C (2026-11-18), limited to warm indoor light, Lenovo Tab M10 Plus 3rd Gen and Galaxy S24 FE, and cubes stka and stla.
 
 | Flow | OFF / BETA / GA |
