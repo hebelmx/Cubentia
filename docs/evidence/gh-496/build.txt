@@ -1,0 +1,39 @@
+$ ./gradlew --no-daemon spotlessCheck build :app:compileDebugAndroidTestKotlin --console=plain   (filtered: gate tasks and result lines)
+> Task :app:checkBenchmarkCameraClasspath UP-TO-DATE
+> Task :app:checkBenchmarkSdkDenylist UP-TO-DATE
+> Task :app:checkDebugCameraClasspath UP-TO-DATE
+> Task :app:checkBenchmarkElfAlignment UP-TO-DATE
+> Task :app:checkBenchmarkDuplicateClasses UP-TO-DATE
+> Task :app:checkBenchmarkAarMetadata UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :spotlessKotlinCheck
+> Task :app:checkReleaseDuplicateClasses UP-TO-DATE
+> Task :app:checkReleaseAarMetadata UP-TO-DATE
+> Task :spotlessKotlinGradleCheck UP-TO-DATE
+> Task :spotlessCheck
+> Task :checkFixtureSize UP-TO-DATE
+> Task :check
+> Task :build
+> Task :app:checkBenchmarkMergedManifest UP-TO-DATE
+> Task :app:checkDebugElfAlignment UP-TO-DATE
+> Task :app:checkDebugMergedManifest UP-TO-DATE
+> Task :app:checkDebugSdkDenylist UP-TO-DATE
+> Task :app:checkLearnerText UP-TO-DATE
+> Task :app:checkModuleBoundaries UP-TO-DATE
+> Task :app:checkPrivacyFacts UP-TO-DATE
+> Task :app:checkReleaseCameraClasspath UP-TO-DATE
+> Task :app:checkReleaseElfAlignment UP-TO-DATE
+> Task :app:checkReleaseMergedManifest UP-TO-DATE
+> Task :app:checkReleaseSdkDenylist UP-TO-DATE
+> Task :app:testDebugUnitTest
+> Task :app:lintDebug
+> Task :app:compileDebugAndroidTestKotlin
+> Task :app:checkBenchmarkFixtureWriter
+> Task :app:checkBenchmarkShadowReader
+> Task :app:checkReleaseFixtureWriter
+> Task :app:checkReleaseShadowReader
+> Task :app:check
+> Task :app:build
+BUILD SUCCESSFUL in 5m 5s
+286 actionable tasks: 48 executed, 238 up-to-date

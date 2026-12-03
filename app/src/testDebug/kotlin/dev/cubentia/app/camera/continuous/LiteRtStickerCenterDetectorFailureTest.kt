@@ -217,6 +217,102 @@ class LiteRtStickerCenterDetectorFailureTest {
     }
 
     @Test
+    fun `close after a good frame drops the model input and leaves the buffer untouched`() {
+        val goodFrames =
+            listOf<(LiteRtStickerCenterDetector) -> Unit>(
+                { it.detect(validFrame, 0) },
+                { it.detectRgb(ByteArray(16 * 16 * 3) { 9 }, 16, 16) },
+            )
+        for (goodFrame in goodFrames) {
+            val detector = CountingStickerCenterSession().detector
+            goodFrame(detector)
+            assertTrue(detector.copyModelInput(ByteArray(StickerCenterModelContract.INPUT_BYTES)))
+            detector.close()
+            val into = ByteArray(StickerCenterModelContract.INPUT_BYTES) { 42 }
+            assertFalse(detector.copyModelInput(into))
+            assertArrayEquals(ByteArray(StickerCenterModelContract.INPUT_BYTES) { 42 }, into)
+        }
+    }
+
+    @Test
+    fun `a session close that throws still leaves the detector fully closed`() {
+        for (failure in listOf(IllegalStateException("close failed"), UnsatisfiedLinkError("libLiteRt.so symbol missing"))) {
+            var runs = 0
+            var closes = 0
+            val detector =
+                LiteRtStickerCenterDetector(
+                    loadModel = { ByteBuffer.allocateDirect(16) },
+                    openSession = {
+                        object : StickerCenterInferenceSession {
+                            override fun run(
+                                input: ByteBuffer,
+                                output: ByteBuffer,
+                            ) {
+                                runs++
+                            }
+
+                            override fun close() {
+                                closes++
+                                throw failure
+                            }
+                        }
+                    },
+                )
+            detector.detect(validFrame, 0)
+            assertTrue(detector.copyModelInput(ByteArray(StickerCenterModelContract.INPUT_BYTES)), failure.toString())
+            detector.close()
+            assertTrue(detector.unavailable, failure.toString())
+            assertFalse(detector.copyModelInput(ByteArray(StickerCenterModelContract.INPUT_BYTES)), failure.toString())
+            detector.close()
+            assertEquals(1, closes, failure.toString())
+            assertEquals(StickerCenterDetection.EMPTY, detector.detect(validFrame, 0), failure.toString())
+            assertEquals(1, runs, failure.toString())
+            assertTrue(detector.unavailable, failure.toString())
+        }
+    }
+
+    @Test
+    fun `an input that could not be filled skips the frame, counted once, and the next fillable frame runs`() {
+        var fillable = true
+        var runs = 0
+        val detector =
+            LiteRtStickerCenterDetector(
+                loadModel = { ByteBuffer.allocateDirect(16) },
+                openSession = {
+                    object : StickerCenterInferenceSession {
+                        override fun run(
+                            input: ByteBuffer,
+                            output: ByteBuffer,
+                        ) {
+                            runs++
+                        }
+
+                        override fun close() = Unit
+                    }
+                },
+                fillYuvInput = { frame, rotation, output, scratch ->
+                    if (fillable) StickerCenterModelTransform.fillYuvInput(frame, rotation, output, scratch) else null
+                },
+            )
+        val into = ByteArray(StickerCenterModelContract.INPUT_BYTES)
+        detector.detect(validFrame, 0)
+        assertTrue(detector.copyModelInput(into))
+
+        fillable = false
+        assertEquals(StickerCenterDetection.SKIPPED, detector.detect(validFrame, 0))
+        assertEquals(1, detector.failedFrames)
+        assertEquals(1, runs)
+        assertFalse(detector.unavailable)
+        assertFalse(detector.copyModelInput(into))
+
+        fillable = true
+        assertEquals(validFrame.width, detector.detect(validFrame, 0).uprightWidth)
+        assertEquals(2, runs)
+        assertEquals(1, detector.failedFrames)
+        assertTrue(detector.copyModelInput(into))
+    }
+
+    @Test
     fun `an Error is not a bad frame - it reaches the caller and is not counted`() {
         val fatal = Error("not a bad frame")
         val detector =
