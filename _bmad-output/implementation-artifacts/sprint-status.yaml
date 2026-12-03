@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-02-2026 18:10'
+last_updated: '12-03-2026 06:34'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -2253,7 +2253,7 @@ action_items:
       (14.2 AC2 verification gap; R6, AppShellAlgorithmPracticeTest.kt)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-03; SCP 2026-12-03 gh-503-decisions): no I did something else control or mismatch ladder in Algorithm practice or Solution Playback"
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-227-choosing-an-entry-level-with-a-live-less"
     epic: 14
@@ -4112,7 +4112,8 @@ action_items:
     epic: 12
     action: "Playback and Algorithm practice have no \"I did something else\" control or mismatch ladder (needs a product-owner decision; relates to epic-14-retro-item-226)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Not planned (product owner, 2026-12-03; SCP 2026-12-03 gh-503-decisions)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
   - id: "issue-503-deferred-quick-check-during-style-build"
     epic: 12
@@ -4124,5 +4125,6 @@ action_items:
     epic: 12
     action: "Checkpoints of Stages skipped by placement or a check are no longer resumed after a playback or check; confirm the reach with the product owner (medium; #503 gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Accepted (product owner, 2026-12-03; SCP 2026-12-03 gh-503-decisions): Lessons of since-skipped Stages are not reopened"
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"

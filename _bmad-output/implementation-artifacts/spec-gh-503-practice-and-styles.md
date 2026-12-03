@@ -145,6 +145,8 @@ Product owner answers kept: Story 15.3 answer 9 (switching to virtual does not u
 
 ## Spec Change Log
 
+- 2026-12-03, product owner (SCP 2026-12-03 gh-503-decisions): decisions accepted (Skipped 2-look badge, preferred set in the cache key, mode-switch re-issue, skipped-Stage Lessons not reopened, "Starting the check ends your open lesson."). The second lock hint in the matrix below now reads "To change style, close and start a new solve.". Epic 14 retro item 226 and the matching no-"I did something else" deferral are not planned.
+
 ## Review Triage Log
 
 ### 2026-12-03 — Review pass

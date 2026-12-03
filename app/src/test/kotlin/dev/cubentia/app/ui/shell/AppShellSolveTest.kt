@@ -1320,7 +1320,7 @@ class AppShellSolveTest {
         dev.cubentia.app.ui.solve.SolutionStyle.entries
             .forEach { chip(it).assertIsNotEnabled() }
         // Virtual *Back* cannot move the real cube, so the hint names the way that does (GH #503).
-        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Close and solve your cube again to change style")
+        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("To change style, close and start a new solve.")
     }
 
     private fun holdABeginnerBuild() {
@@ -1459,7 +1459,7 @@ class AppShellSolveTest {
 
         dev.cubentia.app.ui.solve.SolutionStyle.entries
             .forEach { chip(it).assertIsNotEnabled() }
-        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Close and solve your cube again to change style")
+        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("To change style, close and start a new solve.")
     }
 
     @Test fun aTwoLookSolutionPlaysEveryRotationWideAndSliceMoveOnTheRealCube() {

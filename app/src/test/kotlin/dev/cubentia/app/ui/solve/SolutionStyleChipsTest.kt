@@ -66,6 +66,6 @@ class SolutionStyleChipsTest {
         }
         rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Go back to step 1 to change style")
         rule.runOnIdle { reachable = false }
-        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("Close and solve your cube again to change style")
+        rule.onNodeWithTag("solutionStyle:message").assertTextEquals("To change style, close and start a new solve.")
     }
 }

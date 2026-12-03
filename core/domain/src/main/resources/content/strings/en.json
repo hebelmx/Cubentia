@@ -491,7 +491,7 @@
   "msg.playback.style.timed-out": "Couldn't build that solution in time. The shortest one is still here.",
   "msg.playback.style.failed": "Couldn't build a {method} solution for this cube. Showing the shortest.",
   "msg.playback.style.locked": "Go back to step 1 to change style",
-  "msg.playback.style.locked-solve-again": "Close and solve your cube again to change style",
+  "msg.playback.style.locked-solve-again": "To change style, close and start a new solve.",
   "case.case-oll-01.name": "OLL 1",
   "case.case-oll-02.name": "OLL 2",
   "case.case-oll-03.name": "OLL 3",
