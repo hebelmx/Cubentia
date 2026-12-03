@@ -27,3 +27,5 @@ Debug APK, started headless. "Before" is the unchanged baseline `6ef6823d`; "aft
 Pixel identity was checked with ImageMagick `compare -metric AE` (0 differing pixels).
 
 The automated check of this layout is `app/src/test/kotlin/dev/cubentia/app/ui/solve/SolveLandscapeLayoutTest.kt`. The TalkBack order was checked only by that test in Robolectric; no real TalkBack pass was done.
+
+Physical-device check (adb): see [device/README.md](device/README.md).
