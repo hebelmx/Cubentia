@@ -1,0 +1,9 @@
+12-02 20:43:21.791  3909  3928 I TestRunner: started: frontFaceGhostDrawsTheOutlineAndNeverPulses(dev.cubentia.app.render.CubeGhostOutlinePixelTest)
+12-02 20:43:46.588  3909  3928 I CubeGhostOutline: GL_RENDERER=Android Emulator OpenGL ES Translator (Mesa Intel(R) Iris(R) Xe Graphics (ADL GT2)) GL_VERSION=OpenGL ES 3.0 (4.6 (Core Profile) Mesa 26.1.6-1)
+12-02 20:43:46.914  3909  3928 I CubeGhostOutline: pxPerDp=2.8125 stickerHalfPx=69.44181269527405 center plain=#009057 ghost=#009057
+12-02 20:43:46.914  3909  3928 I CubeGhostOutline: highlight-pulse center=#5C94B4
+12-02 20:43:46.915  3909  3928 I CubeGhostOutline: ghost outline=[#A797FF, #A797FF, #A797FF, #A797FF]
+12-02 20:43:46.915  3909  3928 I CubeGhostOutline: ghost inner=[#121417, #121417, #121417, #121417]
+12-02 20:43:46.916  3909  3928 I CubeGhostOutline: R ghost inside outline=[#A797FF, #A797FF, #A797FF, #A797FF]
+12-02 20:43:46.916  3909  3928 I CubeGhostOutline: R ghost outside outline=[#009057, #009057, #009057, #009057]
+12-02 20:43:47.058  3909  3928 I TestRunner: finished: frontFaceGhostDrawsTheOutlineAndNeverPulses(dev.cubentia.app.render.CubeGhostOutlinePixelTest)

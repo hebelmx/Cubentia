@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.cubentia.app.render.CubeGestureFrozenPairTest" tests="4" skipped="0" failures="2" errors="0" timestamp="2026-12-03T02:46:09.878Z" hostname="localhost" time="3.535">
+  <properties/>
+  <testcase name="lifting the second finger of the frozen pair commits the previewed Move once" classname="dev.cubentia.app.render.CubeGestureFrozenPairTest" time="2.8"/>
+  <testcase name="the frozen pair also commits once when its first finger lifts last" classname="dev.cubentia.app.render.CubeGestureFrozenPairTest" time="0.101"/>
+  <testcase name="an empty event while frozen cancels the previewed Move" classname="dev.cubentia.app.render.CubeGestureFrozenPairTest" time="0.094">
+    <failure message="java.lang.AssertionError: committed [MoveIntent(move=WideTurn(face=R, turn=CLOCKWISE))]" type="java.lang.AssertionError">java.lang.AssertionError: committed [MoveIntent(move=WideTurn(face=R, turn=CLOCKWISE))]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.cubentia.app.render.CubeGestureFrozenPairTest.assertCancelled(CubeGestureFrozenPairTest.kt:165)
+	at dev.cubentia.app.render.CubeGestureFrozenPairTest.an empty event while frozen cancels the previewed Move(CubeGestureFrozenPairTest.kt:68)
+</failure>
+  </testcase>
+  <testcase name="an event holding neither pointer of the frozen pair cancels the previewed Move" classname="dev.cubentia.app.render.CubeGestureFrozenPairTest" time="0.106">
+    <failure message="java.lang.AssertionError: committed [MoveIntent(move=WideTurn(face=R, turn=CLOCKWISE))]" type="java.lang.AssertionError">java.lang.AssertionError: committed [MoveIntent(move=WideTurn(face=R, turn=CLOCKWISE))]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at dev.cubentia.app.render.CubeGestureFrozenPairTest.assertCancelled(CubeGestureFrozenPairTest.kt:165)
+	at dev.cubentia.app.render.CubeGestureFrozenPairTest.an event holding neither pointer of the frozen pair cancels the previewed Move(CubeGestureFrozenPairTest.kt:87)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

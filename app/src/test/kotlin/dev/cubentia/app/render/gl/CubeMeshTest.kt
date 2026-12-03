@@ -1,9 +1,14 @@
 package dev.cubentia.app.render.gl
 
+import dev.cubentia.app.render.NetEmphasis
 import dev.cubentia.app.render.RenderStyle
 import dev.cubentia.app.session.allMoves
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.CubeState
+import dev.cubentia.domain.cube.Face
+import dev.cubentia.domain.cube.FaceTurn
+import dev.cubentia.domain.cube.Turn
+import dev.cubentia.domain.predicate.Piece
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -87,7 +92,56 @@ class CubeMeshTest {
         }
     }
 
+    /** Lesson emphasis (dimmed, highlighted, pulsing) together with the drag ghost's preview flag (#504). */
+    @Test fun emphasisAndDragGhostCombineWithoutChangingEachOther() {
+        val facelets = CubeState.SOLVED.apply(allMoves.take(23)).toFacelets()
+        val model = CubieModel(facelets)
+        model.setGhost(FaceTurn(Face.R, Turn.CLOCKWISE), 30f)
+        val layer = model.ghostLayer.toSet()
+        assertEquals(9, layer.size)
+        val pieceOf = model.cubies.map { c -> if (c.stickers.size < 2) null else Piece(c.stickers.map { it.color }.toSet()) }
+        val inside = pieceOf.indices.filter { it in layer }.mapNotNull { pieceOf[it] }
+        val outside = pieceOf.indices.filter { it !in layer }.mapNotNull { pieceOf[it] }
+        // In and out of the ghost layer: some highlighted, some dimmed, and the rest lit.
+        val highlighted = setOf(inside[0], outside[0])
+        val dimmed = setOf(inside[1], outside[1])
+        val lit = (inside + outside).toSet() - highlighted - dimmed
+        val emphasis = NetEmphasis(lit, highlighted, 0.7f)
+
+        val ghostless = CubieModel(facelets)
+        val plainFlags = CubeMesh.emphasisFlags(ghostless, emphasis)
+        val flags = CubeMesh.emphasisFlags(model, emphasis)
+        flags.indices.forEach { i ->
+            assertEquals("cubie $i", plainFlags[i] or if (i in layer) PREVIEW else 0, flags[i])
+        }
+        listOf(DIM, HIGHLIGHT).forEach { bit ->
+            assertTrue("bit $bit inside the layer", flags.indices.any { it in layer && flags[it] and bit != 0 })
+            assertTrue("bit $bit outside the layer", flags.indices.any { it !in layer && flags[it] and bit != 0 })
+        }
+
+        val plain = CubeMesh.stickerDraws(ghostless, RenderStyle(), emphasis)
+        val draws = CubeMesh.stickerDraws(model, RenderStyle(), emphasis)
+        assertEquals(plain, draws.map { it.copy(previewed = false) })
+        val ghostStickers =
+            model.cubies.indices
+                .filter { it in layer }
+                .flatMap { i -> model.cubies[i].stickers.map { model.committedStickerIndex(model.cubies[i], it) } }
+                .toSet()
+        assertEquals(ghostStickers, draws.indices.filter { draws[it].previewed }.toSet())
+        draws.forEachIndexed { i, draw ->
+            val piece = Piece.at(facelets, i)
+            assertEquals("dimmed $i", emphasis.dims(piece), draw.dimmed)
+            assertEquals("highlighted $i", emphasis.highlights(piece), draw.highlighted)
+            assertEquals("pulsing $i", emphasis.highlights(piece), draw.pulsing)
+        }
+        assertTrue("a previewed sticker that is not highlighted exists", draws.any { it.previewed && !it.highlighted })
+        assertTrue(draws.none { it.previewed && !it.highlighted && it.pulsing })
+    }
+
     private companion object {
+        const val DIM = 1
+        const val HIGHLIGHT = 2
+        const val PREVIEW = 4
         const val BOX_VERTICES = 36
         const val QUAD_VERTICES = 6
         const val COLOR = 6
