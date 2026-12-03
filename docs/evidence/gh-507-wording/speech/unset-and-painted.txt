@@ -1,0 +1,48 @@
+Emulator TalkBack speech, extracted from logcat (utterance text and double-tap detections only). API 36,
+GalaxyS24FE_API36, TalkBack 16.0.0.738667889. "--- n" lines name the action that follows. Color-blind glyphs off.
+
+--- 1 selected unset sticker, position 1
+07:19:01.161 "Selected"
+07:19:02.088 "Not set sticker, up face, position 1"
+07:19:05.137 "Button"
+07:19:06.195 "Double-tap to toggle"
+--- 2 unset sticker, position 7
+07:19:09.686 "Not selected"
+07:19:10.752 "Not set sticker, up face, position 7"
+07:19:13.957 "Button"
+07:19:15.021 "Double-tap to toggle"
+--- 3 Selected line
+07:19:17.753 "Selected: Not set sticker, up face, position 1"
+--- 4 Red swatch focus
+07:19:26.035 "Not selected"
+07:19:27.115 "Red"
+07:19:27.763 "Button"
+07:19:28.831 "Double-tap to toggle. Double-tap and hold to long press. Actions available, use Tap with 3 fingers to view"
+--- 5 double tap: paint position 1 red
+07:19:31.894 [double tap detected]
+07:19:32.174 "Selected: Not set sticker, up face, position 2"
+--- 6 painted sticker, position 1
+07:19:42.689 "Not selected"
+07:19:43.700 "Red sticker, up face, position 1"
+07:19:46.528 "Button"
+07:19:47.571 "Double-tap to toggle"
+--- 7 unset sticker, position 3
+07:19:50.938 "Not selected"
+07:19:51.995 "Not set sticker, up face, position 3"
+07:19:55.012 "Button"
+07:19:56.051 "Double-tap to toggle"
+--- 8 Right face tab focus
+07:19:59.418 "Right face"
+07:20:00.458 "Tab"
+07:20:01.110 "2 of 6. In list. 6 items"
+07:20:04.700 "Double-tap to activate"
+--- 9 double tap: Right face
+07:20:05.097 [double tap detected]
+07:20:05.152 "Right face"
+07:20:06.192 "6 faces left to enter: Up, Front, Right, Back, Left, Down."
+07:20:11.511 "selected"
+--- 10 unset sticker, right face position 3
+07:20:14.512 "Not selected"
+07:20:15.569 "Not set sticker, right face, position 3"
+07:20:18.753 "Button. Out of list"
+07:20:20.725 "Double-tap to toggle"

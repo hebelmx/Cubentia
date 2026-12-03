@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ internal fun StickerLabel(
     cell: Dp,
     modifier: Modifier = Modifier,
     maxSize: Dp = Dp.Unspecified,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val inner = cell.value * (1f - 2f * STICKER_GAP_FRACTION)
     val room = if (maxSize.isSpecified) min(inner, maxSize.value) else inner
@@ -57,5 +59,6 @@ internal fun StickerLabel(
         fontSize = fontSize,
         lineHeight = fontSize,
         softWrap = false,
+        onTextLayout = onTextLayout,
     )
 }

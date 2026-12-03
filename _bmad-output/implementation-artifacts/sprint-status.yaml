@@ -2761,7 +2761,10 @@ action_items:
       from #321, StickerReviewNet.kt:361)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Deferred after the release: tracked in GitHub #507 (Story 12.18 pass 2b,
+      2026-12-02). PO decision 2026-12-03 (SCP gh-507-wording): unset reads \"Not set
+      sticker, {face} face, position {n}\" and the blank \"?\" is not spoken; built
+      on fix/issue-507-talkback-sticker-wording"
     ref: "_bmad-output/implementation-artifacts/spec-gh-321-seeded-editor-scan-fallback.md"
   - id: "issue-321-deferred-editor-saveable-key-initialset"
     epic: 10
@@ -4128,3 +4131,9 @@ action_items:
     status: done
     resolution: "Accepted (product owner, 2026-12-03; SCP 2026-12-03 gh-503-decisions): Lessons of since-skipped Stages are not reopened"
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+  - id: "issue-507-deferred-talkback-glyph-letters"
+    epic: 10
+    action: "With Color-blind glyphs on, TalkBack speaks the glyph letter after a set sticker (\"capital R\") and reads the fixed centre sticker as only \"capital W\" (medium; #507 wording)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"

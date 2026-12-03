@@ -19,15 +19,12 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -975,14 +972,13 @@ class ManualCubeEditorTest {
     @Test
     fun `a seeded entry draws unset stickers as blank wells read not set`() {
         launch(seeded = true, initialSet = seededSet)
-        rule
-            .onNodeWithTag("sticker:9", useUnmergedTree = true)
-            .onChildren()
-            .filterToOne(hasText("?"))
-            .assertExists()
+        val label = rule.onNodeWithTag("sticker:9:blank", useUnmergedTree = true).fetchSemanticsNode().config
+        assertNull(label.getOrNull(SemanticsProperties.Text))
+        assertNull(label.getOrNull(SemanticsProperties.ContentDescription))
+        rule.onAllNodesWithText("?", useUnmergedTree = true).assertCountEquals(0)
         val node = sticker(9).fetchSemanticsNode().config
         assertEquals(DarkTokens.surfaceStage, node[StickerColorKey])
-        assertEquals(listOf("Right sticker 1, not set"), node[SemanticsProperties.ContentDescription])
+        assertEquals(listOf("Not set sticker, right face, position 1"), node[SemanticsProperties.ContentDescription])
         assertNull(node.getOrNull(SemanticsProperties.StateDescription))
         assertTrue(node.contains(StickerBlankEdgeKey))
         // A read sticker keeps its color and no blank edge.
@@ -990,7 +986,14 @@ class ManualCubeEditorTest {
         assertFalse(sticker(0).fetchSemanticsNode().config.contains(StickerBlankEdgeKey))
         // It opens on the first unset sticker, named as not set.
         assertTrue(isSelected(9))
-        assertEquals("Selected: Right sticker 1, not set", selectedLine())
+        assertEquals("Selected: Not set sticker, right face, position 1", selectedLine())
+        // Painted, it reads as any set sticker: the same sentence order.
+        paint(9, CubeColor.RED)
+        assertEquals(
+            listOf("Red sticker, right face, position 1"),
+            sticker(9).fetchSemanticsNode().config[SemanticsProperties.ContentDescription],
+        )
+        rule.onNodeWithTag("sticker:9:blank", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

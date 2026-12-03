@@ -1,0 +1,14 @@
+Same session with Settings, Color-blind glyphs switched on. Up position 1 had been painted red.
+
+--- 11 glyphs on: painted sticker, up position 1
+07:21:18.673 "Not selected"
+07:21:19.728 "Red sticker, up face, position 1"
+07:21:22.557 "capital R. Button"
+07:21:24.618 "Double-tap to toggle"
+--- 12 glyphs on: unset sticker, up position 3
+07:21:27.802 "Not selected"
+07:21:28.840 "Not set sticker, up face, position 3"
+07:21:31.880 "Button"
+07:21:32.939 "Double-tap to toggle"
+--- 13 glyphs on: centre sticker, up position 5
+07:21:36.936 "capital W"

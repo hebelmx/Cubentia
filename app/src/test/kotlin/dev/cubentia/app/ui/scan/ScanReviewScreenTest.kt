@@ -35,6 +35,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -803,16 +804,17 @@ class ScanReviewScreenTest {
         assertNotEquals(LightTokens.statusInvalid, outline)
     }
 
-    @Test fun `a blank sticker is a dark well with a sticker-highlight edge and a question mark`() {
+    @Test fun `a blank sticker is a dark well with a sticker-highlight edge and a silent question mark`() {
         launch()
         val blank = rule.onNodeWithTag("sticker:7").fetchSemanticsNode().config
         assertEquals(DarkTokens.surfaceStage, blank[StickerColorKey])
         assertEquals(CubeTokens.stickerHighlight, blank[StickerBlankEdgeKey])
-        rule
-            .onNodeWithTag("sticker:7", useUnmergedTree = true)
-            .onChildren()
-            .filterToOne(hasText("?"))
-            .assertExists()
+        assertEquals(listOf("Blank sticker, up face, position 8"), blank[SemanticsProperties.ContentDescription])
+        assertEquals("Color needed", blank[SemanticsProperties.StateDescription])
+        val label = rule.onNodeWithTag("sticker:7:blank", useUnmergedTree = true).fetchSemanticsNode().config
+        assertNull(label.getOrNull(SemanticsProperties.Text))
+        assertNull(label.getOrNull(SemanticsProperties.ContentDescription))
+        rule.onAllNodesWithText("?", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun `blank labels fit their stickers in the full net at 200 percent`() {
@@ -852,7 +854,7 @@ class ScanReviewScreenTest {
         shown.forEach { index ->
             val sticker = rule.onNodeWithTag("sticker:$index", useUnmergedTree = true)
             val cell = sticker.fetchSemanticsNode()
-            val label = sticker.onChildren().filterToOne(hasText("?")).fetchSemanticsNode()
+            val label = rule.onNodeWithTag("sticker:$index:blank", useUnmergedTree = true).fetchSemanticsNode()
             val cellBounds = Rect(cell.positionInRoot, cell.size.toSize())
             val labelBounds = Rect(label.positionInRoot, label.size.toSize())
             val layouts = mutableListOf<TextLayoutResult>()

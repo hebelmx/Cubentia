@@ -47,10 +47,12 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -201,9 +203,9 @@ internal val FACE_NAMES =
  * from [StickerAppearance] (glyphs while [style] asks for them), the [selected] sticker gets a thick dashed
  * `accent` ring that pulses slowly (static and dashed under reduce motion), every [invalid] sticker the
  * solid cube-highlight outline (`sticker-highlight`), and a blank sticker is a dark well with a dashed
- * `sticker-highlight` edge and a "?". A [cue] plays the update cue on its sticker. Tapping an [editable] sticker
- * calls [onStickerClick]; other stickers are not clickable. With a [face] (URFDLB index) only that
- * face's 3×3 stickers are drawn, for windows too narrow to give every net sticker a touch-sized cell.
+ * `sticker-highlight` edge and a "?" that is drawn only, never read by TalkBack (GH #507). A [cue] plays the update
+ * cue on its sticker. Tapping an [editable] sticker calls [onStickerClick]; other stickers are not clickable. With a
+ * [face] (URFDLB index) only that face's 3×3 stickers are drawn, for windows too narrow to give every net sticker a touch-sized cell.
  * Reusable for scan review.
  *
  * With [retakeSelected] (retake mode, Story 10.16) whole faces are the targets: tapping a face calls [onFaceClick]
@@ -212,7 +214,8 @@ internal val FACE_NAMES =
  * outline, problem mark or blank edge.
  *
  * With [blankDescriptionKey] (the seeded Manual Cube Editor, GH #321) a blank sticker is announced by that key (with
- * {face} and {position}) and carries no "Color needed" state; it looks the same.
+ * {face}, the lower-case face name a set sticker uses, and {position}) and carries no "Color needed" state; it looks the
+ * same.
  */
 @Composable
 fun StickerReviewNet(
@@ -357,8 +360,7 @@ private fun ReviewSticker(
                 ContentText(
                     blankDescriptionKey ?: "msg.scan.blank-sticker",
                     mapOf(
-                        // The editor's "not set" line names the face as its tabs do ("Up sticker 2, not set").
-                        "face" to stringResource((if (blankDescriptionKey != null) FACE_LABELS else FACE_NAMES)[index / CELLS_PER_FACE]),
+                        "face" to stringResource(FACE_NAMES[index / CELLS_PER_FACE]),
                         "position" to (index % CELLS_PER_FACE + 1).toString(),
                     ),
                 ),
@@ -436,11 +438,7 @@ private fun ReviewSticker(
         contentAlignment = Alignment.Center,
     ) {
         if (appearance == null) {
-            StickerLabel(
-                text = requireNotNull(strings).resolve(ContentText("msg.scan.blank-label")),
-                color = ink,
-                cell = cell,
-            )
+            BlankLabel(index, requireNotNull(strings), ink, cell)
         } else if (style.colorBlindGlyphs) {
             if (problemMark == null) {
                 StickerGlyph(appearance, cell, Modifier.testTag("sticker:$index:glyph"))
@@ -490,6 +488,31 @@ private fun ReviewSticker(
             }
         }
     }
+}
+
+/**
+ * A blank sticker's "?", drawn only: its semantics are cleared so TalkBack never says "Question mark" after the
+ * sticker's own description (GH #507). It keeps a test tag and its text layout, which TalkBack does not read.
+ */
+@Composable
+private fun BlankLabel(
+    index: Int,
+    strings: ContentStrings,
+    ink: Color,
+    cell: Dp,
+) {
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
+    StickerLabel(
+        text = strings.resolve(ContentText("msg.scan.blank-label")),
+        color = ink,
+        cell = cell,
+        modifier =
+            Modifier.clearAndSetSemantics {
+                testTag = "sticker:$index:blank"
+                getTextLayoutResult { results -> layout[0]?.let(results::add) == true }
+            },
+        onTextLayout = { layout[0] = it },
+    )
 }
 
 /**
