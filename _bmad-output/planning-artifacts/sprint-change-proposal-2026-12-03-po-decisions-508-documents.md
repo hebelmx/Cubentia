@@ -28,7 +28,7 @@ Direct adjustment (effort low, risk low). Behaviour statements describe the code
 | `epic-10-deferred-10.29-experience-md-shared-card` | `EXPERIENCE.md` Component Patterns | no entry for the shared card | new row *Quick Check result card* (Story 10.29 as built) |
 | `e9-restore-torch-rule-in-ad-9` | AD-9 | no torch rule (removed by SCP 2026-11-24) | *Saved-calibration torch rule*, with the readers as of #501 (PR #533) |
 | `issue-172-deferred-ad9-run-scan-reference-note` | AD-9, Ownership Matrix | run-scan colors not recorded | AD-9 bullet and a matrix row: memory only, written by `SessionHost.dispatch` |
-| `issue-252-deferred-flow10-already-reached-wording` | `EXPERIENCE.md` Flow 10 steps 3-4, *Re-placement* | "Start at *First-layer corners*?", he accepts | "You've already reached *First-layer corners*.", *Open Stage*, no write; an already-passed first Stage says "already reached" |
+| `issue-252-deferred-flow10-already-reached-wording` | `EXPERIENCE.md` Flow 10 steps 3-4, *Re-placement* | "Start at *First-layer corners*?", he accepts | "You've already reached *First-layer corners*.", *Open Stage*, no write; the *Re-placement* row also records that, as built, a *Cube fundamentals* suggestion reads "already reached" whether or not it was passed |
 | `issue-253-deferred-design-md-cue-ring-wording` | `DESIGN.md` Sticker review net | `cubie-body` ring; tabs and hold bands not told apart by layout | ring in the sticker's glyph ink; status strip above the full net; hold bands in the one-face layout only (PO 2026-11-20) |
 | `issue-325-deferred-find-my-place-discard-lands-stage-list` | `EXPERIENCE.md` Scan viewfinder | *Discard* returns to *Find my place* | returns to the Learn Stage list; the sheet is not reopened (app behaviour kept) |
 | `issue-314-deferred-release-docs-old-300s-limit` | release gates, gate 3; device-session record | fixed 300 s limit, #314 open | tiered limit 900 / 600 / 600 s (top tier unmeasured, PR #534); the 2026-11-23 record annotated only |
@@ -38,7 +38,7 @@ The architecture changes went through a `bmad-architecture` update with its revi
 
 ## 5. Tracking
 
-`sprint-status.yaml`: the eight action items above get a resolution. Not part of this change: the product decisions of 2026-12-03 that need code (including `issue-252-deferred-stage1-already-reached-copy` and the Unknown-after-mismatch actions).
+`sprint-status.yaml`: the eight action items above get a resolution. Not part of this change: the product decisions of 2026-12-03 that need code (including `issue-252-deferred-stage1-already-reached-copy` and the Unknown-after-mismatch actions; `EXPERIENCE.md` records only how both behave today and marks the change as to be built).
 
 Observed, not decided: Quick Scan's review (when the scan's own six centres are not valid), its face-by-face hand-over and Case capture classify with the latest saved calibration without comparing its torch tag. AD-9 now says so.
 
