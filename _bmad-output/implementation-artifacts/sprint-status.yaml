@@ -4145,3 +4145,33 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"
+  - id: "issue-506-deferred-release-run-skips-parity"
+    epic: 12
+    action: "The release-tag instrumentation run pushes no PNG tuning stills, so the detector parity test is always skipped there."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+  - id: "issue-506-deferred-agents-ci-tier-text"
+    epic: 12
+    action: "The AGENTS.md 3-Tier CI text does not list the camera size check, the widened release011 gates or the center-model tests."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+  - id: "issue-506-deferred-planned-recovery-harmful-feedback"
+    epic: 12
+    action: "A planned recovery Move judged Harmful still shows Harmful feedback in Test me, and a planned half turn entered as two quarter turns leaves the plan (needs a product decision)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+  - id: "issue-506-deferred-archived-tool-defaults-by-hand"
+    epic: 12
+    action: "The archived sticker tool argument defaults are checked only by hand."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+  - id: "issue-506-deferred-lenovo-debug-latency-test"
+    epic: 12
+    action: "The end-to-end latency test in LiteRtStickerCenterDetectorDeviceTest failed on the Lenovo debug build (p50 about 86 ms against the 50 ms R8 budget); run it on R8 or limit it to that build."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
