@@ -248,7 +248,7 @@ class SolveFromScanRouteTest {
 
             rule.onNodeWithTag("solve:scanNote").assertTextEquals(KEPT_NOTE)
             rule.onNodeWithTag("editor:instruction").assertTextEquals("1 face left to enter: Up.")
-            unset.forEach { index -> assertEquals("Up sticker ${index + 1}, not set", description("sticker:$index")) }
+            unset.forEach { index -> assertEquals("Not set sticker, up face, position ${index + 1}", description("sticker:$index")) }
             rule.onNodeWithTag("editor:accept").performScrollTo().assertIsNotEnabled()
         }
 

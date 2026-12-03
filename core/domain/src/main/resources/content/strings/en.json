@@ -810,7 +810,7 @@
   "msg.editor.discard-title": "Discard the colors you entered?",
   "btn.editor.discard": "Discard",
   "btn.editor.keep-entering": "Keep entering",
-  "msg.editor.sticker-not-set": "{face} sticker {position}, not set",
+  "msg.editor.sticker-not-set": "Not set sticker, {face} face, position {position}",
   "msg.editor.faces-left": "{count, plural, one {# face} other {# faces}} left to enter: {faces}.",
   "msg.editor.check-face-top": "Check the {face} face: hold {front} toward you and look at the top.",
   "msg.editor.check-face-side": "Check the {face} face: hold {up} on top and turn {center} toward you.",

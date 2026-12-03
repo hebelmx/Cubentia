@@ -164,8 +164,8 @@ internal val LocalTurnSearchDispatcher = staticCompositionLocalOf<CoroutineDispa
  * [onResume] last said it was. A new [initial], [initialSet], [fresh] or [seeded] starts the editor over.
  *
  * A [seeded] entry (GH #321: a Solve-tab scan fell back here) draws every sticker not in [initialSet] as the review
- * net's blank well, read "not set" by TalkBack; it shows the faces left to enter, and no problem line, until every
- * sticker is set.
+ * net's blank well, read "Not set sticker, …" by TalkBack; it shows the faces left to enter, and no problem line,
+ * until every sticker is set.
  */
 @Composable
 fun ManualCubeEditor(
@@ -577,7 +577,7 @@ private fun SelectedStickerLine(
             strings.resolve(
                 ContentText(
                     "msg.editor.sticker-not-set",
-                    mapOf("face" to stringResource(FACE_LABELS[index / PER_FACE]), "position" to (index % PER_FACE + 1).toString()),
+                    mapOf("face" to stringResource(FACE_NAMES[index / PER_FACE]), "position" to (index % PER_FACE + 1).toString()),
                 ),
             )
         } else {
