@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.session.SessionState
 import dev.cubentia.application.session.SyncState
@@ -78,7 +78,7 @@ internal fun QuickCheckResultCard(
             if (actions.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
                     actions.forEach { action ->
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = action.onClick,
                             enabled = action.enabled,
                             modifier = Modifier.heightIn(min = Spacing.touchMin).testTag(action.tag),

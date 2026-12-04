@@ -1332,6 +1332,13 @@ class SolutionPlaybackTest {
         rule.assertQuickCheckResult("EXPECTED", "Verified")
         rule.onNodeWithText("Try again").assertDoesNotExist()
         tag("scanAll").assertDoesNotExist()
+        tag("useMyCube").assertExists()
+        // An Unknown check after the mismatch takes the re-solve away until a known result (GH #508).
+        observe(PhysicalObservation.Partial(emptyMap()))
+        rule.assertQuickCheckResult("EXPECTED", "Unknown", "I can't tell what changed.")
+        tag("useMyCube").assertDoesNotExist()
+        tag("undo").assertIsEnabled()
+        observe(PhysicalObservation.Full(actual))
         click("useMyCube")
         assertEquals(1, uses)
         click("undo")

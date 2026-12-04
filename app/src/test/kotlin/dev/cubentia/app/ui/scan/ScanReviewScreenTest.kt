@@ -906,16 +906,27 @@ class ScanReviewScreenTest {
         retake = {}
         launch(darkTheme = darkTheme)
         assertLabelOnSurface("review:calibrate:offer", tokens)
-        assertHairlineBorder("review:calibrate:offer", tokens)
+        assertSecondaryBorder("review:calibrate:offer", tokens)
         rule.onNodeWithTag("review:retakeFaces").performScrollTo().performClick()
         assertLabelOnSurface("review:retake:cancel", tokens)
-        assertHairlineBorder("review:retake:cancel", tokens)
+        assertSecondaryBorder("review:retake:cancel", tokens)
+        // Starting the retake leaves the screen in retake mode with Cancel disabled.
+        rule.onNodeWithTag("reviewNet:face:1").performClick()
+        rule.onNodeWithTag("review:retake:start").performClick()
+        rule.onNodeWithTag("review:retake:cancel").assertIsNotEnabled()
+        assertBorder("review:retake:cancel", tokens.hairline, "hairline")
     }
 
-    /** The middle of the left edge is the button's border. */
-    private fun assertHairlineBorder(
+    /** The middle of the left edge is the button's border: `ink-secondary` (PO 2026-12-03, GH #508). */
+    private fun assertSecondaryBorder(
         tag: String,
         tokens: CubentiaTokens,
+    ) = assertBorder(tag, tokens.inkSecondary, "ink-secondary")
+
+    private fun assertBorder(
+        tag: String,
+        expected: ComposeColor,
+        token: String,
     ) {
         val pixels =
             rule
@@ -924,9 +935,8 @@ class ScanReviewScreenTest {
                 .captureToImage()
                 .toPixelMap()
         val edge = pixels[0, pixels.height / 2]
-        val expected = tokens.hairline
         val channels = listOf(edge.red - expected.red, edge.green - expected.green, edge.blue - expected.blue)
-        assertTrue("$tag border $edge is not hairline $expected", channels.all { abs(it) <= INK_TOLERANCE })
+        assertTrue("$tag border $edge is not $token $expected", channels.all { abs(it) <= INK_TOLERANCE })
     }
 
     @Test fun `close stays enabled and ink-primary after an edit and while painting`() {

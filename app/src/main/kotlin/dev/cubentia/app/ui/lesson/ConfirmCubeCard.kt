@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,6 +23,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.text.Text as ContentText
 
@@ -59,7 +59,7 @@ fun ConfirmCubeCard(
             modifier = Modifier.testTag("confirmCube:title"),
         )
         onScan?.let { scan ->
-            OutlinedButton(onClick = scan, modifier = Modifier.testTag("confirmCube:scan")) {
+            SecondaryButton(onClick = scan, modifier = Modifier.testTag("confirmCube:scan")) {
                 Text(strings.resolve(ContentText("btn.physical.confirm-scan")))
             }
         }
@@ -71,7 +71,7 @@ fun ConfirmCubeCard(
             val width = with(density) { ((maxWidth - Spacing.s3) / 2 - Spacing.s3 * 2).toPx() }
             val stack = labels.any { label -> label.split(Regex("\\s+")).any { measurer.measure(it, style).size.width > width } }
             val buttons: @Composable (Modifier) -> Unit = { buttonModifier ->
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onEnter,
                     shape = MaterialTheme.shapes.medium,
                     contentPadding = PaddingValues(horizontal = Spacing.s3, vertical = Spacing.s2),

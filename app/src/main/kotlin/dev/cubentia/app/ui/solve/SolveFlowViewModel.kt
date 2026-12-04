@@ -197,13 +197,15 @@ class SolveFlowViewModel
         /**
          * The Editor seeded with a fallback's [stickers] in the home frame (GH #321): read stickers are set, every other
          * non-center one unset, holding its face's home color only as a placeholder; centers are always home colors.
-         * Stickers of the wrong size open the blank Editor instead.
+         * Stickers of the wrong size, or with no non-center sticker read, open the blank Editor instead: there is no
+         * scan to keep (PO 2026-12-03, GH #508).
          */
         private fun seededEditing(stickers: List<Color?>): SolvePhase.Editing {
             if (stickers.size != Facelets.SIZE) return fellBackEditing()
             val home = { index: Int -> Color.home(Face.entries[index / 9]) }
             val colors = List(Facelets.SIZE) { index -> if (index % 9 == 4) home(index) else stickers[index] ?: home(index) }
             val set = stickers.indices.filterTo(mutableSetOf()) { index -> index % 9 != 4 && stickers[index] != null }
+            if (set.isEmpty()) return fellBackEditing()
             return SolvePhase.Editing(Facelets(colors), note = Text("msg.solve.scan-kept"), set = set, seeded = true)
         }
 

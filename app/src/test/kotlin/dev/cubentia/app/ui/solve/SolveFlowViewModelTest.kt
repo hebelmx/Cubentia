@@ -180,6 +180,27 @@ class SolveFlowViewModelTest {
         )
     }
 
+    @Test fun aFallbackThatReadNoStickerOpensTheBlankEditor() {
+        val vm = viewModel(source(CubeSolver { error("Fallback must not solve") }))
+        val read = cube.toFacelets().colors
+        val blank = SolvePhase.Editing(CubeState.SOLVED.toFacelets(), note = Text("msg.solve.scan-fell-back"), fresh = true)
+        // Nothing read, or only the centers, which the Editor fixes anyway (GH #508).
+        for (stickers in listOf(List<Color?>(54) { null }, List(54) { i -> read[i].takeIf { i % 9 == 4 } })) {
+            vm.onScanOutcome(ScanOutcome.FellBackToEditor(stickers))
+            assertEquals(blank, vm.phase.value)
+            // Nothing is lost by closing, so nothing asks.
+            vm.requestCloseEditor()
+            assertFalse(vm.confirmDiscard.value)
+            assertEquals(SolvePhase.Home, vm.phase.value)
+        }
+        // One read non-center sticker is a scan to keep.
+        vm.onScanOutcome(ScanOutcome.FellBackToEditor(List(54) { i -> read[i].takeIf { i == 0 } }))
+        val editing = vm.phase.value as SolvePhase.Editing
+        assertTrue(editing.seeded)
+        assertEquals(setOf(0), editing.set)
+        assertEquals(Text("msg.solve.scan-kept"), editing.note)
+    }
+
     @Test fun eachEditorFallbackDropsAPendingScan() {
         val vm = viewModel(source(CubeSolver { error("Fallback must not solve") }))
         for (fallback in listOf(vm::enterColors, vm::scanDenied, { vm.onScanOutcome(ScanOutcome.FellBackToEditor()) })) {

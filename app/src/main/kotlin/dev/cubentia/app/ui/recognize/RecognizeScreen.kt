@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.beta.BetaNote
 import dev.cubentia.app.ui.editor.ManualCubeEditor
 import dev.cubentia.app.ui.library.AlgorithmTile
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.usecase.Recognition
 import dev.cubentia.domain.content.AlgorithmId
@@ -74,7 +74,7 @@ fun RecognizeScreen(
                         val case = cases.firstOrNull { it.id == recognition.caseId }
                         val algorithm = primaries[recognition.caseId]
                         if (case != null && algorithm != null) {
-                            OutlinedButton(
+                            SecondaryButton(
                                 onClick = { onOpen(algorithm.id, true) },
                                 modifier = Modifier.fillMaxWidth().testTag("recognize:match"),
                             ) {
@@ -114,7 +114,7 @@ fun RecognizeScreen(
                     Recognition.NoFit -> {
                         Text(text("msg.recognize.no-fit"))
                         Button(onClick = { onScan(2) }) { Text(text("btn.recognize.scan-another-angle")) }
-                        OutlinedButton(onClick = flow::reset) { Text(text("btn.recognize.browse-library")) }
+                        SecondaryButton(onClick = flow::reset) { Text(text("btn.recognize.browse-library")) }
                     }
 
                     Recognition.LastLayerSolved -> {

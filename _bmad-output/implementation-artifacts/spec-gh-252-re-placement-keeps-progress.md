@@ -118,4 +118,6 @@ The note lives in the sheet, directly under *Scan my cube*: it is seen before th
 
 **Verification:** `./gradlew spotlessApply :app:testDebugUnitTest --tests '*AppShellEntryLevelTest' --tests '*AppShellPlacementTest'` — BUILD SUCCESSFUL (26 + 33 tests, 0 failures); `./gradlew spotlessCheck build` — BUILD SUCCESSFUL.
 
-**Residual risks:** Flow 10's narrative (Marco gets "Start at First-layer corners?") differs from the binding rule, under which he sees the already-reached outcome — PO may want to confirm. Stage 1 suggestions in a Learn run read "You've already reached Cube fundamentals." A reached 2-look target still gets a redundant additive `StageUnlocked`. No device session run.
+**Residual risks:** Flow 10's narrative (Marco gets "Start at First-layer corners?") differs from the binding rule, under which he sees the already-reached outcome — PO may want to confirm. A reached 2-look target still gets a redundant additive `StageUnlocked`. No device session run.
+
+**Pruned (2026-12-03, GH #508):** the residual-risk clause on a Learn *Cube fundamentals* suggestion reading "already reached" was removed. The product-owner decision of 2026-12-03 and the open-or-finished rule keep that behaviour; `5fd6d23c` pins it with tests. See `spec-gh-508-po-decisions-code.md`.

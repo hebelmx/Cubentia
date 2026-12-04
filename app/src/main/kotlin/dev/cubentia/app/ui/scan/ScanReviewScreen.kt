@@ -23,7 +23,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +74,7 @@ import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.editor.currentWindowSizeClass
 import dev.cubentia.app.ui.editor.rememberPaintMode
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
@@ -233,7 +233,7 @@ private fun RetakeMode(
         ) {
             Text(strings.resolve(ContentText("btn.scan.retake-count", mapOf("count" to selectedFaces.size))))
         }
-        SecondaryButton(
+        ReviewButton(
             onClick = onCancel,
             label = strings.resolve(ContentText("btn.scan.cancel")),
             tag = "review:retake:cancel",
@@ -435,7 +435,7 @@ private fun ReviewMode(
             if (onCalibrate != null) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("review:calibrate")) {
                     Text(strings.resolve(ContentText("msg.calibration.offer")))
-                    SecondaryButton(
+                    ReviewButton(
                         onClick = { confirmCalibration = true },
                         label = strings.resolve(ContentText("btn.calibration.offer")),
                         tag = "review:calibrate:offer",
@@ -451,20 +451,20 @@ private fun ReviewMode(
                 Text(strings.resolve(ContentText("btn.scan.accept")))
             }
             // Always enabled, in `ink-primary`: never greyed.
-            SecondaryButton(
+            ReviewButton(
                 onClick = { if (changed || onBack != null) discardAction = DiscardAction.CLOSE else onClose() },
                 label = strings.resolve(ContentText("btn.scan.close")),
                 tag = "review:close",
             )
             if (onRetakeFaces != null) {
-                SecondaryButton(
+                ReviewButton(
                     onClick = onRetakeFaces,
                     label = strings.resolve(ContentText("btn.scan.retake-faces")),
                     tag = "review:retakeFaces",
                 )
             }
             if (onEnterColors != null) {
-                SecondaryButton(
+                ReviewButton(
                     onClick = { if (changed && enterColorsAsks) discardAction = DiscardAction.ENTER_COLORS else onEnterColors() },
                     label = strings.resolve(ContentText("btn.scan.enter-colors-instead")),
                     tag = "review:enterColors",
@@ -519,22 +519,21 @@ private fun ReviewMode(
 }
 
 /**
- * The review's secondary outlined button (#261): `ink-primary` label and a 1dp `hairline` border. Only retake mode's
- * *Cancel* is ever disabled ([enabled]), while the retake launches.
+ * The review's [SecondaryButton] (#261), full width with an `ink-primary` label. Only retake mode's *Cancel* is ever
+ * disabled ([enabled]), while the retake launches.
  */
 @Composable
-private fun SecondaryButton(
+private fun ReviewButton(
     onClick: () -> Unit,
     label: String,
     tag: String,
     enabled: Boolean = true,
 ) {
     val tokens = CubentiaTheme.tokens
-    OutlinedButton(
+    SecondaryButton(
         onClick = onClick,
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.inkPrimary),
-        border = BorderStroke(1.dp, tokens.hairline),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     ) {
         Text(label)

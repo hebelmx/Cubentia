@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +60,7 @@ import dev.cubentia.app.render.ViewRotatedBadge
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.preference.Preference
 import dev.cubentia.domain.cube.Color
@@ -365,7 +365,7 @@ private fun DebugToggles(viewModel: FreeCubeViewModel) {
         )
     })
     LabelledSwitch(R.string.debug_objective, "debug:objective", objective) { objective = it }
-    OutlinedButton(
+    SecondaryButton(
         onClick = viewModel::onScramble,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchMin).testTag("debug:scramble"),

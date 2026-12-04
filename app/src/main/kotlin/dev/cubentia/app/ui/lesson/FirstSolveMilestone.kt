@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.R
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.appearance.StickerAppearance
 import kotlin.math.cos
@@ -156,7 +156,7 @@ fun FirstSolveMilestone(
 
                 Spacer(modifier = Modifier.height(Spacing.s3))
 
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onPracticeNewScramble,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.inkPrimary),
                     modifier =
@@ -189,7 +189,7 @@ fun FirstSolveMilestone(
 
             Spacer(modifier = Modifier.height(Spacing.s3))
 
-            OutlinedButton(
+            SecondaryButton(
                 onClick = onContinue,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.inkPrimary),
                 modifier =

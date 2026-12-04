@@ -20,7 +20,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -39,6 +38,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.beta.BetaNote
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.usecase.EntryLevel
 import dev.cubentia.domain.text.Text as ContentText
@@ -114,7 +114,7 @@ internal fun EntryLevelScreen(
                 Triple(EntryLevel.BEGINNER_METHOD, "btn.entry-level.beginner-method", "entryLevel:beginner"),
                 Triple(EntryLevel.TWO_LOOK, "btn.entry-level.two-look", "entryLevel:twoLook"),
             ).forEach { (level, key, tag) ->
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { onChoose(level) },
                     enabled = !saving,
                     modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchMin).testTag(tag),

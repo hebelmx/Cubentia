@@ -95,6 +95,8 @@ sealed interface SessionEvent {
      * [fromAcceptedScan]: [state] is a scan the Learner accepted, unchanged or corrected in the Editor (or a Full Quick
      * Check observation), so it is the Full verified baseline of a later physical run; a start from manual color entry
      * passes false.
+     * [restyle]: the start only changes the Solution style of the playback under way (PO 2026-12-03, GH #508). When that
+     * playback is physical and expects [state], its Sync State and Quick Check evidence stay; otherwise it starts as usual.
      */
     data class SolvePlaybackStarted(
         val state: CubeState,
@@ -102,6 +104,17 @@ sealed interface SessionEvent {
         override val at: Instant,
         val tutorConfig: TutorConfig? = null,
         val fromAcceptedScan: Boolean = false,
+        val restyle: Boolean = false,
+    ) : SessionEvent
+
+    /**
+     * Records that the result of `Effect.MethodSolve` [effectId], issued at [revision], was discarded as stale
+     * (PO 2026-12-03, GH #508): sets `lastDiscarded` and nothing else.
+     */
+    data class MethodSolveDiscarded(
+        val effectId: Long,
+        val revision: Long,
+        override val at: Instant,
     ) : SessionEvent
 
     /** Ends playback; a held Lesson is resumed separately from its stored Checkpoint. */
