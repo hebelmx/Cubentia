@@ -1,7 +1,13 @@
 package dev.cubentia.app.camera
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Application
+import android.content.Context
 import android.os.Build
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +22,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
@@ -36,6 +43,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalHaptics
 import dev.cubentia.app.ui.theme.CubeTokens
@@ -53,6 +61,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -99,7 +108,8 @@ class ContinuousQuickScanScreenTest {
         rule.onNodeWithText("Enter colors instead").performClick()
         rule.onNodeWithText("Close").performClick()
         assertEquals(listOf("guided", "editor", "close"), taps)
-        for (tag in listOf("continuous", "count", "cue", "net", "announcement", "reset", "torch", "reviewAndCorrect")) {
+        val absent = listOf("continuous", "count", "cue", "cueAnnouncement", "net", "announcement", "reset", "torch", "reviewAndCorrect")
+        for (tag in absent) {
             rule.onNodeWithTag("quickScan:$tag").assertDoesNotExist()
         }
         rule.onNodeWithTag("scanViewfinder").assertDoesNotExist()
@@ -161,7 +171,10 @@ class ContinuousQuickScanScreenTest {
             .onNodeWithTag("quickScan:count")
             .assertTextEquals("Sides mapped: 0/6")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Bring the cube into view.").assert(polite)
+        // GH #499: the cue line is not read itself; its paced announcer is.
+        val unspoken = SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion)
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Bring the cube into view.").assert(unspoken)
+        rule.onNodeWithTag("quickScan:cueAnnouncement").assert(polite)
         rule.onNodeWithTag("quickScan:torch").assertDoesNotExist()
         rule.onNodeWithTag("quickScan:faceByFace").assertIsEnabled()
         // One node for the whole scan, empty until the first side: TalkBack is told of a change to a node it knows, and
@@ -192,7 +205,8 @@ class ContinuousQuickScanScreenTest {
                 state.value =
                     state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(3)), cue), emptyList()), 0)
             }
-            rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText())).assert(polite)
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText())).assert(unspoken)
+            rule.onNodeWithTag("quickScan:cueAnnouncement").assert(polite)
             rule
                 .onNodeWithTag(
                     "quickScan:announcement",
@@ -635,8 +649,134 @@ class ContinuousQuickScanScreenTest {
         )
     }
 
-    /** GH #415: the framing cue is the cue line's text, the one polite live region TalkBack announces. */
-    @Test fun theFramingCueShowsOnTheCueLineAsAPoliteLiveRegion() {
+    /** GH #499: the cue line changes at once while its announcer waits; a count increase is announced at once. */
+    @Test fun theCueAnnouncerWaitsWhileTheCueLineAndTheCountDoNot() {
+        val state = mutableStateOf(ContinuousQuickScanFlow())
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
+        }
+
+        fun announcer() = rule.onNodeWithTag("quickScan:cueAnnouncement")
+        val undescribed = SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription)
+        val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+        rule.mainClock.advanceTimeBy(CueAnnouncer.STABLE_MS - 100)
+        announcer().assert(undescribed)
+        // Until the announcer is described, the line itself is readable; afterwards only the announcer is.
+        rule.onNodeWithTag("quickScan:cue").assert(!hidden)
+        rule.mainClock.advanceTimeBy(200)
+        rule.onNodeWithTag("quickScan:cue").assert(hidden)
+        announcer().assertContentDescriptionEquals("Bring the cube into view.")
+        val node = announcer().fetchSemanticsNode().id
+        // Past the least interval, so only the count increase holds the next cue.
+        rule.mainClock.advanceTimeBy(CueAnnouncer.MIN_INTERVAL_MS)
+        val cue = ContinuousScanCue.TiltAdjacent
+        rule.runOnIdle {
+            state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(3)), cue), emptyList()), 0)
+        }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(50)
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText()))
+        rule.onNodeWithTag("quickScan:announcement").assertContentDescriptionEquals("Sides mapped: 3/6")
+        announcer().assertContentDescriptionEquals("Bring the cube into view.")
+        rule.mainClock.advanceTimeBy(CueAnnouncer.QUIET_AFTER_COUNT_MS - 200)
+        announcer().assertContentDescriptionEquals("Bring the cube into view.")
+        rule.mainClock.advanceTimeBy(300)
+        announcer().assertContentDescriptionEquals(strings.resolve(cue.toText()))
+        assertEquals(node, announcer().fetchSemanticsNode().id)
+        assertEquals(
+            rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().boundsInRoot,
+            announcer().fetchSemanticsNode().boundsInRoot,
+        )
+    }
+
+    /**
+     * GH #499: what TalkBack can reach, on the platform node tree (which, unlike the Compose test tree, drops a node
+     * covered by one above it): the cue line until its announcer is described, then the announcer alone. The announcer is
+     * a node of that tree before it has anything to say.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // The covered-node pruning needs a real Region.
+    fun theCueIsReachableOnTheAccessibilityTreeBeforeAndAfterTheFirstAnnouncement() {
+        shadowOf(ApplicationProvider.getApplicationContext<Context>().getSystemService(AccessibilityManager::class.java)).apply {
+            setEnabled(true)
+            setTouchExplorationEnabled(true)
+            setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
+        }
+        lateinit var host: View
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            host = LocalView.current
+            CubentiaTheme {
+                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = ContinuousQuickScanFlow())
+            }
+        }
+        rule.mainClock.advanceTimeBy(CueAnnouncer.STABLE_MS - 200)
+        val line = rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().id
+        val announcer = rule.onNodeWithTag("quickScan:cueAnnouncement").fetchSemanticsNode().id
+        val cue = "Bring the cube into view."
+
+        fun Map<Int, AccessibilityNodeInfo>.reading() =
+            filterValues { it.isImportantForAccessibility && it.isVisibleToUser && cue in listOf("${it.text}", "${it.contentDescription}") }
+                .keys
+
+        val before = reachableNodes(host)
+        assertEquals("the line alone reads the cue: ${before.keys}", setOf(line), before.reading())
+        val waiting = checkNotNull(before[announcer]) { "the announcer is not on the tree before its first cue: ${before.keys}" }
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, waiting.liveRegion)
+        assertEquals(null, waiting.contentDescription)
+
+        rule.mainClock.advanceTimeBy(400)
+        val after = reachableNodes(host)
+        assertEquals("the announcer alone reads the cue: ${after.keys}", setOf(announcer), after.reading())
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, after.getValue(announcer).liveRegion)
+    }
+
+    /** The virtual nodes TalkBack reaches by walking the platform tree from [host]. */
+    private fun reachableNodes(host: View): Map<Int, AccessibilityNodeInfo> =
+        rule.runOnIdle {
+            val provider = checkNotNull(host.accessibilityNodeProvider)
+            // getChildId is @hide; it packs (virtualId shl 32) | hostViewId.
+            val childId = AccessibilityNodeInfo::class.java.getMethod("getChildId", Int::class.javaPrimitiveType)
+            val found = mutableMapOf<Int, AccessibilityNodeInfo>()
+            val pending = ArrayDeque(listOf(AccessibilityNodeProvider.HOST_VIEW_ID))
+            while (pending.isNotEmpty()) {
+                val id = pending.removeFirst()
+                val info = provider.createAccessibilityNodeInfo(id) ?: continue
+                found[id] = info
+                repeat(info.childCount) { i ->
+                    val child = ((childId.invoke(info, i) as Long) shr 32).toInt()
+                    if (child != AccessibilityNodeProvider.HOST_VIEW_ID && child !in found) pending += child
+                }
+            }
+            found
+        }
+
+    /** GH #499: the final cue of a complete scan is announced without the stable time or the least interval. */
+    @Test fun theFinalCueOfACompleteScanIsAnnouncedAtOnce() {
+        val state = mutableStateOf(ContinuousQuickScanFlow())
+
+        fun feed(cue: ContinuousScanCue) =
+            rule.runOnIdle {
+                state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries), cue), emptyList()), 0)
+            }
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
+        }
+        feed(ContinuousScanCue.TiltAdjacent)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(CueAnnouncer.QUIET_AFTER_COUNT_MS + 200)
+        val announcer = rule.onNodeWithTag("quickScan:cueAnnouncement")
+        announcer.assertContentDescriptionEquals(strings.resolve(ContinuousScanCue.TiltAdjacent.toText()))
+        feed(ContinuousScanCue.AllVerified)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(100)
+        announcer.assertContentDescriptionEquals("All 54 stickers verified.")
+    }
+
+    /** GH #415: the framing cue is the cue line's text, which TalkBack hears through the cue announcer. */
+    @Test fun theFramingCueShowsOnTheCueLineAndIsAnnouncedPolitely() {
         val state = mutableStateOf(ContinuousQuickScanFlow())
         rule.setContent {
             CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
@@ -648,7 +788,9 @@ class ContinuousQuickScanScreenTest {
         repeat(ContinuousQuickScanFlow.FRAMING_CUE_FRAMES) {
             rule.runOnIdle { state.value = state.value.next(ContinuousFrame(snap, mostlyOff), 0) }
         }
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Move the cube into the frame.").assert(polite)
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Move the cube into the frame.")
+        rule.mainClock.advanceTimeBy(CueAnnouncer.MIN_INTERVAL_MS + CueAnnouncer.QUIET_AFTER_COUNT_MS)
+        rule.onNodeWithTag("quickScan:cueAnnouncement").assert(polite).assertContentDescriptionEquals("Move the cube into the frame.")
     }
 
     /**

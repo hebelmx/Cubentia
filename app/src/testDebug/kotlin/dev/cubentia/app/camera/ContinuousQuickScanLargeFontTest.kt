@@ -159,7 +159,8 @@ class ContinuousQuickScanLargeFontTest {
                 .assertIsDisplayed()
                 .assertTextEquals("Move the cube closer.")
                 .fetchSemanticsNode()
-        assertEquals(LiveRegionMode.Polite, cueNode.config[SemanticsProperties.LiveRegion])
+        val announcer = rule.onNodeWithTag("quickScan:cueAnnouncement").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, announcer.config[SemanticsProperties.LiveRegion])
         val cueBounds = cueNode.boundsInRoot
         assertTrue(
             "cue $cueBounds (size ${cueNode.size}), root $root",
