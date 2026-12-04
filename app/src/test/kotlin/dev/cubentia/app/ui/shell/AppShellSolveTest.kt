@@ -558,11 +558,11 @@ class AppShellSolveTest {
         leaveAndReturn()
         rule.onNodeWithTag("editor:face:2").assertIsSelected()
         assertTrue(selected("sticker:23"))
-        // A face chosen on its tab leaves nothing selected, and it comes back that way.
+        // A face tab on an unfinished entry selects the face's first blank sticker (GH #545), and it comes back that way.
         click("editor:face:4")
         leaveAndReturn()
         rule.onNodeWithTag("editor:face:4").assertIsSelected()
-        rule.onNodeWithTag("editor:selected").assertDoesNotExist()
+        assertTrue(selected("sticker:36"))
     }
 
     /** A scan fallback with Up read at 180 degrees and the last sticker unread: painting it turns Up. */

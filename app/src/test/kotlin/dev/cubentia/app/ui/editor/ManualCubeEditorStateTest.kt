@@ -524,6 +524,87 @@ class ManualCubeEditorStateTest {
     }
 
     @Test
+    fun `selecting a face of an entry with unset stickers selects its first unset one, else nothing (GH #545)`() {
+        val state = seeded()
+        state.selectFace(2)
+        assertEquals(20, state.selected)
+        state.selectFace(0)
+        assertNull(state.selected)
+        assertEquals(0, state.face)
+        state.paint(Color.RED)
+        assertEquals(Color.WHITE, state.facelets.colors[0])
+    }
+
+    @Test
+    fun `selecting a face of an invalid entry selects its first conflicting sticker, else nothing (GH #545)`() {
+        // U1 and R1 swapped: right counts, impossible pieces.
+        val state = ManualCubeEditorState(swappedCorners)
+        val conflicting = state.numbered.flatMap { it.positions }
+        state.selectFace(1)
+        assertEquals(conflicting.first { it / 9 == 1 }, state.selected)
+        assertTrue(conflicting.none { it / 9 == 3 })
+        state.selectFace(3)
+        assertNull(state.selected)
+        assertEquals(3, state.face)
+    }
+
+    @Test
+    fun `a one-face tab selects the sticker needing correction only on an entry that is not valid (GH #545)`() {
+        val state = ManualCubeEditorState(swappedCorners)
+        val onRight = state.numbered.flatMap { it.positions }.first { it / 9 == 1 }
+        state.openFace(1)
+        assertEquals(onRight, state.selected)
+        // A selection already on the face stays.
+        state.select(10)
+        state.openFace(1)
+        assertEquals(10, state.selected)
+        state.openFace(3)
+        assertNull(state.selected)
+        assertEquals(3, state.face)
+        val unset = seeded()
+        unset.openFace(2)
+        assertEquals(20, unset.selected)
+        val valid = ManualCubeEditorState()
+        valid.openFace(1)
+        assertNull(valid.selected)
+        assertEquals(1, valid.face)
+    }
+
+    @Test
+    fun `a seeded editor with every sticker set but invalid opens on the first conflicting one (GH #545)`() {
+        val editable = (0 until Facelets.SIZE).filter(ManualCubeEditorState::isEditable).toSet()
+        val state = ManualCubeEditorState(swappedCorners, initialSet = editable, seeded = true)
+        assertEquals(8, state.selected)
+        assertEquals(0, state.face)
+        val right =
+            ManualCubeEditorState(
+                Facelets(
+                    solved.toMutableList().also {
+                        it[9] = Color.BLUE
+                        it[45] = Color.RED
+                    },
+                ),
+                initialSet = editable,
+                seeded = true,
+            )
+        val first = right.numbered.flatMap { it.positions }.first()
+        assertEquals(first, right.selected)
+        assertEquals(first / 9, right.face)
+        // Twist and flip name no sticker: nothing is selected, on Up.
+        val global = ManualCubeEditorState(twistedAndFlipped, initialSet = editable, seeded = true)
+        assertNull(global.selected)
+        assertEquals(0, global.face)
+    }
+
+    private val swappedCorners =
+        Facelets(
+            solved.toMutableList().also {
+                it[0] = Color.RED
+                it[9] = Color.WHITE
+            },
+        )
+
+    @Test
     fun `selecting a face selects its first sticker and ignores out-of-range faces`() {
         val state = ManualCubeEditorState()
         assertNull(state.selected)

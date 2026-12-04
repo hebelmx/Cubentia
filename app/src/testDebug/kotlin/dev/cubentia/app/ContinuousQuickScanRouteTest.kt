@@ -59,6 +59,8 @@ import dev.cubentia.app.scan.RunScanColorsExtra
 import dev.cubentia.app.scan.ScanFlowContract
 import dev.cubentia.app.scan.ScanLauncher
 import dev.cubentia.app.scan.ScanOutcome
+import dev.cubentia.app.ui.editor.FACE_FADE_MS
+import dev.cubentia.app.ui.editor.FACE_HOLD_MS
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.solve.SolvePhase
 import dev.cubentia.application.port.CalibrationLoad
@@ -1607,7 +1609,12 @@ class ContinuousQuickScanRouteTest {
 
     private fun earlyReview(model: GuidedScanViewModel) = model.phase as GuidedScanPhase.Review
 
-    private fun paint(color: Color) = rule.onNodeWithTag("swatch:${color.name}").performScrollTo().performClick()
+    /** Taps [color], then waits out a face transition the paint may have started (GH #546): taps are ignored meanwhile. */
+    private fun paint(color: Color) {
+        rule.onNodeWithTag("swatch:${color.name}").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS + FACE_FADE_MS + FACE_MARGIN_MS)
+        rule.waitForIdle()
+    }
 
     @Test fun reviewAndCorrectOpensTheReviewWithTheConflictedStickersFirstAndAcceptFinishesTheScan() {
         camera.flash = true
@@ -1776,8 +1783,11 @@ class ContinuousQuickScanRouteTest {
             assertTrue(opened.review.blanks.isEmpty())
             assertEquals(Color.RED to Color.WHITE, opened.review.stickers[0] to opened.review.stickers[9])
             rule.onNodeWithTag("review:accept").performScrollTo().assertIsNotEnabled()
-            // The Learner picks each wrong sticker (the first of its face) and sets its colour.
+            // The Learner picks each wrong sticker (the first of its face) and sets its colour. A face tab selects a
+            // conflicting sticker of that face (GH #545): U's first is U9, which repeats R1's white.
             rule.onNodeWithTag("editor:face:${Face.U.ordinal}").performScrollTo().performClick()
+            assertEquals(8, earlyReview(model).review.selected)
+            rule.onNodeWithTag("sticker:0").performScrollTo().performClick()
             assertEquals(0, earlyReview(model).review.selected)
             paint(Color.WHITE)
             rule.onNodeWithTag("review:accept").performScrollTo().assertIsNotEnabled()
@@ -2359,6 +2369,8 @@ class ContinuousQuickScanRouteTest {
     private fun stats(color: Color) = FrameStats(List(9) { CellReading(ScanRouteTest.labs.getValue(color), true) }, 120.0, 0.0, 100.0, 12)
 
     private companion object {
+        const val FACE_MARGIN_MS = 100L
+
         /** GH #406: the fake engine's timing body, in the debug pipeline's field order. */
         const val TIMING_BODY =
             "frames=3 read=2 fps=30.0 detectorMs=20.0/21.0/21.0 inferenceMs=18.0/19.0/19.0 fitMs=0.5/0.6/0.6 " +
