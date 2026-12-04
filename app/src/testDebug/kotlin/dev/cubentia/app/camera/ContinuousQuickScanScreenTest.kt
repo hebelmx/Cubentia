@@ -99,7 +99,8 @@ class ContinuousQuickScanScreenTest {
         rule.onNodeWithText("Enter colors instead").performClick()
         rule.onNodeWithText("Close").performClick()
         assertEquals(listOf("guided", "editor", "close"), taps)
-        for (tag in listOf("continuous", "count", "cue", "net", "announcement", "reset", "torch", "reviewAndCorrect")) {
+        val absent = listOf("continuous", "count", "cue", "cueAnnouncement", "net", "announcement", "reset", "torch", "reviewAndCorrect")
+        for (tag in absent) {
             rule.onNodeWithTag("quickScan:$tag").assertDoesNotExist()
         }
         rule.onNodeWithTag("scanViewfinder").assertDoesNotExist()
@@ -161,7 +162,10 @@ class ContinuousQuickScanScreenTest {
             .onNodeWithTag("quickScan:count")
             .assertTextEquals("Sides mapped: 0/6")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Bring the cube into view.").assert(polite)
+        // GH #499: the cue line is not read itself; its paced announcer is.
+        val unspoken = SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion)
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Bring the cube into view.").assert(unspoken)
+        rule.onNodeWithTag("quickScan:cueAnnouncement").assert(polite)
         rule.onNodeWithTag("quickScan:torch").assertDoesNotExist()
         rule.onNodeWithTag("quickScan:faceByFace").assertIsEnabled()
         // One node for the whole scan, empty until the first side: TalkBack is told of a change to a node it knows, and
@@ -192,7 +196,8 @@ class ContinuousQuickScanScreenTest {
                 state.value =
                     state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(3)), cue), emptyList()), 0)
             }
-            rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText())).assert(polite)
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText())).assert(unspoken)
+            rule.onNodeWithTag("quickScan:cueAnnouncement").assert(polite)
             rule
                 .onNodeWithTag(
                     "quickScan:announcement",
@@ -635,8 +640,72 @@ class ContinuousQuickScanScreenTest {
         )
     }
 
-    /** GH #415: the framing cue is the cue line's text, the one polite live region TalkBack announces. */
-    @Test fun theFramingCueShowsOnTheCueLineAsAPoliteLiveRegion() {
+    /** GH #499: the cue line changes at once while its announcer waits; a count increase is announced at once. */
+    @Test fun theCueAnnouncerWaitsWhileTheCueLineAndTheCountDoNot() {
+        val state = mutableStateOf(ContinuousQuickScanFlow())
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
+        }
+
+        fun announcer() = rule.onNodeWithTag("quickScan:cueAnnouncement")
+        val undescribed = SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription)
+        val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+        rule.mainClock.advanceTimeBy(CueAnnouncer.STABLE_MS - 100)
+        announcer().assert(undescribed)
+        // Until the announcer is described, the line itself is readable; afterwards only the announcer is.
+        rule.onNodeWithTag("quickScan:cue").assert(!hidden)
+        rule.mainClock.advanceTimeBy(200)
+        rule.onNodeWithTag("quickScan:cue").assert(hidden)
+        announcer().assertContentDescriptionEquals("Bring the cube into view.")
+        val node = announcer().fetchSemanticsNode().id
+        // Past the least interval, so only the count increase holds the next cue.
+        rule.mainClock.advanceTimeBy(CueAnnouncer.MIN_INTERVAL_MS)
+        val cue = ContinuousScanCue.TiltAdjacent
+        rule.runOnIdle {
+            state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(3)), cue), emptyList()), 0)
+        }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(50)
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText()))
+        rule.onNodeWithTag("quickScan:announcement").assertContentDescriptionEquals("Sides mapped: 3/6")
+        announcer().assertContentDescriptionEquals("Bring the cube into view.")
+        rule.mainClock.advanceTimeBy(CueAnnouncer.QUIET_AFTER_COUNT_MS - 200)
+        announcer().assertContentDescriptionEquals("Bring the cube into view.")
+        rule.mainClock.advanceTimeBy(300)
+        announcer().assertContentDescriptionEquals(strings.resolve(cue.toText()))
+        assertEquals(node, announcer().fetchSemanticsNode().id)
+        assertEquals(
+            rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().boundsInRoot,
+            announcer().fetchSemanticsNode().boundsInRoot,
+        )
+    }
+
+    /** GH #499: the final cue of a complete scan is announced without the stable time or the least interval. */
+    @Test fun theFinalCueOfACompleteScanIsAnnouncedAtOnce() {
+        val state = mutableStateOf(ContinuousQuickScanFlow())
+
+        fun feed(cue: ContinuousScanCue) =
+            rule.runOnIdle {
+                state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries), cue), emptyList()), 0)
+            }
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
+        }
+        feed(ContinuousScanCue.TiltAdjacent)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(CueAnnouncer.QUIET_AFTER_COUNT_MS + 200)
+        val announcer = rule.onNodeWithTag("quickScan:cueAnnouncement")
+        announcer.assertContentDescriptionEquals(strings.resolve(ContinuousScanCue.TiltAdjacent.toText()))
+        feed(ContinuousScanCue.AllVerified)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(100)
+        announcer.assertContentDescriptionEquals("All 54 stickers verified.")
+    }
+
+    /** GH #415: the framing cue is the cue line's text, which TalkBack hears through the cue announcer. */
+    @Test fun theFramingCueShowsOnTheCueLineAndIsAnnouncedPolitely() {
         val state = mutableStateOf(ContinuousQuickScanFlow())
         rule.setContent {
             CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
@@ -648,7 +717,9 @@ class ContinuousQuickScanScreenTest {
         repeat(ContinuousQuickScanFlow.FRAMING_CUE_FRAMES) {
             rule.runOnIdle { state.value = state.value.next(ContinuousFrame(snap, mostlyOff), 0) }
         }
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Move the cube into the frame.").assert(polite)
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals("Move the cube into the frame.")
+        rule.mainClock.advanceTimeBy(CueAnnouncer.MIN_INTERVAL_MS + CueAnnouncer.QUIET_AFTER_COUNT_MS)
+        rule.onNodeWithTag("quickScan:cueAnnouncement").assert(polite).assertContentDescriptionEquals("Move the cube into the frame.")
     }
 
     /**
