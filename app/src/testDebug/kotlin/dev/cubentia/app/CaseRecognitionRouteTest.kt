@@ -6,8 +6,10 @@ import android.content.Intent
 import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -54,6 +56,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.util.concurrent.ExecutorService
@@ -224,24 +227,156 @@ class CaseRecognitionRouteTest {
         hilt.inject()
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
-        // GH #501: Case capture's calibration choice is unchanged, so a torch-on one is read here, also over a kept torch-off one.
-        val torchless = CalibrationCenters(ScanRouteTest.labs.mapValues { (_, lab) -> Lab(lab.l - 5.0, lab.a, lab.b) }, torchOn = false)
-        assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(torchless) })
-        assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(CalibrationCenters(ScanRouteTest.labs, torchOn = true)) })
-        val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
-        assertEquals(true, stored?.torchOn)
+        assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(CalibrationCenters(ScanRouteTest.labs)) })
         val activity = setupScan(launcher.caseCaptureIntent(context, 2))
         try {
             waitFor("quickScan:outline")
             val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
             rule.awaitSynced { camera.corner && camera.receiver != null }
-            assertEquals(stored, vm.saved)
+            assertEquals((runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration, vm.saved)
+            assertNull(vm.saved?.torchOn)
             rule.onNodeWithText("Try a plain, light surface.").assertDoesNotExist()
             shutter(vm)
             rule.onNodeWithText("Try a plain, light surface.").assertIsDisplayed()
             rule.onNodeWithTag("quickScan:counter").assertTextEquals("1 / 2")
             camera.feed(Color.YELLOW, Color.GREEN, Color.ORANGE)
             rule.onNodeWithText("Try a plain, light surface.").assertDoesNotExist()
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    /** PO decision 2026-12-03: Case capture never classifies with a torch-on calibration, the latest one included. */
+    @Test
+    fun caseCaptureClassifiesWithTheTorchOffCalibrationKeptBesideATorchOnOne() {
+        hilt.inject()
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
+        val torchless = CalibrationCenters(ScanRouteTest.labs.mapValues { (_, lab) -> Lab(lab.l - 5.0, lab.a, lab.b) }, torchOn = false)
+        // Yellow and white swapped: read with this one, no corner held yellow on top would be captured.
+        val torchOn =
+            CalibrationCenters(
+                ScanRouteTest.labs +
+                    mapOf(
+                        Color.YELLOW to ScanRouteTest.labs.getValue(Color.WHITE),
+                        Color.WHITE to ScanRouteTest.labs.getValue(Color.YELLOW),
+                    ),
+                torchOn = true,
+            )
+        runBlocking {
+            repository.save(torchless)
+            repository.save(torchOn)
+        }
+        val activity = setupScan(launcher.caseCaptureIntent(context, 2))
+        try {
+            waitFor("quickScan:outline")
+            val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
+            rule.awaitSynced { camera.corner && camera.receiver != null }
+            assertEquals(torchless.centers, vm.saved?.centers)
+            assertEquals(false, vm.saved?.torchOn)
+            rule.onNodeWithTag("calibration:prompt").assertDoesNotExist()
+            camera.feed(Color.YELLOW, Color.GREEN, Color.ORANGE)
+            shutter(vm)
+            rule.onNodeWithTag("quickScan:counter").assertTextEquals("2 / 2")
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun onlyATorchOnCalibrationSavedOpensColorCalibrationWithTheTorchOff() {
+        camera.flash = true
+        withATorchOnCalibrationLatest { _, vm ->
+            assertNull(vm.saved)
+            assertNull(vm.caseCapture)
+            assertEquals(false, vm.torchOn)
+            rule.onNodeWithTag("quickScan:torch").assert(hasText("Torch off"))
+            assertEquals(false, camera.lit)
+        }
+    }
+
+    @Test
+    fun anUnusableTorchOffCalibrationBesideATorchOnOneOpensColorCalibration() {
+        camera.flash = true
+        withATorchOnCalibrationLatest(::saveUnusableCalibration) { _, vm ->
+            assertNotNull(vm.saved)
+            assertNull(vm.caseCapture)
+            assertEquals(false, vm.torchOn)
+        }
+    }
+
+    /** The torch starts off once, when the screen opens: a recreation keeps what the Learner chose since. */
+    @Test
+    fun theTorchTheLearnerTurnedOnInCaseCapturesCalibrationSurvivesARecreation() {
+        camera.flash = true
+        withATorchOnCalibrationLatest { activity, vm ->
+            rule.onNodeWithTag("quickScan:torch").performClick()
+            rule.waitForIdle()
+            activity.recreate()
+            rule.waitForIdle()
+            assertEquals(true, vm.torchOn)
+        }
+    }
+
+    @Test
+    fun aTorchOnCalibrationSavedFromCaseCaptureIsStoredAndCalibrationStartsAgainWithTheTorchOff() {
+        camera.flash = true
+        withATorchOnCalibrationLatest { _, vm ->
+            rule.onNodeWithTag("quickScan:torch").performClick()
+            rule.awaitSynced { camera.lit }
+            val first = (vm.phase as GuidedScanPhase.Calibration)
+            // A tap and a metered colour left over from this calibration; no frame is fed, so only the save resets them.
+            rule.runOnIdle {
+                vm.captureCalibration = true
+                vm.calibrationMeterColor = Color.YELLOW
+            }
+            saveCalibration(vm)
+            rule.awaitSynced {
+                !vm.saving && !vm.torchOn
+            }
+            rule.waitForIdle()
+            val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
+            assertEquals(CalibrationCenters(ScanRouteTest.labs, torchOn = true), stored)
+            assertNull(vm.saved)
+            assertNull(vm.caseCapture)
+            val again = vm.phase as GuidedScanPhase.Calibration
+            assertEquals(CalibrationSession().current, again.session.current)
+            assertTrue(again.session !== first.session)
+            assertEquals(false, vm.captureCalibration)
+            assertNull(vm.calibrationMeterColor)
+            rule.onNodeWithTag("quickScan:torch").assert(hasText("Torch off"))
+            assertEquals(false, camera.lit)
+            // Saved with the torch off, it is read at once: the corner capture starts.
+            saveCalibration(vm)
+            waitFor("quickScan:counter")
+            rule.awaitSynced { camera.corner && camera.receiver != null }
+            assertEquals(CalibrationCenters(ScanRouteTest.labs, torchOn = false), vm.saved)
+            camera.feed(Color.YELLOW, Color.GREEN, Color.ORANGE)
+            shutter(vm)
+            rule.onNodeWithTag("quickScan:counter").assertTextEquals("2 / 2")
+        }
+    }
+
+    /** Case capture opened with a torch-on calibration saved latest, over nothing or over what [before] stored. */
+    private fun withATorchOnCalibrationLatest(
+        before: () -> Unit = {},
+        test: (ActivityController<GuidedScanActivity>, GuidedScanViewModel) -> Unit,
+    ) {
+        hilt.inject()
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).grantPermissions(Manifest.permission.CAMERA)
+        before()
+        assertEquals(CalibrationWrite.Saved, runBlocking { updateCalibration(CalibrationCenters(ScanRouteTest.labs, torchOn = true)) })
+        val activity = setupScan(launcher.caseCaptureIntent(context, 2))
+        try {
+            waitFor("calibration:prompt")
+            val vm = ViewModelProvider(activity.get())[GuidedScanViewModel::class.java]
+            rule.awaitSynced { camera.receiver != null }
+            // The flash unit is known once a calibration frame arrives, as on a bound camera.
+            camera.feed(Color.WHITE, Color.WHITE, Color.WHITE)
+            rule.waitForIdle()
+            assertEquals(camera.flash, vm.hasFlash)
+            test(activity, vm)
         } finally {
             activity.pause().stop().destroy()
         }
@@ -326,6 +461,19 @@ class CaseRecognitionRouteTest {
         }
 
         override fun meter() = Unit
+
+        /** Whether the camera has a flash unit; the torch asked for applies at once. */
+        var flash: Boolean? = null
+
+        @Volatile var lit = false
+
+        override fun hasFlashUnit(): Boolean? = flash
+
+        override fun torch(on: Boolean) {
+            lit = on
+        }
+
+        override fun torchApplied(): Boolean? = if (flash == true) lit else null
 
         fun feed(vararg colors: Color) {
             assertNotNull(receiver)

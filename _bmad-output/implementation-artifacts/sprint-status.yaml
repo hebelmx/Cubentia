@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-03-2026 16:18'
+last_updated: '12-03-2026 22:36'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -4281,7 +4281,8 @@ action_items:
     epic: 12
     action: "At 640x312 and 767x332 dp, 200% font, the mapped net is not drawn under the longest cues; needs product-owner acknowledgement and an exception in the Quick Scan capture row of EXPERIENCE.md."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Accepted (product owner, 2026-12-03; SCP 2026-12-03 po-torch-readers): exception recorded in the Quick Scan capture row of EXPERIENCE.md"
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
   - id: "issue-499-deferred-outlines-after-resize"
     epic: 12

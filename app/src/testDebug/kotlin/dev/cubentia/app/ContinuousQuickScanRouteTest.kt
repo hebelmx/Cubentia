@@ -237,8 +237,11 @@ class ContinuousQuickScanRouteTest {
         blanks: Set<FaceSlot> = setOfNotNull(blank),
         conflicts: List<FaceSlot> = emptyList(),
         centresOnly: Boolean = false,
+        ownCentres: Boolean = true,
     ) {
-        val handoff = testHandoff(faces, anchored, blanks = blanks, centresOnly = centresOnly)
+        val handoff =
+            testHandoff(faces, anchored, blanks = blanks, centresOnly = centresOnly)
+                .let { if (ownCentres) it else it.copy(calibration = null) }
         exported =
             if (cue == ContinuousScanCue.AllVerified && canComplete) {
                 ContinuousScanExport.Complete(CubeState.SOLVED, CubeState.SOLVED.toFacelets(), handoff)
@@ -1003,25 +1006,302 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
-    /** GH #501: Quick Scan keeps reading a torch-on calibration, its face-by-face hand-over included. */
-    @Test fun quickScanAndItsHandOverStillReadATorchOnCalibration() {
-        val stored = CalibrationCenters(ScanRouteTest.labs, torchOn = true)
-        // A torch-off one is kept beside it for the torch-less scans; Quick Scan still reads the latest.
-        val torchless = CalibrationCenters(ScanRouteTest.labs.mapValues { (_, lab) -> Lab(lab.l - 5.0, lab.a, lab.b) }, torchOn = false)
+    /** The torch-off calibration kept beside [torchOnCalibration]: a little darker than the cube's own colours. */
+    private val torchlessCalibration =
+        CalibrationCenters(ScanRouteTest.labs.mapValues { (_, lab) -> Lab(lab.l - 5.0, lab.a, lab.b) }, torchOn = false)
+
+    /** The latest one, saved with the torch lit; its centres are swapped in pairs, so whatever reads it shows. */
+    private val torchOnCalibration =
+        CalibrationCenters(
+            ScanRouteTest.labs +
+                mapOf(
+                    Color.ORANGE to ScanRouteTest.labs.getValue(Color.YELLOW),
+                    Color.YELLOW to ScanRouteTest.labs.getValue(Color.ORANGE),
+                    Color.RED to ScanRouteTest.labs.getValue(Color.GREEN),
+                    Color.GREEN to ScanRouteTest.labs.getValue(Color.RED),
+                    Color.WHITE to ScanRouteTest.labs.getValue(Color.BLUE),
+                    Color.BLUE to ScanRouteTest.labs.getValue(Color.WHITE),
+                ),
+            torchOn = true,
+        )
+
+    private fun storeCalibrations(torchless: Boolean = true) =
         runBlocking {
-            repository.save(torchless)
-            repository.save(stored)
+            if (torchless) repository.save(torchlessCalibration)
+            repository.save(torchOnCalibration)
         }
+
+    private fun dismissCoachMark() {
+        if (rule.onAllNodesWithTag("review:coach").fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithTag("review:coach").performClick()
+    }
+
+    /** Retakes the shown review's red face, every sticker read red, and returns the review it comes back to. */
+    private fun retakeRedFace(model: GuidedScanViewModel): GuidedScanPhase.Review {
+        dismissCoachMark()
+        rule.onNodeWithTag("review:retakeFaces").performScrollTo().performClick()
+        rule.onNodeWithTag("reviewNet:face:${Face.R.ordinal}").performClick()
+        rule.onNodeWithTag("review:retake:start").performScrollTo().performClick()
+        rule.awaitSynced {
+            (model.phase as? GuidedScanPhase.Viewfinder)?.fromReview != null
+        }
+        waitForCamera(continuous = false)
+        camera.feed(ScanFrame(stats(Color.RED), 0))
+        shutter(model)
+        rule.awaitSynced {
+            model.phase is GuidedScanPhase.Review
+        }
+        return model.phase as GuidedScanPhase.Review
+    }
+
+    private fun redFace(review: GuidedScanPhase.Review) = review.review.stickers.subList(Face.R.ordinal * 9, Face.R.ordinal * 9 + 9)
+
+    /** The review and its retake read the kept torch-off calibration, never the later torch-on one. */
+    private fun assertReadsTheKeptCalibration(
+        model: GuidedScanViewModel,
+        review: GuidedScanPhase.Review,
+    ) {
+        assertEquals(torchlessCalibration.centers, review.calibration?.centers)
+        assertEquals(false, review.calibration?.torchOn)
+        val retaken = retakeRedFace(model)
+        assertEquals(review.calibration, retaken.calibration)
+        assertEquals(List(9) { Color.RED }, redFace(retaken))
+    }
+
+    private fun assertReadsUncalibrated(
+        model: GuidedScanViewModel,
+        review: GuidedScanPhase.Review,
+    ) {
+        assertNull(review.calibration)
+        val retaken = retakeRedFace(model)
+        assertNull(retaken.calibration)
+        // One face alone cannot calibrate itself, so only its centre stays; the torch-on calibration would read it green.
+        assertEquals(List(9) { Color.RED.takeIf { _ -> it == 4 } }, redFace(retaken))
+    }
+
+    private fun completedReviewWithoutOwnCentres(model: GuidedScanViewModel): GuidedScanPhase.Review {
+        show(Face.entries, ContinuousScanCue.AllVerified, ownCentres = false)
+        advanceHold(model)
+        return model.phase as GuidedScanPhase.Review
+    }
+
+    private fun earlyReviewWithoutOwnCentres(model: GuidedScanViewModel): GuidedScanPhase.Review {
+        show(Face.entries, ContinuousScanCue.ResolveConflict(Face.R), blanks = unread, conflicts = conflicted, ownCentres = false)
+        return openEarlyReview(model).also { assertTrue(it.early) }
+    }
+
+    /** PO decision 2026-12-03: the live fallback still takes the latest, torch-on calibration; its tag rule judges it. */
+    @Test fun theLiveFallbackStillReceivesATorchOnCalibrationWhileTheScanClassifiesWithTheKeptOne() {
+        storeCalibrations()
         quickScanActivity { _, model ->
             rule.awaitSynced {
                 model.calibrationLoaded
             }
-            assertEquals(stored.centers, camera.savedCalibration()?.centers)
+            assertEquals(torchOnCalibration.centers, camera.savedCalibration()?.centers)
             assertEquals(true, camera.savedCalibration()?.torchOn)
-            showThreeFullyReadFaces()
+            assertEquals(torchlessCalibration.centers, model.saved?.centers)
+        }
+    }
+
+    @Test fun aCompletedReviewWithoutItsOwnCentresAndItsRetakeReadTheKeptTorchOffCalibration() {
+        storeCalibrations()
+        quickScanActivity { _, model -> assertReadsTheKeptCalibration(model, completedReviewWithoutOwnCentres(model)) }
+    }
+
+    @Test fun anEarlyReviewWithoutItsOwnCentresAndItsRetakeReadTheKeptTorchOffCalibration() {
+        storeCalibrations()
+        quickScanActivity { _, model -> assertReadsTheKeptCalibration(model, earlyReviewWithoutOwnCentres(model)) }
+    }
+
+    @Test fun aCompletedReviewWithOnlyATorchOnCalibrationSavedReadsWithNone() {
+        storeCalibrations(torchless = false)
+        quickScanActivity { _, model -> assertReadsUncalibrated(model, completedReviewWithoutOwnCentres(model)) }
+    }
+
+    @Test fun anEarlyReviewWithOnlyATorchOnCalibrationSavedReadsWithNone() {
+        storeCalibrations(torchless = false)
+        quickScanActivity { _, model -> assertReadsUncalibrated(model, earlyReviewWithoutOwnCentres(model)) }
+    }
+
+    @Test fun aReviewWithItsOwnSixCentresReadsThemWhateverIsSaved() {
+        storeCalibrations()
+        quickScanActivity { _, model ->
+            assertEquals(CalibrationCenters(ScanRouteTest.labs), completedReview(model).calibration)
+        }
+    }
+
+    @Test fun aHandOverThatAsksNoFaceAndItsRetakeReadTheKeptTorchOffCalibration() {
+        storeCalibrations()
+        quickScanActivity { _, model ->
+            show(Face.entries, ownCentres = false)
             rule.onNodeWithTag("quickScan:faceByFace").performClick()
             settle(model)
-            assertEquals(true, model.saved?.torchOn)
+            assertReadsTheKeptCalibration(model, model.phase as GuidedScanPhase.Review)
+        }
+    }
+
+    @Test fun aHandOverThatAsksNoFaceWithOnlyATorchOnCalibrationSavedReadsWithNone() {
+        storeCalibrations(torchless = false)
+        quickScanActivity { _, model ->
+            show(Face.entries, ownCentres = false)
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            assertReadsUncalibrated(model, model.phase as GuidedScanPhase.Review)
+        }
+    }
+
+    /** The up face's centre cannot be read, so the hand-over's review takes white from the saved calibration. */
+    @Test fun theHandOverReviewAfterGuidedCapturesCompletesItsCentresFromTheKeptTorchOffCalibration() {
+        storeCalibrations()
+        quickScanActivity { _, model ->
+            val review = captureTheHandOverWithAnUnreadableWhiteCentre(model)
+            assertEquals(torchlessCalibration.centers.getValue(Color.WHITE), review.calibration?.centers?.get(Color.WHITE))
+            assertReadsOn(model, review)
+        }
+    }
+
+    private fun assertReadsOn(
+        model: GuidedScanViewModel,
+        review: GuidedScanPhase.Review,
+    ) {
+        val retaken = retakeRedFace(model)
+        assertEquals(review.calibration, retaken.calibration)
+        assertEquals(List(9) { Color.RED }, redFace(retaken))
+    }
+
+    private fun captureTheHandOverWithAnUnreadableWhiteCentre(model: GuidedScanViewModel): GuidedScanPhase.Review {
+        startTheHandOverForLeftUpAndDown(model)
+        // Asked in the plan's order: L, U, D.
+        listOf(Color.ORANGE, Color.WHITE, Color.YELLOW).forEach { captureWithAnUnreadableWhiteCentre(model, it) }
+        rule.awaitSynced {
+            model.phase is GuidedScanPhase.Review
+        }
+        return model.phase as GuidedScanPhase.Review
+    }
+
+    private fun startTheHandOverForLeftUpAndDown(model: GuidedScanViewModel) {
+        show(Face.entries, blanks = setOf(FaceSlot(Face.U, 0), FaceSlot(Face.L, 0), FaceSlot(Face.D, 0)), ownCentres = false)
+        rule.onNodeWithTag("quickScan:faceByFace").performClick()
+        settle(model)
+        rule.onNodeWithTag("scanProgress").assertTextEquals("Face 1 of 3")
+        waitForCamera(continuous = false)
+    }
+
+    private fun feedWithAnUnreadableWhiteCentre(color: Color) {
+        val read = stats(color)
+        val cells = read.cells.mapIndexed { i, cell -> if (color == Color.WHITE && i == 4) cell?.copy(plain = false) else cell }
+        camera.feed(ScanFrame(read.copy(cells = cells), 0))
+    }
+
+    private fun captureWithAnUnreadableWhiteCentre(
+        model: GuidedScanViewModel,
+        color: Color,
+    ) {
+        feedWithAnUnreadableWhiteCentre(color)
+        shutter(model)
+    }
+
+    @Test fun theHandOverReviewAfterGuidedCapturesWithOnlyATorchOnCalibrationSavedNeverReadsItsWhiteCentre() {
+        storeCalibrations(torchless = false)
+        quickScanActivity { _, model ->
+            val review = captureTheHandOverWithAnUnreadableWhiteCentre(model)
+            assertNull(review.calibration)
+            assertEquals(Color.WHITE, review.review.stickers[Face.U.ordinal * 9])
+        }
+    }
+
+    /**
+     * *Enter colors instead* on the hand-over viewfinder during the last asked face's freeze, while the finished review
+     * is still held: the only moment there at which every captured face is placed, so the saved calibration shows. The
+     * compose clock is held so the freeze cannot end by itself.
+     */
+    private fun enterColorsDuringTheLastCapturesFreeze(): List<Color?> {
+        var stickers: List<Color?> = emptyList()
+        quickScanActivity { scan, model ->
+            startTheHandOverForLeftUpAndDown(model)
+            captureWithAnUnreadableWhiteCentre(model, Color.ORANGE)
+            captureWithAnUnreadableWhiteCentre(model, Color.WHITE)
+            feedWithAnUnreadableWhiteCentre(Color.YELLOW)
+            rule.mainClock.autoAdvance = false
+            rule.onNodeWithTag("scanCapture").performClick()
+            model.analyzerExecutor.submit {}.get()
+            shadowOf(Looper.getMainLooper()).idle()
+            rule.mainClock.advanceTimeByFrame()
+            assertTrue(model.resultHeld)
+            assertHandOver(model)
+            assertEquals(3, (model.phase as GuidedScanPhase.Viewfinder).captured.size)
+            rule.onNodeWithTag("scanEnterColors").performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            rule.mainClock.autoAdvance = true
+            stickers = checkNotNull((outcome(scan.get()) as ScanOutcome.FellBackToEditor).stickers)
+        }
+        return stickers
+    }
+
+    /** The up face's first sticker was never read by Quick Scan, so only the hand-over's capture can fill it. */
+    @Test fun enterColorsOnTheHandOverViewfinderReadsTheCapturesWithTheKeptTorchOffCalibration() {
+        storeCalibrations()
+        assertEquals(Color.WHITE, enterColorsDuringTheLastCapturesFreeze()[Face.U.ordinal * 9])
+    }
+
+    /** With none kept, white is derived from the stickers themselves, never taken from the torch-on calibration. */
+    @Test fun enterColorsOnTheHandOverViewfinderWithOnlyATorchOnCalibrationSavedNeverReadsIt() {
+        storeCalibrations(torchless = false)
+        assertEquals(Color.WHITE, enterColorsDuringTheLastCapturesFreeze()[Face.U.ordinal * 9])
+    }
+
+    /** *Enter colors instead* from the hand-over's review, after a retake of its red face: what the Editor is given. */
+    private fun enterColorsFromTheHandOverReview(): List<Color?> {
+        var stickers: List<Color?> = emptyList()
+        quickScanActivity { scan, model ->
+            show(Face.entries, ownCentres = false)
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            retakeRedFace(model)
+            rule.onNodeWithTag("review:enterColors").performScrollTo().performClick()
+            settle(model)
+            stickers = checkNotNull((outcome(scan.get()) as ScanOutcome.FellBackToEditor).stickers)
+        }
+        return stickers
+    }
+
+    private fun redStickers(stickers: List<Color?>) = stickers.subList(Face.R.ordinal * 9, Face.R.ordinal * 9 + 9)
+
+    @Test fun enterColorsFromTheHandOverReviewKeepsWhatTheKeptTorchOffCalibrationRead() {
+        storeCalibrations()
+        assertEquals(List(9) { Color.RED }, redStickers(enterColorsFromTheHandOverReview()))
+    }
+
+    @Test fun enterColorsFromTheHandOverReviewWithOnlyATorchOnCalibrationSavedNeverReadsIt() {
+        storeCalibrations(torchless = false)
+        val stickers = redStickers(enterColorsFromTheHandOverReview())
+        assertEquals(List(8) { null }, stickers.filterIndexed { index, _ -> index != 4 })
+    }
+
+    @Test fun aTorchOnCalibrationSavedFromAReviewReachesTheLiveFallbackAndTheScanKeepsItsTorchOffOne() {
+        camera.flash = true
+        runBlocking { repository.save(torchlessCalibration) }
+        quickScanActivity { _, model ->
+            completedReview(model)
+            calibrateFromTheReview(model)
+            val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
+            assertEquals(true, stored?.torchOn)
+            assertEquals(stored, camera.savedCalibration())
+            assertEquals(torchlessCalibration.centers, model.saved?.centers)
+            assertReadsTheKeptCalibration(model, completedReviewWithoutOwnCentres(model))
+        }
+    }
+
+    @Test fun aTorchOffCalibrationSavedFromAReviewIsReadByTheLiveFallbackAndTheNextReview() {
+        storeCalibrations()
+        quickScanActivity { _, model ->
+            completedReview(model)
+            // No flash unit: the new calibration is tagged torch-off.
+            calibrateFromTheReview(model)
+            val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
+            assertEquals(CalibrationCenters(ScanRouteTest.labs, torchOn = false), stored)
+            assertEquals(stored, camera.savedCalibration())
+            assertEquals(stored, model.saved)
+            assertEquals(stored, completedReviewWithoutOwnCentres(model).calibration)
         }
     }
 
@@ -1252,10 +1532,13 @@ class ContinuousQuickScanRouteTest {
             }
             val resets = engineResets
             rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
+            // Saved with the torch lit and nothing torch-less before it: only the live fallback has one (PO 2026-12-03).
             rule.awaitSynced {
-                model.saved != null && !model.saving
+                model.liveSaved != null && !model.saving
             }
             settle(model)
+            assertEquals(true, camera.savedCalibration()?.torchOn)
+            assertNull(model.saved)
             assertEquals(GuidedScanPhase.Continuous, model.phase)
             assertEquals(resets + 1, engineResets)
             assertEquals(1, enginesCreated)

@@ -161,4 +161,6 @@ Status: done
 
 **Verification:** `./gradlew --no-daemon spotlessCheck build` passed on the final tree; `:app:testDebugUnitTest` 1999 tests, 7 skipped, 0 failed. No source sets moved, so cornerR8/release011 were not run. The tracked model asset is unchanged.
 
-**Residual risks:** The TalkBack fix depends on timing and was measured on one emulator and TalkBack version. *Review and Correct* and long cues in landscape are shown by Robolectric, not the emulator; the net is not drawn under the longest cues at 640x312 and 767x332 dp with 200% font. A twist within 2 s of a conflict buzz adds no second buzz. The API 29 pattern was not felt on a device. The behaviour fixes are JVM-proven only.
+**Residual risks:** The TalkBack fix depends on timing and was measured on one emulator and TalkBack version. *Review and Correct* and long cues in landscape are shown by Robolectric, not the emulator. A twist within 2 s of a conflict buzz adds no second buzz. The API 29 pattern was not felt on a device. The behaviour fixes are JVM-proven only.
+
+**Pruned 2026-12-03 (SCP 2026-12-03 po-torch-readers):** the residual-risk clause about the net not being drawn under the longest cues in short landscape is removed; the product owner accepted it, and it is recorded as an exception in the Quick Scan capture row of `EXPERIENCE.md`.
