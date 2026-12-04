@@ -571,13 +571,9 @@ private fun LessonBody(
     // demonstration frame is ever drawn.
     var playingMove by remember(lesson.id) { mutableStateOf<Move?>(null) }
     val onPlayingMove: (Move?) -> Unit = { playingMove = it }
-    // The Cube State the running demonstration shows on the net, so its summary describes that cube.
-    var playingState by remember(lesson.id) { mutableStateOf<CubeState?>(null) }
-    val onPlayingState: (CubeState?) -> Unit = { playingState = it }
     val reorientation = remember(lesson.id) { mutableStateOf<Job?>(null) }
     val stopReorientation: () -> Unit = {
         playingMove = null
-        playingState = null
         reorientation.value?.let { job ->
             reorientation.value = null
             if (job.isActive) {
@@ -610,7 +606,7 @@ private fun LessonBody(
         if (escalated && shownStep !in host.state.value.demonstratedSteps) {
             stopReorientation()
             reorientation.value =
-                scope.launch { demonstrateStep(host, renderer, demonstration, shownStep, reduceMotion, onPlayingMove, onPlayingState) }
+                scope.launch { demonstrateStep(host, renderer, demonstration, shownStep, reduceMotion, onPlayingMove) }
             host.dispatch { SessionEvent.StepDemonstrated(shownStep, it) }
         }
     }
@@ -685,7 +681,7 @@ private fun LessonBody(
             onHint = {
                 stopReorientation()
                 reorientation.value =
-                    scope.launch { climbHintLadder(host, renderer, demonstration, reduceMotion, onPlayingMove, onPlayingState) }
+                    scope.launch { climbHintLadder(host, renderer, demonstration, reduceMotion, onPlayingMove) }
             },
             nextEnabled = decision.advance || (isPhysical && (decision.satisfied || session.objectiveMet)),
             onNext = {
@@ -724,7 +720,7 @@ private fun LessonBody(
                 stopReorientation()
                 reorientation.value =
                     scope.launch {
-                        demonstrateOnNet(host, renderer, host.state.value.virtual, rotations, reduceMotion, onPlayingMove, onPlayingState)
+                        demonstrateOnNet(host, renderer, host.state.value.virtual, rotations, reduceMotion, onPlayingMove)
                     }
             },
             isPhysical = isPhysical,
@@ -836,14 +832,13 @@ private fun LessonBody(
             }
             when (mode) {
                 TeachingMode.SHOW_ME -> {
-                    // The Demonstration's shown state, summarized against the Lesson's Objective like the Learner stage.
-                    val shown = demonstration.start.apply(demonstration.moves.take(player.position))
                     Column(Modifier.fillMaxSize()) {
                         DemonstrationPlayer(
                             player,
                             strings,
                             Modifier.fillMaxWidth().weight(1f).padding(Spacing.s2),
-                            summary = cubeSummary(shown, lesson, strings),
+                            // The drawn cube, summarized against the Lesson's Objective like the Learner stage.
+                            summary = cubeSummary(player.shownState, lesson, strings),
                             certainty = decision.certainty,
                         )
                         // Rung 1 asks which turn the Learner made, so its keys are here in every Teaching Mode.
@@ -912,11 +907,12 @@ private fun LessonBody(
                         camera = quickCheck != null,
                         certainty = decision.certainty,
                         quickCheckCardShown = quickCheckCardShown,
-                        // A running demonstration's shown cube, so the summary agrees with Read faces and Solved.
-                        summary = cubeSummary(playingState ?: session.virtual, lesson, strings),
+                        // The drawn cube, so the summary agrees with Read faces and Solved.
+                        summary = cubeSummary(renderer.presentedFrame.cubeState ?: session.virtual, lesson, strings),
                         emphasis = emphasis,
+                        // A running demonstration points at the Move being turned, else at the demonstrated Move.
                         arrow =
-                            playingMove
+                            playingMove?.let { renderer.presentedFrame.move ?: it }
                                 ?: if (session.shownRung >= HintRung.TARGET &&
                                     !decision.advance
                                 ) {
@@ -1475,17 +1471,14 @@ internal suspend fun demonstrateOnNet(
     moves: List<Move>,
     reduceMotion: Boolean,
     onMove: (Move?) -> Unit = {},
-    onShown: (CubeState?) -> Unit = {},
 ) {
     try {
         val held = host.state.value
         if (from != held.virtual) renderer.submit(listOf(PresentationItem.Snap(held.revision, from.toFacelets())))
         var shown = from
-        onShown(shown)
         moves.forEach { move ->
             onMove(move)
             shown = shown.apply(move)
-            onShown(shown)
             val target = shown.toFacelets()
             val item =
                 if (reduceMotion) {
@@ -1501,7 +1494,6 @@ internal suspend fun demonstrateOnNet(
         renderer.submit(listOf(PresentationItem.Snap(now.revision, now.virtual.toFacelets())))
     } finally {
         onMove(null)
-        onShown(null)
     }
 }
 

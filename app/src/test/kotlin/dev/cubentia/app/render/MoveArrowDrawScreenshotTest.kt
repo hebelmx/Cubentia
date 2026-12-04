@@ -77,16 +77,16 @@ class MoveArrowDrawScreenshotTest {
         rule.waitForIdle()
         val pixels = rule.onNodeWithTag("arrowStage").captureToImage().toPixelMap()
 
-        val alpha = if (ghost) Cube3DRenderer.GHOST_ARROW_ALPHA else 1f
+        val alpha = if (ghost) MoveArrowGeometry.GHOST_ARROW_ALPHA else 1f
         val seenFill = lerp(background, fill, alpha)
         val seenCasing = lerp(background, casing, alpha)
 
         val tip = points.last()
         val headLength = 18f * dp
-        val chord = tip - Cube3DRenderer.pointBack(points, headLength)
+        val chord = tip - MoveArrowGeometry.pointBack(points, headLength)
         val direction = chord / chord.getDistance()
         val normal = Offset(-direction.y, direction.x)
-        val head = Cube3DRenderer.arrowhead(tip, direction, headLength, 9f * dp)
+        val head = MoveArrowGeometry.arrowhead(tip, direction, headLength, 9f * dp)
         val baseMid = (head[1] + head[2]) / 2f
 
         // Inside the head, about 9dp back from the apex on its axis: fill only, not darkened by casing.

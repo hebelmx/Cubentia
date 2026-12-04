@@ -29,6 +29,7 @@ import dev.cubentia.app.ui.playback.PlaybackTransport
 import dev.cubentia.app.ui.playback.PlaybackTransportState
 import dev.cubentia.app.ui.playback.playbackControlsScroll
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.playback.Demonstration
 import dev.cubentia.domain.playback.DemonstrationStep
@@ -70,6 +71,13 @@ class DemonstrationPlayerState private constructor(
     override val currentIndex: Int? get() = presentedIndex.takeIf { moves.isNotEmpty() }
 
     internal val shownMoveIndex: Int get() = presentedIndex
+
+    /**
+     * The Cube State the renderer's presented frame draws, for the cube's summary; the transport's
+     * position's state should that frame not be a legal cube.
+     */
+    val shownState: CubeState
+        get() = renderer.presentedFrame.cubeState ?: demonstration.start.apply(demonstration.moves.take(position))
 
     /** The step holding the Move being shown, or null when the Demonstration has no steps. */
     val focusedStep: DemonstrationStep?
