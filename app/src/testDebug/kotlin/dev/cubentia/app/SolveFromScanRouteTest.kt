@@ -283,6 +283,8 @@ class SolveFromScanRouteTest {
             rule.waitForIdle()
             returnToSolve(main, scan, started, ScanOutcome.FellBackToEditor(stickers))
             rule.onNodeWithTag("solve:scanNote").assertTextEquals("No scan this time. Enter your cube's colors here.")
+            rule.onNodeWithTag("editor:instruction").assertTextEquals("6 faces left to enter: Up, Front, Right, Back, Left, Down.")
+            rule.onNodeWithTag("editor:accept").performScrollTo().assertIsNotEnabled()
         }
 
     @Test fun manualEntryFromTheDenialCardOpensTheBlankEditorWithTheFallbackNote() =

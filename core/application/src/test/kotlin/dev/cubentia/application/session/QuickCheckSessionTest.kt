@@ -532,11 +532,16 @@ class QuickCheckSessionTest {
         assertSame(state, reduce(state, SessionEvent.AdoptObserved(T0)).state)
     }
 
+    /** A Lesson adopts the observed cube; Solution Playback re-solves from it. */
+    private fun assertActionsOffered(state: SessionState) {
+        assertEquals(state.kind != SessionKind.SOLVE_PLAYBACK, state.canAdoptObserved)
+        assertEquals(state.kind == SessionKind.SOLVE_PLAYBACK, state.canResolveObserved)
+    }
+
     @Test fun `an unreadable unknown after a full mismatch hides adopt and re-solve`() {
         for (state in listOf(physical().after(SessionEvent.PhysicalConfirmed(R, T0)), physicalPlayback())) {
             val mismatch = mismatched(state)
-            assertEquals(state.kind != SessionKind.SOLVE_PLAYBACK, mismatch.canAdoptObserved)
-            assertEquals(state.kind == SessionKind.SOLVE_PLAYBACK, mismatch.canResolveObserved)
+            assertActionsOffered(mismatch)
             for (observation in unreadable()) {
                 val hidden = observed(requested(mismatch), observation)
                 assertSame(mismatch.observed, hidden.observed)
@@ -567,7 +572,7 @@ class QuickCheckSessionTest {
             for (before in listOf(state, verified)) {
                 val unknown = observed(requested(before), unexplained(before).first())
                 assertEquals(Certainty.UNKNOWN, unknown.quickCheck!!.certainty)
-                assertEquals(true, unknown.canAdoptObserved || unknown.canResolveObserved)
+                assertActionsOffered(unknown)
             }
         }
     }
@@ -576,7 +581,7 @@ class QuickCheckSessionTest {
         for (state in listOf(physical().after(SessionEvent.PhysicalConfirmed(R, T0)), physicalPlayback())) {
             val hidden = observed(requested(mismatched(state)), PhysicalObservation.Partial(emptyMap()))
             val known = mismatched(hidden)
-            assertEquals(true, known.canAdoptObserved || known.canResolveObserved)
+            assertActionsOffered(known)
             // The marker goes with the result: a confirmed Move drops both.
             val moved = hidden.after(SessionEvent.PhysicalConfirmed(F, T0))
             assertNull(moved.quickCheck)

@@ -21,7 +21,7 @@ fun secondaryBorderColor(
     enabled: Boolean,
 ): Color = if (enabled) tokens.inkSecondary else tokens.hairline
 
-/** The secondary (outlined) button; every outlined button in the app is this one. */
+/** The secondary (outlined) button; every outlined button of the shipped main and camera sources is this one. */
 @Composable
 fun SecondaryButton(
     onClick: () -> Unit,

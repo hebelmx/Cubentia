@@ -178,7 +178,8 @@ data class SessionState internal constructor(
     val quickCheck: ObservationCheck? = null,
     /**
      * True while [quickCheck] is Unknown and was applied with the Sync State already in mismatch (PO 2026-12-03,
-     * GH #508): the older observation no longer says what the cube shows, so it is neither adopted nor re-solved.
+     * GH #508): the latest check cannot tell how the cube differs, so the held observation (the older one after an
+     * unreadable check, the new one after an unexplained check) is neither adopted nor re-solved.
      * False whenever [quickCheck] is null.
      */
     val unknownAfterMismatch: Boolean = false,
