@@ -749,7 +749,7 @@ action_items:
       story"
     owner: "Architect (Winston) + Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-04: AppShell flow wiring extracted (PR #542); milestone, practice and skip-check modes extracted into ui/lesson/LessonMilestone.kt and LessonPractice.kt (mode flags, skip-check branch of Next and the shared Quick Check gate stay); spec-gh-lesson-split-modes.md."
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-11-12.md"
   - id: "epic-7-retro-item-70-when-an-epic-last-story-is-gated-on-anot"
     epic: 7
