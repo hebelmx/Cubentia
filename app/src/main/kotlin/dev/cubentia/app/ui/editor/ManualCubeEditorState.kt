@@ -76,9 +76,10 @@ class ManualCubeEditorState(
         private set
 
     /**
-     * The sticker the next palette color paints (moved on by [paint]); on a [fresh] or [seeded] entry the first sticker
-     * in [StickerOrder] not yet [set] (when every sticker is set: on a [seeded] entry the first conflicting one, else
-     * null), so a restored draft never lands on an entered one.
+     * The sticker the next palette color paints (moved on by [paint]). A [fresh] or [seeded] editor is created on the
+     * first sticker in [StickerOrder] not yet [set] (when every sticker is set: on a [seeded] one the first conflicting
+     * one, else null), so reopening a draft does not start on an entered one; [restore] then puts back a saved
+     * selection.
      */
     var selected: Int? by mutableStateOf(if (fresh || seeded) StickerOrder.next(Facelets.SIZE - 1, wrap = true) { it !in set } else null)
         private set
@@ -250,10 +251,11 @@ class ManualCubeEditorState(
             .firstOrNull { isEditable(it) && (face == null || it / PER_FACE == face) }
 
     /**
-     * Paints the selected sticker [color] and marks it [set], then advances the selection to the next editable sticker
-     * in [StickerOrder] (URFDLB row-major, centers skipped, crossing faces), so [face] follows it. A tap
-     * of the color the sticker already holds still advances. After sticker 53 the selection stays put
-     * (no wrap). Ignored while nothing is selected. Completing a face while the selection moves to another face records
+     * Paints the selected sticker [color] and marks it [set], then advances the selection along [StickerOrder]
+     * (URFDLB row-major, centers skipped, crossing faces), so [face] follows it. On a [fresh] or [seeded] entry it goes
+     * to the next sticker not yet [set], wrapping around, so it never moves onto one that has its color (GH #545); once
+     * none is left the selection stays put. Else it goes to the next sticker, and stays put after sticker 53 (no
+     * wrap). A tap of the color the sticker already holds still advances. Ignored while nothing is selected. Completing a face while the selection moves to another face records
      * a [faceDone]. The paint settles at once unless the stickers it leaves have still to be searched ([searchInput]).
      */
     fun paint(color: Color) {
@@ -261,13 +263,21 @@ class ManualCubeEditorState(
         val painted = index / PER_FACE
         val wasComplete = complete(painted)
         setSticker(index, color)
-        val next = StickerOrder.next(index) ?: index
+        val next = advanceFrom(index)
         select(next)
         if (!wasComplete && complete(painted) && next / PER_FACE != painted) {
             faceDone = FaceDone(painted, next / PER_FACE, (faceDone?.serial ?: 0) + 1)
         }
         settle(index)
     }
+
+    /** Where auto-advance goes from the just-painted sticker [index]; [index] itself when there is nowhere to go. */
+    private fun advanceFrom(index: Int): Int =
+        if (fresh || seeded) {
+            StickerOrder.next(index, wrap = true) { it !in set } ?: index
+        } else {
+            StickerOrder.next(index) ?: index
+        }
 
     /**
      * Paint mode (#249): paints sticker [index] [color] and marks it [set] (a same-color tap included), with the same

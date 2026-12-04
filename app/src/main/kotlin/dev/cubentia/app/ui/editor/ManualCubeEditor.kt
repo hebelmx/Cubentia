@@ -136,9 +136,9 @@ internal val LocalTurnSearchDispatcher = staticCompositionLocalOf<CoroutineDispa
 
 /**
  * The Manual Cube Editor (FR-14, UX-DR16/21/25): tap a sticker on the net, then a palette color, to
- * paint it, with the update cue and a light haptic tick. The selection then auto-advances to the next
- * editable sticker (stopping at the last one), announced in a polite live region; tap any sticker to
- * fix it. Centers stay at the home-frame colors.
+ * paint it, with the update cue and a light haptic tick. The selection then auto-advances (see
+ * [ManualCubeEditorState.paint]), announced in a polite live region; tap any sticker to fix it. Centers stay at the
+ * home-frame colors.
  * Problem lines are specific (#253): counts name each color that is off, pieces are named by their faces and numbered
  * like Scan review, with numbered markers on their stickers. A [fresh] entry (the default solved cube with no caller
  * cube) shows "{n} faces left to enter" instead of any problem until every face is entered, and starts with the first
