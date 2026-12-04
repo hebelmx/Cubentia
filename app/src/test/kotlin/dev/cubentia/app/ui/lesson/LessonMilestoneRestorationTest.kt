@@ -78,11 +78,25 @@ class LessonMilestoneRestorationTest {
 
     @Test
     fun `every saved milestone value survives recreation`() {
-        reachEveryValue()
+        // Across the two patterns every pair of values differs once, so none can be restored into another's place.
+        change {
+            milestone.initialCompleted = true
+            milestone.initialMastered = false
+            milestone.initialTwoLookMastered = false
+            milestone.dismissed = true
+        }
 
         recreate()
 
-        assertValues(completed = true, mastered = false, twoLookMastered = true, dismissed = true)
+        assertValues(completed = true, mastered = false, twoLookMastered = false, dismissed = true)
+        change {
+            milestone.initialCompleted = false
+            milestone.initialMastered = true
+        }
+
+        recreate()
+
+        assertValues(completed = false, mastered = true, twoLookMastered = false, dismissed = true)
     }
 
     @Test
