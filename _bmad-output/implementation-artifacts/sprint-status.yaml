@@ -4337,3 +4337,22 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+
+  - id: "issue-507-deferred-solution-playback-note-talkback"
+    epic: 12
+    action: "Solution Playback (and possibly Algorithm detail) keep the visible note as the live region inside a scrolling pane, so TalkBack may stay silent there too; needs a TalkBack run on a 1080x2340 phone (medium, unverified)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-demo-movenote-talkback.md"
+  - id: "issue-507-deferred-demo-note-play-2x"
+    epic: 12
+    action: "Show that TalkBack speaks every note during Demonstration Play at 2x, where the announcer holds each note about 150 ms (medium, unverified)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-demo-movenote-talkback.md"
+  - id: "issue-507-deferred-bench-find-then-click-stale"
+    epic: 12
+    action: "A transport button found by UI Automator could still go stale between find and click in rewindPlayback or the measured Step forward taps; a solutionPlaybackSteps run on the Lenovo TB128XU would settle it (medium, unverified)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-lenovo-playback-bench-harness.md"
