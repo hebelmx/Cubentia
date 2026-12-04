@@ -1072,7 +1072,7 @@ action_items:
       next story touching AppShell; fold into epic-7-retro-item-69 and watch GuidedScanActivity/GuidedScanScreen"
     owner: "Architect (Winston) + Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #505 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03: AppShell flow wiring extracted into ui/shell/Shell*.kt (AppShell.kt 1337 -> 714 lines); spec-gh-appshell-extract-flow-wiring.md."
     ref: "_bmad-output/implementation-artifacts/epic-11-retro-2026-11-18.md"
   - id: "epic-11-retro-item-106-prune-spec-11-3-stale-placement-save-fai"
     epic: 11
@@ -2244,7 +2244,7 @@ action_items:
       (A3)"
     owner: "SM / Dev"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03: AppShell flow wiring extracted into ui/shell/Shell*.kt (AppShell.kt 1337 -> 714 lines); spec-gh-appshell-extract-flow-wiring.md."
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-226-add-an-algorithm-practice-test-that-driv"
     epic: 14
