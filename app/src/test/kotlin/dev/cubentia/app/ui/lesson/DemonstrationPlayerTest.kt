@@ -3,7 +3,11 @@ package dev.cubentia.app.ui.lesson
 import android.app.Application
 import android.provider.Settings
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,10 +15,13 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -220,7 +227,7 @@ class DemonstrationPlayerTest {
     }
 
     @Test
-    fun `the MoveNote of the shown Move sits under it in a polite live region`() {
+    fun `the MoveNote of the shown Move sits under it, and only the announcer is a live region for it`() {
         show()
         rule.onNodeWithTag("playback:forward").performClick()
         rule.waitForIdle()
@@ -232,10 +239,278 @@ class DemonstrationPlayerTest {
                     .of(move),
             ),
         )
-        assertEquals(
-            androidx.compose.ui.semantics.LiveRegionMode.Polite,
-            note.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion],
+        assertEquals(null, note.fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion))
+    }
+
+    private fun noteOf(move: String) =
+        strings.resolve(
+            dev.cubentia.domain.playback.MoveNote
+                .of(moves(move).single()),
         )
+
+    private fun announcer() = rule.onNodeWithTag("demonstration:announce").fetchSemanticsNode().config
+
+    /** What the announcer holds, in its polite live region; null when it is quiet, with neither. */
+    private fun announced(): String? {
+        val config = announcer()
+        val text = config.getOrNull(SemanticsProperties.ContentDescription)?.single()
+        assertEquals(text?.let { LiveRegionMode.Polite }, config.getOrNull(SemanticsProperties.LiveRegion))
+        return text
+    }
+
+    /** Clicks [tag] with the clock stopped and runs the composition, still short of the announcer's gap. */
+    private fun clickWithoutWaiting(tag: String) {
+        rule.onNodeWithTag(tag).performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    /** [clickWithoutWaiting] for the scrubber, whose semantics action takes no frame time of its own. */
+    private fun scrubWithoutWaiting(boundary: Float) {
+        rule.onNodeWithTag("playback:scrub").performSemanticsAction(SemanticsActions.SetProgress) { it(boundary) }
+        // The slider's change takes a few frames to reach the announcer; this is still short of its gap.
+        repeat(6) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+        }
+    }
+
+    private fun assertAnnouncedAfterGap(text: String) {
+        assertEquals(null, announced())
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(text, announced())
+    }
+
+    @Test
+    fun `the announcer is silent on entry and speaks the unchanged note on the first Step forward`() {
+        show()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(null, announced())
+        rule.onNodeWithTag("playback:note").assertTextEquals(noteOf("F'"))
+        clickWithoutWaiting("playback:forward")
+        rule.onNodeWithTag("playback:note").assertTextEquals(noteOf("F'"))
+        // Empty for longer than Compose's 100 ms accessibility event interval.
+        rule.mainClock.advanceTimeBy(80)
+        assertEquals(null, announced())
+        rule.mainClock.advanceTimeBy(320)
+        assertEquals(noteOf("F'"), announced())
+        // Exactly one live region carries the note.
+        val liveRegions = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        rule
+            .onAllNodes(liveRegions and (hasText(noteOf("F'")) or hasContentDescription(noteOf("F'"))), useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `the announcer goes quiet after about a second and a half`() {
+        show()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("F'"))
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals(noteOf("F'"), announced())
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(null, announced())
+    }
+
+    @Test
+    fun `later Moves, Step Back and a scrub announce the note of the shown Move`() {
+        val three = demo("F U R", "R'", "U'", "F'")
+        show(demo = three)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("R'"))
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("U'"))
+        clickWithoutWaiting("playback:back")
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(noteOf("R'"), announced())
+        scrubWithoutWaiting(3f)
+        assertAnnouncedAfterGap(noteOf("F'"))
+        // Back to the entry position: no longer entry, so it is spoken.
+        scrubWithoutWaiting(0f)
+        assertAnnouncedAfterGap(noteOf("R'"))
+    }
+
+    /** Samples the announcer every frame for a second: it holds [text] or nothing, and does hold [text]. */
+    private fun assertOnlyAnnounces(text: String) {
+        val heard =
+            List(60) {
+                rule.mainClock.advanceTimeByFrame()
+                announced()
+            }
+        assertEquals(setOf(text), heard.filterNotNull().toSet())
+    }
+
+    @Test
+    fun `an animated Step Back and rapid animated steps announce only the settled note`() {
+        val three = demo("F U R", "R'", "U'", "F'")
+        show(demo = three)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        repeat(3) { rule.onNodeWithTag("playback:forward").performClick() }
+        assertOnlyAnnounces(noteOf("F'"))
+        clickWithoutWaiting("playback:back")
+        assertOnlyAnnounces(noteOf("U'"))
+        repeat(2) { rule.onNodeWithTag("playback:forward").performClick() }
+        assertOnlyAnnounces(noteOf("F'"))
+        repeat(2) { rule.onNodeWithTag("playback:back").performClick() }
+        assertOnlyAnnounces(noteOf("R'"))
+    }
+
+    @Test
+    fun `scrubbing back to the entry position announces the entry note`() {
+        val three = demo("F U R", "R'", "U'", "F'")
+        show(demo = three)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        scrubWithoutWaiting(3f)
+        assertAnnouncedAfterGap(noteOf("F'"))
+        scrubWithoutWaiting(0f)
+        assertEquals(0, state.position)
+        assertAnnouncedAfterGap(noteOf("R'"))
+    }
+
+    @Test
+    fun `a replaced player state starts silent`() {
+        var reduceMotion by mutableStateOf(false)
+        rule.setContent {
+            CubentiaTheme {
+                state = rememberDemonstrationPlayerState(demonstration, reduceMotion)
+                DemonstrationPlayer(state, strings, Modifier.fillMaxSize())
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("F'"))
+        val replaced = state
+        reduceMotion = true
+        repeat(30) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+        }
+        assertNotEquals(replaced, state)
+        assertEquals(null, announced())
+    }
+
+    @Test
+    fun `playing announces each Move's note`() {
+        val three = demo("F U R", "R'", "U'", "F'")
+        show(demo = three)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        clickWithoutWaiting("playback:playPause")
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals(noteOf("R'"), announced())
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(noteOf("U'"), announced())
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(noteOf("F'"), announced())
+    }
+
+    @Test
+    fun `a newer Move replaces a pending announcement`() {
+        val three = demo("F U R", "R'", "U'", "F'")
+        show(reduceMotion = true, demo = three)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        clickWithoutWaiting("playback:forward")
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("U'"))
+    }
+
+    @Test
+    fun `the same note twice in a row empties the announcer and fills it again`() {
+        show(reduceMotion = true, demo = demo("F F", "F F"))
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("F"))
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("F"))
+    }
+
+    @Test
+    fun `Restart after the first Move replays it and announces it again`() {
+        show()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        clickWithoutWaiting("playback:forward")
+        assertAnnouncedAfterGap(noteOf("F'"))
+        rule.mainClock.advanceTimeBy(2_000)
+        assertEquals(null, announced())
+        // Restart ends on position 1 again, with the same note.
+        clickWithoutWaiting("playback:restart")
+        assertAnnouncedAfterGap(noteOf("F'"))
+        assertEquals(1, state.position)
+    }
+
+    @Test
+    fun `a Demonstration without Moves stays silent`() {
+        show(demo = demo("F", "", ""))
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(null, announced())
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h280dp")
+    fun `with the visible note scrolled out of view the platform tree still holds its announcement`() {
+        show(reduceMotion = true)
+        rule.waitForIdle()
+        val app =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<Application>()
+        org.robolectric.Shadows.shadowOf(app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).apply {
+            setEnabled(true)
+            setTouchExplorationEnabled(true)
+            setEnabledAccessibilityServiceList(listOf(android.accessibilityservice.AccessibilityServiceInfo()))
+        }
+        // Wholly clipped by the transport pane.
+        assertEquals(
+            0f,
+            rule
+                .onNodeWithTag("playback:note")
+                .fetchSemanticsNode()
+                .boundsInRoot.height,
+        )
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("playback:forward").performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        assertAnnouncedAfterGap(noteOf("F'"))
+        assertEquals(
+            0f,
+            rule
+                .onNodeWithTag("playback:note")
+                .fetchSemanticsNode()
+                .boundsInRoot.height,
+        )
+        val id = rule.onNodeWithTag("demonstration:announce").fetchSemanticsNode().id
+        rule.runOnUiThread {
+            val info = checkNotNull(checkNotNull(accessibilityHost.accessibilityNodeProvider).createAccessibilityNodeInfo(id))
+            assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, info.liveRegion)
+            assertEquals(noteOf("F'"), info.contentDescription.toString())
+            assertTrue(info.isVisibleToUser)
+        }
+    }
+
+    @Test
+    fun `the shared transport keeps its note a polite live region by default`() {
+        rule.setContent {
+            CubentiaTheme {
+                state = rememberDemonstrationPlayerState(demonstration, reduceMotion = true)
+                dev.cubentia.app.ui.playback
+                    .PlaybackTransport(state, strings, note = noteOf("F'"))
+            }
+        }
+        assertEquals(LiveRegionMode.Polite, rule.onNodeWithTag("playback:note").fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
     }
 
     @Test

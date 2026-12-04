@@ -4080,7 +4080,8 @@ action_items:
     epic: 12
     action: "The Lesson Demonstration MoveNote is below the fold on a phone and TalkBack stays silent (0 of 6 steps, emulator); needs a design decision and fix (medium; found by the #507 run)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Fixed 2026-12-04 by an announcer outside the scrolling pane; 6 of 6 spoken once on the emulator (spec-gh-507-demo-movenote-talkback.md)"
     ref: "docs/evidence/gh-507/README.md"
   - id: "issue-507-deferred-compact-move-keys-squeezed-200pct"
     epic: 12

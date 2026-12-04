@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -122,8 +123,12 @@ class NetPlayback(
         animatedIndex.clear()
     }
 
-    /** Increases with every submitted item, as [PresentationItem.revision] requires. */
-    private var revision = 0L
+    /**
+     * Increases with every submitted item, as [PresentationItem.revision] requires. Snapshot state, so an owner can
+     * tell a Move submitted again from no change (Restart after the first Move ends where it began).
+     */
+    internal var revision by mutableLongStateOf(0L)
+        private set
 
     /**
      * The index in [moves] of each Animate item's Move, by its revision, for items the renderer may
@@ -237,7 +242,8 @@ fun PlaybackFrameLoop(state: PlaybackTransportState) {
 /**
  * The one playback transport (AD-20, UX-DR14): |◀ ◀ ▶/❚❚ ▶ ▶|, the speed choice, the step counter
  * and the current Move, with the optional [note] (already resolved) under the Move and the optional [segment] label
- * (the current segment's Stage or Case name, already resolved) above the counter.
+ * (the current segment's Stage or Case name, already resolved) above the counter. The note is a polite live region unless
+ * [announceNote] is false, for an owner that announces it itself.
  */
 @Composable
 fun PlaybackTransport(
@@ -248,6 +254,7 @@ fun PlaybackTransport(
     onScrub: ((Double) -> Unit)? = null,
     prominentCounter: Boolean = false,
     segment: String? = null,
+    announceNote: Boolean = true,
 ) {
     val tokens = CubentiaTheme.tokens
     val styles = CubentiaTheme.textStyles
@@ -325,13 +332,14 @@ fun PlaybackTransport(
                 it,
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.inkSecondary,
-                // Announced when it changes, so TalkBack users hear the new Move's note.
+                // A live region, announced when it changes, unless [announceNote] is false: then the owner announces the
+                // note itself, as the Lesson Demonstration does from outside its scrolling pane (#507).
                 modifier =
                     Modifier
                         .padding(
                             horizontal = Spacing.s4,
                         ).testTag("playback:note")
-                        .semantics { liveRegion = LiveRegionMode.Polite },
+                        .then(if (announceNote) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
             )
         }
         MoveStrip(
