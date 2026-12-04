@@ -10,13 +10,6 @@ context: []
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      TalkBack does not speak the Quick Scan unavailable card when Quick Scan is reopened in the same app process.
-    evidence: |-
-      Emulator TalkBack 16.0, 0 of 3 runs: only the window title and Close are spoken (docs/evidence/gh-499/speech/unavailable-on-reopen.txt). Issue point "spoken once when it replaces the live view" passed 3 of 3; action item issue-390-deferred-talkback-card-device-check also names the reopen case.
-    location: >-
-      app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanScreen.kt
-    severity: medium
-  - summary: >-
       Outlines placed on the old preview stay after a resize and are averaged into the first current frame.
     evidence: |-
       ContinuousQuickScanFlow.next averages a new quad with the stored one; nothing clears outlines when the preview changes.
@@ -29,6 +22,20 @@ deferred:
       GuidedScanFlow.fallbackStickers returns null for GuidedScanPhase.Unavailable although the hand-over's reading is still held.
     location: >-
       app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanActivity.kt
+    severity: low
+  - summary: >-
+      The calibration panel offered from a review still scrolls, although it is a scan screen.
+    evidence: |-
+      Unchanged from base; found while removing this story's scrolling (docs/evidence/gh-499/README.md, Deferred).
+    location: >-
+      app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanScreen.kt
+    severity: low
+  - summary: >-
+      On a landscape phone at 200% font the hand-over viewfinder draws its small net as a dot.
+    evidence: |-
+      docs/evidence/gh-499/screens/emulator-handover.png; this story did not change that screen.
+    location: >-
+      app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanScreen.kt
     severity: low
 ---
 
@@ -135,21 +142,23 @@ All under `app/src/camera/kotlin/dev/cubentia/app/camera/`:
 
 Status: done
 
-**Implemented:** shared 2 s limit on the conflict/twist haptic, two long presses for it below API 30; an early review's calibration no longer carries that review's corrections; hand-over *Enter colors instead* pre-fills faces neither kept nor captured from Quick Scan; a continuous frame analysed against an old preview leaves outlines, framing counts and debug overlay alone; *Scan face by face* before the calibration load survives it and a recreation; the landscape side panel and the scan cards scroll when their content does not fit (the camera pane is unchanged).
+**Implemented:** shared 2 s limit on the conflict/twist haptic, two long presses for it below API 30; an early review's calibration no longer carries that review's corrections; hand-over *Enter colors instead* pre-fills faces neither kept nor captured from Quick Scan; a continuous frame analysed against an old preview leaves outlines, framing counts and debug overlay alone; *Scan face by face* before the calibration load survives it and a recreation; a landscape side panel too short for its normal look sets the actions in two rows of two (smaller text roles only if still needed), a scan card too tall stacked takes the width and sets its buttons side by side, and neither scrolls (the camera pane is unchanged); the unavailable card sets its pane title 600 ms after window focus, so TalkBack speaks it on replace and on reopen.
 
 **Files:**
 - `app/src/camera/kotlin/dev/cubentia/app/camera/ContinuousQuickScanFlow.kt` -- reject limit, stale-view input, hand-over Editor seed.
-- `app/src/camera/kotlin/dev/cubentia/app/camera/ContinuousQuickScanScreen.kt` -- API 29 double press, scrolling side panel.
+- `app/src/camera/kotlin/dev/cubentia/app/camera/ContinuousQuickScanScreen.kt` -- API 29 double press, no-scroll compact side panel, net not drawn below a 4 dp cell.
 - `app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanActivity.kt` -- hand-over resets, early-review corrections, Editor seed, stale-frame check.
-- `app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanScreen.kt` -- scrolling scan cards, KDoc.
+- `app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanScreen.kt` -- no-scroll scan card layout, delayed pane title, KDoc.
 - `app/src/camera/kotlin/dev/cubentia/app/camera/ScanFrameSource.kt` -- preview generation on continuous frames.
 - `app/src/testDebug/kotlin/dev/cubentia/app/` -- tests for the above.
 - `docs/evidence/gh-499/` -- emulator, TalkBack and Robolectric evidence.
 
-**Review:** patches applied: 2 medium entries (centre-only captured face; unavailable card at landscape 200%) and the low entries (large-font test coverage, same-size preview test, evidence wording, two KDocs). Deferred: 3 (frontmatter). Rejected findings and reasons: see the triage log.
+**Review:** patches applied: 2 medium entries (centre-only captured face; unavailable card at landscape 200%) and the low entries (large-font test coverage, same-size preview test, evidence wording, two KDocs). Deferred: see frontmatter. Rejected findings and reasons: see the triage log.
 
-**Follow-up review recommended:** yes. The scroll added to the scan card, which the rationale, permission-denied and camera-unavailable cards share, and the centre-only face fallback were added after the review layers ran.
+**Fix after independent review (gate-issue-499):** the scrolling of the side panel and scan card was replaced by the no-scroll layouts, and the TalkBack reopen silence was fixed with the delayed pane title; the `deferred` entry for the reopen gap and the residual-risk clauses about it and about scrolling to the last row are pruned. The triage log above describes the earlier scrolling version.
 
-**Verification:** `./gradlew --no-daemon spotlessCheck build` passed on the final tree; `:app:testDebugUnitTest` 1993 tests, 7 skipped, 0 failed. No source sets moved, so cornerR8/release011 were not run. The tracked model asset is unchanged.
+**Follow-up review recommended:** yes. The no-scroll layouts, the delayed pane title and the centre-only face fallback were added after the review layers ran.
 
-**Residual risks:** TalkBack silent on reopen (deferred). *Review and Correct* and long cues in landscape are shown by Robolectric, not the emulator; reaching the last row there needs a scroll. A twist within 2 s of a conflict buzz adds no second buzz. The API 29 pattern was not felt on a device. The behaviour fixes are JVM-proven only.
+**Verification:** `./gradlew --no-daemon spotlessCheck build` passed on the final tree; `:app:testDebugUnitTest` 1999 tests, 7 skipped, 0 failed. No source sets moved, so cornerR8/release011 were not run. The tracked model asset is unchanged.
+
+**Residual risks:** The TalkBack fix depends on timing and was measured on one emulator and TalkBack version. *Review and Correct* and long cues in landscape are shown by Robolectric, not the emulator; the net is not drawn under the longest cues at 640x312 and 767x332 dp with 200% font. A twist within 2 s of a conflict buzz adds no second buzz. The API 29 pattern was not felt on a device. The behaviour fixes are JVM-proven only.

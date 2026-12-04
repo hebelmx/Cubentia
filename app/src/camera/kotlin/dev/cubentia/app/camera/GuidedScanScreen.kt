@@ -29,7 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -44,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -57,11 +60,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -73,6 +78,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -92,6 +98,7 @@ import dev.cubentia.domain.recognition.Lab
 import dev.cubentia.domain.recognition.QuickScanPlan
 import dev.cubentia.domain.recognition.ScanStep
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.util.Locale
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -338,9 +345,7 @@ internal fun GuidedScanScreen(
 
                 GuidedScanPhase.QuickScanUnavailable -> {
                     val message = strings.resolve(ContentText("msg.quick-scan.unavailable"))
-                    // GH #390: a pane title is announced when its node appears, also as the first content; a polite live
-                    // region on a node that was just added is not spoken (see ContinuousQuickScanScreen).
-                    Card(message, "quickScanUnavailable", Modifier.semantics { paneTitle = message }) {
+                    Card(message, "quickScanUnavailable", announcedPaneTitle(message)) {
                         Button(onClick = actions.onFaceByFace, Modifier.fillMaxWidth()) {
                             Text(strings.resolve(ContentText("btn.quick-scan.face-by-face")))
                         }
@@ -425,6 +430,27 @@ internal fun GuidedScanScreen(
     }
 }
 
+/**
+ * GH #390 / GH #499: [title] as a pane title, which TalkBack speaks when it appears (a polite live region on a node that
+ * was just added is not spoken, see ContinuousQuickScanScreen). It is set only [PANE_TITLE_DELAY_MS] after the window
+ * has focus: set at once on a card that is the screen's first content, it is lost behind the new window's own
+ * announcement and never spoken.
+ */
+@Composable
+private fun announcedPaneTitle(title: String): Modifier {
+    val window = LocalWindowInfo.current
+    var set by remember { mutableStateOf(false) }
+    LaunchedEffect(window) {
+        snapshotFlow { window.isWindowFocused }.first { it }
+        delay(PANE_TITLE_DELAY_MS)
+        set = true
+    }
+    return if (set) Modifier.semantics { paneTitle = title } else Modifier
+}
+
+/** GH #499: long enough for the window's own announcement to have started. */
+internal const val PANE_TITLE_DELAY_MS = 600L
+
 @Composable
 private fun Card(
     message: String,
@@ -432,22 +458,48 @@ private fun Card(
     modifier: Modifier = Modifier,
     buttons: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(
-            // GH #499: scrolls where the window is too short for it (a landscape phone at 200% font).
-            modifier
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .testTag(tag)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(message, style = MaterialTheme.typography.bodyLarge)
-            buttons()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Layout(
+            content = {
+                Text(message, style = MaterialTheme.typography.bodyLarge)
+                buttons()
+            },
+            modifier = modifier.testTag(tag),
+        ) { parts, constraints ->
+            val text = parts.first()
+            val actions = parts.drop(1)
+            val margin = CARD_PADDING.roundToPx()
+            val gap = CARD_GAP.roundToPx()
+            val stackedWidth = minOf(CARD_MAX_WIDTH.roundToPx(), (constraints.maxWidth - 2 * margin).coerceAtLeast(0))
+            val stackedHeight =
+                text.minIntrinsicHeight(stackedWidth) + actions.sumOf { gap + it.minIntrinsicHeight(stackedWidth) }
+            // GH #499: a scan screen never scrolls. Where the stacked card does not fit (a landscape phone at a large
+            // font) it takes the window's width and sets its buttons side by side.
+            val wide = stackedHeight > constraints.maxHeight - 2 * margin
+            val width = if (wide) (constraints.maxWidth - 2 * CARD_WIDE_PADDING.roundToPx()).coerceAtLeast(0) else stackedWidth
+            val perRow = if (wide) actions.size.coerceAtLeast(1) else 1
+            val cell = ((width - (perRow - 1) * gap) / perRow).coerceAtLeast(0)
+            val message = text.measure(Constraints(minWidth = width, maxWidth = width))
+            val rows = actions.map { it.measure(Constraints(minWidth = cell, maxWidth = cell)) }.chunked(perRow)
+            val height = message.height + rows.sumOf { row -> gap + row.maxOf { it.height } }
+            layout(width, height.coerceAtMost(constraints.maxHeight)) {
+                message.place(0, 0)
+                var y = message.height
+                rows.forEach { row ->
+                    y += gap
+                    val rowHeight = row.maxOf { it.height }
+                    row.forEachIndexed { i, button -> button.place(i * (cell + gap), y + (rowHeight - button.height) / 2) }
+                    y += rowHeight
+                }
+            }
         }
     }
 }
+
+private val CARD_MAX_WIDTH = 480.dp
+private val CARD_PADDING = 24.dp
+private val CARD_WIDE_PADDING = 16.dp
+private val CARD_GAP = 12.dp
 
 /** Where the viewfinder's parts sit, in root coordinates, for the frozen frame's shrink into the mini net. */
 private class ViewfinderGeometry {
@@ -1066,14 +1118,23 @@ private fun DiscardDialog(
 internal fun EnterColorsButton(
     strings: ContentStrings,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     enabled: Boolean = true,
+    /** GH #499: the compact landscape panel's tighter look; null is the normal one. */
+    look: PanelLook? = null,
 ) {
     OutlinedButton(
         onClick,
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanEnterColors"),
+        modifier.heightIn(min = 48.dp).testTag("scanEnterColors"),
         enabled = enabled,
+        shape = look?.shape ?: ButtonDefaults.outlinedShape,
+        contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
     ) {
-        Text(strings.resolve(ContentText("btn.scan.enter-colors-instead")))
+        Text(
+            strings.resolve(ContentText("btn.scan.enter-colors-instead")),
+            style = look?.label ?: LocalTextStyle.current,
+            textAlign = if (look == null) null else TextAlign.Center,
+        )
     }
 }
 

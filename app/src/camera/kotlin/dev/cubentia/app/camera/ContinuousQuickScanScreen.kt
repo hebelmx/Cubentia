@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,10 +42,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -54,7 +56,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -67,6 +71,7 @@ import dev.cubentia.app.render.StickerGlyph
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.DarkTokens
 import dev.cubentia.domain.appearance.StickerAppearance
+import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.continuous.FaceSlot
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
@@ -171,11 +176,20 @@ internal fun ContinuousQuickScanScreen(
     }
     // A portrait window (GH #415, PO 2026-11-28) reads cue, count, net, then the actions; side by side the panel keeps
     // net, count, cue. TalkBack follows the same top-to-bottom order.
-    val cue: @Composable () -> Unit = {
-        Text(strings.resolve(state.cueText), Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickScan:cue"))
+    // GH #499: [PanelLook] is null for the normal look, and set only by a landscape panel too short for it.
+    val styledCue: @Composable (PanelLook?) -> Unit = { look ->
+        Text(
+            strings.resolve(state.cueText),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickScan:cue"),
+            style = look?.body ?: LocalTextStyle.current,
+        )
     }
-    val count: @Composable () -> Unit = {
-        Text(strings.resolve(ContinuousQuickScanFlow.countText(state.count)), Modifier.testTag("quickScan:count"))
+    val styledCount: @Composable (PanelLook?) -> Unit = { look ->
+        Text(
+            strings.resolve(ContinuousQuickScanFlow.countText(state.count)),
+            Modifier.testTag("quickScan:count"),
+            style = look?.body ?: LocalTextStyle.current,
+        )
         // One node for the whole scan: TalkBack speaks a live region when a node it knows changes, and Compose sends
         // no such event for a node that was just added. Described only while it is the count shown: after the count
         // fell, a swipe never reads the old number.
@@ -194,33 +208,61 @@ internal fun ContinuousQuickScanScreen(
                 }.testTag("quickScan:announcement"),
         )
     }
-    val resetButton: @Composable (Modifier) -> Unit = { place ->
-        val reset = strings.resolve(ContentText("btn.quick-scan.reset"))
+    val cue: @Composable () -> Unit = { styledCue(null) }
+    val count: @Composable () -> Unit = { styledCount(null) }
+    val label: @Composable (String, PanelLook?) -> Unit = { key, look ->
+        Text(
+            strings.resolve(ContentText(key)),
+            style = look?.label ?: LocalTextStyle.current,
+            textAlign = if (look == null) null else TextAlign.Center,
+        )
+    }
+    val styledReset: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
+        val padding = look?.padding
         if (state.snapshot?.twistDetected == true) {
-            Button(actions.onReset, place.testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
+            Button(
+                actions.onReset,
+                place.testTag("quickScan:reset"),
+                enabled = actionsEnabled,
+                shape = look?.shape ?: ButtonDefaults.shape,
+                contentPadding = padding ?: ButtonDefaults.ContentPadding,
+            ) { label("btn.quick-scan.reset", look) }
         } else {
-            OutlinedButton(actions.onReset, place.testTag("quickScan:reset"), enabled = actionsEnabled) { Text(reset) }
+            OutlinedButton(
+                actions.onReset,
+                place.testTag("quickScan:reset"),
+                enabled = actionsEnabled,
+                shape = look?.shape ?: ButtonDefaults.outlinedShape,
+                contentPadding = padding ?: ButtonDefaults.ContentPadding,
+            ) { label("btn.quick-scan.reset", look) }
         }
     }
-    val faceByFaceButton: @Composable (Modifier) -> Unit = { place ->
-        OutlinedButton(actions.onFaceByFace, place.testTag("quickScan:faceByFace"), enabled = actionsEnabled) {
-            Text(strings.resolve(ContentText("btn.quick-scan.face-by-face")))
-        }
+    val styledFaceByFace: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
+        OutlinedButton(
+            actions.onFaceByFace,
+            place.testTag("quickScan:faceByFace"),
+            enabled = actionsEnabled,
+            shape = look?.shape ?: ButtonDefaults.outlinedShape,
+            contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
+        ) { label("btn.quick-scan.face-by-face", look) }
     }
+    val resetButton: @Composable (Modifier) -> Unit = { styledReset(it, null) }
+    val faceByFaceButton: @Composable (Modifier) -> Unit = { styledFaceByFace(it, null) }
     // *Review and Correct* (Q8): shown or gone at once, with no animation or announcement; never the emphasised
     // action. Hidden, it still takes its place (not drawn, not tappable, and no node for TalkBack), so no other
     // action moves under a finger when it appears or goes. On a short panel (a phone in landscape, or a portrait
     // window under 480 dp tall) it shares the last row, so the net keeps a readable cell.
     val offered = state.reviewAndCorrectOffered() && actionsEnabled
-    val reviewAndCorrect: @Composable (Modifier) -> Unit = { place ->
+    val styledReview: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
         OutlinedButton(
             actions.onReviewAndCorrect,
             if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
             enabled = offered,
-        ) {
-            Text(strings.resolve(ContentText("btn.quick-scan.review-and-correct")))
-        }
+            shape = look?.shape ?: ButtonDefaults.outlinedShape,
+            contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
+        ) { label("btn.quick-scan.review-and-correct", look) }
     }
+    val reviewAndCorrect: @Composable (Modifier) -> Unit = { styledReview(it, null) }
     val actionRows: @Composable (Boolean) -> Unit = { short ->
         resetButton(Modifier.fillMaxWidth())
         faceByFaceButton(Modifier.fillMaxWidth())
@@ -247,10 +289,44 @@ internal fun ContinuousQuickScanScreen(
         if (quickScanSideBySide(window.width, window.height)) {
             Row(Modifier.fillMaxSize()) {
                 camera(Modifier.weight(1f).fillMaxHeight())
-                SidePanel(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), { ContinuousNet(state, it) }) {
-                    count()
-                    cue()
-                    actionRows(short)
+                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().testTag("quickScan:panel")) {
+                    val arrangement = rememberSidePanelArrangement(strings, constraints.maxWidth, constraints.maxHeight, short)
+                    val look = (arrangement as? SidePanelArrangement.Compact)?.look
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = if (look == null) PANEL_PADDING else COMPACT_PANEL_PADDING),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        ContinuousNet(state, Modifier.weight(1f).fillMaxWidth())
+                        styledCount(look)
+                        styledCue(look)
+                        when (arrangement) {
+                            SidePanelArrangement.Normal -> {
+                                actionRows(short)
+                            }
+
+                            is SidePanelArrangement.Compact -> {
+                                ButtonPair(
+                                    arrangement.resetWidth,
+                                    { styledReset(it, look) },
+                                    { styledFaceByFace(it, look) },
+                                )
+                                Spacer(Modifier.height(COMPACT_ROW_GAP))
+                                ButtonPair(
+                                    arrangement.reviewWidth,
+                                    { styledReview(it, look) },
+                                    { place ->
+                                        EnterColorsButton(
+                                            strings,
+                                            actions.onEnterColors,
+                                            place,
+                                            enabled = actionsEnabled,
+                                            look = look,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -316,37 +392,174 @@ internal fun ContinuousQuickScanScreen(
     }
 }
 
+/** GH #499: the smaller text and tighter buttons of a landscape panel too short for the normal look. */
+internal data class PanelLook(
+    val body: TextStyle,
+    val label: TextStyle,
+    val padding: PaddingValues = PaddingValues(horizontal = COMPACT_BUTTON_HORIZONTAL, vertical = COMPACT_BUTTON_VERTICAL),
+    /** Not the pill: a label near a pill's rounded ends would cross its outline. */
+    val shape: Shape,
+)
+
+/** GH #499: how the side-by-side panel sets its count, cue and actions. */
+private sealed interface SidePanelArrangement {
+    /** Reset, *Scan face by face* and the rest as in every window that has room for them. */
+    data object Normal : SidePanelArrangement
+
+    /**
+     * Two rows of two: Reset ([resetWidth]) beside *Scan face by face*, *Review and Correct* ([reviewWidth]) beside
+     * *Enter colors instead*, the right one of each taking the rest of the row.
+     */
+    data class Compact(
+        val look: PanelLook,
+        val resetWidth: Dp,
+        val reviewWidth: Dp,
+    ) : SidePanelArrangement
+}
+
 /**
- * The side-by-side panel: [below] (count, cue, actions) at its own height against the bottom, [net] in what is left
- * above it. GH #499: where [below] is taller than the panel (a phone in landscape at a large font under a long cue) the
- * panel scrolls, so no action is squeezed or its label cut off.
+ * GH #499: the arrangement of a [width]×[height] px side-by-side panel (a scan screen never scrolls): [Normal][SidePanelArrangement.Normal]
+ * while the count, the tallest cue the line can ever show and the actions fit, else the compact one at the normal text
+ * size, else the compact one in the next smaller text roles. It is chosen from the tallest cue and every action, offered
+ * or not, so no button moves when the cue changes.
  */
 @Composable
-private fun SidePanel(
-    modifier: Modifier,
-    net: @Composable (Modifier) -> Unit,
-    below: @Composable ColumnScope.() -> Unit,
-) {
-    BoxWithConstraints(modifier) {
-        val panel = constraints.maxHeight
-        Layout(
-            contents = listOf({ net(Modifier) }, { Column(horizontalAlignment = Alignment.CenterHorizontally, content = below) }),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("quickScan:panel"),
-        ) { (netPane, belowPane), constraints ->
-            val width = constraints.maxWidth
-            val placedBelow = belowPane.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
-            val netHeight = (panel - placedBelow.sumOf { it.height }).coerceAtLeast(0)
-            val placedNet = netPane.map { it.measure(Constraints.fixed(width, netHeight)) }
-            layout(width, netHeight + placedBelow.sumOf { it.height }) {
-                var y = 0
-                (placedNet + placedBelow).forEach {
-                    it.place(0, y)
-                    y += it.height
+private fun rememberSidePanelArrangement(
+    strings: ContentStrings,
+    width: Int,
+    height: Int,
+    short: Boolean,
+): SidePanelArrangement {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = LocalTextStyle.current
+    val type = MaterialTheme.typography
+    val shapes = MaterialTheme.shapes
+    return remember(strings, width, height, short, measurer, density, base, type, shapes) {
+        with(density) {
+            val cues = ContinuousQuickScanFlow.allCueTexts().map(strings::resolve).distinct()
+            val count = strings.resolve(ContinuousQuickScanFlow.countText(Face.entries.size))
+            val (reset, faceByFace, review, enterColors) =
+                listOf(
+                    "btn.quick-scan.reset",
+                    "btn.quick-scan.face-by-face",
+                    "btn.quick-scan.review-and-correct",
+                    "btn.scan.enter-colors-instead",
+                ).map { strings.resolve(ContentText(it)) }
+
+            fun textHeight(
+                text: String,
+                style: TextStyle,
+                maxWidth: Int,
+            ) = measurer.measure(text, style, constraints = Constraints(maxWidth = maxWidth.coerceAtLeast(0))).size.height
+
+            fun head(
+                body: TextStyle,
+                maxWidth: Int,
+            ) = textHeight(count, body, maxWidth) + 1.dp.roundToPx() + cues.maxOf { textHeight(it, body, maxWidth) }
+
+            fun buttonHeight(
+                text: String,
+                style: TextStyle,
+                buttonWidth: Int,
+                horizontal: Dp,
+                vertical: Dp,
+            ) = maxOf(48.dp.roundToPx(), textHeight(text, style, buttonWidth - 2 * horizontal.roundToPx()) + 2 * vertical.roundToPx())
+
+            val normalWidth = width - 2 * PANEL_PADDING.roundToPx()
+            val half = (normalWidth - NORMAL_BUTTON_GAP.roundToPx()) / 2
+            val normalLabel = base.merge(type.labelLarge)
+
+            fun normal(
+                text: String,
+                buttonWidth: Int,
+            ) = buttonHeight(text, normalLabel, buttonWidth, NORMAL_BUTTON_HORIZONTAL, NORMAL_BUTTON_VERTICAL)
+
+            val lastRows =
+                if (short) {
+                    maxOf(normal(review, half), normal(enterColors, half))
+                } else {
+                    normal(review, normalWidth) + normal(enterColors, normalWidth)
                 }
+            if (head(base, normalWidth) + normal(reset, normalWidth) + normal(faceByFace, normalWidth) + lastRows <= height) {
+                return@remember SidePanelArrangement.Normal
             }
+            val compactWidth = width - 2 * COMPACT_PANEL_PADDING.roundToPx()
+            val total = compactWidth - COMPACT_BUTTON_GAP.roundToPx()
+            val looks =
+                listOf(
+                    PanelLook(base, base.merge(type.labelLarge), shape = shapes.medium),
+                    PanelLook(base.merge(type.bodyMedium), base.merge(type.labelMedium), shape = shapes.medium),
+                )
+
+            /** The width of [left] in a row with [right] that gives the lowest row, nearest to equal halves, and that height. */
+            fun split(
+                left: String,
+                right: String,
+                style: TextStyle,
+            ): Pair<Int, Int> {
+                fun least(text: String) =
+                    maxOf(
+                        48.dp.roundToPx(),
+                        text.split(' ').maxOf { measurer.measure(it, style).size.width } + 2 * COMPACT_BUTTON_HORIZONTAL.roundToPx() + 1,
+                    )
+
+                fun rowHeight(leftWidth: Int) =
+                    maxOf(
+                        buttonHeight(left, style, leftWidth, COMPACT_BUTTON_HORIZONTAL, COMPACT_BUTTON_VERTICAL),
+                        buttonHeight(right, style, total - leftWidth, COMPACT_BUTTON_HORIZONTAL, COMPACT_BUTTON_VERTICAL),
+                    )
+                val from = least(left)
+                val to = total - least(right)
+                if (to < from) return total / 2 to rowHeight(total / 2)
+                return (from..to step 2.dp.roundToPx().coerceAtLeast(1))
+                    .map { it to rowHeight(it) }
+                    .minWith(compareBy<Pair<Int, Int>> { it.second }.thenBy { kotlin.math.abs(it.first - total / 2) })
+            }
+
+            var chosen: SidePanelArrangement.Compact? = null
+            for (look in looks) {
+                val first = split(reset, faceByFace, look.label)
+                val second = split(review, enterColors, look.label)
+                chosen = SidePanelArrangement.Compact(look, first.first.toDp(), second.first.toDp())
+                if (head(look.body, compactWidth) + first.second + COMPACT_ROW_GAP.roundToPx() + second.second <= height) break
+            }
+            checkNotNull(chosen)
         }
     }
 }
+
+/** GH #499: one row of the compact panel: [left] at [leftWidth], [right] in the rest, both at the touch height. */
+@Composable
+private fun ButtonPair(
+    leftWidth: Dp,
+    left: @Composable (Modifier) -> Unit,
+    right: @Composable (Modifier) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(COMPACT_BUTTON_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        left(Modifier.width(leftWidth).heightIn(min = 48.dp))
+        right(Modifier.weight(1f).heightIn(min = 48.dp))
+    }
+}
+
+private val PANEL_PADDING = 12.dp
+private val NORMAL_BUTTON_GAP = 8.dp
+private val COMPACT_PANEL_PADDING = 4.dp
+private val COMPACT_BUTTON_GAP = 4.dp
+private val COMPACT_ROW_GAP = 4.dp
+private val COMPACT_BUTTON_HORIZONTAL = 4.dp
+private val COMPACT_BUTTON_VERTICAL = 4.dp
+
+/** M3's own button content padding ([ButtonDefaults.ContentPadding]). */
+private val NORMAL_BUTTON_HORIZONTAL = 24.dp
+private val NORMAL_BUTTON_VERTICAL = 8.dp
+
+/** GH #499: below this cell a net is an unreadable speck, so it is not drawn. */
+private val NET_LEAST_CELL = 4.dp
 
 /**
  * GH #415: a portrait window's actions, [reset], [faceByFace], [reviewAndCorrect], [enterColors] top to bottom (the last
@@ -547,6 +760,7 @@ private fun ContinuousNet(
 ) {
     BoxWithConstraints(modifier.testTag("quickScan:net").clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
         val cell = minOf(maxWidth / 12, maxHeight / 9, 24.dp)
+        if (cell < NET_LEAST_CELL) return@BoxWithConstraints
         val glyphs = LocalRenderStyle.current.colorBlindGlyphs
         Box(Modifier.size(cell * 12, cell * 9)) {
             for ((face, position) in NET_POSITION) {

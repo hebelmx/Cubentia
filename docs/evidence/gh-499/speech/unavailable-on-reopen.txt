@@ -1,23 +1,28 @@
-Emulator TalkBack 16.0.0.738667889 speech, extracted from logcat (utterance text and double-tap detections only). API 36.
-Each run starts at the double-tap on *Quick Scan* on the Solve tab (focus speech before it was cleared). Card text spoken = an utterance starting "Quick Scan isn't available".
+Quick Scan reopened in the same process: the card is the first content (no camera or detector line).
+Emulator GalaxyS24FE_API36, TalkBack 16.0.0.738667889, portrait, 100% font, 2026-12-03, final build of the branch with a
+temporary corrupt model asset. Logcat from the double tap on Quick Scan for 16 s: quoted lines are TalkBack's
+"Speaking fragment" texts with their time; the other lines are the activity, camera and detector log lines that matched.
 
-## run 1
-17:51:36.550 GESTURE_DOUBLE_TAP
-17:51:36.917 "Cubentia"
-17:51:37.828 "Close"
-17:51:38.610 "Button"
-17:51:39.660 "Double-tap to activate"
+## Run 1: card text spoken 1 time(s)
 
-## run 2
-17:52:16.419 GESTURE_DOUBLE_TAP
-17:52:16.745 "Cubentia"
-17:52:17.658 "Close"
-17:52:18.421 "Button"
-17:52:19.471 "Double-tap to activate"
+12-03 19:15:20.892 I/ActivityTaskManager(  685): Displayed com.exxerpro.cubentia/dev.cubentia.app.camera.GuidedScanActivity for user 0: +45ms
+12-03 19:15:21.001 "Cubentia"
+12-03 19:15:21.911 "Close"
+12-03 19:15:22.671 "Button"
+12-03 19:15:23.318 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
 
-## run 3
-17:52:44.903 GESTURE_DOUBLE_TAP
-17:52:45.253 "Cubentia"
-17:52:46.160 "Close"
-17:52:46.921 "Button"
-17:52:47.969 "Double-tap to activate"
+## Run 2: card text spoken 1 time(s)
+
+12-03 19:16:43.436 I/ActivityTaskManager(  685): Displayed com.exxerpro.cubentia/dev.cubentia.app.camera.GuidedScanActivity for user 0: +37ms
+12-03 19:16:43.559 "Cubentia"
+12-03 19:16:44.483 "Close"
+12-03 19:16:45.246 "Button"
+12-03 19:16:45.891 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
+
+## Run 3: card text spoken 1 time(s)
+
+12-03 19:18:02.889 I/ActivityTaskManager(  685): Displayed com.exxerpro.cubentia/dev.cubentia.app.camera.GuidedScanActivity for user 0: +47ms
+12-03 19:18:03.004 "Cubentia"
+12-03 19:18:03.930 "Close"
+12-03 19:18:04.712 "Button"
+12-03 19:18:05.359 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."

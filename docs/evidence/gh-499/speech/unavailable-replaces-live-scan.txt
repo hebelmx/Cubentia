@@ -1,26 +1,37 @@
-Emulator TalkBack 16.0.0.738667889 speech, extracted from logcat (utterance text and double-tap detections only). API 36.
-Each run starts at the double-tap on *Quick Scan* on the Solve tab (focus speech before it was cleared). Card text spoken = an utterance starting "Quick Scan isn't available".
+The unavailable card replaces the live scan (first Quick Scan of a fresh app process).
+Emulator GalaxyS24FE_API36, TalkBack 16.0.0.738667889, portrait, 100% font, 2026-12-03, final build of the branch with a
+temporary corrupt model asset. Logcat from the double tap on Quick Scan for 16 s: quoted lines are TalkBack's
+"Speaking fragment" texts with their time; the other lines are the activity, camera and detector log lines that matched.
 
-## run 1 (new app process)
-17:50:47.037 GESTURE_DOUBLE_TAP
-17:50:47.469 "Cubentia"
-17:50:48.413 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
-17:50:54.605 "Close"
-17:50:55.380 "Button"
-17:50:56.025 "Double-tap to activate"
+## Run 1: card text spoken 1 time(s)
 
-## run 2 (after force-stop)
-17:53:35.748 GESTURE_DOUBLE_TAP
-17:53:36.160 "Double-tap to activate"
-17:53:37.692 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
-17:53:43.843 "Close"
-17:53:44.636 "Button"
-17:53:45.286 "Double-tap to activate"
+12-03 19:14:48.976 I/ActivityTaskManager(  685): Displayed com.exxerpro.cubentia/dev.cubentia.app.camera.GuidedScanActivity for user 0: +59ms
+12-03 19:14:49.009 I/CameraService(  612): CameraService::connect call (PID 5918 "com.exxerpro.cubentia", camera ID 10) and Camera API version 2
+12-03 19:14:49.068 W/LiteRtStickerCenterDet( 5918): Unable to load sticker_centers_v2_int8.tflite; continuous detector disabled
+12-03 19:14:49.203 "Cubentia"
+12-03 19:14:50.119 "Close"
+12-03 19:14:50.157 I/CameraService(  612): disconnect: Disconnected client for camera 10 for PID 5918
+12-03 19:14:50.926 "Button"
+12-03 19:14:51.596 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
 
-## run 3 (after force-stop)
-17:54:26.565 GESTURE_DOUBLE_TAP
-17:54:26.859 "Double-tap to activate"
-17:54:28.389 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
-17:54:34.540 "Close"
-17:54:35.335 "Button"
-17:54:35.984 "Double-tap to activate"
+## Run 2: card text spoken 1 time(s)
+
+12-03 19:16:11.531 I/ActivityTaskManager(  685): Displayed com.exxerpro.cubentia/dev.cubentia.app.camera.GuidedScanActivity for user 0: +63ms
+12-03 19:16:11.567 I/CameraService(  612): CameraService::connect call (PID 6344 "com.exxerpro.cubentia", camera ID 10) and Camera API version 2
+12-03 19:16:11.634 W/LiteRtStickerCenterDet( 6344): Unable to load sticker_centers_v2_int8.tflite; continuous detector disabled
+12-03 19:16:11.748 "Cubentia"
+12-03 19:16:12.658 "Close"
+12-03 19:16:12.715 I/CameraService(  612): disconnect: Disconnected client for camera 10 for PID 6344
+12-03 19:16:13.443 "Button"
+12-03 19:16:14.088 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
+
+## Run 3: card text spoken 1 time(s)
+
+12-03 19:17:30.983 I/ActivityTaskManager(  685): Displayed com.exxerpro.cubentia/dev.cubentia.app.camera.GuidedScanActivity for user 0: +67ms
+12-03 19:17:31.017 I/CameraService(  612): CameraService::connect call (PID 6596 "com.exxerpro.cubentia", camera ID 10) and Camera API version 2
+12-03 19:17:31.058 W/LiteRtStickerCenterDet( 6596): Unable to load sticker_centers_v2_int8.tflite; continuous detector disabled
+12-03 19:17:31.190 "Cubentia"
+12-03 19:17:32.102 "Close"
+12-03 19:17:32.161 I/CameraService(  612): disconnect: Disconnected client for camera 10 for PID 6596
+12-03 19:17:32.863 "Button"
+12-03 19:17:33.506 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
