@@ -4312,3 +4312,9 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "issue-500-deferred-warmup-overlap-harness-test"
+    epic: 12
+    action: "No automated test covers the benchmark harness overlap arm (joinWarmUp false) or its overlap arithmetic."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-500-measure-release-warm-up-overlap.md"
