@@ -53,6 +53,30 @@ class ScanReviewTest {
         assertEquals(listOf(7, 20), review.blanks)
     }
 
+    @Test fun `the sticker needing correction is a check-first blank, then a blank, on the review or one face`() {
+        val colors = solved.colors.mapIndexed { i, color -> color.takeUnless { i in setOf(7, 20, 24) } }
+        val review = ScanReview(colors, 0, checkFirst = setOf(24))
+        assertEquals(24, review.needingCorrection())
+        assertEquals(7, review.needingCorrection(Face.U))
+        assertEquals(24, review.needingCorrection(Face.F))
+        assertNull(review.needingCorrection(Face.D))
+        assertEquals(24, review.showFace(Face.F).selected)
+        assertEquals(review.stickers, review.showFace(Face.F).stickers)
+        assertEquals(review.checkFirst, review.showFace(Face.F).checkFirst)
+    }
+
+    @Test fun `without a blank the sticker needing correction is the first conflicting one, else none`() {
+        val review = ScanReview(solved.colors.toMutableList().also { it[9] = Color.WHITE }, 27)
+        val conflicting = review.problems.flatMap { it.positions }
+        assertEquals(conflicting.first(), review.needingCorrection())
+        assertEquals(conflicting.first { it / 9 == Face.R.ordinal }, review.needingCorrection(Face.R))
+        // A face holding no conflicting sticker clears the selection: nothing correct is pre-selected.
+        assertTrue(conflicting.none { it / 9 == Face.D.ordinal })
+        val shown = review.showFace(Face.D)
+        assertNull(shown.selected)
+        assertSame(shown, shown.paint(Color.RED))
+    }
+
     @Test fun `advance wraps and centers cannot be selected or painted`() {
         val review = ScanReview.from(full(setOf(0, 53, 4))).select(53).paint(Color.BLUE)
         assertEquals(0, review.selected)

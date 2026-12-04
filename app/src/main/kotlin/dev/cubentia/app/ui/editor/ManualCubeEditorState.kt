@@ -58,7 +58,8 @@ data class EditorResume(
  *
  * A [seeded] editor (GH #321: a Solve-tab scan fell back to it) holds the scanned stickers as [set] and every other
  * non-center sticker [isUnset] (its color in [facelets] is only a placeholder, drawn as a blank well); a face counts as
- * entered only once all its stickers are set ([complete]), and it opens on the first unset sticker.
+ * entered only once all its stickers are set ([complete]), and it opens on the first unset sticker, else (all set but
+ * invalid) the first conflicting one (GH #545).
  */
 class ManualCubeEditorState(
     initial: Facelets = CubeState.SOLVED.toFacelets(),
@@ -76,7 +77,8 @@ class ManualCubeEditorState(
 
     /**
      * The sticker the next palette color paints (moved on by [paint]); on a [fresh] or [seeded] entry the first sticker
-     * in [StickerOrder] not yet [set] (null when every sticker is set), so a restored draft never lands on an entered one.
+     * in [StickerOrder] not yet [set] (when every sticker is set: on a [seeded] entry the first conflicting one, else
+     * null), so a restored draft never lands on an entered one.
      */
     var selected: Int? by mutableStateOf(if (fresh || seeded) StickerOrder.next(Facelets.SIZE - 1, wrap = true) { it !in set } else null)
         private set
@@ -180,6 +182,11 @@ class ManualCubeEditorState(
         }
     }
 
+    // A seeded entry with every sticker set opens on what needs correction (GH #545).
+    init {
+        if (seeded && selected == null) conflicting()?.let(::select)
+    }
+
     /** Sticker indices of the numbered problems' pieces, to outline with the cube-highlight rule. */
     val outlined: Set<Int> by derivedStateOf { marks.keys }
 
@@ -211,13 +218,36 @@ class ManualCubeEditorState(
     }
 
     /**
-     * Selects face [face]'s first editable sticker (the full-net status strip's tab tap), so the cursor moves there.
-     * Out-of-range faces are ignored.
+     * Moves to face [face] (the full-net status strip's tab tap). While the entry is valid its first editable sticker is
+     * selected; else only a sticker needing correction (GH #545): its first unset one, else its first conflicting one,
+     * else nothing. Out-of-range faces are ignored.
      */
     fun selectFace(face: Int) {
         if (face !in 0 until FACES) return
-        select(face * PER_FACE)
+        this.face = face
+        selected = if (validState != null) face * PER_FACE else needingCorrection(face)
     }
+
+    /**
+     * The one-face tab tap: [showFace], and when that leaves nothing selected on an entry that is not valid, selects the
+     * face's sticker needing correction, as [selectFace] does (GH #545).
+     */
+    fun openFace(face: Int) {
+        if (face !in 0 until FACES) return
+        showFace(face)
+        if (selected == null && validState == null) selected = needingCorrection(face)
+    }
+
+    /** The first unset sticker of [face], else its first conflicting one; null when it needs no correction. */
+    private fun needingCorrection(face: Int): Int? =
+        stickersOf(face).firstOrNull { (fresh || seeded) && isEditable(it) && it !in set } ?: conflicting(face)
+
+    /** The first conflicting sticker of the numbered problems, on [face] when given; null when none names one. */
+    private fun conflicting(face: Int? = null): Int? =
+        numbered
+            .asSequence()
+            .flatMap { it.positions }
+            .firstOrNull { isEditable(it) && (face == null || it / PER_FACE == face) }
 
     /**
      * Paints the selected sticker [color] and marks it [set], then advances the selection to the next editable sticker

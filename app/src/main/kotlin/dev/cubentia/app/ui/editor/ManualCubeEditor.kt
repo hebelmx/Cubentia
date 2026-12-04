@@ -118,9 +118,6 @@ private val HOLD_BAND = 6.dp
 /** Room kept around the shown face for its bands: the band, plus a gap past the cube body's rim. */
 private val HOLD_INSET = HOLD_BAND + Spacing.s1 + 2.dp
 
-/** How long the face-done line shows. */
-private const val FACE_DONE_MS = 1_500L
-
 private val TAB_DOT = 6.dp
 
 private const val HOLD_SIDES = 4
@@ -154,8 +151,10 @@ internal val LocalTurnSearchDispatcher = staticCompositionLocalOf<CoroutineDispa
  *
  * Layout is keyed on [windowSizeClass] (AD-17): the compact width class edits one face at a time
  * with a face selector (✓ when a face is complete, a warning dot when a problem points at it) and bands showing the
- * neighbouring centers' colors around the shown face; wider classes show the full net under the same face tabs as a
- * status strip (a tap selects that face's first sticker), with no bands since the net shows every neighbour.
+ * neighbouring centers' colors around the shown face; when auto-advance changes that face it is held, then cross-fades
+ * ([FaceTransition], GH #546). Wider classes show the full net under the same face tabs as a status strip (a tap selects
+ * that face's sticker needing correction, [ManualCubeEditorState.selectFace]), with no bands since the net shows every
+ * neighbour.
  * As a fallback, a wider class still gets one-face mode whenever the available width cannot give
  * every net sticker a [Spacing.touchMin] cell.
  *
@@ -206,45 +205,66 @@ fun ManualCubeEditor(
     // Paint mode (#249): while a color is locked, a sticker tap sets it directly and the selection pauses.
     val paint = rememberPaintMode(initial, fresh, seeded, initialSet)
     val painting = paint.locked
+    // One-face mode's hold and cross-fade when auto-advance changes the shown face (GH #546).
+    val transition = remember(state) { FaceTransition() }
+    SideEffect { if (painting != null) transition.cancel() }
     val faceNames = FACE_LABELS.map { stringResource(it) }
     val colorNames = CubeColor.entries.associateWith { stringResource(colorName(it)) }
     BoxWithConstraints(modifier = modifier) {
         val onePerFace = compact || (maxWidth - Spacing.s4 * 2) / Net2DRenderer.NET_COLUMNS < Spacing.touchMin
         val resumeNow = state.resume
         SideEffect { currentOnResume(resumeNow) }
-        // A one-face cue whose face is not shown is dropped, so going back to that face does not play it late.
-        val cue = state.cue?.takeIf { !onePerFace || it.index / PER_FACE == state.face }
+        // A one-face cue whose face is not shown is dropped, so going back to that face does not play it late. A face
+        // held by the transition is still shown.
+        val shownFace = transition.shown(state.face)
+        val cue = state.cue?.takeIf { !onePerFace || it.index / PER_FACE == shownFace }
         if (cue == null && state.cue != null) SideEffect { state.dropCue() }
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4),
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // One-face mode picks the shown face; the full net shows the same tabs as a status strip above it (#253),
-            // where a tap moves the selection to that face's first sticker.
+            // One-face mode picks the shown face, its tabs highlighting the one displayed; the full net shows the same
+            // tabs as a status strip above it (#253), where a tap moves to that face ([ManualCubeEditorState.selectFace]).
             if (onePerFace) {
-                EditorFaceSelector(state, state.face, FACE_SELECTOR_COLUMNS, strings, state::showFace)
+                EditorFaceSelector(state, shownFace, FACE_SELECTOR_COLUMNS, strings) { face ->
+                    transition.cancel()
+                    state.openFace(face)
+                }
             } else {
-                EditorFaceSelector(state, state.selected?.let { it / PER_FACE }, FACE_LABELS.size, strings, state::selectFace)
+                val current = state.selected?.let { it / PER_FACE } ?: state.face
+                EditorFaceSelector(state, current, FACE_LABELS.size, strings, state::selectFace)
             }
-            val net: @Composable (Modifier) -> Unit = { netModifier ->
+
+            // Palette and sticker taps are ignored while the transition runs.
+            fun inTransition() = onePerFace && transition.running(state.face)
+            // [face] is the one face to draw (null: the full net); an [outgoing] face fades out and takes no taps.
+            val net: @Composable (Modifier, Int?, Boolean) -> Unit = { netModifier, face, outgoing ->
                 StickerReviewNet(
                     facelets = state.facelets,
                     style = style,
-                    selected = if (painting == null) state.selected else null,
+                    selected = if (painting == null && !outgoing) state.selected else null,
                     invalid = state.outlined,
                     onStickerClick = { index ->
                         val locked = paint.locked
-                        if (locked == null) {
-                            state.select(index)
-                        } else if (ManualCubeEditorState.isEditable(index)) {
-                            state.paintAt(index, locked)
-                            report()
-                            if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                        when {
+                            inTransition() -> {
+                                Unit
+                            }
+
+                            locked == null -> {
+                                state.select(index)
+                            }
+
+                            ManualCubeEditorState.isEditable(index) -> {
+                                state.paintAt(index, locked)
+                                report()
+                                if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            }
                         }
                     },
-                    editable = ManualCubeEditorState::isEditable,
-                    face = if (onePerFace) state.face else null,
+                    editable = { !outgoing && ManualCubeEditorState.isEditable(it) },
+                    face = face,
                     // A seeded entry's unset stickers are blank wells (GH #321).
                     unresolved =
                         if (state.seeded) {
@@ -253,25 +273,30 @@ fun ManualCubeEditor(
                             null
                         },
                     strings = strings,
-                    cue = cue,
+                    cue = cue.takeUnless { outgoing },
                     problemMarks = state.marks,
                     blankDescriptionKey = "msg.editor.sticker-not-set",
                     modifier = netModifier,
                 )
             }
             if (onePerFace) {
-                Box(Modifier.widthIn(max = FACE_MAX).fillMaxWidth().aspectRatio(1f)) {
-                    net(Modifier.fillMaxSize().padding(HOLD_INSET))
-                    HoldBands(state.face, style)
+                FaceTransitionBox(transition, state.face, Modifier.widthIn(max = FACE_MAX).fillMaxWidth().aspectRatio(1f)) {
+                    face,
+                    outgoing,
+                    ->
+                    net(Modifier.fillMaxSize().padding(HOLD_INSET), face, outgoing)
+                    HoldBands(face, style)
                 }
             } else {
-                net(Modifier.fillMaxWidth().aspectRatio(Net2DRenderer.NET_COLUMNS.toFloat() / Net2DRenderer.NET_ROWS))
+                net(Modifier.fillMaxWidth().aspectRatio(Net2DRenderer.NET_COLUMNS.toFloat() / Net2DRenderer.NET_ROWS), null, false)
             }
-            FaceDoneLine(state.faceDone, faceNames, strings)
+            FaceDoneLine(state.faceDone, faceNames, strings, "editor:faceDone")
             // Wraps onto more rows when a narrow window cannot fit all six touch-sized swatches (AD-17).
             PaintPalette(paint, style, strings, Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally)) { color ->
-                if (state.selected != null) {
+                if (state.selected != null && !inTransition()) {
+                    val from = state.face
                     state.paint(color)
+                    if (onePerFace) transition.start(from, state.face)
                     report()
                     if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                 }
@@ -467,46 +492,6 @@ private fun problemText(
             strings.resolve(problem.reason)
         }
     }
-
-/**
- * The face-done line ("Front done ✓ → Right") for about 1.5 s per [event], in a slot whose height is always kept so the
- * layout never moves; a polite live region that TalkBack reads as "Front face done. Right face next."
- */
-@Composable
-private fun FaceDoneLine(
-    event: FaceDone?,
-    faceNames: List<String>,
-    strings: ContentStrings,
-) {
-    var shown by remember { mutableStateOf<FaceDone?>(null) }
-    LaunchedEffect(event) {
-        if (event == null) return@LaunchedEffect
-        shown = event
-        delay(FACE_DONE_MS)
-        shown = null
-    }
-    val done = shown
-    val args = done?.let { mapOf("face" to faceNames[it.face], "next" to faceNames[it.next]) }
-    // The slot always holds one line of text (blank while hidden), so showing the line never moves the layout.
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(
-            if (args == null) " " else strings.resolve(ContentText("msg.editor.face-done", args)),
-            color = CubentiaTheme.tokens.inkSecondary,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            modifier =
-                if (args == null) {
-                    Modifier.clearAndSetSemantics {}
-                } else {
-                    val spoken = strings.resolve(ContentText("msg.editor.face-done-spoken", args))
-                    Modifier.testTag("editor:faceDone").semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        contentDescription = spoken
-                    }
-                },
-        )
-    }
-}
 
 /**
  * One-face mode's hold: a 6dp band beside each edge of [face] in its net neighbour's center color (with its glyph while

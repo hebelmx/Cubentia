@@ -151,6 +151,25 @@ class SuspectRankingTest {
         assertEquals(listOf(Suspect(46, Color.BLUE), Suspect(38, Color.ORANGE)), review.suspects)
     }
 
+    @Test fun `one face's sticker needing correction is its own suspect, never another face's`() {
+        val colors =
+            solved.toMutableList().also {
+                it[38] = Color.YELLOW
+                it[46] = Color.RED
+            }
+        val review = ScanReview(colors, null, evidence(colors, 38 to Lab(70.0, 30.0, 70.0), 46 to Lab(42.0, 20.0, -30.0)))
+        assertEquals(listOf(46, 38), review.suspects.map { it.index })
+        assertEquals(46, review.needingCorrection())
+        assertEquals(38, review.needingCorrection(Face.L))
+        assertEquals(38, review.showFace(Face.L).selected)
+        assertEquals(46, review.showFace(Face.B).selected)
+        // Up holds no suspect, only a conflicting sticker of the white-yellow corner; Down holds neither.
+        assertEquals(6, review.needingCorrection(Face.U))
+        assertNull(review.needingCorrection(Face.D))
+        assertNull(review.showFace(Face.D).selected)
+        assertEquals(review.evidence, review.showFace(Face.D).evidence)
+    }
+
     @Test fun `right counts or any blank rank nothing`() {
         assertTrue(SuspectRanking.rank(solved, evidence(solved)).isEmpty())
         val blank = oneOrangeAsYellow.toMutableList<Color?>().also { it[0] = null }

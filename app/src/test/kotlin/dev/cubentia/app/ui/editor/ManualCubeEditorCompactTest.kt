@@ -1,6 +1,7 @@
 package dev.cubentia.app.ui.editor
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -22,11 +23,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import dev.cubentia.app.content.ContentStrings
+import dev.cubentia.app.preferences.LocalReduceMotionOverride
 import dev.cubentia.app.render.RenderStyle
 import dev.cubentia.app.render.StickerColorKey
 import dev.cubentia.app.render.StickerGlyphInkKey
@@ -66,6 +69,8 @@ class ManualCubeEditorCompactTest {
         const val PER_FACE = 9
         const val CENTER = 4
         const val MAX_LINES = 6
+        const val TRANSITION_MS = FACE_HOLD_MS + FACE_FADE_MS + 100
+        const val FRAMES = 20
     }
 
     private val strings =
@@ -133,6 +138,12 @@ class ManualCubeEditorCompactTest {
         showFace(index / PER_FACE)
         sticker(index).performScrollTo().performClick()
         swatch(color).performClick()
+        rule.waitForIdle()
+    }
+
+    /** Waits out the hold and cross-fade a paint starts when auto-advance changes the shown face (GH #546). */
+    private fun settleTransition() {
+        rule.mainClock.advanceTimeBy(TRANSITION_MS)
         rule.waitForIdle()
     }
 
@@ -285,6 +296,7 @@ class ManualCubeEditorCompactTest {
     fun `painting the last sticker of a face shows the next face with its first sticker selected and announced`() {
         launch()
         paint(8, CubeColor.RED)
+        settleTransition()
         faceTab(1).assertIsSelected()
         assertEquals((PER_FACE until 2 * PER_FACE).toList(), visibleStickers())
         assertEquals(true, sticker(9).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
@@ -552,26 +564,171 @@ class ManualCubeEditorCompactTest {
     private fun cueExists(index: Int): Boolean =
         rule.onAllNodesWithTag("sticker:$index:cue", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
+    private val swappedCorners = Facelets(EditorFixtures.swap(solved, 0, 9))
+
     @Test
     fun `a cue set on a face the view moved away from never plays on return`() {
-        launch()
-        // Control: a cue on a face still shown plays.
-        sticker(7).performClick()
+        // U1 and R1 swapped: setting Up's last sticker waits for a turn search, so its cue is not there yet.
+        val search = HeldDispatcher()
+        rule.setContent {
+            CompositionLocalProvider(LocalTurnSearchDispatcher provides search) {
+                CubentiaTheme { ManualCubeEditor(strings = strings, onAccept = {}, initial = swappedCorners) }
+            }
+        }
+        sticker(8).performClick()
+        swatch(CubeColor.WHITE)
         rule.mainClock.autoAdvance = false
-        swatch(CubeColor.RED).performClick()
-        rule.mainClock.advanceTimeBy(50)
-        assertTrue(cueExists(7))
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-        // Painting Up's last sticker moves the view on to Right.
-        rule.mainClock.autoAdvance = false
-        swatch(CubeColor.RED).performClick()
-        rule.mainClock.advanceTimeBy(50)
-        faceTab(1).assertIsSelected()
-        faceTab(0).performScrollTo().performClick()
+        rule.onNodeWithTag("swatch:WHITE").performClick()
+        rule.mainClock.advanceTimeBy(TRANSITION_MS)
+        assertEquals((PER_FACE until 2 * PER_FACE).toList(), visibleStickers())
+        assertTrue(search.pending > 0)
+        // The cue first appears while Up is hidden.
+        rule.runOnIdle { search.release() }
+        rule.mainClock.advanceTimeBy(100)
+        faceTab(0).performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(50)
         faceTab(0).assertIsSelected()
         assertFalse(cueExists(8))
+    }
+
+    @Test
+    fun `switching faces while a cue plays never shows it on the new face`() {
+        launch()
+        sticker(7).performClick()
+        swatch(CubeColor.RED)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("swatch:RED").performClick()
+        rule.mainClock.advanceTimeBy(100)
+        assertTrue(cueExists(7))
+        faceTab(2).performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(50)
+        assertFalse(cueExists(2 * PER_FACE + 7))
+    }
+
+    @Test
+    fun `a face tab of an invalid entry selects that face's conflicting sticker (GH #545)`() {
+        launch(swappedCorners)
+        showFace(1)
+        // The URF corner repeats white: R1 is Right's first conflicting sticker.
+        assertEquals(true, sticker(9).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h891dp")
+    fun `a full-net face tab that selects nothing is still the current tab`() {
+        launch(swappedCorners)
+        showFace(3)
+        faceTab(3).assertIsSelected()
+        assertTrue(visibleStickers().none { sticker(it).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true })
+    }
+
+    @Test
+    fun `locking a paint color during the hold ends the transition`() {
+        launch(fresh = true)
+        completeUpWithTheClockStopped()
+        assertEquals((0 until PER_FACE).toList(), visibleStickers())
+        rule.onNodeWithTag("swatch:RED").performSemanticsAction(SemanticsActions.OnLongClick)
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals((PER_FACE until 2 * PER_FACE).toList(), visibleStickers())
+        assertFalse(outgoingExists())
+    }
+
+    private fun outgoingExists(): Boolean = rule.onAllNodesWithTag("faceTransition:outgoing").fetchSemanticsNodes().isNotEmpty()
+
+    /** Fills Up on a fresh entry up to its last sticker, then stops the clock and sets that one. */
+    private fun completeUpWithTheClockStopped() {
+        repeat(7) { tapSwatch(CubeColor.WHITE) }
+        swatch(CubeColor.WHITE)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("swatch:WHITE").performClick()
+        rule.mainClock.advanceTimeBy(100)
+    }
+
+    @Test
+    fun `auto-advance holds the finished face, ignores taps, then cross-fades to the next (GH #546)`() {
+        launch(fresh = true)
+        completeUpWithTheClockStopped()
+        val up = (0 until PER_FACE).toList()
+        val right = (PER_FACE until 2 * PER_FACE).toList()
+        // The selection has moved on; the view and its tabs still show Up, its bands and the last update cue.
+        faceTab(0).assertIsSelected()
+        assertEquals(up, visibleStickers())
+        assertEquals(fill(CubeColor.BLUE), band("top"))
+        assertTrue(cueExists(8))
+        rule.onNodeWithTag("editor:faceDone").assertExists()
+        // A palette tap and a sticker tap paint and select nothing.
+        rule.onNodeWithTag("swatch:BLUE").performClick()
+        sticker(0).performClick()
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS - 200)
+        assertEquals(up, visibleStickers())
+        assertFalse(outgoingExists())
+        rule.mainClock.advanceTimeBy(100 + FACE_FADE_MS / 2L)
+        assertTrue(outgoingExists())
+        assertEquals(right, visibleStickers())
+        // Still ignored during the cross-fade.
+        rule.onNodeWithTag("swatch:BLUE").performClick()
+        rule.mainClock.advanceTimeBy(FACE_FADE_MS.toLong())
+        assertFalse(outgoingExists())
+        assertEquals(right, visibleStickers())
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        faceTab(1).assertIsSelected()
+        assertEquals(true, sticker(9).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
+        // Right's first sticker kept its color through both ignored taps.
+        assertEquals(fill(CubeColor.RED), drawnColor(9))
+        tapSwatch(CubeColor.GREEN)
+        assertEquals(fill(CubeColor.GREEN), drawnColor(9))
+        showFace(0)
+        assertEquals(fill(CubeColor.WHITE), drawnColor(0))
+        assertEquals(fill(CubeColor.WHITE), drawnColor(8))
+    }
+
+    @Test
+    fun `under reduce motion the face swaps after the hold with no cross-fade`() {
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotionOverride provides true) {
+                InlineTurnSearch { ManualCubeEditor(strings = strings, onAccept = {}, fresh = true) }
+            }
+        }
+        completeUpWithTheClockStopped()
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS - 200)
+        assertEquals((0 until PER_FACE).toList(), visibleStickers())
+        repeat(FRAMES) {
+            rule.mainClock.advanceTimeByFrame()
+            assertFalse(outgoingExists())
+        }
+        assertEquals((PER_FACE until 2 * PER_FACE).toList(), visibleStickers())
+    }
+
+    @Test
+    fun `a face tab during the hold switches at once and ends the transition`() {
+        launch(fresh = true)
+        completeUpWithTheClockStopped()
+        faceTab(2).performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals((2 * PER_FACE until 3 * PER_FACE).toList(), visibleStickers())
+        // Back on Right, the face auto-advance was leading to, there is no hold left either.
+        faceTab(1).performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals((PER_FACE until 2 * PER_FACE).toList(), visibleStickers())
+        assertFalse(outgoingExists())
+    }
+
+    @Test
+    fun `recreation during the transition shows the next face directly`() {
+        val restoration = StateRestorationTester(rule)
+        launch(fresh = true, restoration = restoration)
+        completeUpWithTheClockStopped()
+        val stopped = rule.mainClock.currentTime
+        assertEquals((0 until PER_FACE).toList(), visibleStickers())
+        // The restore needs the clock running to recompose.
+        rule.mainClock.autoAdvance = true
+        restoration.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        assertEquals((PER_FACE until 2 * PER_FACE).toList(), visibleStickers())
+        assertFalse(outgoingExists())
+        // Not because the hold ran out meanwhile.
+        assertTrue(rule.mainClock.currentTime - stopped < FACE_HOLD_MS - 100)
     }
 
     @Test
