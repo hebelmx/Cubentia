@@ -372,7 +372,7 @@ action_items:
       summary"
     owner: "Dev (Amelia) + Architect (Winston)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03: arrow overlay split into render/MoveArrowOverlay.kt (gesture host already CubeGestureHost.kt) and one PresentedFrame source; spec-gh-cube3d-renderer-split.md."
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-11-05.md"
   - id: "epic-5-retro-item-20-every-story-commit-subject-carries-its-s"
     epic: 5
@@ -4307,3 +4307,21 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "cube3d-deferred-queued-snap-keeps-previous-turn"
+    epic: 12
+    action: "A queued Snap applied while more items wait keeps the previous turn for one frame, pairing the old arrow and Move label with the snapped cube (low)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+  - id: "cube3d-deferred-show-me-step-card-follows-transport"
+    epic: 12
+    action: "Decide whether the Show me step card should follow the presented frame; it uses player.position (low)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+  - id: "cube3d-deferred-solution-playback-arrow-reads-transport"
+    epic: 12
+    action: "Decide whether Solution Playback's 3D arrow and Move label should follow the presented frame; they read the transport, as spec 12-14 chose (low)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
