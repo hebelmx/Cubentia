@@ -48,7 +48,7 @@ class Net2DFrameTimingBenchmark {
                 check(counter.size > 0) { "Solution Playback counter is $counter; need $PLAYED_MOVES remaining Moves" }
                 device.requireObject(By.text("1×").enabled(true), "Solution Playback 1× speed").click()
                 if (counter.remaining < PLAYED_MOVES) {
-                    device.requireObject(By.desc("Restart").enabled(true), "Solution Playback Restart").click()
+                    device.requireObject(enabledTransportButton(PLAYBACK_RESTART), "Solution Playback Restart").click()
                     device.requireObject(By.desc("Pause"), "Solution Playback Pause after Restart")
                     pausePlayback()
                     counter = playbackCounter()
@@ -59,7 +59,8 @@ class Net2DFrameTimingBenchmark {
                 before = counter
             },
         ) {
-            device.requireObject(By.desc("Play").enabled(true), "Solution Playback Play").click()
+            val play = enabledTransportButton(PLAYBACK_PLAY_PAUSE).hasDescendant(By.desc("Play"))
+            device.requireObject(play, "Solution Playback Play").click()
             Thread.sleep(PLAYED_MOVES * STEP_MS)
             val after = playbackCounter()
             pausePlayback()

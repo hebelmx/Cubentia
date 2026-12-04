@@ -78,21 +78,15 @@ class Cube3DFrameBenchmark {
                 pausePlayback()
                 device.requireObject(By.text("1×").enabled(true), "Solution Playback 1× speed").click()
                 // Restart starts at Move 1 and plays; return to boundary 0 with the transport paused.
-                device.requireObject(By.desc("Restart").enabled(true), "Solution Playback Restart").click()
+                device.requireObject(enabledTransportButton(PLAYBACK_RESTART), "Solution Playback Restart").click()
                 device.requireObject(By.desc("Pause"), "Solution Playback Pause after Restart").click()
-                while (device.findObject(By.desc("Step back").enabled(true))?.let {
-                        it.click()
-                        true
-                    } == true
-                ) {
-                    device.waitForIdle()
-                }
-                device.requireObject(By.desc("Step forward").enabled(true), "Solution Playback Step forward")
+                rewindPlayback()
+                device.requireObject(enabledTransportButton(PLAYBACK_FORWARD), "Solution Playback Step forward")
                 Thread.sleep(TAP_GAP_MS)
             },
         ) {
             repeat(PLAYBACK_STEPS) {
-                device.requireObject(By.desc("Step forward").enabled(true), "Solution Playback Step forward").click()
+                device.requireObject(enabledTransportButton(PLAYBACK_FORWARD), "Solution Playback Step forward").click()
                 Thread.sleep(TAP_GAP_MS)
             }
         }
