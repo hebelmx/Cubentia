@@ -1,0 +1,66 @@
+## original install
+sha256 099b5fd7d8c6b2993200c49bae0753029163849c05582fb582cc86cddd085ce3
+    flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-03 09:57:15
+        android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      arm64: [status=run-from-apk] [reason=unknown]
+## benchmark apk
+cd7d1e742a1c4bfc36e63094f554e27fdcb731dd214cd5ac6b57c85fd501b6bf  app/build/outputs/apk/benchmark/app-benchmark.apk
+## benchmark install
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-03 20:18:33
+        android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      arm64: [status=verify] [reason=install]
+## before lenovo
+Thu Dec  3 08:18:35 PM CST 2026
+  AC powered: false
+  USB powered: true
+  Wireless powered: false
+  status: 4
+  level: 60
+  temperature: 281
+Thermal Status: 0
+low_power: 0
+MemTotal:        3756260 kB
+MemFree:           47712 kB
+MemAvailable:    1118104 kB
+SwapTotal:       2097148 kB
+SwapFree:         870156 kB
+0.53 0.54 0.42 22/3995 24400
+## loadavg index 0 BEGINNER: 1.05 0.64 0.46 18/4110 24839
+## loadavg index 0 TWO_LOOK: 1.37 0.72 0.48 45/4156 25079
+## loadavg index 0 FULL_OLL_PLL: 1.98 0.85 0.53 6/4176 25252
+## loadavg index 50 BEGINNER: 3.69 1.48 0.77 3/4040 27301
+## loadavg index 50 TWO_LOOK: 3.63 1.51 0.78 1/4039 27441
+## loadavg index 50 FULL_OLL_PLL: 4.06 1.63 0.82 9/4037 27583
+## loadavg index 100 BEGINNER: 4.02 2.13 1.06 4/4033 29412
+## loadavg index 100 TWO_LOOK: 4.94 2.39 1.15 9/4033 29557
+## loadavg index 100 FULL_OLL_PLL: 4.70 2.39 1.16 8/4032 29697
+## loadavg index 150 BEGINNER: 3.85 2.67 1.34 18/4035 31536
+## loadavg index 150 TWO_LOOK: 3.62 2.64 1.34 3/4036 31678
+## loadavg index 150 FULL_OLL_PLL: 3.49 2.63 1.35 5/4033 31823
+## loadavg index 200 BEGINNER: 4.00 2.97 1.56 3/4032 2198
+## loadavg index 200 TWO_LOOK: 4.00 2.99 1.57 7/4032 2444
+## loadavg index 200 FULL_OLL_PLL: 3.76 2.96 1.57 14/4031 2751
+## after lenovo
+Thu Dec  3 08:25:07 PM CST 2026
+  AC powered: false
+  USB powered: true
+  Wireless powered: false
+  status: 4
+  level: 60
+  temperature: 303
+Thermal Status: 0
+low_power: 0
+MemTotal:        3756260 kB
+MemFree:           74376 kB
+MemAvailable:    1069156 kB
+SwapTotal:       2097148 kB
+SwapFree:         874040 kB
+4.01 3.09 1.70 2/4030 5243
+## restored install
+sha256 099b5fd7d8c6b2993200c49bae0753029163849c05582fb582cc86cddd085ce3
+    flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-03 20:25:09
+        android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      arm64: [status=run-from-apk] [reason=unknown]
