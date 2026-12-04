@@ -33,7 +33,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,6 +88,7 @@ import dev.cubentia.app.render.StickerGlyph
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
 import dev.cubentia.app.ui.theme.LocalCubentiaTextStyles
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.Coaching
@@ -311,7 +311,7 @@ internal fun GuidedScanScreen(
             // GH #313: the Guided viewfinder holds *Close* and the progress in its own controls group instead.
             if (phase !is GuidedScanPhase.Viewfinder && phase != GuidedScanPhase.Continuous) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = actions.onClose,
                         modifier = Modifier.testTag("scanClose"),
                     ) { Text(strings.resolve(ContentText("btn.scan.close"))) }
@@ -372,7 +372,7 @@ internal fun GuidedScanScreen(
                             onClick = actions.onContinue,
                             Modifier.fillMaxWidth(),
                         ) { Text(strings.resolve(ContentText("btn.scan.continue"))) }
-                        OutlinedButton(onClick = actions.onEnterColors, Modifier.fillMaxWidth()) {
+                        SecondaryButton(onClick = actions.onEnterColors, Modifier.fillMaxWidth()) {
                             Text(strings.resolve(ContentText("btn.scan.enter-colors-instead")))
                         }
                     }
@@ -385,7 +385,7 @@ internal fun GuidedScanScreen(
                             Text(strings.resolve(ContentText("btn.scan.enter-colors-instead")))
                         }
                         if (phase.permanent) {
-                            OutlinedButton(onClick = actions.onOpenSettings, Modifier.fillMaxWidth()) {
+                            SecondaryButton(onClick = actions.onOpenSettings, Modifier.fillMaxWidth()) {
                                 Text(strings.resolve(ContentText("btn.scan.open-settings")))
                             }
                         }
@@ -1020,7 +1020,7 @@ private fun CaptureButtons(
     onClose: (() -> Unit)? = null,
 ) {
     if (phase.canUseAnyway) {
-        OutlinedButton(
+        SecondaryButton(
             onClick = actions.onUseAnyway,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanUseAnyway"),
         ) { Text(strings.resolve(ContentText("btn.scan.use-anyway"))) }
@@ -1036,7 +1036,7 @@ private fun CaptureButtons(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedButton(
+        SecondaryButton(
             onClick = onClose,
             modifier = Modifier.heightIn(min = 48.dp).testTag("scanClose"),
         ) { Text(strings.resolve(ContentText("btn.scan.close"))) }
@@ -1123,7 +1123,7 @@ internal fun EnterColorsButton(
     /** GH #499: the compact landscape panel's tighter look; null is the normal one. */
     look: PanelLook? = null,
 ) {
-    OutlinedButton(
+    SecondaryButton(
         onClick,
         modifier.heightIn(min = 48.dp).testTag("scanEnterColors"),
         enabled = enabled,
@@ -1195,7 +1195,7 @@ private fun CalibrationViewfinder(
                             Modifier.testTag("calibration:keep"),
                             enabled = keepEnabled,
                         ) { Text(strings.resolve(ContentText("btn.calibration.keep"))) }
-                        OutlinedButton(
+                        SecondaryButton(
                             actions.onRetake,
                             Modifier.testTag("calibration:retake"),
                         ) { Text(strings.resolve(ContentText("btn.calibration.try-again"))) }

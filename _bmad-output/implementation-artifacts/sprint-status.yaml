@@ -4253,3 +4253,27 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+  - id: "issue-508-deferred-partial-after-unknown-restores-actions"
+    epic: 12
+    action: "After an Unknown Quick Check following a mismatch, a later matching but unverified Partial offers adopt or re-solve from the older Full observation again."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+  - id: "issue-508-deferred-handdrawn-outlines-hairline"
+    epic: 12
+    action: "Hand-drawn interactive outlines (style chips, Move keys, Teaching Mode switcher, Library filter chips) still use hairline (about 1.3:1), and some outlined secondary buttons do not take the DESIGN.md text color and radius."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+  - id: "issue-508-deferred-discard-record-only-when-completed-stale"
+    epic: 12
+    action: "A discarded solver result is recorded only when a build completes stale before it is cancelled; a cancelled build records nothing."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+  - id: "issue-508-deferred-restyle-drops-pending-capture-silently"
+    epic: 12
+    action: "A style change while a Learner-started Quick Check capture is pending drops it with no retry message."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"

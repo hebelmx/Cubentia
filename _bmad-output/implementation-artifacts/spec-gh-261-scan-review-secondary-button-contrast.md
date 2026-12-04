@@ -16,13 +16,6 @@ deferred:
     location: >-
       app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanActivity.kt:240
     severity: low
-  - summary: >-
-      The hairline outline on secondary outlined buttons is about 1.3:1 against surface-base, under WCAG 1.4.11's 3:1 non-text minimum.
-    evidence: |-
-      hairline #D5DAE0 on #F4F5F7 and #2A2F36 on #111317; Close and the M3 default outline (outline = hairline) already used it before #261. Changing it is a DESIGN.md token decision.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/scan/ScanReviewScreen.kt SecondaryButton
-    severity: low
 ---
 
 <intent-contract>
@@ -183,3 +176,5 @@ Root cause: the screen is surface-less, not mis-coloured. The fix lives in the s
 - `./gradlew spotlessCheck build` -- BUILD SUCCESSFUL.
 
 **Residual risks:** unchanged from the first pass: the pixel checks rely on Robolectric rendering, and the PO's device check on the Lenovo is still pending.
+
+**Pruned (2026-12-03, GH #508):** the deferral on the 1.3:1 secondary-button hairline was removed from the frontmatter. Fixed by `5fd6d23c`: every enabled secondary button has an `ink-secondary` border. See `spec-gh-508-po-decisions-code.md`.

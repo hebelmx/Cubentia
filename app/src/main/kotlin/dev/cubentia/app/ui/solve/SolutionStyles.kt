@@ -237,7 +237,7 @@ class SolutionStyleViewModel
         /**
          * The Learner tapped [style]; [statuses] are the Learner's Algorithm Statuses. [revision] reads the session's
          * current revision and [expected] the cube it expects; [restart] starts the `SOLVE_PLAYBACK` session again on
-         * the given Moves from [input].
+         * the given Moves from [input]; [discarded] records in the session each completed result dropped as stale.
          */
         fun choose(
             style: SolutionStyle,
@@ -245,6 +245,7 @@ class SolutionStyleViewModel
             statuses: Map<AlgorithmId, AlgorithmStatus>,
             revision: () -> Long,
             expected: () -> CubeState? = { null },
+            discarded: suspend (Effect.MethodSolve) -> Unit = {},
             restart: suspend (List<Move>) -> Unit,
         ) {
             val from = input ?: return
@@ -268,7 +269,7 @@ class SolutionStyleViewModel
                 return
             }
             mutableState.value = current.copy(selected = style, building = style, message = null)
-            start(BuildRequest(style, method, from, bundle, statuses, revision, expected, restart))
+            start(BuildRequest(style, method, from, bundle, statuses, revision, expected, discarded, restart))
         }
 
         /** Runs [request]'s `Effect.MethodSolve`, issued once any restart in flight is done. */
@@ -285,6 +286,8 @@ class SolutionStyleViewModel
                     if (pending !== build) return@launch
                     pending = null
                     if (request.revision() != completed.revision) {
+                        // Not the build's job: a later tap must not cancel the record.
+                        viewModelScope.launch { request.discarded(effect) }
                         // The result is discarded; the same cube is asked again, so a mode switch loses no build.
                         if (request.expected() == request.from) start(request) else revert()
                         return@launch
@@ -373,6 +376,7 @@ class SolutionStyleViewModel
             val statuses: Map<AlgorithmId, AlgorithmStatus>,
             val revision: () -> Long,
             val expected: () -> CubeState?,
+            val discarded: suspend (Effect.MethodSolve) -> Unit,
             val restart: suspend (List<Move>) -> Unit,
         )
 

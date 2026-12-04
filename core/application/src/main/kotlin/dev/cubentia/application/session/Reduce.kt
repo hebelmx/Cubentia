@@ -59,7 +59,9 @@ fun reduce(
             pendingQuickCheck = next.pendingQuickCheck.takeUnless { leftPhysical },
             quickCheckRetry = next.quickCheckRetry.takeUnless { leftPhysical },
         )
-    return if (cleared == next) result else result.copy(state = cleared)
+    // The marker describes the held result, so it goes with it.
+    val marked = if (cleared.quickCheck == null) cleared.copy(unknownAfterMismatch = false) else cleared
+    return if (marked == next) result else result.copy(state = marked)
 }
 
 /**
@@ -83,7 +85,8 @@ private fun withPhysicalSolveFlags(
     event: SessionEvent,
 ): Transition {
     val next = transition.state
-    if (next === before || event is SessionEvent.SessionRestored) return transition
+    // A record of a discarded result changes nothing but `lastDiscarded`.
+    if (next === before || event is SessionEvent.SessionRestored || event is SessionEvent.MethodSolveDiscarded) return transition
     if (next.kind?.takesMoves != true) return transition
     val confirmed = next.objectiveMet && next.physicalSolveConfirmed
     val unconfirmed = solveUnconfirmed(next)
@@ -118,6 +121,10 @@ private fun applied(
         event is SessionEvent.CheckpointSaveFailed || event is SessionEvent.CheckpointLoadFailed
     ) {
         return Transition(state)
+    }
+    // A record of a result the screen dropped as stale (AD-3): like a persistence failure, it applies nothing else.
+    if (event is SessionEvent.MethodSolveDiscarded) {
+        return Transition(if (state.isActive) discarded(state, event.effectId, event.revision) else state)
     }
     if (event is SessionEvent.SessionEnded) {
         if (!state.isActive) return Transition(state)
@@ -235,10 +242,11 @@ private fun transition(
         }
 
         is SessionEvent.SolvePlaybackStarted -> {
-            startPlayback(state, event.state, event.solution, event.tutorConfig, event.fromAcceptedScan)
+            startPlayback(state, event)
         }
 
-        is SessionEvent.SessionEnded, is SessionEvent.SolvePlaybackEnded -> {
+        // The record-only event returns early in [applied].
+        is SessionEvent.SessionEnded, is SessionEvent.SolvePlaybackEnded, is SessionEvent.MethodSolveDiscarded -> {
             Transition(state)
         }
 
@@ -431,21 +439,25 @@ private fun startPractice(
  * [fromAcceptedScan]: [start] is a scan the Learner accepted, unchanged or corrected in the Editor, so it is the
  * Full verified baseline (`observed` Full [start], nothing touched) that a later switch to physical mode keeps
  * (PO 2026-11-17).
+ * A [SessionEvent.SolvePlaybackStarted.restyle] of a physical playback whose Expected State is [start] is a new
+ * Solution for the same real cube (PO 2026-12-03, GH #508): the Sync State and the evidence about that cube stay,
+ * and only a pending capture and its re-offer are dropped.
  */
 private fun startPlayback(
     state: SessionState,
-    start: CubeState,
-    solution: List<Move>,
-    tutorConfig: TutorConfig?,
-    fromAcceptedScan: Boolean,
+    event: SessionEvent.SolvePlaybackStarted,
 ): Transition {
+    val start = event.state
+    val solution = event.solution
+    val fromAcceptedScan = event.fromAcceptedScan
     if (!start.apply(solution).isSolved) return Transition(state)
+    val samePhysicalCube = event.restyle && state.kind == SessionKind.SOLVE_PLAYBACK && state.isPhysical && state.expected == start
     val next =
         withHistory(state, MoveHistory(start), lesson = null).copy(
             kind = SessionKind.SOLVE_PLAYBACK,
             twoLookAlgorithms = emptyList(),
             lesson = null,
-            tutorConfig = tutorConfig,
+            tutorConfig = event.tutorConfig,
             adaptiveAssistance = false,
             stepMistakes = emptyMap(),
             cleanSteps = 0,
@@ -472,7 +484,19 @@ private fun startPlayback(
             physicalSolveConfirmed = false,
             physicalSolveUnconfirmed = false,
         )
-    return Transition(next, presentation = listOf(Presentation.Snap(next.revision, start)))
+    val started =
+        if (samePhysicalCube) {
+            next.copy(
+                syncState = state.syncState,
+                observed = state.observed,
+                touchedSinceVerified = state.touchedSinceVerified,
+                pendingQuickCheck = null,
+                quickCheckRetry = null,
+            )
+        } else {
+            next
+        }
+    return Transition(started, presentation = listOf(Presentation.Snap(started.revision, start)))
 }
 
 /** Loaded content is validated (Story 2.1), so an undecodable entry state is a programmer error. */
@@ -1375,8 +1399,9 @@ private fun quickObserved(
     if (!quickAllowed(state)) return Transition(state.copy(pendingQuickCheck = null))
     val observation = event.observation
     val check = Assess.check(CandidateEnumerator.of(state.expected, checkNotNull(state.tutorConfig)), observation, state.mustCover)
+    val unknownAfterMismatch = check.certainty == Certainty.UNKNOWN && state.syncState == SyncState.PHYSICAL_MISMATCH
     if (observation is PhysicalObservation.Partial && observation.faces.isEmpty()) {
-        return Transition(state.copy(pendingQuickCheck = null, quickCheck = check))
+        return Transition(state.copy(pendingQuickCheck = null, quickCheck = check, unknownAfterMismatch = unknownAfterMismatch))
     }
     val consistent =
         observation is PhysicalObservation.Full ||
@@ -1387,6 +1412,7 @@ private fun quickObserved(
         state.copy(
             pendingQuickCheck = null,
             quickCheck = check,
+            unknownAfterMismatch = unknownAfterMismatch,
             physicalSolveConfirmed =
                 state.physicalSolveConfirmed || (verified && canConfirmPhysicalSolve(state.copy(syncState = SyncState.PHYSICAL_VERIFIED))),
             physicalSolveUnconfirmed = if (verified && state.objectiveMet) false else state.physicalSolveUnconfirmed,

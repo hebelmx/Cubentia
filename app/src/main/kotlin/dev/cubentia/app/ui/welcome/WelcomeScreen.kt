@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.beta.BetaNote
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.port.FeatureFlag
 import dev.cubentia.application.port.FeatureFlags
@@ -114,7 +114,7 @@ fun WelcomeScreen(
                 Text(stringResource(R.string.welcome_im_new))
             }
 
-            OutlinedButton(
+            SecondaryButton(
                 onClick = onCanAlreadySolve,
                 modifier =
                     Modifier
@@ -129,7 +129,7 @@ fun WelcomeScreen(
                 val label = stringResource(R.string.welcome_start_from_cube)
                 val betaStrings = strings.takeIf { flags.showsBeta(FeatureFlag.PLACEMENT) }
                 val betaLabel = betaStrings?.resolve(ContentText("msg.feature.beta"))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onStartFromCube,
                     modifier =
                         Modifier

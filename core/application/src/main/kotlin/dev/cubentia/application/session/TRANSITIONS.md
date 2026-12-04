@@ -35,6 +35,7 @@ steps remain.
 | SolvePlaybackStarted | session, virtual, pending, tutor, checkpoint | no | yes |
 | SessionEnded | session, virtual, pending, tutor, checkpoint | no | yes |
 | SolvePlaybackEnded | session, virtual, tutor | no | yes |
+| MethodSolveDiscarded | — | no | no |
 | MoveCommitted | virtual, pending, tutor, checkpoint | yes | yes |
 | Undo | virtual, pending, tutor, checkpoint | no | no |
 | Redo | virtual, pending, tutor, checkpoint | yes | no |
@@ -86,6 +87,19 @@ on physical switch, or returns to `VIRTUAL` with `restoreNote` and `virtual := e
 `Undo` (reverts `expected` and `history` by one move). It also accepts
 `LessonStarted` (which replaces it). `MoveCommitted`, `Redo`, `Reset`, the reset results and the tutor events leave it unchanged. Playback position and
 speed belong to the `PlaybackController`, never to the session, and are never checkpointed (AD-20).
+
+A change of Solution style restarts the playback with `SolvePlaybackStarted(restyle = true)` (PO 2026-12-03,
+GH #508). When the session is a physical Solve Playback and `state` equals its Expected State, the start is a new
+Solution for the same real cube: it keeps `syncState`, `observed`, `quickCheck` (with `unknownAfterMismatch`)
+and `touchedSinceVerified`, drops the pending capture and the retry text, and resets history, the Solution and
+everything else as any start does. In every other case (a virtual session, another kind, another `state`) the
+flag changes nothing.
+
+`MethodSolveDiscarded(effectId, revision)` records that the result of `Effect.MethodSolve` was dropped as stale
+(PO 2026-12-03, GH #508). In an active session it sets `lastDiscarded` to
+`EffectResultDiscarded(effectId, revision, current revision)` and changes nothing else, not even the last Move's
+feedback or the restore note; idle ignores it. A build cancelled before it completes has no result and records
+nothing.
 
 Practice sessions (`PRACTICE`, Story 7.4): `PracticeStarted(lesson, tutorConfig)` starts an
 independent practice session for `lesson` at its generated scramble entry state, replacing any active
@@ -321,3 +335,8 @@ baseline survives the virtual playback start and the first switch to physical, s
 the faces the confirmed Moves touched. A switch back to virtual drops it, and any other start keeps no baseline.
 In physical playback a Full mismatch sets `canResolveObserved` (the app re-solves the observed cube and restarts
 playback from it); a Partial mismatch offers the full scan as in a Lesson.
+An Unknown result (unreadable, or readable and explained by no candidate) applied while the Sync State is already
+mismatch sets `unknownAfterMismatch` (PO 2026-12-03, GH #508): while that result is held, `canAdoptObserved` and
+`canResolveObserved` are false, so `AdoptObserved` is ignored and a re-solve in flight is dropped. The next applied
+result sets it anew, and it ends with the result. The check that first creates a mismatch does not follow one.
+*Scan all 6 faces* and playback *Undo* keep their own rules.

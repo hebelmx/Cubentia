@@ -15,7 +15,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import dev.cubentia.app.R
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.editor.ManualCubeEditor
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.content.Case
 import dev.cubentia.domain.content.Stage
@@ -100,7 +100,7 @@ internal fun PlacementScreen(
                             // The Course and the 2-look mini-Course are each numbered from 1, as in Learn (GH #505).
                             listOf(stages, twoLookStages).forEach { list ->
                                 list.forEachIndexed { index, stage ->
-                                    OutlinedButton(
+                                    SecondaryButton(
                                         onClick = { onAccept(stage, false) },
                                         enabled = !accepting,
                                         modifier = Modifier.fillMaxWidth().testTag("placement:stage:${stage.id.value}"),
@@ -216,11 +216,11 @@ private fun PlacementResult(
                 Button(onClick = onScanAgain, modifier = Modifier.testTag("placement:scanAgain")) {
                     Text(strings.resolve(ContentText("btn.placement.scan-again")))
                 }
-                OutlinedButton(onClick = { onAccept(stages.first(), false) }, modifier = Modifier.testTag("placement:startStage1")) {
+                SecondaryButton(onClick = { onAccept(stages.first(), false) }, modifier = Modifier.testTag("placement:startStage1")) {
                     Text(strings.resolve(ContentText("btn.placement.start-stage-1")))
                 }
                 // A solved cube says nothing about skill (GH #324): offer the entry-level picker; it writes nothing itself.
-                OutlinedButton(onClick = onCanAlreadySolve, modifier = Modifier.testTag("placement:canAlreadySolve")) {
+                SecondaryButton(onClick = onCanAlreadySolve, modifier = Modifier.testTag("placement:canAlreadySolve")) {
                     Text(strings.resolve(ContentText("btn.placement.can-already-solve")))
                 }
             }
@@ -252,7 +252,7 @@ private fun PlacementResult(
                     }
                 }
                 (outcome as? PlacementOutcome.NonWhite)?.lastLayerStage?.let { lastLayer ->
-                    OutlinedButton(
+                    SecondaryButton(
                         onClick = { onAccept(lastLayer, false) },
                         enabled = !accepting,
                         modifier = Modifier.testTag("placement:lastLayerAnyway"),
@@ -262,7 +262,7 @@ private fun PlacementResult(
                 }
                 if (outcome is PlacementOutcome.AtLastLayer) {
                     twoLookStages.firstOrNull()?.let { first ->
-                        OutlinedButton(
+                        SecondaryButton(
                             onClick = { onAccept(first, true) },
                             enabled = !accepting,
                             modifier = Modifier.testTag("placement:fasterLastLayer"),
@@ -289,7 +289,7 @@ private fun ChooseAnother(
     strings: ContentStrings,
     accepting: Boolean,
 ) {
-    OutlinedButton(
+    SecondaryButton(
         onClick = flow::chooseAnother,
         enabled = !accepting,
         modifier = Modifier.testTag("placement:chooseAnother"),

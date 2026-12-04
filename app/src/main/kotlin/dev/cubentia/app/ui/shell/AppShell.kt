@@ -481,7 +481,10 @@ private fun ShellContent(
             if (input != null && before.kind == SessionKind.SOLVE_PLAYBACK) {
                 val scanned = solutionStyles.fromAcceptedScan
                 val colors = if (scanned) host.runScanColors() else null
-                host.dispatch(colors) { SessionEvent.SolvePlaybackStarted(input, moves, it, ready.bundle.tutorConfig, scanned) }
+                host.dispatch(colors) {
+                    SessionEvent.SolvePlaybackStarted(input, moves, it, ready.bundle.tutorConfig, scanned, restyle = true)
+                }
+                // A physical restyle of the same cube is already physical, so this changes nothing there.
                 if (before.isPhysical) host.dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
             }
         }
@@ -505,6 +508,7 @@ private fun ShellContent(
                         algorithmStatuses,
                         { host.state.value.revision },
                         { host.state.value.expected },
+                        { effect -> host.dispatch { SessionEvent.MethodSolveDiscarded(effect.effectId, effect.revision, it) } },
                         restartPlayback,
                     )
                 },

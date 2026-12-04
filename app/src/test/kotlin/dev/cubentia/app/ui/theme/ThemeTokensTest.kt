@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Density
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 import kotlin.math.pow
 
 /** AC 1: the theme carries the DESIGN.md tokens, contrast ratios, Plex families and shape radii. */
@@ -114,6 +115,30 @@ class ThemeTokensTest {
             assertAtLeast(4.5, t.onAccent, t.accent, "$name on-accent on accent")
             assertAtLeast(7.0, t.stickerHighlight, t.cubieBody, "$name sticker-highlight on cubie-body")
         }
+    }
+
+    @Test
+    fun `the secondary button border meets 3 to 1 on every surface in both themes (PO 2026-12-03, GH 508)`() {
+        listOf("light" to LightTokens, "dark" to DarkTokens).forEach { (name, t) ->
+            val border = secondaryBorderColor(t, enabled = true)
+            assertEquals(t.inkSecondary, border)
+            t.surfaces.forEach { surface -> assertAtLeast(3.0, border, surface, "$name secondary border on ${hex(surface)}") }
+            assertEquals(t.hairline, secondaryBorderColor(t, enabled = false))
+        }
+    }
+
+    @Test
+    fun `every outlined button is the shared secondary button`() {
+        val shared = File("src/main/kotlin/dev/cubentia/app/ui/theme/SecondaryButton.kt")
+        val sources =
+            listOf("src/main/kotlin", "src/camera/kotlin")
+                .map(::File)
+                .onEach { assertTrue(it.isDirectory, "missing $it") }
+                .flatMap { root -> root.walk().filter { it.extension == "kt" }.toList() }
+        assertTrue(shared in sources, "missing $shared")
+        val raw = Regex("""\bOutlinedButton\b""")
+        val offenders = sources.filter { it != shared && raw.containsMatchIn(it.readText()) }
+        assertEquals(emptyList<File>(), offenders, "use SecondaryButton, whose border meets 3:1")
     }
 
     @Test

@@ -27,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +69,7 @@ import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.render.StickerGlyph
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.DarkTokens
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.continuous.FaceSlot
@@ -155,7 +155,7 @@ internal fun ContinuousQuickScanScreen(
                 }
                 debug.thumbnail?.let { thumbnail -> ModelInputThumbnailView(thumbnail, Modifier.align(Alignment.BottomEnd).padding(4.dp)) }
             }
-            OutlinedButton(
+            SecondaryButton(
                 actions.onClose,
                 Modifier
                     .align(
@@ -228,7 +228,7 @@ internal fun ContinuousQuickScanScreen(
                 contentPadding = padding ?: ButtonDefaults.ContentPadding,
             ) { label("btn.quick-scan.reset", look) }
         } else {
-            OutlinedButton(
+            SecondaryButton(
                 actions.onReset,
                 place.testTag("quickScan:reset"),
                 enabled = actionsEnabled,
@@ -238,7 +238,7 @@ internal fun ContinuousQuickScanScreen(
         }
     }
     val styledFaceByFace: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
-        OutlinedButton(
+        SecondaryButton(
             actions.onFaceByFace,
             place.testTag("quickScan:faceByFace"),
             enabled = actionsEnabled,
@@ -254,7 +254,7 @@ internal fun ContinuousQuickScanScreen(
     // window under 480 dp tall) it shares the last row, so the net keeps a readable cell.
     val offered = state.reviewAndCorrectOffered() && actionsEnabled
     val styledReview: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
-        OutlinedButton(
+        SecondaryButton(
             actions.onReviewAndCorrect,
             if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
             enabled = offered,

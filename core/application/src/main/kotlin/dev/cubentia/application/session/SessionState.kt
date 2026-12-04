@@ -176,6 +176,13 @@ data class SessionState internal constructor(
     val pendingQuickCheck: Effect.QuickCheck? = null,
     /** Latest applied Quick Check evidence. */
     val quickCheck: ObservationCheck? = null,
+    /**
+     * True while [quickCheck] is Unknown and was applied with the Sync State already in mismatch (PO 2026-12-03,
+     * GH #508): the latest check cannot tell how the cube differs, so the held observation (the older one after an
+     * unreadable check, the new one after an unexplained check) is neither adopted nor re-solved.
+     * False whenever [quickCheck] is null.
+     */
+    val unknownAfterMismatch: Boolean = false,
     /** Re-offer after a Learner-started scan was overtaken. */
     val quickCheckRetry: Text? = null,
 ) {
@@ -191,16 +198,16 @@ data class SessionState internal constructor(
 
     /**
      * Solution Playback re-solves from a Full mismatch observation instead of adopting it (PO 2026-11-17): the app
-     * solves the observed cube and restarts playback from it (*Use my cube as it is now*).
+     * solves the observed cube and restarts playback from it (*Use my cube as it is now*). Not while
+     * [unknownAfterMismatch].
      */
-    val canResolveObserved: Boolean get() =
-        syncState == SyncState.PHYSICAL_MISMATCH && observed is PhysicalObservation.Full &&
-            kind == SessionKind.SOLVE_PLAYBACK
+    val canResolveObserved: Boolean get() = holdsFullMismatch && kind == SessionKind.SOLVE_PLAYBACK
 
-    /** Only a moves-taking session may adopt a Full mismatch observation. */
-    val canAdoptObserved: Boolean get() =
-        syncState == SyncState.PHYSICAL_MISMATCH && observed is PhysicalObservation.Full &&
-            kind?.takesMoves == true
+    /** Only a moves-taking session may adopt a Full mismatch observation, and not while [unknownAfterMismatch]. */
+    val canAdoptObserved: Boolean get() = holdsFullMismatch && kind?.takesMoves == true
+
+    private val holdsFullMismatch: Boolean get() =
+        syncState == SyncState.PHYSICAL_MISMATCH && observed is PhysicalObservation.Full && !unknownAfterMismatch
 
     /** Whether the session is currently in virtual or physical mode. */
     val mode: CubeMode get() = if (syncState == SyncState.VIRTUAL) CubeMode.VIRTUAL else CubeMode.PHYSICAL

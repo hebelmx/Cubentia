@@ -20,13 +20,6 @@ deferred:
       _bmad-output/planning-artifacts/ux-designs/ux-RubikXplorer-2026-10-29/EXPERIENCE.md
     severity: medium
   - summary: >-
-      An Unknown result that follows a mismatch still offers the mismatch actions built from the earlier observation (Use my cube adopt or re-solve, Scan all 6 faces, playback Undo).
-    evidence: |-
-      quickObserved keeps syncState and observed for an UNKNOWN check (Story 10.7 for an inconsistent Partial; now also an empty Partial per the PO decision), so offersFullScan, canAdoptObserved and canResolveObserved stay true and the card shows "I can't tell what changed." next to Use my cube, which adopts or re-solves from the earlier Full observation. Pre-existing for the inconsistent Partial path; the spec's action rules follow those flags. PO to decide whether an Unknown result should hide adopt/re-solve.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/lesson/LessonScreen.kt (Quick Check slot actions); app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt (card actions)
-    severity: low
-  - summary: >-
       In a stage practice the Quick Check slot (and so the result card) hides once Story 10.7's suggestion gate closes, while the result stays in the session.
     evidence: |-
       A practice passes afterMismatch = false to quickCheckSuggested, so after a mismatch resolved by a VERIFIED Quick Check away from a boundary the slot is not offered; the stage header chip still shows the Certainty, but the card's frame text and message do not. Pre-existing Story 10.7 gate.
@@ -200,3 +193,5 @@ Status: done
 **Verification:** `./gradlew spotlessApply && ./gradlew spotlessCheck build` -- BUILD SUCCESSFUL (after patches). New tests confirmed in JUnit XML reports.
 
 **Residual risks:** TalkBack announcement count and host layouts at 200% are checked only in Robolectric; the Lenovo/Galaxy device check is the orchestrator's human gate. Implementation ran on Claude after Codex hit its usage limit mid-run.
+
+**Pruned (2026-12-03, GH #508):** the deferral on mismatch actions after an Unknown result was removed from the frontmatter. Fixed by `5fd6d23c` per the product-owner decision of 2026-12-03: adopt and re-solve are hidden; *Scan all 6 faces* and playback *Undo* keep their rules. See `spec-gh-508-po-decisions-code.md`.

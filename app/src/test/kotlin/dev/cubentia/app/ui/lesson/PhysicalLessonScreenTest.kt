@@ -1818,6 +1818,21 @@ class PhysicalLessonScreenTest {
         rule.waitForIdle()
         node("mismatch:scanAll").assertDoesNotExist()
         rule.assertQuickCheckResult("EXPECTED", "Verified")
+        node("mismatch:adopt").assertExists()
+
+        fun observeFromIcon(observation: PhysicalObservation) {
+            val last = captured!!.effectId
+            node("lesson:quickCheck").performScrollTo().performClick()
+            rule.waitUntil(5_000) { captured!!.effectId != last }
+            val check = captured!!
+            runBlocking { host.dispatch { SessionEvent.QuickCheckObserved(check.effectId, check.revision, observation, it) } }
+            rule.waitForIdle()
+        }
+        // An Unknown check after the mismatch takes the adopt action off the screen until a known result (GH #508).
+        observeFromIcon(PhysicalObservation.Partial(emptyMap()))
+        rule.assertQuickCheckResult("EXPECTED", "Unknown", "I can't tell what changed.")
+        node("mismatch:adopt").assertDoesNotExist()
+        observeFromIcon(PhysicalObservation.Full(actual))
         node("mismatch:adopt").performScrollTo().performClick()
         rule.waitUntil(5_000) { host.state.value.expected == actual }
         node("quickCheck:result").assertDoesNotExist()

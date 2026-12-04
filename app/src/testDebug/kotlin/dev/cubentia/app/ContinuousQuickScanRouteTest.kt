@@ -1370,15 +1370,18 @@ class ContinuousQuickScanRouteTest {
 
     /** GH #499: no face kept and none captured: the Editor gets what the live screen's button would have given. */
     @Test fun enterColorsInAHandOverThatKeptNoFaceSeedsWhatQuickScanRead() {
+        // One sticker unread on each face, so none is kept; the rest were read (GH #508: centres alone seed nothing).
+        val faces = listOf(Face.U, Face.F, Face.R)
+        val unread = faces.mapTo(mutableSetOf()) { FaceSlot(it, 0) }
         quickScanActivity { scan, model ->
-            show(listOf(Face.U, Face.F, Face.R), centresOnly = true)
+            show(faces, blanks = unread)
             rule.onNodeWithTag("quickScan:faceByFace").performClick()
             settle(model)
             rule.onNodeWithTag("scanProgress").assertTextEquals("Face 1 of 6")
             rule.onNodeWithTag("scanEnterColors").performClick()
             settle(model)
-            val expected = testHandoff(listOf(Face.U, Face.F, Face.R), centresOnly = true).toFallbackStickers()
-            assertEquals(3, expected.count { it != null })
+            val expected = testHandoff(faces, blanks = unread).toFallbackStickers()
+            assertEquals(24, expected.count { it != null })
             assertEquals(ScanOutcome.FellBackToEditor(expected), outcome(scan.get()))
         }
     }

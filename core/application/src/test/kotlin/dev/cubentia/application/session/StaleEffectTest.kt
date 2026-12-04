@@ -87,4 +87,26 @@ class StaleEffectTest {
         val again = reduce(declined, pending.decline())
         assertEquals(EffectResultDiscarded(pending.effectId, pending.revision, declined.revision), again.state.lastDiscarded)
     }
+
+    @Test
+    fun `a discarded method solve is recorded and changes nothing else`() {
+        val sessions =
+            listOf(
+                started().after(commit(R)),
+                SessionState.IDLE.after(playbackStarted()),
+                SessionState.IDLE.after(playbackStarted(), SessionEvent.ModeSwitched(CubeMode.PHYSICAL, T0)),
+            )
+        for (state in sessions) {
+            val t = reduce(state, SessionEvent.MethodSolveDiscarded(4, state.revision - 1, T0))
+            assertEquals(
+                Transition(state.copy(lastDiscarded = EffectResultDiscarded(4, state.revision - 1, state.revision))),
+                t,
+            )
+        }
+    }
+
+    @Test
+    fun `an idle session ignores a discarded method solve`() {
+        assertEquals(Transition(SessionState.IDLE), reduce(SessionState.IDLE, SessionEvent.MethodSolveDiscarded(4, 0, T0)))
+    }
 }

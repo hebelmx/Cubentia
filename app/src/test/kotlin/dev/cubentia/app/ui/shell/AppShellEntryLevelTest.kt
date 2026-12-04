@@ -427,6 +427,69 @@ class AppShellEntryLevelTest {
         assertEquals(seeded, records)
     }
 
+    // GH #508 (PO 2026-12-03): a suggestion for an already-passed first Stage says "already reached".
+
+    /** A Learn re-placement that scanned [cube] offers *Open Stage* for the already reached [title], and writes nothing. */
+    private fun assertAlreadyReached(
+        cube: CubeState,
+        title: String,
+    ) {
+        val seeded = records.toList()
+        show(welcome = false, placement = true)
+        openSheet()
+        rule.onNodeWithTag("findMyPlace:scan").performClick()
+        waitGone("findMyPlace:scan")
+        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Accepted(cube)) }
+        waitForTag("placement:screen")
+        rule
+            .onNodeWithTag("placement:alreadyReached", useUnmergedTree = true)
+            .assertTextEquals("You've already reached $title.")
+        rule.onNodeWithTag("placement:suggestion", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("placement:start").assertDoesNotExist()
+        rule.onNodeWithTag("placement:openStage").assertTextContains("Open Stage").performClick()
+        waitForTag("stageDetail:title")
+        rule.onNodeWithTag("stageDetail:title").assertTextContains(title)
+        runBlocking { writer.flush() }
+        assertEquals(seeded, records)
+    }
+
+    private fun mixedCube() = CubeState.SOLVED.apply((Notation.parse(SCRAMBLE) as NotationResult.Parsed).moves)
+
+    @Test
+    fun `a Learn re-placement suggesting a completed Cube fundamentals says already reached`() {
+        seedCompleted(*stageLessons(0))
+        assertEquals(StageStatus.COMPLETED, status(0))
+        assertAlreadyReached(mixedCube(), "Cube fundamentals")
+    }
+
+    @Test
+    fun `a Learn re-placement suggesting a skipped Cube fundamentals says already reached`() {
+        records +=
+            ProgressRecord(
+                "seed",
+                records.size + 1L,
+                ProgressEvent.StageSkippedByChoice(bundle.stages[0].id, Instant.fromEpochMilliseconds(0)),
+            )
+        assertEquals(StageStatus.SKIPPED, status(0))
+        assertAlreadyReached(mixedCube(), "Cube fundamentals")
+    }
+
+    @Test
+    fun `a Learn re-placement suggesting a finished First cross says already reached`() {
+        seedCompleted(*stageLessons(0), *stageLessons(1))
+        assertEquals(StageStatus.COMPLETED, status(1))
+        // A solved yellow cross without a white one suggests First cross.
+        val yellowCross = CubeState.SOLVED.apply((Notation.parse("R U R'") as NotationResult.Parsed).moves)
+        assertAlreadyReached(yellowCross, "First cross")
+    }
+
+    @Test
+    fun `a Learn re-placement suggesting a never-passed Cube fundamentals says already reached too`() {
+        // The first Stage is never LOCKED, so the open-or-finished rule holds for it; Welcome still suggests it.
+        assertEquals(StageStatus.IN_PROGRESS, status(0))
+        assertAlreadyReached(mixedCube(), "Cube fundamentals")
+    }
+
     @Test
     fun `a Placement run from Welcome keeps the suggestion and Start for an unlocked Stage`() {
         show(placement = true)

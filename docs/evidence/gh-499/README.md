@@ -6,6 +6,10 @@ base `d794ff77`. Device: headless emulator `GalaxyS24FE_API36` (1080x2340, 450 d
 Path in every emulator run: main app, Solve tab, *Quick Scan*. The camera is the emulator's virtual scene, so no
 sticker is ever read. Emulator screenshots are resized (landscape 1170x540, portrait 540x1170).
 
+After merging `origin/main` with GH #508 (PR #539): outlined buttons are now `SecondaryButton`, with a darker border
+than in the screenshots here, which predate the merge; the layout tests pass unchanged on the merged tree. Also from
+GH #508, a scan that read no non-centre sticker opens a blank Editor.
+
 ## Landscape phone at 200% font: nothing scrolls
 
 The side panel and the scan cards do not scroll. The camera pane keeps the shape and size it had before.

@@ -40,6 +40,7 @@ import dev.cubentia.app.ui.editor.EditorFixtures
 import dev.cubentia.app.ui.editor.HeldDispatcher
 import dev.cubentia.app.ui.editor.LocalTurnSearchDispatcher
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
+import dev.cubentia.app.ui.lesson.assertQuickCheckResult
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.solve.SolvePhase
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -62,6 +63,7 @@ import dev.cubentia.application.session.SessionEvent
 import dev.cubentia.application.session.SessionKind
 import dev.cubentia.application.session.SessionSnapshot
 import dev.cubentia.application.session.SessionState
+import dev.cubentia.application.session.SyncState
 import dev.cubentia.application.session.reduce
 import dev.cubentia.application.usecase.MethodSolveFunction
 import dev.cubentia.domain.content.AlgorithmId
@@ -911,6 +913,124 @@ class AppShellSolveTest {
         assertEquals(emptySet<Face>(), restarted.touchedSinceVerified)
         // The run-scan colors survive the restart for this run's Quick Checks (GH #172).
         assertEquals(colors, host.runScanColors())
+    }
+
+    @Test fun anUnknownCheckDropsAReSolveInFlightAndItsProgressLine() {
+        val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
+        val started = mutableListOf<dev.cubentia.application.session.Effect.QuickCheck>()
+        show(
+            cameraScan = FlagLevel.GA,
+            quickCheck =
+                dev.cubentia.app.scan
+                    .QuickCheckCapture { started += it },
+        )
+        startPlaybackFromTheEditor(cube, shortest)
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+
+        fun answer(observation: dev.cubentia.domain.recognition.PhysicalObservation) {
+            val count = started.size
+            click("playback:quickCheck")
+            rule.waitUntil(10000) { started.size > count }
+            val check = started.last()
+            runBlocking { host.dispatch { SessionEvent.QuickCheckObserved(check.effectId, check.revision, observation, it) } }
+            rule.waitUntil(10000) { host.state.value.pendingQuickCheck == null }
+            rule.waitForIdle()
+        }
+        answer(
+            dev.cubentia.domain.recognition.PhysicalObservation
+                .Full(cube.apply(FaceTurn(Face.U, Turn.CLOCKWISE))),
+        )
+        // Held within SolveCube's deadline, so the re-solve is still in flight when the Unknown check arrives.
+        val gate = CompletableDeferred<Unit>()
+        solver =
+            CubeSolver {
+                withContext(NonCancellable) { gate.await() }
+                SolveResult.Solved(listOf(FaceTurn(Face.U, Turn.COUNTERCLOCKWISE), FaceTurn(Face.R, Turn.COUNTERCLOCKWISE)))
+            }
+        click("playback:useMyCube")
+        rule.waitUntil(10000) { rule.onAllNodesWithTag("playback:resolving").fetchSemanticsNodes().size == 1 }
+        val before = host.state.value
+
+        answer(
+            dev.cubentia.domain.recognition.PhysicalObservation
+                .Partial(emptyMap()),
+        )
+        rule.onNodeWithTag("playback:resolving").assertDoesNotExist()
+        rule.onNodeWithTag("playback:useMyCube").assertDoesNotExist()
+        gate.complete(Unit)
+        rule.waitUntil(10000) { flow.phase.value == SolvePhase.Home }
+        rule.waitForIdle()
+        assertEquals(before.revision, host.state.value.revision)
+        assertEquals(cube, host.state.value.expected)
+        assertEquals(shortest, host.state.value.solution)
+        rule.onNodeWithTag("playback:resolveError").assertDoesNotExist()
+    }
+
+    @Test fun aStyleChangeOnTheRealCubeKeepsTheVerifiedQuickCheckCardOverTheNewMoves() {
+        val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
+        val started = mutableListOf<dev.cubentia.application.session.Effect.QuickCheck>()
+        show(
+            cameraScan = FlagLevel.GA,
+            quickCheck =
+                dev.cubentia.app.scan
+                    .QuickCheckCapture { started += it },
+        )
+        startPlaybackFromTheEditor(cube, shortest)
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+        click("playback:quickCheck")
+        rule.waitUntil(10000) { started.isNotEmpty() }
+        val check = started.single()
+        runBlocking {
+            host.dispatch {
+                SessionEvent.QuickCheckObserved(
+                    check.effectId,
+                    check.revision,
+                    dev.cubentia.domain.recognition.PhysicalObservation
+                        .Full(cube),
+                    it,
+                )
+            }
+        }
+        rule.waitUntil(10000) { host.state.value.syncState == SyncState.PHYSICAL_VERIFIED }
+        rule.waitForIdle()
+        rule.assertQuickCheckResult("VERIFIED", "Verified")
+        val before = host.state.value
+
+        chooseBeginnerAndAwaitRestart()
+
+        val after = host.state.value
+        assertNotEquals(shortest, after.solution)
+        assertEquals(SyncState.PHYSICAL_VERIFIED, after.syncState)
+        assertEquals(before.quickCheck, after.quickCheck)
+        assertEquals(before.observed, after.observed)
+        rule.onNodeWithTag("playback:counter").assertTextEquals("0 / " + after.solution.size)
+        rule.assertQuickCheckResult("VERIFIED", "Verified")
+    }
+
+    @Test fun aStaleStyleBuildIsRecordedInTheSession() {
+        val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
+        show()
+        startPlaybackFromTheEditor(cube, shortest)
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+        holdABeginnerBuild()
+        val issuedAt = host.state.value.revision
+        // The session moves on and the build completes before the shell recomposes to cancel it: no rule call in between.
+        runBlocking { host.dispatch { SessionEvent.PhysicalConfirmed(shortest.first(), it) } }
+        searchHeld.set(false)
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (host.state.value.lastDiscarded == null && System.nanoTime() < deadline) Thread.sleep(2)
+        rule.waitForIdle()
+        val discarded = checkNotNull(host.state.value.lastDiscarded)
+        assertEquals(issuedAt, discarded.issuedRevision)
+        assertEquals(issuedAt + 1, discarded.currentRevision)
+        assertEquals(shortest, host.state.value.solution)
+        assertNull(styles.state.value.building)
     }
 
     /** Taps Beginner and waits until its solution has restarted the session, back in physical mode when it was. */

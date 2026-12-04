@@ -22,7 +22,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +51,7 @@ import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.ui.beta.BetaNote
 import dev.cubentia.app.ui.library.RecognitionDiagramView
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.application.session.SyncState
 import dev.cubentia.domain.content.AlgorithmId
@@ -266,7 +266,7 @@ internal fun LessonPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onDidSomethingElse,
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.weight(1f).heightIn(min = Spacing.touchMin).testTag("lesson:didSomethingElse"),
@@ -360,7 +360,7 @@ internal fun LessonPanel(
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onHint,
                     enabled = hintEnabled,
                     shape = MaterialTheme.shapes.medium,
