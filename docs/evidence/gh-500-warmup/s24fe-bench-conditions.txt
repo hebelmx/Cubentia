@@ -1,0 +1,66 @@
+## original install
+sha256 30c017c212ad58a731faf0369c4a08eec22b8b716defac26b8fd5b6a37f4c4de
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-03 00:22:02
+        android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      arm64: [status=verify] [reason=vdex] [primary-abi]
+## benchmark apk
+a9f47bc85b8fe93af4b71171700554584507d7ec7337fcadc02313493b3bc1ff  app/build/outputs/apk/benchmark/app-benchmark.apk
+## benchmark install
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-03 22:11:16
+        android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      arm64: [status=verify] [reason=install] [primary-abi]
+## before s24fe
+Thu Dec  3 10:11:16 PM CST 2026
+  AC powered: false
+  USB powered: true
+  Wireless powered: false
+  status: 2
+  level: 35
+  temperature: 289
+Thermal Status: 0
+low_power: 1
+MemTotal:        7397724 kB
+MemFree:          119332 kB
+MemAvailable:    2434580 kB
+SwapTotal:       8388604 kB
+SwapFree:        4752972 kB
+18.35 18.04 18.13 15/6557 22642
+## loadavg index 0 BEGINNER: 18.35 18.04 18.13 1/6673 23059
+## loadavg index 0 TWO_LOOK: 18.81 18.14 18.16 2/6665 23293
+## loadavg index 0 FULL_OLL_PLL: 18.81 18.14 18.16 1/6658 23544
+## loadavg index 50 BEGINNER: 18.33 18.08 18.14 1/6650 26644
+## loadavg index 50 TWO_LOOK: 18.33 18.08 18.14 1/6646 26876
+## loadavg index 50 FULL_OLL_PLL: 18.22 18.06 18.13 2/6681 27180
+## loadavg index 100 BEGINNER: 18.77 18.24 18.19 2/6020 30473
+## loadavg index 100 TWO_LOOK: 18.77 18.24 18.19 1/6016 30698
+## loadavg index 100 FULL_OLL_PLL: 18.63 18.22 18.18 1/5995 30940
+## loadavg index 150 BEGINNER: 18.56 18.23 18.19 1/6002 3592
+## loadavg index 150 TWO_LOOK: 18.52 18.23 18.19 1/6000 3870
+## loadavg index 150 FULL_OLL_PLL: 18.52 18.23 18.19 1/5999 4141
+## loadavg index 200 BEGINNER: 18.86 18.33 18.22 2/6001 7802
+## loadavg index 200 TWO_LOOK: 18.71 18.31 18.22 3/6002 8081
+## loadavg index 200 FULL_OLL_PLL: 18.71 18.31 18.22 1/6001 8313
+## after s24fe
+Thu Dec  3 10:14:08 PM CST 2026
+  AC powered: false
+  USB powered: true
+  Wireless powered: false
+  status: 2
+  level: 35
+  temperature: 337
+Thermal Status: 0
+low_power: 1
+MemTotal:        7397724 kB
+MemFree:          341644 kB
+MemAvailable:    2434508 kB
+SwapTotal:       8388604 kB
+SwapFree:        5712608 kB
+18.99 18.42 18.26 2/5970 11433
+## restored install
+sha256 30c017c212ad58a731faf0369c4a08eec22b8b716defac26b8fd5b6a37f4c4de
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    lastUpdateTime=2026-12-03 22:14:09
+        android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      arm64: [status=verify] [reason=install] [primary-abi]

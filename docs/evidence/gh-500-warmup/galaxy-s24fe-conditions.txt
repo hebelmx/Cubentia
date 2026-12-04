@@ -1,3 +1,5 @@
+# EARLIER ATTEMPT (device locked), superseded: the S24 FE was measured later the same day, see
+# s24fe-bench-conditions.txt and s24fe-busy-bench-conditions.txt.
 # Galaxy S24 FE SM-S721U1 (wireless adb): read-only, filtered observations, 2026-12-03 (CST).
 # Nothing was woken, unlocked, installed or started on it.
 

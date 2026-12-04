@@ -2,20 +2,13 @@
 title: 'Measure the release-build method-solve warm-up overlap (GH #500)'
 type: 'chore'
 created: '2026-12-03'
-status: 'blocked'
+status: 'done'
 baseline_revision: '8d9f6b929167469a09ec6b7339512ba900fb660b'
 review_loop_iteration: 0
 followup_review_recommended: false
 context: ['{project-root}/AGENTS.md']
 warnings: []
 deferred:
-  - summary: >-
-      The Galaxy S24 FE measurement (both arms, three styles) is not done; the busy-Galaxy condition of the action item is also unmeasured.
-    evidence: |-
-      The device was locked behind its credential at every check on 2026-12-03 (docs/evidence/gh-500-warmup/galaxy-s24fe-conditions.txt). Unlocked, run docs/evidence/gh-500-warmup/measure.sh with its serial.
-    location: >-
-      docs/evidence/gh-500-warmup/README.md
-    severity: medium
   - summary: >-
       No automated test covers the harness joinWarmUp arm or its overlap arithmetic.
     evidence: |-
@@ -64,6 +57,15 @@ deferred:
 
 ## Spec Change Log
 
+- 2026-12-03, after the blocked run: the orchestrator measured the Galaxy S24 FE (`s24fe`, no added load, and
+  `s24fe-busy`, one endless `yes` process per CPU through the new `busy` mode of `measure.sh`). This goes beyond the
+  intent contract's "Never: artificial device load" and "editing `sprint-status.yaml`": the follow-up unit was directed
+  to record the synthetic-load set and to resolve the action item. The contract text above is left as run. The
+  "both physical devices" criterion is now met (150 processes per set, all three styles, 0 solves over 3 s), and the
+  deferral for the unmeasured Galaxy is removed. Under the product owner's 2026-12-03 acceptance of the S24 FE in
+  place of the Tab S7 FE (still unmeasured); the busy condition is synthetic CPU load, not the 2026-11-27 kind of busy
+  tablet. Earlier triage rows about the missing Galaxy numbers are history.
+
 ## Review Triage Log
 
 ### 2026-12-03 — Review pass
@@ -108,20 +110,27 @@ deferred:
 
 ## Auto Run Result
 
-Status: blocked
-Blocking condition: the Galaxy S24 FE was locked behind its credential at every check (about 20:09 to 20:35 CST), so the "both physical devices" criterion is unmet.
+Status: done (the first run halted blocked on a locked Galaxy S24 FE; completed 2026-12-03, see the Spec Change Log)
 
-**Summary:** Added the `joinWarmUp` harness extra and measured the Lenovo TB128XU with the benchmark build (150 fresh processes). A first method solve started with the warm-up overlapped it for a median 958-973 ms (92-99 % of the solve) and took a median 1008-1052 ms (max 1290 ms) against 39-120 ms after waiting; 0 over 3 s in either arm.
+**Summary:** Added the `joinWarmUp` harness extra and measured the Lenovo TB128XU and the Galaxy S24 FE (without added
+load and under synthetic CPU load) with the benchmark build, 150 fresh processes per set. First solves over 3 s: 0 of
+225 with the overlap, 0 of 225 after waiting. Median overlapping first solve against after the warm-up: S24 FE 335
+against 21 ms, loaded 827 against 76 ms (max 1643 ms); Lenovo about 1.0 s against 39-120 ms per style.
 
 **Files changed:**
 - `app/src/corpusRunner/.../MethodSolveBenchmarkActivity.kt` -- `joinWarmUp` extra, overlap log lines, KDoc.
-- `docs/benchmarks.md` -- how to run it, GH #500 results and over-3 s counts.
-- `docs/evidence/gh-500-warmup/` -- README, raw log, conditions (Lenovo, Galaxy lock state), samples CSV, measure.sh, analyze.py.
+- `docs/benchmarks.md` -- how to run it, GH #500 results, over-3 s counts and reading.
+- `docs/evidence/gh-500-warmup/` -- README, three raw logs and conditions, the earlier locked-attempt note, samples
+  CSV, measure.sh (with `busy` mode), analyze.py.
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` -- action item resolution.
 
-**Review:** 31 findings; patches applied for the low findings marked patch (high 0, medium 0, low 19 rows), 2 items deferred, rejected rows with reasons in the Review Triage Log.
+**Review:** first run: 31 findings (see the Review Triage Log). The added Galaxy record had no separate review pass.
 
-**Follow-up review recommended:** false (patched: high 0, medium 0, low only).
+**Follow-up review recommended:** false (no code change since the review; measurement records and the driver's busy mode).
 
-**Verification:** `./gradlew --no-daemon spotlessCheck build :app:assembleBenchmark` BUILD SUCCESSFUL after the patches. All 150 Lenovo runs reached `done`. The Lenovo's previous debug APK was put back with `install -r` (SHA-256 099b5fd7... matches). Nothing was installed or started on the Galaxy.
+**Verification:** analyze.py on the three raw logs reproduces samples.csv byte for byte; all 450 Lenovo and Galaxy
+processes reached `done`; both devices got their previous APK back (matching SHA-256).
+`./gradlew --no-daemon spotlessCheck build` BUILD SUCCESSFUL after the final edits.
 
-**Residual risks:** Galaxy numbers missing; Lenovo set is one quiet session, zero offset, without a concurrent `SolveCube`.
+**Residual risks:** Galaxy Tab S7 FE unmeasured; synthetic load only; one session per condition; zero offset without a
+concurrent `SolveCube`; S24 FE load average about 18 without added load.

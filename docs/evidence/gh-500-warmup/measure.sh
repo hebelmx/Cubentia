@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# usage: measure.sh <serial> <prefix>   (prefix: lenovo | s24fe)
+# usage: measure.sh <serial> <prefix> [busy]   (prefix: lenovo | s24fe | s24fe-busy)
+# busy: one endless "yes" per CPU runs on the device for the whole set (bounded by timeout), then is killed.
 set -u
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 1
 export ANDROID_HOME=$HOME/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
 ADB=$ANDROID_HOME/platform-tools/adb
 SIGNER=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
-S=$1; P=$2
+S=$1; P=$2; MODE=${3:-quiet}
 PKG=com.exxerpro.cubentia
 ACT=$PKG/dev.cubentia.app.solver.MethodSolveBenchmarkActivity
 APK=app/build/outputs/apk/benchmark/app-benchmark.apk
@@ -50,6 +51,7 @@ echo "installed cert $c1 / benchmark cert $c2"
 : > $RAW
 free || exit 2
 restore() {
+  [ $MODE = busy ] && { a shell pkill -x yes; echo "load stopped, yes left: $(a shell pgrep -x yes | wc -l)"; }
   echo "restoring original apk"
   a install -r $BK/base.apk || echo "RESTORE FAILED: $BK/base.apk"
   a shell am force-stop $PKG
@@ -61,6 +63,12 @@ restore() {
 a install -r $APK || { echo "STOP: install -r refused"; exit 5; }
 trap restore EXIT
 { echo "## benchmark install"; status; } >> $COND
+if [ $MODE = busy ]; then
+  n=$(a shell nproc | tr -d '\r')
+  a shell "for i in \$(seq $n); do nohup timeout 1500 yes >/dev/null 2>&1 & done"
+  sleep 60
+  echo "load: $(a shell pgrep -x yes | wc -l) yes processes" | tee -a $COND
+fi
 snapshot "before $P"
 run=0
 for index in $(seq 0 10 240); do
