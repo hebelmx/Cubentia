@@ -1,3 +1,4 @@
+    5. **Recognize case** (releases after 0.11.1). With a cube whose first two layers are solved (white first, yellow last layer), ask the Learner to find which case it is: Library → *Recognize case*, scan, *Accept*, then open the named case. Record the result shown and whether it matches the prepared case.
 # Cubentia beginner pilot session
 
 Recruit approximately eight beginners. (Product owner, 2026-12-02: adults only, and the release goes ahead with the testers actually recruited, even if fewer.) Arrange sessions early enough to fix usability issues before production. The facilitator records observations outside the app; Cubentia remains offline with no telemetry, analytics or accounts (NFR-8). From 0.11.0 its only permission is the camera, asked for when the Learner chooses to scan; frames are read on the device and never saved or sent.
@@ -32,7 +33,7 @@ Record participant code, date, facilitator, app version/versionCode, device/Andr
 
 Scan tasks (task 6) also fill one row of this table each:
 
-| Participant code / build | Scan flow (Guided / Placement / Quick Scan / Quick Check) | Camera permission (granted / denied) | Valid on first attempt (SM-8) | Result (valid cube, sides N/6, Stage suggested or already reached, Quick Check result) | Corrections in Scan Review | Elapsed time | Fallback used (Scan face by face / Enter colors instead / Choose my level / none) | Facilitator help | Severity 1–4 / issue reference |
+| Participant code / build | Scan flow (Guided / Placement / Quick Scan / Quick Check / Recognize case) | Camera permission (granted / denied) | Valid on first attempt (SM-8) | Result (valid cube, sides N/6, Stage suggested or already reached, Quick Check result) | Corrections in Scan Review | Elapsed time | Fallback used (Scan face by face / Enter colors instead / Choose my level / none) | Facilitator help | Severity 1–4 / issue reference |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | | | | |
 

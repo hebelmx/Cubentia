@@ -61,7 +61,7 @@ FR-24: Color Calibration from the six centers; stickers classified against the c
 FR-25: Scan to solve in *Solve my cube*: scan → correct → validate → solve → playback without leaving the flow; Solver never called on an unvalidated Scan Result; camera permission denied → Manual Cube Editor.
 FR-26: Quick Check in Physical-cube Mode (Guided 6-face Scan or only affected faces, ≤ 2 captures [ASSUMPTION]): match → recorded *verified*; mismatch → observed faces become Diagnosis evidence; *verified* only when exactly one candidate Move sequence fits, and a Quick Check of only some faces verifies only a match (a mismatch is verified only by a Guided 6-face Scan), otherwise *likely* + offer a Guided 6-face Scan *(SCP 2026-11-17)*; Learner can adopt the observed state for Guided recovery; offered at milestones and after mismatches, available at any step including mid-Algorithm (SCP 2026-11-20, #208), never required.
 FR-27: Placement: scan a cube, evaluate every Stage Predicate, suggest the first unmet Stage (white cross only [ASSUMPTION]); Learner accepts or picks another; earlier Stages marked *skipped by placement*, never *mastered*, always revisitable; the result states what the scan saw and why, with a ≤ 2-Moves-from-solved outcome first (#251); re-placement from outside Welcome only adds progress (#252) (SCP 2026-11-20).
-FR-28: Recognize an OLL/PLL Case from two opposite top-corner captures (yellow on top; U + two sides each): compare against every Case's derived pattern under AUF and intersect the captures' candidates; ambiguous → list candidates and offer another angle; no fit → say so; F2L not solved → say so and offer Placement; offer (never force) an Algorithm Status change.
+FR-28: Recognize an OLL/PLL Case from the Guided 6-face Scan or the Manual Cube Editor (last layer yellow, any holding): compare against every Case's derived pattern under AUF; more than one fit → list candidates; no fit → say so; last layer solved → say so; F2L not solved → say so and offer Placement; offer (never force) an Algorithm Status change; never change the current session. *(SCP 2026-12-04 recognize-case-grid-scan)*
 FR-29 (P1, out of MVP scope): recognition and execution drills with spaced repetition and a per-Algorithm mastery rule separate from Algorithm Status.
 FR-30 (v1.0, SCP 2026-11-20, #210): method-aware solutions (beginner, 2-look, full OLL + PLL) built from the Course's predicates and Library Algorithms, segment-tagged by Stage or Case, preferring *Learning*/*Learned* Algorithms; the Solve tab keeps the optimal solution as default.
 
@@ -2260,7 +2260,7 @@ So that the app, the public privacy policy, Play Console and the store listing a
 
 **Runs** once per release in which at least one camera flag leaves OFF; it is reopened (or copied as 10.11-n) for each such release. **Depends on** Story 10.8's recommendation, or a PO level decision recorded in the PRD memlog with its evidence, for every raised feature, and on Stories 12.3, 12.4 and 13.6 being done. *(SCP 2026-11-24 camera-release-timeline: 12.5 removed, superseding §6 Q5. A run may ship to the internal, closed and open testing tracks before 12.5. Production stays in 12.5, as a new `v1.0.0` tag cut from main with the same flag levels. A run that raises `QUICK_SCAN` also depends on: the new Quick Scan port stories being done with their BETA call recorded, the Lenovo TB128XU staying the gating minimum unless a separate PO decision changes it; the spike session's SCP amending the architecture spine and PRD (AD-9 reader of record, AD-18 composition, `ShadowReaderPolicy`, `CameraSizePolicy`, FR-22 and §4.8's out-of-scope "continuous video"); and `:app:checkCameraSize` and `:app:checkReleaseSize` headroom measured with the new models in (the research estimate is about 2.0–2.5 MB).)* *(SCP 2026-11-25 continuous-scan-enhancement: queued after Stories 10.36 and 12.18. **12.18 is a hard dependency.** 10.36 is not: when Story 10.33 records `QUICK_SCAN` BETA, the PO may start 10.11 before 10.36 is done; when 10.33 records OFF, or the PO defers the call, the `QUICK_SCAN` level is decided from Story 10.36's results (its AC5), and the run either raises it in `0.11.0` or leaves it to a 10.11-n.)* *(SCP 2026-11-24 continuous-quick-scan: the spine/PRD/UX amendments are applied and the 3-device R8 benchmark is closed in PR #366 with Lenovo TB128XU kept as gating minimum (`33.74 ms`, ~30 FPS). Raising `QUICK_SCAN` now depends specifically on Stories **10.30–10.33** being done, including Story 10.31/10.33's minified `0.11.0`-profile size check (`< 30 MB`) and Story 10.33's PO BETA call recorded in the PRD memlog.)* **Human gates:** the PO's per-feature level decision; the site-repository PR; Play Console.
 
-*(SCP 2026-11-21 quick-scan-side-face-accuracy: the first run raises `CAMERA_SCAN` and `PLACEMENT` only; `QUICK_SCAN` is raised by a later 10.11-n once Story 10.21's BETA call passes.)* *(SCP 2026-11-24 camera-release-timeline, superseding SCP 2026-11-21: the first run, release 0.11.0, raises `CAMERA_SCAN` to GA and `PLACEMENT` to BETA, following Story 10.8, and `QUICK_SCAN` to BETA only when the `QUICK_SCAN` preconditions under Depends hold (Stories 10.30–10.33 done and 10.33 BETA call recorded, SCP 2026-11-24 continuous-quick-scan). Otherwise it raises `CAMERA_SCAN` and `PLACEMENT` only, and `QUICK_SCAN` follows in a 10.11-n (0.11.x); the PO decides at 10.11 start. `CASE_RECOGNITION` stays OFF in 0.11.0.)*
+*(SCP 2026-11-21 quick-scan-side-face-accuracy: the first run raises `CAMERA_SCAN` and `PLACEMENT` only; `QUICK_SCAN` is raised by a later 10.11-n once Story 10.21's BETA call passes.)* *(SCP 2026-11-24 camera-release-timeline, superseding SCP 2026-11-21: the first run, release 0.11.0, raises `CAMERA_SCAN` to GA and `PLACEMENT` to BETA, following Story 10.8, and `QUICK_SCAN` to BETA only when the `QUICK_SCAN` preconditions under Depends hold (Stories 10.30–10.33 done and 10.33 BETA call recorded, SCP 2026-11-24 continuous-quick-scan). Otherwise it raises `CAMERA_SCAN` and `PLACEMENT` only, and `QUICK_SCAN` follows in a 10.11-n (0.11.x); the PO decides at 10.11 start. `CASE_RECOGNITION` stays OFF in 0.11.0.)* *(SCP 2026-12-04 recognize-case-grid-scan, run 2: `CASE_RECOGNITION` goes to GA for the first release after 0.11.1, with Story 11.4 as its entry point; PO: build it, but no beta label.)*
 
 **Acceptance Criteria:**
 
@@ -3466,6 +3466,8 @@ So that I can look up the right Algorithm.
 
 **Human gate:** capture acceptance on a device with the stickered cube (device session C); matching is JVM-tested.
 
+*(SCP 2026-12-04 recognize-case-grid-scan: the two-corner capture below is superseded by Story 11.4. It remains as code for the `cornerR8` test build only.)*
+
 **Acceptance Criteria:**
 
 **Given** `CASE_RECOGNITION` is BETA or GA
@@ -3491,6 +3493,42 @@ So that I can look up the right Algorithm.
 **Given** no saved Color Calibration, a camera denial, or *Enter colors instead* *(SCP 2026-11-18)*
 **When** Recognize opens
 **Then** Color Calibration runs once and returns to the capture (closing it unsaved returns to the Library), or the Manual Cube Editor opens and its accepted cube goes through the same matching
+
+### Story 11.4: Recognize case from the Guided 6-face Scan
+
+*(Added by SCP 2026-12-04 recognize-case-grid-scan; PO: "build it, but no beta label". It is also Story 10.11 run 2.)*
+
+As a Learner practicing the last layer,
+I want *Recognize case* to scan my cube the same way *Scan my cube* does,
+So that I can look up the right Algorithm in the released app.
+
+**Refs:** FR-28, FR-18, FR-21, FR-27 · AD-9, AD-18, AD-19 · UX Flow 5
+
+**Acceptance Criteria:**
+
+**Given** release or benchmark levels (`CASE_RECOGNITION` GA)
+**When** the Library opens and *Recognize case* is tapped
+**Then** the button has no beta label and the Guided 6-face Scan opens, with its calibration, review and accept steps
+
+**Given** an accepted scan or Manual Cube Editor cube with the first two layers solved
+**When** it is recognized
+**Then** the OLL or PLL Case is named in any holding through `LastLayerMatcher`, and tapping it opens that Algorithm detail with its Demonstration playing (solved with yellow on top, then R U R' U R U2 R', is "OLL 26")
+
+**Given** unsolved first two layers, or a solved last layer
+**When** recognized
+**Then** the app says so
+
+**Given** a live solve or lesson session
+**When** a recognition runs
+**Then** the session is unchanged
+
+**Given** a cancelled scan, a camera denial or *Enter colors instead*
+**When** the scan returns
+**Then** the Library or the Manual Cube Editor shows, and an earlier input still being evaluated never replaces the editor
+
+**Given** release or benchmark
+**When** built
+**Then** no corner source set or `corner_keypoints.tflite` is composed (`debug` and `cornerR8` keep them), `CAMERA` stays the only runtime permission, and the release stays below 30,000,000 bytes
 
 ## Epic 12: Release-ready for learners and reviewers
 

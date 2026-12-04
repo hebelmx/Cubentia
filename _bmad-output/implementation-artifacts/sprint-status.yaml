@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-03-2026 16:18'
+last_updated: '12-04-2026 17:45'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -142,7 +142,8 @@ development_status:
   10-8-recognition-test-matrix-and-ga-beta-decision: done
   10-9-keep-camera-code-out-of-a-release-whose-camera-flags-are-off: done
   10-10-live-recognition-baseline-and-fixture-recorder: done
-  10-11-raise-a-camera-feature-above-off-for-a-release: done
+  # Run 2 (2026-12-04, SCP recognize-case-grid-scan): CASE_RECOGNITION to GA; site wording check, Play Console, listing, device check and tag still owed.
+  10-11-raise-a-camera-feature-above-off-for-a-release: in-progress
   10-12-fixture-recorder-a-phone-operator-can-finish-quickly: done
   10-13-choose-the-recognition-approach-oq-7: done
   10-14-scan-each-face-in-any-rotation: done
@@ -167,10 +168,11 @@ development_status:
   10-23-a-shadow-sticker-reader-runs-beside-the-kotlin-reads: done
   epic-10-retrospective: optional
 
-  epic-11: done
+  epic-11: in-progress
   11-1-quick-scan-from-two-corners: done
   11-2-start-the-course-from-my-cube-placement: done
   11-3-recognize-an-oll-pll-case: done
+  11-4-recognize-case-from-the-guided-6-face-scan: ready-for-dev
   epic-11-retrospective: done
 
   epic-12: in-progress
@@ -4356,3 +4358,15 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-lenovo-playback-bench-harness.md"
+  - id: "story-11.4-device-check-and-release-steps"
+    epic: 10
+    action: "Before the release that ships Recognize case: check Library > Recognize case on a device with the release build (PRD gate 6, FR-28 targets), check the site privacy page wording, paste docs/store/listing-next-recognize-case.md, re-confirm Data safety, choose the version and push the tag (high; owed by 10.11 run 2)"
+    owner: "PO (hebelmx)"
+    status: open
+    ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-04-recognize-case-grid-scan.md"
+  - id: "story-11.4-deferred-remove-corner-capture"
+    epic: 11
+    action: "Remove the retired two-corner Recognize code: CaseCaptureContract, ScanLauncher.caseCaptureIntent, the corner capture mode of GuidedScanActivity, RecognizeCase.fromCorners, the camera input of RecognizeFlowViewModel, msg.recognize hold strings, app/src/camera/corner and its debug and cornerR8 composition, once the cornerR8 corner test is retired (low)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-04-recognize-case-grid-scan.md"

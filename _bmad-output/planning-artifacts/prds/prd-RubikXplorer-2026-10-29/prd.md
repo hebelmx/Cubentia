@@ -103,7 +103,7 @@ These principles break ties wherever the FRs leave a choice to UX, curriculum au
 
 - **UJ-5. Diego asks "which OLL is this?"** *(v1.0, flag-gated)*
   - **Persona + context:** Diego (UJ-2) is practicing on a friend's Scramble and doesn't recognize the top-layer pattern.
-  - **Path:** he solves the first two layers, opens *Recognize case*, and photographs the cube from one top corner, then from the opposite one.
+  - **Path:** he solves the first two layers, opens *Recognize case*, and scans the cube face by face with the Guided 6-face Scan *(SCP 2026-12-04 recognize-case-grid-scan)*.
   - **Climax:** the app reports "OLL 45 · T-shape". He taps it, and the app opens that Algorithm in the Algorithm Library and plays its Demonstration.
   - **Resolution:** he performs the Algorithm, and the app offers to set it to *Learning*. He accepts.
 
@@ -542,11 +542,12 @@ The Learner can scan any scrambled or partly solved cube, and the tutor suggests
 - An onboarded Learner can run Placement again from outside Welcome without resetting progress. A re-placement only adds progress: it never re-locks or downgrades a Stage and never erases Lesson completions, Checkpoints, attempts or Algorithm Statuses. *(SCP 2026-11-20, #252)*
 
 #### FR-28: Recognize an OLL/PLL Case
-The Learner can scan the top layer, and the app names its OLL or PLL Case; tapping the result opens the Algorithm in the Algorithm Library and plays its Demonstration. The scan is two captures of opposite top corners, yellow on top, each showing the U face and two side faces; together they show every side, so the first two layers are checked before a Case is named (SCP 2026-11-18). Realizes UJ-5.
+The Learner can scan their cube, and the app names its last-layer OLL or PLL Case; tapping the result opens the Algorithm in the Algorithm Library and plays its Demonstration. The scan is the Guided 6-face Scan, with its calibration, review and accept steps, or a cube entered in the Manual Cube Editor; the whole cube is read, so the first two layers are checked before a Case is named. The last layer is yellow (white is the first layer), however the cube is turned *(SCP 2026-12-04 recognize-case-grid-scan; supersedes the two opposite corner captures of SCP 2026-11-18)*. Realizes UJ-5.
 
 **Consequences (testable):**
 - The scanned LL stickers are compared with every Case's derived pattern (FR-18), allowing for any U-layer rotation (AUF).
-- The candidate Cases from each capture are intersected. If more than one Case remains, the app lists the candidates and offers another angle, which intersects again. It never picks one silently. If no Case remains, the app says it couldn't match the cube to a Case.
+- An accepted cube with the first two layers solved names its Case: the OLL Case while the last layer is not oriented, the PLL Case once it is, or says the last layer is already solved. The app never picks silently between Cases: should more than one fit, it lists them; if none fits, it says it couldn't match the cube to a Case.
+- Recognizing never changes the Learner's current solve or lesson session *(SCP 2026-12-04 recognize-case-grid-scan)*.
 - If the first two layers are not solved, the app says the cube isn't at the last layer yet and offers Placement (FR-27).
 - The app offers, but never forces, a change to the Algorithm Status.
 
@@ -557,7 +558,7 @@ The Learner can scan the top layer, and the app names its OLL or PLL Case; tappi
 | Guided 6-face Scan | ≥ 98% of scans reach a valid state after at most 3 sticker corrections, and ≥ 99.5% of stickers are read correctly under normal indoor light. | < 45 s for a repeat user |
 | Quick Scan (GA) | ≥ 95% of scans reach a valid state after at most 3 corrections (Guided 6-face Scan fallback allowed). Below this it ships as "beta". | < 15 s |
 | Quick Check | 0 false *verified* results in the scenario suite. A matching cube is confirmed in ≥ 98% of checks. | ≤ 2 captures |
-| Case recognition | ≤ 1% wrong Case named, counted only when a single Case is named. Ambiguous scans list candidates. | result < 1 s after capture |
+| Case recognition | ≤ 1% wrong Case named, counted only when a single Case is named. Ambiguous scans list candidates. | result < 1 s after the cube is accepted *(SCP 2026-12-04)* |
 | Confidence calibration (all modes) | At most 0.1% of all stickers are both misread and marked *confident*. | — |
 
 - **Privacy:** camera frames are processed in memory on-device, and are never stored or sent anywhere. The camera permission is requested only when the Learner first opens a scan, with an explanation. Every scan feature has a manual fallback. Camera frames are never saved as photos. The rationale shown before the permission request says this in plain words. *(SCP 2026-11-25 continuous-fixture-recorder: this promise covers every build a Learner can install. The only exception is the debug-only Quick Scan session recording (SCP 2026-11-26 retire-recorder; it replaced the developer fixture recorder), which saves frames on an operator's own device on request, for recognition fixtures (AD-9); no release or benchmark build contains it.)*
@@ -770,6 +771,7 @@ Recorded in `.memlog.md`:
 - 2026-11-22: LiteRT is allowed for per-face sticker color classification in Quick Scan, lifting "LiteRT stays in corner detection only". Story 10.23 adds a shadow reader in debug builds with a runtime toggle; it changes no scan result and adds no bytes to release. The first model trains on existing fixtures and earlier capture evidence, extra real captures where coverage is thin, and synthetic data, with whole capture groups held out (PO, SCP 2026-11-22 quick-scan-sticker-reader).
 - 2026-11-24: Quick Scan replaces the parked 2-corner pipeline with continuous facelet scanning using Cubentia's clean-room LiteRT v2 INT8 sticker-center model (`sticker_centers_v2_int8.tflite`, 369.4 KB, 2 XNNPACK threads, in `app/src/camera/continuous/` gated on `QUICK_SCAN`) and pure-JVM `FaceLatticeFitter` + `ContinuousFaceletMapper` in `:core:domain`. Story 10.23's debug shadow sticker reader is retired; `CASE_RECOGNITION` keeps `app/src/camera/corner/` gated solely on `CASE_RECOGNITION` (OFF in 0.11.0/v1.0.0); Lenovo TB128XU stays the gating minimum (`33.74 ms` R8 ~30 FPS, S7 FE `16.46 ms`, S24 FE `8.81 ms`; `:app:checkCameraSize` `28.00 MB`) (PO, SCP 2026-11-24 continuous-quick-scan, Stories 10.30–10.33).
 - 2026-11-25: v1.1 is retired; every item is v1.0 scope (SCP 2026-11-25 retire-v1-1).
+- 2026-12-04: *Recognize case* opens the Guided 6-face Scan instead of the two-corner capture, and ships in release at GA with no beta label from the first release after 0.11.1 (PO: "build it, but no beta label"; SCP 2026-12-04 recognize-case-grid-scan, Story 11.4 and Story 10.11 run 2). The legacy corner model ships in no build a Learner can install.
 
 ## 11. Assumptions Index
 
