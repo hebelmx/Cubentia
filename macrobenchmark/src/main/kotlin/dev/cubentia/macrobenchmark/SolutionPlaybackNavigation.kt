@@ -71,17 +71,41 @@ private fun MacrobenchmarkScope.editorObject(
     selector: BySelector,
     name: String,
     direction: Direction = Direction.DOWN,
-): UiObject2 =
-    checkNotNull(
-        device.findObject(selector) ?: device
+): UiObject2 {
+    fun scroll(towards: Direction): UiObject2? =
+        device
             .requireObject(By.scrollable(true), "Manual Cube Editor scroll area for $name")
-            .scrollUntil(direction, Until.findObject(selector))
+            .scrollUntil(towards, Until.findObject(selector))
+    // Where the net is taller than the screen, the target can also lie behind the viewport, so try both ways.
+    return checkNotNull(
+        device.findObject(selector)
+            ?: scroll(direction)
+            ?: scroll(Direction.reverse(direction))
             ?: device.wait(Until.findObject(selector), TIMEOUT_MS),
     ) { "Manual Cube Editor shows no $name" }
+}
 
 internal fun MacrobenchmarkScope.pausePlayback() {
     device.findObject(By.desc("Pause"))?.click()
     device.requireObject(By.desc("Play"), "paused Solution Playback Play")
+}
+
+/**
+ * A transport button (`playback:*`) while the app has it enabled. Select the button by resource ID:
+ * its content description sits on a child node, which reports enabled even when the button is disabled.
+ */
+internal fun enabledTransportButton(tag: String): BySelector = By.res(tag).enabled(true)
+
+/** Steps a paused Solution Playback back to boundary 0, where the app disables Step back. */
+internal fun MacrobenchmarkScope.rewindPlayback() {
+    fun stepBack() = device.requireObject(By.res(PLAYBACK_BACK), "Solution Playback Step back")
+    repeat(MAX_REWIND_STEPS) {
+        val button = stepBack()
+        if (!button.isEnabled) return
+        button.click()
+        device.waitForIdle()
+    }
+    check(!stepBack().isEnabled) { "Solution Playback is not at boundary 0 after $MAX_REWIND_STEPS Step backs" }
 }
 
 internal fun UiDevice.requireObject(
@@ -98,6 +122,13 @@ internal fun MacrobenchmarkScope.requirePlaybackView(tag: String) {
     device.requireObject(stage, "Solution Playback stage with resource ID $tag")
 }
 
+internal const val PLAYBACK_RESTART = "playback:restart"
+internal const val PLAYBACK_PLAY_PAUSE = "playback:playPause"
+internal const val PLAYBACK_FORWARD = "playback:forward"
+private const val PLAYBACK_BACK = "playback:back"
+
+/** Well above the length of any Solution the edited cube yields, so only a stuck transport reaches it. */
+private const val MAX_REWIND_STEPS = 64
 private const val SOLVE_TAB = "Solve"
 private const val IM_NEW = "I'm new"
 private val SOLVE_OR_WELCOME = Pattern.compile("${Pattern.quote(SOLVE_TAB)}|${Pattern.quote(IM_NEW)}")

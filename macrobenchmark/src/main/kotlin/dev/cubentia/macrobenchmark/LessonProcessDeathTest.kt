@@ -11,7 +11,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.regex.Pattern
 
 /** Runs outside the target process so am kill exercises a real cold persistence graph. */
 @RunWith(AndroidJUnit4::class)
@@ -21,7 +20,12 @@ class LessonProcessDeathTest {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         assertTrue(device.executeShellCommand("pm clear $PACKAGE").contains("Success"))
         launch(device)
-        val firstLesson = checkNotNull(device.wait(Until.findObject(By.textContains("Tell centers, edges and corners apart")), TIMEOUT))
+        // The cleared app opens on the Welcome screen; *I'm new* leads to the lessons.
+        checkNotNull(device.wait(Until.findObject(By.text("I'm new")), TIMEOUT)) { "No \"I'm new\" button on Welcome" }.click()
+        val firstLesson =
+            checkNotNull(device.wait(Until.findObject(By.textContains("Tell centers, edges and corners apart")), TIMEOUT)) {
+                "No first lesson \"Tell centers, edges and corners apart\" after \"I'm new\""
+            }
         firstLesson.click()
         val entry = stableFaces(device)
         tap(device, "R: right face clockwise")
@@ -96,11 +100,21 @@ class LessonProcessDeathTest {
         val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return null
         val labels = setOf(READ_FACES, READ_SUMMARY)
         val cube = find(root) { node -> node.actionList.any { it.label?.toString() in labels } } ?: return null
-        val action = cube.actionList.first { it.label?.toString() in labels }
+        // The node comes from the accessibility cache, which can still hold the reading from before the last turn.
+        if (!cube.refresh()) return null
+        val action = cube.actionList.firstOrNull { it.label?.toString() in labels } ?: return null
         // Already reading faces (the action now offers the summary): the description is the reading.
         if (action.label.toString() == READ_SUMMARY) return cube.contentDescription?.toString()
         if (!cube.performAction(action.id)) return null
-        return device.wait(Until.findObject(By.desc(Pattern.compile("^Up face: .*", Pattern.DOTALL))), TIMEOUT)?.contentDescription
+        // A turn committing now puts the cube back on its summary, so give up soon and let the caller read again.
+        val deadline = System.currentTimeMillis() + READ_TIMEOUT
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(POLL)
+            if (!cube.refresh()) return null
+            val description = cube.contentDescription?.toString()
+            if (description?.startsWith(FACES_PREFIX) == true) return description
+        }
+        return null
     }
 
     private fun find(
@@ -119,6 +133,9 @@ class LessonProcessDeathTest {
         const val PACKAGE = "com.exxerpro.cubentia"
         const val TIMEOUT = 10_000L
         const val SETTLE = 500L
+        const val READ_TIMEOUT = 2_000L
+        const val POLL = 100L
+        const val FACES_PREFIX = "Up face: "
         const val READ_FACES = "Read faces"
         const val READ_SUMMARY = "Read summary"
     }
