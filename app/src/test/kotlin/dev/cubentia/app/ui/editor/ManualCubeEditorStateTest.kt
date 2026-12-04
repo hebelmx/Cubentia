@@ -411,9 +411,9 @@ class ManualCubeEditorStateTest {
         state.paint(entered.colors[6])
         state.settle()
         assertEquals(scrambled, state.facelets)
-        // Painted 6 lands on 2; the selection, advanced to 7, lands on 1.
+        // Painted 6 lands on 2, and so does the selection, which stayed on it with nothing left unset.
         assertEquals(2, state.cueIndex)
-        assertEquals(1, state.selected)
+        assertEquals(2, state.selected)
         assertEquals(0, state.face)
     }
 
@@ -427,9 +427,9 @@ class ManualCubeEditorStateTest {
         state.settle()
         assertEquals(cube, state.facelets)
         assertEquals(listOf(0), state.turned)
-        // One clockwise quarter turn: 3 -> 1 and the advanced selection 5 -> 7; every sticker stays set.
+        // One clockwise quarter turn: 3 -> 1, the selection with it; every sticker stays set.
         assertEquals(1, state.cueIndex)
-        assertEquals(7, state.selected)
+        assertEquals(1, state.selected)
         assertEquals(editable.toSet(), state.set)
     }
 
@@ -485,17 +485,17 @@ class ManualCubeEditorStateTest {
         assertNull(state.faceDone)
         state.paint(Color.WHITE)
         assertEquals(FaceDone(0, 1, 1), state.faceDone)
-        // Completing Front with its first sticker last: the selection stays on Front, so no event.
+        // Completing Front with its first sticker last moves on to Down, past Front's set stickers (GH #545).
         state.select(19)
         repeat(7) { state.paint(Color.GREEN) }
         state.select(18)
         state.paint(Color.GREEN)
         assertTrue(state.complete(2))
-        assertEquals(FaceDone(0, 1, 1), state.faceDone)
-        // Right's last sticker moves on to Front: the next event.
+        assertEquals(FaceDone(2, 3, 2), state.faceDone)
+        // Right's last sticker skips the complete Front: the next event names Down.
         state.select(9)
         repeat(8) { state.paint(Color.RED) }
-        assertEquals(FaceDone(1, 2, 2), state.faceDone)
+        assertEquals(FaceDone(1, 3, 3), state.faceDone)
     }
 
     @Test
@@ -681,7 +681,7 @@ class ManualCubeEditorStateTest {
         assertTrue(restored.settle())
         assertEquals(scrambled, restored.facelets)
         assertEquals(listOf(0), restored.turned)
-        assertEquals(1, restored.selected)
+        assertEquals(2, restored.selected)
         assertEquals(2, restored.cue?.index)
     }
 
@@ -801,6 +801,69 @@ class ManualCubeEditorStateTest {
         state.paintAt(20, Color.GREEN)
         assertFalse(state.isUnset(20))
         assertEquals(10, state.selected)
+    }
+
+    @Test
+    fun `auto-advance in a seeded editor goes only to a sticker not yet set, wrapping around (GH #545)`() {
+        val state = seeded()
+        // 18 and 19 were read by the scan: 17 moves on past them.
+        state.select(17)
+        state.paint(Color.RED)
+        assertEquals(20, state.selected)
+        // Fixing a sticker that has its color goes to the next unset one, not to its neighbor.
+        state.select(0)
+        state.paint(Color.WHITE)
+        assertEquals(9, state.selected)
+        // The last sticker wraps back to the first unset one.
+        state.select(53)
+        state.paint(Color.BLUE)
+        assertEquals(9, state.selected)
+        assertEquals(1, state.face)
+    }
+
+    @Test
+    fun `auto-advance stays on the painted sticker once none is left unset (GH #545)`() {
+        val editable = (0 until Facelets.SIZE).filter(ManualCubeEditorState::isEditable).toSet()
+        val state = ManualCubeEditorState(initialSet = editable - 20, seeded = true)
+        assertEquals(20, state.selected)
+        state.paint(Color.GREEN)
+        assertEquals(20, state.selected)
+        assertEquals(CubeState.SOLVED, state.validState)
+        assertNull(state.faceDone)
+        // Fixing any sticker now keeps the selection on it.
+        state.select(0)
+        state.paint(Color.RED)
+        assertEquals(0, state.selected)
+        state.paint(Color.WHITE)
+        assertEquals(CubeState.SOLVED, state.validState)
+    }
+
+    @Test
+    fun `auto-advance in a fresh editor skips the stickers already entered (GH #545)`() {
+        val state = ManualCubeEditorState(fresh = true, initialSet = (9 until 18).toSet())
+        state.select(8)
+        state.paint(Color.WHITE)
+        assertEquals(18, state.selected)
+        assertEquals(2, state.face)
+    }
+
+    @Test
+    fun `an editor opened on a caller's cube still advances in order over its set stickers`() {
+        val state = ManualCubeEditorState(initialSet = (9 until 18).toSet())
+        state.select(8)
+        state.paint(Color.WHITE)
+        assertEquals(9, state.selected)
+    }
+
+    @Test
+    fun `a selection moved while a turn search is pending turns with its own face`() {
+        val (state, entered) = halfTurnedUp()
+        state.paint(entered.colors[6])
+        state.select(0)
+        state.settle()
+        // Up turns by a half turn: the painted 6 lands on 2, the selected 0 on 8.
+        assertEquals(2, state.cueIndex)
+        assertEquals(8, state.selected)
     }
 
     @Test
