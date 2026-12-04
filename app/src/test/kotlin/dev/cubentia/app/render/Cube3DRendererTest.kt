@@ -191,6 +191,35 @@ class Cube3DRendererTest {
         assertEquals(CubeState.SOLVED.toFacelets(), cube.renderedFacelets())
     }
 
+    @Test fun snapNowWhileContentIsNotComposedPublishesNoTurn() {
+        val cube = Cube3DRenderer()
+        var shown by mutableStateOf(true)
+        rule.setContent { if (shown) cube.Content(RenderStyle(), Modifier.size(300.dp)) }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val first = CubeState.SOLVED.apply(allMoves.first())
+        val second = first.apply(allMoves.first())
+        rule.runOnIdle {
+            cube.submit(
+                listOf(
+                    PresentationItem.Animate(allMoves.first(), 1, first.toFacelets()),
+                    PresentationItem.Animate(allMoves.first(), 2, second.toFacelets()),
+                ),
+            )
+        }
+        rule.mainClock.advanceTimeBy(50)
+        rule.runOnIdle { shown = false }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        // Leaving mid-turn with another turn waiting keeps the last presented turn published.
+        assertEquals(1L, cube.presentedRevision)
+
+        val target = CubeState.SOLVED.toFacelets()
+        rule.runOnIdle { cube.snapNow(target) }
+
+        assertEquals(PresentedFrame(target, null), cube.presentedFrame)
+    }
+
     @Test fun exposesLocalizedStateDerivedDescription() {
         val cube = Cube3DRenderer()
         rule.setContent { cube.Content(RenderStyle(false), Modifier.size(300.dp)) }
@@ -375,15 +404,15 @@ class Cube3DRendererTest {
         val tip = pose.project(MoveArrow.arc(move, ViewOrbit.DEFAULT.eye()).last()).let { Offset(it.x.toFloat(), it.y.toFloat()) }
         // The tip sits near the right edge: a label placed past it would leave the stage.
         assertTrue(tip.x + gap + label.width > stage.width)
-        val topLeft = Cube3DRenderer.arrowLabelTopLeft(tip, label, stage, gap)
+        val topLeft = MoveArrowGeometry.arrowLabelTopLeft(tip, label, stage, gap)
         assertTrue(topLeft.x >= 0f && topLeft.y >= 0f)
         assertTrue(topLeft.x + label.width <= stage.width && topLeft.y + label.height <= stage.height)
         // Inward beside the tip: left of it, not over it.
         assertTrue(topLeft.x + label.width <= tip.x)
         // Every edge clamps, and a label larger than the stage pins to its top-left.
-        assertEquals(Offset(10f, 0f), Cube3DRenderer.arrowLabelTopLeft(Offset(2f, -40f), IntSize(30, 20), Size(100f, 100f), 8f))
-        assertEquals(Offset(0f, 80f), Cube3DRenderer.arrowLabelTopLeft(Offset(60f, 140f), IntSize(80, 20), Size(100f, 100f), 8f))
-        assertEquals(Offset(0f, 0f), Cube3DRenderer.arrowLabelTopLeft(Offset(60f, 50f), IntSize(300, 200), Size(100f, 100f), 8f))
+        assertEquals(Offset(10f, 0f), MoveArrowGeometry.arrowLabelTopLeft(Offset(2f, -40f), IntSize(30, 20), Size(100f, 100f), 8f))
+        assertEquals(Offset(0f, 80f), MoveArrowGeometry.arrowLabelTopLeft(Offset(60f, 140f), IntSize(80, 20), Size(100f, 100f), 8f))
+        assertEquals(Offset(0f, 0f), MoveArrowGeometry.arrowLabelTopLeft(Offset(60f, 50f), IntSize(300, 200), Size(100f, 100f), 8f))
     }
 
     @Test fun `arrow stays a curve with its direction of travel when the camera lies in the turn plane`() {
@@ -398,10 +427,10 @@ class Cube3DRendererTest {
             val pose = ViewPose(300, 300, eye)
             val plain = MoveArrow.arc(move, eye).map { pose.project(it) }
             // Reproduces the defect: the plain projection is a straight line.
-            assertTrue("$move plain", Cube3DRenderer.curvature(plain) < 1e-6)
-            val drawn = Cube3DRenderer.arrowPoints(move, pose)
+            assertTrue("$move plain", MoveArrowGeometry.curvature(plain) < 1e-6)
+            val drawn = MoveArrowGeometry.arrowPoints(move, pose)
             val screen = drawn.map { ScreenPoint(it.x.toDouble(), it.y.toDouble()) }
-            assertTrue("$move curved", Cube3DRenderer.curvature(screen) >= Cube3DRenderer.MIN_ARC_CURVATURE)
+            assertTrue("$move curved", MoveArrowGeometry.curvature(screen) >= MoveArrowGeometry.MIN_ARC_CURVATURE)
             // Same start and tip, and every step still advances from start toward the tip.
             assertEquals(plain.first().x, screen.first().x, 1e-3)
             assertEquals(plain.first().y, screen.first().y, 1e-3)
@@ -416,21 +445,21 @@ class Cube3DRendererTest {
             val eye = ViewOrbit.DEFAULT.eye()
             val pose = ViewPose(300, 300, eye)
             val plain = MoveArrow.arc(move, eye).map { pose.project(it).let { p -> Offset(p.x.toFloat(), p.y.toFloat()) } }
-            assertEquals(plain, Cube3DRenderer.arrowPoints(move, pose))
+            assertEquals(plain, MoveArrowGeometry.arrowPoints(move, pose))
         }
     }
 
     @Test fun moveArrowHasACasedFilledArrowheadOfTheDesignedSize() {
-        assertEquals(18.dp, Cube3DRenderer.ARROWHEAD_LENGTH)
-        assertEquals(9.dp, Cube3DRenderer.ARROWHEAD_HALF_WIDTH)
-        assertTrue(Cube3DRenderer.ARROW_CASING > 0.dp)
-        assertEquals(0.6f, Cube3DRenderer.GHOST_ARROW_ALPHA)
-        assertEquals(CubeTokens.stickerHighlight, Cube3DRenderer.arrowColors().fill)
-        assertEquals(CubeTokens.cubieBody, Cube3DRenderer.arrowColors().casing)
+        assertEquals(18.dp, MoveArrowGeometry.ARROWHEAD_LENGTH)
+        assertEquals(9.dp, MoveArrowGeometry.ARROWHEAD_HALF_WIDTH)
+        assertTrue(MoveArrowGeometry.ARROW_CASING > 0.dp)
+        assertEquals(0.6f, MoveArrowGeometry.GHOST_ARROW_ALPHA)
+        assertEquals(CubeTokens.stickerHighlight, MoveArrowGeometry.arrowColors().fill)
+        assertEquals(CubeTokens.cubieBody, MoveArrowGeometry.arrowColors().casing)
 
         // A head pointing along +x from a tip at (100, 50): apex on the tip, base 18 back, corners 9 either side.
         val tip = Offset(100f, 50f)
-        val head = Cube3DRenderer.arrowhead(tip, Offset(1f, 0f), 18f, 9f)
+        val head = MoveArrowGeometry.arrowhead(tip, Offset(1f, 0f), 18f, 9f)
         assertEquals(3, head.size)
         assertEquals(tip, head[0])
         val baseMid = (head[1] + head[2]) / 2f
@@ -445,15 +474,15 @@ class Cube3DRendererTest {
     @Test fun arrowCutEndsAtTheAnimatedTip() {
         val points = (0..4).map { Offset(10f * it, 0f) }
         // Progress 0: just the start.
-        assertEquals(listOf(points.first()), Cube3DRenderer.arrowCut(points, 0f))
+        assertEquals(listOf(points.first()), MoveArrowGeometry.arrowCut(points, 0f))
         // Progress 0.55 is position 2.2: the first three points, then a tip a fifth of the way to the fourth.
-        val partway = Cube3DRenderer.arrowCut(points, 0.55f)
+        val partway = MoveArrowGeometry.arrowCut(points, 0.55f)
         assertEquals(points.subList(0, 3), partway.subList(0, 3))
         assertEquals(4, partway.size)
         assertEquals(22f, partway.last().x, 1e-3f)
         assertEquals(0f, partway.last().y, 1e-3f)
         // Progress 1: the whole arc, its last point the tip.
-        assertEquals(points, Cube3DRenderer.arrowCut(points, 1f))
+        assertEquals(points, MoveArrowGeometry.arrowCut(points, 1f))
     }
 
     @Test fun pointBackMeasuresArcLengthAlongACurveAndClampsAtTheStart() {
@@ -467,25 +496,25 @@ class Cube3DRendererTest {
             }
         val stepLength = (arc[1] - arc[0]).getDistance()
         // Four whole steps back along the arc lands on the fourth point back, not on a chord.
-        val back = Cube3DRenderer.pointBack(arc, 4 * stepLength)
+        val back = MoveArrowGeometry.pointBack(arc, 4 * stepLength)
         assertEquals(arc[steps - 4].x, back.x, 1e-3f)
         assertEquals(arc[steps - 4].y, back.y, 1e-3f)
         // Half a step back sits halfway along the last segment.
-        val half = Cube3DRenderer.pointBack(arc, stepLength / 2)
+        val half = MoveArrowGeometry.pointBack(arc, stepLength / 2)
         val expected = (arc[steps - 1] + arc[steps]) / 2f
         assertEquals(expected.x, half.x, 1e-3f)
         assertEquals(expected.y, half.y, 1e-3f)
         // Arc length differs from chord length: a quarter-circle's worth of arc length is a quarter turn back.
-        val quarter = Cube3DRenderer.pointBack(arc, (Math.PI * radius / 2).toFloat())
+        val quarter = MoveArrowGeometry.pointBack(arc, (Math.PI * radius / 2).toFloat())
         assertEquals(0f, quarter.x, 0.05f)
         assertEquals(radius, quarter.y, 0.05f)
         // Past the whole arc it clamps at the first point.
-        assertEquals(arc.first(), Cube3DRenderer.pointBack(arc, 10_000f))
+        assertEquals(arc.first(), MoveArrowGeometry.pointBack(arc, 10_000f))
         // The trim ends where pointBack lands and keeps every earlier point.
-        val trimmed = Cube3DRenderer.trimBack(arc, 4 * stepLength)
+        val trimmed = MoveArrowGeometry.trimBack(arc, 4 * stepLength)
         assertEquals(arc.subList(0, steps - 4), trimmed.subList(0, steps - 4))
         assertEquals(back, trimmed.last())
-        assertEquals(listOf(arc.first()), Cube3DRenderer.trimBack(arc, 10_000f))
+        assertEquals(listOf(arc.first()), MoveArrowGeometry.trimBack(arc, 10_000f))
     }
 
     private companion object {

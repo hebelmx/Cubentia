@@ -20,7 +20,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,14 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -57,8 +48,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -75,7 +64,6 @@ import dev.cubentia.app.render.gl.PresentationQueue
 import dev.cubentia.app.render.gl.StickerDraw
 import dev.cubentia.app.ui.editor.colorName
 import dev.cubentia.app.ui.freecube.movePlainName
-import dev.cubentia.app.ui.theme.CubeTokens
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
@@ -85,19 +73,13 @@ import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.input.DragPreview
 import dev.cubentia.domain.input.FaceLabel
 import dev.cubentia.domain.input.FaceLabels
-import dev.cubentia.domain.input.MoveArrow
 import dev.cubentia.domain.input.MoveIntent
-import dev.cubentia.domain.input.ScreenPoint
 import dev.cubentia.domain.input.Vector3
 import dev.cubentia.domain.input.ViewOrbit
 import dev.cubentia.domain.input.ViewPose
 import dev.cubentia.domain.text.Text
 import kotlinx.coroutines.channels.Channel
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 val RenderedStickersKey = SemanticsPropertyKey<List<StickerDraw>>("RenderedStickers")
 
@@ -194,25 +176,22 @@ class Cube3DRenderer(
     private val model = CubieModel(initial)
     private val queue = PresentationQueue(model)
     private val wake = Channel<Unit>(Channel.CONFLATED)
-    private var drawn by mutableStateOf(initial)
 
-    /**
-     * The item the queue is presenting: the animating one, kept across the gap to the next waiting
-     * item; null once the queue is idle.
-     */
-    private var presented by mutableStateOf<PresentationItem.Animate?>(null)
+    /** The one presented-frame source: the drawn cube and the turn being presented. */
+    var presentedFrame by mutableStateOf(PresentedFrame(initial, null))
+        private set
 
     /** The presented item's Move (the inverse during Undo or Step Back); null once the queue is idle. */
-    val presentedMove: Move? get() = presented?.move
+    val presentedMove: Move? get() = presentedFrame.move
 
     /** The presented item's [PresentationItem.revision]; null once the queue is idle. */
-    val presentedRevision: Long? get() = presented?.revision
+    val presentedRevision: Long? get() = presentedFrame.revision
 
     /**
      * The oldest revision [presentedRevision] may still report: the presented item's, else the
      * oldest item not yet finished; null once idle. Every earlier item has drained (FIFO).
      */
-    val oldestLiveRevision: Long? get() = presented?.revision ?: queue.oldestRevision
+    val oldestLiveRevision: Long? get() = presentedFrame.revision ?: queue.oldestRevision
     private var meshVersion = 0
     private var builtColors = -1
     private var builtStyle: RenderStyle? = null
@@ -275,13 +254,13 @@ class Cube3DRenderer(
         wake.trySend(Unit)
     }
 
-    override fun renderedFacelets(): Facelets = drawn
+    override fun renderedFacelets(): Facelets = presentedFrame.facelets
 
     /** Discards everything outstanding and draws [target] at once, without waiting for a frame. */
     fun snapNow(target: Facelets) {
         clearPreview()
         queue.snapNow(target)
-        drawn = model.facelets()
+        presentedFrame = PresentedFrame(model.facelets(), null)
         publishNow?.invoke()
         endTracedTurn()
     }
@@ -305,8 +284,7 @@ class Cube3DRenderer(
         clearPreview()
         queue.finishAll()
         endTracedTurn()
-        drawn = model.facelets()
-        presented = null
+        presentedFrame = PresentedFrame(model.facelets(), null)
         publishNow?.invoke()
     }
 
@@ -396,17 +374,7 @@ class Cube3DRenderer(
         }
         val latestEmphasis by rememberUpdatedState(emphasis)
         val density by rememberUpdatedState(LocalDensity.current.density)
-        var arrowProgress by remember(arrow, reduceMotion) { mutableFloatStateOf(if (reduceMotion) 1f else 0f) }
-        LaunchedEffect(arrow, reduceMotion) {
-            if (arrow != null &&
-                !reduceMotion
-            ) {
-                animate(0f, 1f, animationSpec = tween(ARROW_IN_MILLIS, easing = LinearEasing)) { value, _ ->
-                    arrowProgress =
-                        value
-                }
-            }
-        }
+        val arrowProgress by rememberArrowProgress(arrow, reduceMotion)
         val stage =
             CubentiaTheme.tokens.surfaceStage
                 .toArgb()
@@ -459,8 +427,7 @@ class Cube3DRenderer(
                     density,
                 )
             geometryRevision++
-            drawn = model.facelets()
-            presented = queue.active ?: presented?.takeIf { queue.isBusy }
+            presentedFrame = PresentedFrame(model.facelets(), queue.active ?: presentedFrame.turn?.takeIf { queue.isBusy })
             traceTurn()
             view.requestRender()
         }
@@ -568,6 +535,7 @@ class Cube3DRenderer(
         // Track model updates so semantics always describe committed geometry.
         geometryRevision
         val stickers = CubeMesh.stickerDraws(model, style, emphasis)
+        val drawn = presentedFrame.facelets
         // The fallback frame description and face reading both follow the drawn geometry.
         val description =
             stringResource(
@@ -604,8 +572,6 @@ class Cube3DRenderer(
         val activePreview = preview as? DragPreview.Active
         val overlayMove = activePreview?.move ?: teachingArrow
         val overlayProgress = if (activePreview != null) 1f else arrowProgress
-        val ghostArrow = activePreview != null
-        val labelColor = arrowColors().fill.copy(alpha = if (ghostArrow) GHOST_ARROW_ALPHA else 1f)
         val gesture = if (viewGestures) cubeGestureInput(this, onMoveIntent, onDragStart, freeViewRotation, reduceMotion) else Modifier
         val rotated = isViewRotated
         var wasRotated by remember(this) { mutableStateOf(rotated) }
@@ -658,37 +624,14 @@ class Cube3DRenderer(
             ) {
                 AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
                 if (overlayMove != null) {
-                    val measurer = rememberTextMeasurer()
-                    val label =
-                        measurer.measure(
-                            Notation.format(overlayMove),
-                            CubentiaTheme.textStyles.notation.copy(color = labelColor),
-                        )
-                    Canvas(Modifier.matchParentSize()) {
-                        val pose = pose(size.width.toInt(), size.height.toInt())
-                        val points = arrowPoints(overlayMove, pose)
-                        val cut = arrowCut(points, overlayProgress)
-                        val tip = cut.last()
-                        if (overlayProgress > 0f) {
-                            drawMoveArrow(cut, ghost = ghostArrow)
-                            drawText(
-                                label,
-                                topLeft =
-                                    arrowLabelTopLeft(
-                                        if (activePreview !=
-                                            null
-                                        ) {
-                                            finger
-                                        } else {
-                                            tip
-                                        },
-                                        label.size,
-                                        size,
-                                        8.dp.toPx(),
-                                    ),
-                            )
-                        }
-                    }
+                    MoveArrowOverlay(
+                        move = overlayMove,
+                        progress = overlayProgress,
+                        ghost = activePreview != null,
+                        pose = { width, height -> pose(width, height) },
+                        // A drag preview's label follows the finger; the teaching arrow's follows its tip.
+                        labelAnchor = { tip -> if (activePreview != null) finger else tip },
+                    )
                 }
                 FaceLabelOverlay(
                     orbit = orbit,
@@ -741,154 +684,11 @@ class Cube3DRenderer(
         /** Content key of the cancellation announcement; with no content loaded it stays silent instead of reading the key. */
         internal const val TURN_CANCELLED_KEY = "msg.gesture.turn-cancelled"
 
-        const val ARROW_IN_MILLIS = 200
-
         /** Async trace section from a turn becoming active until it finishes (Story 12.2, `GlFrameMetric`). */
         const val TURN_SECTION = "Cube3D.turn"
 
         /** Instant-like section at the first publish that draws the active turn partway. */
         const val TURN_VISIBLE_SECTION = "Cube3D.turnVisible"
-
-        /**
-         * Where the arrow's notation label of [label] size goes in a [stage]: beside the [tip], [gap]
-         * away on the side toward the stage's center, vertically centered on it, then clamped so the
-         * whole label stays inside the stage (pinned to its top-left when larger than the stage).
-         */
-        internal fun arrowLabelTopLeft(
-            tip: Offset,
-            label: IntSize,
-            stage: Size,
-            gap: Float,
-        ): Offset {
-            val x = if (tip.x > stage.width / 2) tip.x - gap - label.width else tip.x + gap
-            val y = tip.y - label.height / 2f
-            return Offset(
-                x.coerceIn(0f, max(0f, stage.width - label.width)),
-                y.coerceIn(0f, max(0f, stage.height - label.height)),
-            )
-        }
-
-        /** Width of the Move arrow's sticker-highlight shaft (DESIGN.md, Move arrow). */
-        internal val ARROW_STROKE: Dp = 4.dp
-
-        /** Width of the cubie-body casing on each side of the shaft and around the arrowhead. */
-        internal val ARROW_CASING: Dp = 1.5.dp
-
-        /** Length of the filled arrowhead along the direction of travel. */
-        internal val ARROWHEAD_LENGTH: Dp = 18.dp
-
-        /** Half-width of the filled arrowhead at its base. */
-        internal val ARROWHEAD_HALF_WIDTH: Dp = 9.dp
-
-        /** Opacity of the whole ghost Move arrow while a drag preview is active. */
-        internal const val GHOST_ARROW_ALPHA = 0.6f
-
-        /** Opaque colours of the Move arrow: [fill] for the shaft and head, [casing] around them. */
-        internal data class ArrowColors(
-            val fill: Color,
-            val casing: Color,
-        )
-
-        /** Sticker-highlight on a cubie-body casing; the ghost arrow fades the whole arrow instead. */
-        internal fun arrowColors(): ArrowColors = ArrowColors(fill = CubeTokens.stickerHighlight, casing = CubeTokens.cubieBody)
-
-        /**
-         * Corners of a filled arrowhead with its apex on [tip], pointing along the unit [direction]:
-         * the apex, then the two base corners [length] back and [halfWidth] either side.
-         */
-        internal fun arrowhead(
-            tip: Offset,
-            direction: Offset,
-            length: Float,
-            halfWidth: Float,
-        ): List<Offset> {
-            val base = tip - direction * length
-            val side = Offset(-direction.y, direction.x) * halfWidth
-            return listOf(tip, base + side, base - side)
-        }
-
-        /**
-         * The drawn part of the arc [points] at animation [progress] (0..1): the points up to the
-         * animated tip, then the tip interpolated along the next segment; the last point is the tip.
-         */
-        internal fun arrowCut(
-            points: List<Offset>,
-            progress: Float,
-        ): List<Offset> {
-            val position = progress * points.lastIndex
-            val whole = position.toInt().coerceAtMost(points.lastIndex)
-            val tip =
-                if (whole == points.lastIndex) {
-                    points.last()
-                } else {
-                    points[whole] + (points[whole + 1] - points[whole]) * (position - whole)
-                }
-            return points.subList(0, whole + 1).let { if (tip == it.last()) it else it + tip }
-        }
-
-        /** The point [distance] back from the last of [points], measured along the polyline, clamped at its first point. */
-        internal fun pointBack(
-            points: List<Offset>,
-            distance: Float,
-        ): Offset = trimBack(points, distance).last()
-
-        /**
-         * [points] cut to end [distance] back from their last point, measured along the polyline;
-         * just the first point when the polyline is no longer than [distance].
-         */
-        internal fun trimBack(
-            points: List<Offset>,
-            distance: Float,
-        ): List<Offset> {
-            var remaining = distance
-            for (i in points.lastIndex downTo 1) {
-                val segment = points[i] - points[i - 1]
-                val length = segment.getDistance()
-                if (length > 0f && length >= remaining) {
-                    return points.subList(0, i) + (points[i] - segment * (max(0f, remaining) / length))
-                }
-                remaining -= length
-            }
-            return points.take(1)
-        }
-
-        /** Projected curvature (sagitta over chord) below which the drawn arc would read as a straight line. */
-        internal const val MIN_ARC_CURVATURE = 0.05
-
-        /** How far, in arc radii, a degenerate arc bows out of its turn plane at its middle. */
-        private const val ARC_BOW = 0.35
-
-        /**
-         * Screen points of the teaching arc for [move] seen through [pose]; the last point is the tip.
-         * When the camera lies in (or nearly in) the turn plane the projected arc collapses to a line,
-         * so the arc is then bowed out of its plane, as that circle looks from just off the plane, which
-         * keeps it a visible curve with the same start, end and direction of travel.
-         */
-        internal fun arrowPoints(
-            move: Move,
-            pose: ViewPose,
-        ): List<Offset> {
-            val arc = MoveArrow.arc(move, pose.eye)
-            val plain = arc.map { pose.project(it) }
-            if (curvature(plain) >= MIN_ARC_CURVATURE) return plain.map { Offset(it.x.toFloat(), it.y.toFloat()) }
-            val middle = arc[arc.size / 2]
-            val normal = (arc.first() - middle).cross(arc.last() - middle).normalized()
-            // Bow the near middle away from the camera's side of the plane, as perspective would.
-            val away = if ((pose.eye - middle).dot(normal) >= 0) -1.0 else 1.0
-            return arc.mapIndexed { i, point ->
-                val bow = sin(Math.PI * i / arc.lastIndex) * MoveArrow.ARROW_RADIUS * ARC_BOW * away
-                pose.project(point + normal * bow).let { Offset(it.x.toFloat(), it.y.toFloat()) }
-            }
-        }
-
-        /** Largest distance of [points] from the chord between their ends, over the chord's length. */
-        internal fun curvature(points: List<ScreenPoint>): Double {
-            val dx = points.last().x - points.first().x
-            val dy = points.last().y - points.first().y
-            val chord = sqrt(dx * dx + dy * dy)
-            if (chord == 0.0) return 0.0
-            return points.maxOf { abs((it.x - points.first().x) * dy - (it.y - points.first().y) * dx) } / (chord * chord)
-        }
 
         const val TURN_MILLIS = PresentationQueue.TURN_MILLIS
         const val FAST_FORWARD_AFTER = PresentationQueue.FAST_FORWARD_AFTER
@@ -900,73 +700,6 @@ class Cube3DRenderer(
 }
 
 internal val FACE_LABEL_GAP = 6.dp
-
-/**
- * Draws the Move arrow along [points], whose last point is the tip: a sticker-highlight shaft and
- * filled arrowhead, both cased in cubie-body. A [ghost] arrow is drawn opaque into one offscreen
- * layer faded to [Cube3DRenderer.GHOST_ARROW_ALPHA], so overlapping paths never stack alpha.
- */
-internal fun DrawScope.drawMoveArrow(
-    points: List<Offset>,
-    ghost: Boolean,
-) {
-    if (points.size < 2) return
-    val colors = Cube3DRenderer.arrowColors()
-    val stroke = Cube3DRenderer.ARROW_STROKE.toPx()
-    val casing = Cube3DRenderer.ARROW_CASING.toPx()
-    val headLength = Cube3DRenderer.ARROWHEAD_LENGTH.toPx()
-    val tip = points.last()
-    // Head direction: the chord over the head's own arc length, else the last non-zero segment.
-    val direction =
-        (tip - Cube3DRenderer.pointBack(points, headLength)).takeIf { it.getDistance() > 0f }
-            ?: points.zipWithNext().lastOrNull { (a, b) -> b != a }?.let { (a, b) -> b - a }
-    val unit = direction?.let { it / it.getDistance() }
-    val head =
-        unit?.let {
-            val corners = Cube3DRenderer.arrowhead(tip, it, headLength, Cube3DRenderer.ARROWHEAD_HALF_WIDTH.toPx())
-            Path().apply {
-                moveTo(corners[0].x, corners[0].y)
-                lineTo(corners[1].x, corners[1].y)
-                lineTo(corners[2].x, corners[2].y)
-                close()
-            }
-        }
-    // The shaft ends inside the head, where the head is wider than the cased shaft, so the head
-    // covers its end: no seam at the base and nothing past the narrow apex. The end sits on the
-    // head's axis so a tightly curved arc cannot sag it out of the head's side.
-    val trimmed = Cube3DRenderer.trimBack(points, headLength / 2)
-    val shaftPoints =
-        if (unit != null && trimmed.size >= 2) trimmed.dropLast(1) + (tip - unit * (headLength / 2)) else trimmed
-    val shaft =
-        if (shaftPoints.size < 2) {
-            null
-        } else {
-            Path().apply {
-                moveTo(shaftPoints.first().x, shaftPoints.first().y)
-                for (i in 1..shaftPoints.lastIndex) lineTo(shaftPoints[i].x, shaftPoints[i].y)
-            }
-        }
-    val canvas = drawContext.canvas
-    if (ghost) {
-        val reach = headLength + casing
-        val bounds =
-            Rect(
-                min(0f, points.minOf { it.x } - reach),
-                min(0f, points.minOf { it.y } - reach),
-                max(size.width, points.maxOf { it.x } + reach),
-                max(size.height, points.maxOf { it.y } + reach),
-            )
-        canvas.saveLayer(bounds, Paint().apply { alpha = Cube3DRenderer.GHOST_ARROW_ALPHA })
-    }
-    try {
-        shaft?.let { drawPath(it, colors.casing, style = Stroke(stroke + 2 * casing)) }
-        head?.let { drawPath(it, colors.casing, style = Stroke(2 * casing, join = StrokeJoin.Round)) }
-        shaft?.let { drawPath(it, colors.fill, style = Stroke(stroke)) }
-        head?.let { drawPath(it, colors.fill) }
-    } finally {
-        if (ghost) canvas.restore()
-    }
-}
 
 internal class FaceLabelGlyphs(
     val layouts: Map<Face, TextLayoutResult>,
