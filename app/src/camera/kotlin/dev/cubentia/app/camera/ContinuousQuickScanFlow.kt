@@ -48,6 +48,8 @@ internal data class ContinuousQuickScanFlow(
     val moveCloserShown: Boolean = false,
     /** GH #407: consecutive analysed frames whose spacing reading wants to flip [moveCloserShown]. */
     val moveCloserRun: Int = 0,
+    /** GH #499: when the last [Pulse.Reject] was due, on the clock [next] is given; null before the first. */
+    val lastRejectMs: Long? = null,
 ) {
     val count: Int get() =
         when {
@@ -104,14 +106,22 @@ internal data class ContinuousQuickScanFlow(
     val conflictedReviewIndices: Set<Int> get() =
         snapshot?.conflictedSlots.orEmpty().mapTo(sortedSetOf()) { it.face.ordinal * CELLS_PER_FACE + it.cellIndex }
 
+    /**
+     * The state after [frame], read at [nowMs]. [viewCurrent] is false when the preview was resized, replaced or stopped
+     * after the frame's analysis began (GH #499): everything from the mapper still applies, but what was placed on the old
+     * preview (outlines, the framing cues' counts, the debug overlay) stays as it was.
+     */
     fun next(
         frame: ContinuousFrame,
         nowMs: Long,
+        viewCurrent: Boolean = true,
     ): ContinuousQuickScanFlow {
         val snap = frame.snapshot
         val tracked = mutableMapOf<OutlineKey, TrackedOutline>()
         // No outline on a twist or once the scan is complete (the analysis has stopped: a kept outline would freeze on screen).
-        if (!snap.twistDetected && snap !is ContinuousScanSnapshot.Complete) {
+        val outlined = !snap.twistDetected && snap !is ContinuousScanSnapshot.Complete
+        if (outlined && !viewCurrent) tracked.putAll(outlines)
+        if (outlined && viewCurrent) {
             for ((face, old) in outlines) {
                 if (old.missingFrames < 2) tracked[face] = old.copy(missingFrames = old.missingFrames + 1)
             }
@@ -142,7 +152,7 @@ internal data class ContinuousQuickScanFlow(
         var run = framingRun
         var closerShown = moveCloserShown
         var closerRun = moveCloserRun
-        if (frame.analysed) {
+        if (frame.analysed && viewCurrent) {
             if (ViewClip.mostlyOutOfView(frame.viewOverlays.map { it.viewCorners }) != shown) {
                 run++
                 if (run >= FRAMING_CUE_FRAMES) {
@@ -173,15 +183,25 @@ internal data class ContinuousQuickScanFlow(
             copy(
                 snapshot = snap,
                 outlines = tracked,
-                debugOverlay = frame.debug,
+                debugOverlay = if (viewCurrent) frame.debug else debugOverlay,
                 reviewAtMs = if (snap is ContinuousScanSnapshot.Complete) reviewAtMs ?: (nowMs + 1000L) else null,
                 framingShown = shown,
                 framingRun = run,
                 moveCloserShown = closerShown,
                 moveCloserRun = closerRun,
             )
-        return if (next.count > count) next.copy(announcement = CountAnnouncement(next.count, (announcement?.serial ?: 0) + 1)) else next
+        // GH #499: a conflict that flaps buzzes at most once per interval; a Reject held back does not restart it.
+        val reject =
+            next.cue != cue && isRejected(next.cue) && lastRejectMs.let { it == null || nowMs - it >= REJECT_MIN_INTERVAL_MS }
+        val paced = if (reject) next.copy(lastRejectMs = nowMs) else next
+        return if (paced.count > count) {
+            paced.copy(announcement = CountAnnouncement(paced.count, (announcement?.serial ?: 0) + 1))
+        } else {
+            paced
+        }
     }
+
+    private fun isRejected(cue: ContinuousScanCue) = cue is ContinuousScanCue.ResolveConflict || cue == ContinuousScanCue.LayerTwistDetected
 
     enum class Pulse { Tick, Confirm, Reject }
 
@@ -189,11 +209,7 @@ internal data class ContinuousQuickScanFlow(
         buildList {
             if (count > before.count) add(Pulse.Tick)
             if (snapshot is ContinuousScanSnapshot.Complete && before.snapshot !is ContinuousScanSnapshot.Complete) add(Pulse.Confirm)
-            if (cue != before.cue &&
-                (cue is ContinuousScanCue.ResolveConflict || cue == ContinuousScanCue.LayerTwistDetected)
-            ) {
-                add(Pulse.Reject)
-            }
+            if (lastRejectMs != null && lastRejectMs != before.lastRejectMs) add(Pulse.Reject)
         }
 
     /**
@@ -222,6 +238,9 @@ internal data class ContinuousQuickScanFlow(
     }
 
     companion object {
+        /** GH #499: the least time between two [Pulse.Reject]s. */
+        const val REJECT_MIN_INTERVAL_MS = 2000L
+
         /** *Review and Correct* needs more than this fraction of the six sides mapped. */
         const val REVIEW_SIDES_FRACTION = 0.5
 
@@ -341,6 +360,34 @@ internal object ViewClip {
         if (!(total > 0.0)) return false
         val outside = 1.0 - quads.sumOf(::visibleArea) / total
         return outside > ContinuousQuickScanFlow.MOSTLY_OUT_OF_VIEW_FRACTION
+    }
+}
+
+/**
+ * GH #499: the Editor seed of *Enter colors instead* in the hand-over viewfinder: [scanned] (what the hand-over's kept
+ * and captured faces, [own], read) for those faces, and Quick Scan's confirmed stickers ([fallback]) for every other
+ * face. An own face of which only the centre came out (the assembler could not place it) keeps what Quick Scan read of
+ * it. Null when neither holds anything; an unread sticker stays null (AD-5).
+ */
+internal fun handOverStickers(
+    scanned: List<Color?>?,
+    own: Set<Face>,
+    fallback: List<Color?>?,
+): List<Color?>? {
+    if (fallback == null) return scanned
+    val cells = Facelets.SIZE / Face.entries.size
+    val placed =
+        own.filterTo(mutableSetOf()) { face ->
+            val from = face.ordinal * cells
+            (from until from + cells).any { it != from + FaceSample.CENTER_INDEX && scanned?.get(it) != null }
+        }
+    return List(Facelets.SIZE) { index ->
+        val face = Face.entries[index / cells]
+        when (face) {
+            in placed -> scanned?.get(index)
+            in own -> fallback[index] ?: scanned?.get(index)
+            else -> fallback[index]
+        }
     }
 }
 

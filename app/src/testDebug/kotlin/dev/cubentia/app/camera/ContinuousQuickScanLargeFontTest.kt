@@ -2,15 +2,25 @@ package dev.cubentia.app.camera
 
 import android.app.Application
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -23,6 +33,7 @@ import dev.cubentia.domain.recognition.Coaching
 import dev.cubentia.domain.recognition.FaceSample
 import dev.cubentia.domain.recognition.GuidedScanPlan
 import dev.cubentia.domain.recognition.Lab
+import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -213,6 +224,139 @@ class ContinuousQuickScanLargeFontTest {
     @Config(qualifiers = "w640dp-h360dp-land", fontScale = 1f)
     fun landscapePhone() = fits(twoPane = true, pairedLastRow = true)
 
+    /** GH #499: the compact landscape phone at 200% font: every control is on the screen at once. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w640dp-h360dp-land", fontScale = 2.0f)
+    fun landscapePhoneAtDoubleFont() = everyControlFitsWithoutScrolling()
+
+    /** GH #499: the same inside system bars of 48 dp. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w640dp-h312dp-land", fontScale = 2.0f)
+    fun shortestLandscapePhoneAtDoubleFont() = everyControlFitsWithoutScrolling()
+
+    /** GH #499: the reference phone's landscape window (Galaxy S24 FE, 832x384 dp) at 200% font. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w832dp-h384dp-land", fontScale = 2.0f)
+    fun wideLandscapePhoneAtDoubleFont() = everyControlFitsWithoutScrolling()
+
+    /** GH #499: the same phone's window inside its system bars, as its emulator gives it. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w767dp-h332dp-land-450dpi", fontScale = 2.0f)
+    fun wideLandscapePhoneInsideItsBarsAtDoubleFont() = everyControlFitsWithoutScrolling()
+
+    /**
+     * Under every cue the line can show, with every action offered: nothing scrolls, and *Close*, the torch, the count,
+     * the cue and each action are wholly on the screen, no text cut off or broken inside a word, each button at its touch
+     * height and in the same place under every cue.
+     */
+    private fun everyControlFitsWithoutScrolling() {
+        var touch = 0f
+        val handoff = testHandoff(Face.entries)
+        val cues =
+            listOf(
+                ContinuousScanCue.BringIntoView,
+                ContinuousScanCue.TiltAdjacent,
+                ContinuousScanCue.KeepTurningRealign,
+                ContinuousScanCue.TiltAwayLight,
+                ContinuousScanCue.LayerTwistDetected,
+                ContinuousScanCue.AllVerified,
+            ) + (0..6).map(ContinuousScanCue::TurnRemaining) + (0..6).map(ContinuousScanCue::TiltAwayLightRemaining) +
+                Face.entries.map(ContinuousScanCue::ResolveConflict) +
+                listOf(0, 23, 54).map(ContinuousScanCue::TiltRemainingStickers)
+        val tilting = ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, ContinuousScanCue.TiltAdjacent))
+        val states =
+            cues.map { ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, it)) } +
+                tilting.copy(framingShown = true) + tilting.copy(moveCloserShown = true)
+        val state = mutableStateOf(states.first())
+        rule.setContent {
+            touch = with(LocalDensity.current) { 48.dp.toPx() }
+            CubentiaTheme {
+                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, cornerTorch = true)
+            }
+        }
+        val buttons =
+            mapOf(
+                "scanClose" to "Close",
+                "quickScan:torch" to "Torch off",
+                "quickScan:reset" to "Reset",
+                "quickScan:faceByFace" to "Scan face by face",
+                "quickScan:reviewAndCorrect" to "Review and Correct",
+                "scanEnterColors" to "Enter colors instead",
+            )
+        val places = mutableMapOf<String, Rect>()
+        for (shown in states) {
+            rule.runOnIdle { state.value = shown }
+            val cue = strings.resolve(shown.cueText)
+            assertNothingScrolls()
+            assertTextWhole("quickScan:cue", cue)
+            assertTextWhole("quickScan:count", strings.resolve(ContinuousQuickScanFlow.countText(shown.count)))
+            // A completed scan offers no *Review and Correct*: its Review opens by itself.
+            val offered = buttons.filterKeys { it != "quickScan:reviewAndCorrect" || shown.reviewAndCorrectOffered() }
+            for ((tag, label) in offered) {
+                val bounds = assertWhole(rule.onNodeWithTag(tag), "$tag under $cue")
+                assertTrue("$tag touch height $bounds", bounds.height >= touch - 0.5f)
+                // The torch toggle is on the preview, which this change leaves as it was; its label is not a layout of the panel.
+                if (tag != "quickScan:torch") {
+                    assertLabelWhole(
+                        rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true),
+                        "$tag under $cue",
+                    )
+                }
+                if (tag != "quickScan:torch") assertEquals("$tag moved under $cue", places.getOrPut(tag) { bounds }, bounds)
+            }
+            val cueBounds = rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().boundsInRoot
+            val firstRow = rule.onNodeWithTag("quickScan:reset").fetchSemanticsNode().boundsInRoot
+            assertTrue("cue $cueBounds above the actions $firstRow", cueBounds.bottom <= firstRow.top + 0.5f)
+        }
+    }
+
+    private fun assertNothingScrolls() = rule.onAllNodes(hasScrollAction()).assertCountEquals(0)
+
+    /** The node is wholly on the screen: what shows of it is its whole measured size. */
+    private fun assertWhole(
+        interaction: SemanticsNodeInteraction,
+        what: String,
+    ): Rect {
+        val node = interaction.assertIsDisplayed().fetchSemanticsNode()
+        val bounds = node.boundsInRoot
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "$what: visible $bounds, measured ${node.size}, root $root",
+            bounds.width >= node.size.width - 0.5f && bounds.height >= node.size.height - 0.5f &&
+                bounds.right <= root.right && bounds.bottom <= root.bottom,
+        )
+        return bounds
+    }
+
+    private fun assertTextWhole(
+        tag: String,
+        text: String,
+    ) {
+        rule.onNodeWithTag(tag).assertTextEquals(text)
+        assertWhole(rule.onNodeWithTag(tag), "$tag $text")
+        assertLabelWhole(rule.onNodeWithTag(tag), "$tag $text")
+    }
+
+    /** No line of the text is cut off, and no word is broken across two lines. */
+    private fun assertLabelWhole(
+        interaction: SemanticsNodeInteraction,
+        what: String,
+    ) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        interaction.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val text = layout.layoutInput.text.text
+        assertTrue("$what: text cut off", !layout.didOverflowHeight && layout.getLineEnd(layout.lineCount - 1, true) == text.length)
+        for (line in 0 until layout.lineCount - 1) {
+            val end = layout.getLineEnd(line)
+            assertTrue("$what: word broken at $end", text[end - 1].isWhitespace() || text[end].isWhitespace() || text[end - 1] == '-')
+        }
+    }
+
     /** Exactly at the 480 dp switch the panel is not short yet: the four actions stay stacked. */
     @Test
     @Config(qualifiers = "w800dp-h480dp-land", fontScale = 1f)
@@ -363,6 +507,76 @@ class ContinuousQuickScanLargeFontTest {
         // Top to bottom in the card pattern's order, nothing overlapping.
         parts.zipWithNext { (above, upper), (below, lower) ->
             assertTrue("$above $upper, $below $lower", lower.top >= upper.bottom)
+        }
+    }
+
+    /** GH #499: the unavailable card on landscape phones at 200% font: *Close*, message and both actions at once. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w640dp-h360dp-land", fontScale = 2.0f)
+    fun theUnavailableCardFitsALandscapePhoneAtDoubleFont() = theUnavailableCardFitsWithoutScrolling()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w640dp-h312dp-land", fontScale = 2.0f)
+    fun theUnavailableCardFitsTheShortestLandscapePhoneAtDoubleFont() = theUnavailableCardFitsWithoutScrolling()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w767dp-h332dp-land-450dpi", fontScale = 2.0f)
+    fun theUnavailableCardFitsALandscapePhoneInsideItsBarsAtDoubleFont() = theUnavailableCardFitsWithoutScrolling()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w832dp-h384dp-land", fontScale = 2.0f)
+    fun theUnavailableCardFitsAWideLandscapePhoneAtDoubleFont() = theUnavailableCardFitsWithoutScrolling()
+
+    private fun theUnavailableCardFitsWithoutScrolling() {
+        var touch = 0f
+        rule.setContent {
+            touch = with(LocalDensity.current) { 48.dp.toPx() }
+            CubentiaTheme { GuidedScanScreen(GuidedScanPhase.QuickScanUnavailable, strings, GuidedScanActions()) }
+        }
+        assertNothingScrolls()
+        val message = "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
+        assertWhole(rule.onNodeWithText(message), "message")
+        assertLabelWhole(rule.onNodeWithText(message), "message")
+        val buttons =
+            mapOf("scanClose" to "Close", "Scan face by face" to "Scan face by face", "scanEnterColors" to "Enter colors instead")
+        val bounds =
+            buttons.map { (key, label) ->
+                val button = if (key == label) rule.onNodeWithText(label) else rule.onNodeWithTag(key)
+                val shown = assertWhole(button, key)
+                assertTrue("$key touch height $shown", shown.height >= touch - 0.5f)
+                assertLabelWhole(rule.onNodeWithText(label, useUnmergedTree = true), key)
+                shown
+            }
+        val text = rule.onNodeWithText(message).fetchSemanticsNode().boundsInRoot
+        assertTrue("Close, message, actions in order", bounds[0].bottom <= text.top && bounds.drop(1).all { it.top >= text.bottom })
+        assertTrue("actions apart ${bounds[1]} ${bounds[2]}", !bounds[1].overlaps(bounds[2]))
+    }
+
+    /** GH #499: the other cards that share its layout, on the smallest landscape phone at 200% font. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w640dp-h312dp-land", fontScale = 2.0f)
+    fun theOtherScanCardsFitTheShortestLandscapePhoneAtDoubleFont() {
+        val phase = mutableStateOf<GuidedScanPhase>(GuidedScanPhase.Rationale)
+        rule.setContent { CubentiaTheme { GuidedScanScreen(phase.value, strings, GuidedScanActions()) } }
+        val cards =
+            listOf(
+                GuidedScanPhase.Rationale to listOf("Continue", "Enter colors instead"),
+                GuidedScanPhase.Denied(permanent = false) to listOf("Enter colors instead"),
+                GuidedScanPhase.Denied(permanent = true) to listOf("Enter colors instead", "Open settings"),
+                GuidedScanPhase.Unavailable to listOf("Enter colors instead"),
+            )
+        for ((card, labels) in cards) {
+            rule.runOnIdle { phase.value = card }
+            assertNothingScrolls()
+            for (label in labels) {
+                assertWhole(rule.onNodeWithText(label), "$label on $card")
+                assertLabelWhole(rule.onNodeWithText(label, useUnmergedTree = true), "$label on $card")
+            }
         }
     }
 

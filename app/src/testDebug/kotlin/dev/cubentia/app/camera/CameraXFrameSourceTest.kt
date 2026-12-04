@@ -20,6 +20,7 @@ import dev.cubentia.domain.recognition.FrameCheck
 import dev.cubentia.domain.recognition.FrameQuality
 import dev.cubentia.domain.recognition.Lab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -114,6 +115,100 @@ class CameraXFrameSourceTest {
             assertEquals(listOf("start", "process", "done", "deliver", "end"), calls)
             // Story 10.37 E9: no calibration supplier and no applied torch reach the engine as none and unlit.
             assertEquals(listOf<Pair<CalibrationCenters?, Boolean>>(null to false), inputs)
+        } finally {
+            source.stop()
+            executor.shutdownNow()
+            activity.pause().stop().destroy()
+        }
+    }
+
+    /**
+     * GH #499: a continuous frame says whether the preview it was mapped to is still on screen: not after that preview
+     * was resized or replaced, or the camera stopped, once its analysis had begun.
+     */
+    @Test fun aContinuousFrameTurnsStaleWhenItsPreviewChanges() {
+        val source = CameraXFrameSource()
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val executor = Executors.newSingleThreadExecutor()
+        val delivered = mutableListOf<ScanFrame>()
+        val snap = testSnapshot(testHandoff(emptyList()))
+        var during: (() -> Unit)? = null
+        val engine =
+            object : ContinuousScanEngine {
+                override val detectorUnavailable = false
+
+                override fun processFrame(
+                    frame: YuvFrame,
+                    rotationDegrees: Int,
+                    viewWidth: Int,
+                    viewHeight: Int,
+                    savedCalibration: CalibrationCenters?,
+                    torchLit: Boolean,
+                    sensorTimestampNs: Long,
+                ): ContinuousFrame {
+                    during?.invoke()
+                    return ContinuousFrame(snap, emptyList())
+                }
+
+                override fun reset() = error("unexpected reset")
+
+                override fun export() = error("unexpected export")
+            }
+
+        fun read(): ScanFrame {
+            executor.submit { source.read(dimFace()) }.get()
+            return delivered.last()
+        }
+        try {
+            source.start(activity.get(), executor, { delivered.add(it) }, {})
+            val preview = source.preview(activity.get())
+            preview.layout(0, 0, 360, 480)
+            source.continuousMode(engine) { true }
+            val first = read()
+            assertTrue(first.viewCurrent())
+            // Laid out again, or moved, at the same size: still the same view.
+            preview.layout(0, 10, 360, 490)
+            assertTrue(first.viewCurrent())
+            preview.layout(0, 0, 480, 360)
+            assertFalse(first.viewCurrent())
+            assertTrue(read().viewCurrent())
+            // A resize after the frame read the old size, while it is still being analysed.
+            val inAnalysis = java.util.concurrent.CountDownLatch(1)
+            val resized = java.util.concurrent.CountDownLatch(1)
+            during = {
+                inAnalysis.countDown()
+                resized.await()
+            }
+            val running = executor.submit { source.read(dimFace()) }
+            inAnalysis.await()
+            preview.layout(0, 0, 360, 480)
+            resized.countDown()
+            running.get()
+            during = null
+            assertFalse(delivered.last().viewCurrent())
+            val replaced = read()
+            val next = source.preview(activity.get())
+            assertFalse(replaced.viewCurrent())
+            // Analysed before the new preview was laid out: its size is still the old one's.
+            val early = read()
+            assertFalse(early.viewCurrent())
+            next.layout(0, 0, 480, 360)
+            assertFalse(early.viewCurrent())
+            // The replaced preview's later layouts change nothing.
+            val current = read()
+            preview.layout(0, 0, 100, 100)
+            assertTrue(current.viewCurrent())
+            // A replacement laid out at the old preview's size: current again once it is laid out.
+            val sameSize = source.preview(activity.get())
+            val waiting = read()
+            assertFalse(waiting.viewCurrent())
+            sameSize.layout(0, 0, 480, 360)
+            assertTrue(waiting.viewCurrent())
+            val again = read()
+            assertTrue(again.viewCurrent())
+            source.stop()
+            assertFalse(again.viewCurrent())
+            assertFalse(current.viewCurrent())
         } finally {
             source.stop()
             executor.shutdownNow()

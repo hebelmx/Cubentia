@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -15,6 +16,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -62,8 +65,12 @@ class ContinuousQuickScanScreenTest {
     @Test fun unavailableCardAnnouncesOnFirstCompositionAndOffersBothHandOversAndClose() {
         val taps = mutableListOf<String>()
         val phase = mutableStateOf<GuidedScanPhase>(GuidedScanPhase.QuickScanUnavailable)
+        val focused =
+            object : WindowInfo {
+                override val isWindowFocused = true
+            }
         rule.setContent {
-            CubentiaTheme {
+            Focused(focused) {
                 GuidedScanScreen(
                     phase.value,
                     strings,
@@ -78,10 +85,14 @@ class ContinuousQuickScanScreenTest {
         }
         val message = "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
         val title = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, message)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(PANE_TITLE_DELAY_MS + 100)
         rule.onNodeWithTag("quickScanUnavailable").assertIsDisplayed().assert(title)
         rule.runOnIdle { phase.value = GuidedScanPhase.Continuous }
         rule.onNodeWithTag("quickScan:continuous").assertIsDisplayed()
         rule.runOnIdle { phase.value = GuidedScanPhase.QuickScanUnavailable }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(PANE_TITLE_DELAY_MS + 100)
         rule.onNodeWithTag("quickScanUnavailable").assertIsDisplayed().assert(title)
         rule.onNodeWithText(message).assertIsDisplayed()
         rule.onNodeWithText("Scan face by face").performClick()
@@ -94,6 +105,44 @@ class ContinuousQuickScanScreenTest {
         rule.onNodeWithTag("scanViewfinder").assertDoesNotExist()
         rule.onNodeWithText("Bring the cube into view.").assertDoesNotExist()
     }
+
+    /**
+     * GH #499: on a reopen the card is the window's first content; its pane title is set only after the window has focus
+     * and a short delay, so TalkBack's window announcement does not swallow it, and it is set once.
+     */
+    @Test fun unavailableCardSetsItsPaneTitleOnlyAWhileAfterTheWindowHasFocus() {
+        val focused = mutableStateOf(false)
+        val window =
+            object : WindowInfo {
+                override val isWindowFocused get() = focused.value
+            }
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                CubentiaTheme { GuidedScanScreen(GuidedScanPhase.QuickScanUnavailable, strings, GuidedScanActions()) }
+            }
+        }
+        val untitled = SemanticsMatcher.keyNotDefined(SemanticsProperties.PaneTitle)
+        val titled = SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)
+        rule.mainClock.advanceTimeBy(PANE_TITLE_DELAY_MS * 3)
+        rule.onNodeWithTag("quickScanUnavailable").assert(untitled)
+        rule.runOnIdle { focused.value = true }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(PANE_TITLE_DELAY_MS - 100)
+        rule.onNodeWithTag("quickScanUnavailable").assert(untitled)
+        rule.mainClock.advanceTimeBy(200)
+        rule.onNodeWithTag("quickScanUnavailable").assert(titled)
+        // A later loss and return of focus (the notification shade) keeps the same title: nothing is announced again.
+        rule.runOnIdle { focused.value = false }
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithTag("quickScanUnavailable").assert(titled)
+    }
+
+    @Composable
+    private fun Focused(
+        window: WindowInfo,
+        content: @Composable () -> Unit,
+    ) = CompositionLocalProvider(LocalWindowInfo provides window) { CubentiaTheme(content = content) }
 
     @Test fun onlyTheCueAndIncreasingCountArePoliteLiveRegions() {
         val state = mutableStateOf(ContinuousQuickScanFlow())
@@ -687,11 +736,14 @@ class ContinuousQuickScanScreenTest {
                 testSnapshot(full, ContinuousScanCue.AllVerified),
                 testSnapshot(full, ContinuousScanCue.AllVerified),
             )
-        for (snapshot in snapshots) {
+        for ((index, snapshot) in snapshots.withIndex()) {
             val before = state
-            state = before.next(ContinuousFrame(snapshot, emptyList()), 0)
+            // A second apart, so the conflict and the twist are past the reject interval (GH #499).
+            state = before.next(ContinuousFrame(snapshot, emptyList()), index * 1000L)
             state.pulsesSince(before).forEach { pulses.trySend(it) }
         }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1000)
         rule.waitForIdle()
         return played
     }
@@ -718,11 +770,40 @@ class ContinuousQuickScanScreenTest {
                 HapticFeedbackType.KeyboardTap,
                 HapticFeedbackType.LongPress,
                 HapticFeedbackType.LongPress,
+                HapticFeedbackType.LongPress,
+                HapticFeedbackType.LongPress,
                 HapticFeedbackType.KeyboardTap,
                 HapticFeedbackType.LongPress,
             ),
             played(enabled = true, sdk = Build.VERSION_CODES.Q),
         )
+    }
+
+    /** GH #499: below API 30 a reject is two long presses 150 ms apart, the completion's pulse stays one. */
+    @Test fun belowApi30ARejectIsTwoLongPressesApartAndTheConfirmOne() {
+        val played = mutableListOf<HapticFeedbackType>()
+        val haptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    played += hapticFeedbackType
+                }
+            }
+        val pulses = Channel<ContinuousQuickScanFlow.Pulse>(Channel.UNLIMITED)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics, LocalHaptics provides true) {
+                ContinuousQuickScanHaptics(pulses, Build.VERSION_CODES.Q)
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        pulses.trySend(ContinuousQuickScanFlow.Pulse.Reject)
+        rule.mainClock.advanceTimeBy(100)
+        rule.runOnIdle { assertEquals(listOf(HapticFeedbackType.LongPress), played) }
+        rule.mainClock.advanceTimeBy(100)
+        rule.runOnIdle { assertEquals(List(2) { HapticFeedbackType.LongPress }, played) }
+        pulses.trySend(ContinuousQuickScanFlow.Pulse.Confirm)
+        rule.mainClock.advanceTimeBy(500)
+        rule.runOnIdle { assertEquals(List(3) { HapticFeedbackType.LongPress }, played) }
     }
 
     @Test fun noHapticPlaysWithTheHapticsSettingOff() {

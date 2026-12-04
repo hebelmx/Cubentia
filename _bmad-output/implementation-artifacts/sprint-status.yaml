@@ -4277,3 +4277,33 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+  - id: "issue-499-deferred-net-hidden-short-landscape"
+    epic: 12
+    action: "At 640x312 and 767x332 dp, 200% font, the mapped net is not drawn under the longest cues; needs product-owner acknowledgement and an exception in the Quick Scan capture row of EXPERIENCE.md."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "issue-499-deferred-outlines-after-resize"
+    epic: 12
+    action: "Outlines from the old preview stay after a resize and are averaged into the first current frame."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "issue-499-deferred-blank-editor-camera-unavailable-handover"
+    epic: 12
+    action: "Enter colors instead on the camera-unavailable card during a hand-over opens a blank Editor."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "issue-499-deferred-small-landscape-and-calibration-panel"
+    epic: 12
+    action: "Landscape-shaped windows below 640x312 dp can clip Quick Scan content, and the calibration panel still scrolls."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "issue-499-deferred-talkback-delay-physical"
+    epic: 12
+    action: "The unavailable-card announcement relies on a 600 ms delay measured on one emulator; recheck on a physical or Samsung device."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"

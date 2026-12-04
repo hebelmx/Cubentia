@@ -59,6 +59,11 @@ internal data class ScanFrame(
     val continuous: ContinuousFrame? = null,
     /** GH #390: no frame came out of the continuous analyzer and its detector is unavailable; nothing else is set. */
     val detectorFailed: Boolean = false,
+    /**
+     * GH #499: of a continuous frame, whether the preview it was mapped to is still the one on screen: false once the
+     * preview was resized or replaced, or the camera stopped, after the frame's analysis began. Main thread only.
+     */
+    val viewCurrent: () -> Boolean = { true },
     val ring: () -> dev.cubentia.domain.recognition.CellReading? = { null },
 )
 
@@ -458,6 +463,15 @@ internal class CameraXFrameSource
         /** The preview view's size in pixels, read on the analyzer thread to place the grid; 0 until laid out. */
         @Volatile private var viewSize = 0 to 0
 
+        /**
+         * GH #499: advanced on the main thread by a new preview, a change of the preview's size and [stop]; written after
+         * [viewSize], so a frame that reads the new generation also reads the new size.
+         */
+        @Volatile private var viewGeneration = 0L
+
+        /** GH #499: false from a new preview until it is first laid out; until then [viewSize] is the old preview's. */
+        @Volatile private var previewLaidOut = false
+
         /** The last analysed grid, as an AF/AE/AWB point on the analysis frame; null before the first frame. */
         @Volatile private var meteringGrid: MeteringGrid? = null
 
@@ -485,9 +499,22 @@ internal class CameraXFrameSource
                 it.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                 it.outlineProvider = ViewOutlineProvider.BOUNDS
                 it.clipToOutline = true
-                it.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> viewSize = view.width to view.height }
+                it.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> previewLaidOut(view) }
                 previewView = it
+                previewLaidOut = false
+                viewGeneration++
             }
+        }
+
+        /** The preview [view] was laid out: only the current one's size counts, and only a change of it ages frames. */
+        private fun previewLaidOut(view: android.view.View) {
+            if (view !== previewView) return
+            val size = view.width to view.height
+            if (size != viewSize) {
+                viewSize = size
+                viewGeneration++
+            }
+            previewLaidOut = true
         }
 
         override fun start(
@@ -506,6 +533,7 @@ internal class CameraXFrameSource
 
         override fun stop() {
             active = false
+            viewGeneration++
             // GH #477: the cube metering is cancelled while the camera is still attached.
             releaseMetering()
             // GH #473: index 0 goes back while the camera is still attached.
@@ -721,6 +749,8 @@ internal class CameraXFrameSource
 
         @VisibleForTesting
         internal fun read(image: ImageProxy) {
+            // GH #499: read before the size, so a resize after this point marks this frame stale.
+            val shownView = viewGeneration
             val (width, height) = viewSize
             // GH #477: read before the mode and the held state, so a release after this point drops this frame's post.
             val generation = cubeGeneration
@@ -769,7 +799,14 @@ internal class CameraXFrameSource
                             frame.right,
                             frame.bottom,
                         )
-                        deliver(ScanFrame(EMPTY_STATS, rotation, continuous = result))
+                        deliver(
+                            ScanFrame(
+                                EMPTY_STATS,
+                                rotation,
+                                continuous = result,
+                                viewCurrent = { shownView == viewGeneration && previewLaidOut },
+                            ),
+                        )
                         cubeFrameWidth = imageWidth
                         cubeFrameHeight = imageHeight
                         // GH #477: a completion or twist delivered just now holds analysis, so the metering goes at once.

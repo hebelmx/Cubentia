@@ -1,0 +1,6 @@
+Logcat of run 1, CameraService lines only: camera 10 connects and is disconnected about 1.2 s later. No model load
+failure line is included.
+
+12-03 17:50:47.230 I/CameraService(  612): CameraService::connect call (PID 10394 "com.exxerpro.cubentia", camera ID 10) and Camera API version 2
+12-03 17:50:47.368 D/CameraService(  612): finishCameraStreamingOps: finishDataDelivery for uid 10216
+12-03 17:50:48.412 I/CameraService(  612): disconnect: Disconnected client for camera 10 for PID 10394
