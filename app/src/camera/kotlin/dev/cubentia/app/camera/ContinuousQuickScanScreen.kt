@@ -206,12 +206,13 @@ internal fun ContinuousQuickScanScreen(
                 Modifier.semantics { if (spoken != null) hideFromAccessibility() }.testTag("quickScan:cue"),
                 style = look?.body ?: LocalTextStyle.current,
             )
-            // GH #499: the one cue node TalkBack knows, over the line and taking no room of its own. A live region from
-            // the start, as the count's announcer below is; described once the first cue is due, and until then the line
-            // itself is what a swipe reads.
+            // GH #499: the paced cue node, taking no room of its own. A live region from the start, as the count's
+            // announcer below is. Compose drops from the accessibility tree a node covered by one drawn above it, so until
+            // there is a cue to say it is only a dot in the line's corner and the line is what TalkBack reads; once
+            // described it covers the line and is read in its place.
             Spacer(
                 Modifier
-                    .matchParentSize()
+                    .then(if (spoken == null) Modifier.size(1.dp) else Modifier.matchParentSize())
                     .semantics {
                         liveRegion = LiveRegionMode.Polite
                         if (spoken != null) contentDescription = spoken

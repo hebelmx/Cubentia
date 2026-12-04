@@ -115,3 +115,7 @@ Status: done
 **Verification:** `./gradlew --no-daemon spotlessCheck build` BUILD SUCCESSFUL after the patches. Offline replay of the 2026-12-04 speak-request log (431 lines, 64 s) through the same rules gives 8 cue announcements beside the 3 counts.
 
 **Residual risks:** real TalkBack on a device is owed to the owner; a swipe may read an older cue; cues that never hold 1 s are not announced; the final "all verified" cue is dropped when it arrives with the sixth side.
+
+### Gate fix (2026-12-04)
+
+An adversarial gate failed commit e205c62a on two medium findings, both confirmed. The empty overlay covered the cue line, so Compose pruned the line from the platform accessibility tree until the first announcement (the review patch recorded above as keeping it readable did not work). The node is now a 1 dp dot until it is described and covers the line only afterwards. `theCueIsReachableOnTheAccessibilityTreeBeforeAndAfterTheFirstAnnouncement` walks the `AccessibilityNodeProvider` tree (native graphics, which the pruning needs); it failed on e205c62a (nothing read the cue) and passes with the fix. The gate's two low findings are left as accepted.
