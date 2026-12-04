@@ -453,11 +453,116 @@ class ContinuousQuickScanFlowTest {
         val named = prior.feed(testSnapshot(full, ContinuousScanCue.ResolveConflict(Face.L)))
         assertEquals(Face.entries.toSet() - Face.L, named.keptForGuided(full).faces.keys)
         assertEquals(listOf(ContinuousQuickScanFlow.Pulse.Reject), conflict.pulsesSince(prior))
-        val twist = conflict.feed(testSnapshot(handoff, ContinuousScanCue.LayerTwistDetected))
+        val twist = conflict.next(ContinuousFrame(testSnapshot(handoff, ContinuousScanCue.LayerTwistDetected), emptyList()), 2250L)
         assertEquals(listOf(ContinuousQuickScanFlow.Pulse.Reject), twist.pulsesSince(conflict))
         assertTrue(twist.pulsesSince(twist).isEmpty())
         assertTrue(twist.outlines.isEmpty())
         assertEquals(handoff.toFallbackStickers(), twist.fallback(handoff))
+    }
+
+    /** GH #499: a flapping conflict or twist rejects at most once every two seconds. */
+    @Test fun aFlappingConflictRejectsAtMostEveryTwoSeconds() {
+        val handoff = testHandoff(Face.entries)
+        val calm = testSnapshot(handoff)
+        val conflict = testSnapshot(handoff, ContinuousScanCue.ResolveConflict(Face.F))
+        val twist = testSnapshot(handoff, ContinuousScanCue.LayerTwistDetected)
+        var state = ContinuousQuickScanFlow()
+
+        fun rejects(
+            snapshot: ContinuousScanSnapshot,
+            atMs: Long,
+        ): Int {
+            val before = state
+            state = before.next(ContinuousFrame(snapshot, emptyList()), atMs)
+            return state.pulsesSince(before).count { it == ContinuousQuickScanFlow.Pulse.Reject }
+        }
+        assertEquals(1, rejects(conflict, 10_000))
+        assertEquals(0, rejects(calm, 10_500))
+        assertEquals(0, rejects(conflict, 11_000))
+        assertEquals(0, rejects(calm, 11_500))
+        assertEquals(0, rejects(twist, 11_999))
+        // A cue that stays is no new transition, however long it lasts.
+        assertEquals(0, rejects(twist, 20_000))
+        assertEquals(0, rejects(calm, 20_001))
+        // A held-back Reject did not restart the interval: two seconds after the last one played, one is due again.
+        assertEquals(1, rejects(conflict, 20_002))
+        assertEquals(0, rejects(calm, 21_000))
+        assertEquals(1, rejects(conflict, 22_002))
+    }
+
+    /** GH #499: the rate limit holds back neither the count's tick nor the completion's confirm. */
+    @Test fun theRejectIntervalLeavesTickAndConfirmAlone() {
+        val three = testHandoff(Face.entries.take(3))
+        val full = testHandoff(Face.entries)
+        val conflict = ContinuousQuickScanFlow().feed(testSnapshot(three, ContinuousScanCue.ResolveConflict(Face.F)))
+        val more = conflict.feed(testSnapshot(full, ContinuousScanCue.ResolveConflict(Face.U)))
+        assertEquals(listOf(ContinuousQuickScanFlow.Pulse.Tick), more.pulsesSince(conflict))
+        val complete = more.feed(testSnapshot(full, ContinuousScanCue.AllVerified))
+        assertEquals(listOf(ContinuousQuickScanFlow.Pulse.Confirm), complete.pulsesSince(more))
+    }
+
+    /**
+     * GH #499: a frame whose preview is gone by the time main handles it applies the mapper's map, count, cues and
+     * completion, and leaves the outlines, the framing cues' counts and the debug overlay as they were.
+     */
+    @Test fun aStaleFrameKeepsOutlinesFramingCountsAndDebugOverlay() {
+        val one = testSnapshot(testHandoff(listOf(Face.U)))
+        val three = testSnapshot(testHandoff(Face.entries.take(3)), ContinuousScanCue.TurnRemaining(3))
+        val inView = listOf(rect(0.2, 0.2))
+        val offView = listOf(rect(0.9, 0.9))
+        val debug = ContinuousDebugOverlay(listOf(DebugPeak(0.3, 0.4, 0.9f)), emptyList(), "peaks=1")
+        val before =
+            ContinuousQuickScanFlow()
+                .frames(1, one, inView)
+                .next(ContinuousFrame(one, offView, debug, cubeSpacingPx = 10.0), 0)
+        assertEquals(1, before.framingRun)
+        assertEquals(1, before.moveCloserRun)
+        assertTrue(before.outlines.isNotEmpty())
+        var after = before
+        repeat(4) { after = after.next(ContinuousFrame(three, listOf(rect(0.5, 0.5)), null, cubeSpacingPx = 10.0), 5_000, false) }
+        assertEquals(before.outlines, after.outlines)
+        assertEquals(before.debugOverlay, after.debugOverlay)
+        assertEquals(before.framingShown to before.framingRun, after.framingShown to after.framingRun)
+        assertEquals(before.moveCloserShown to before.moveCloserRun, after.moveCloserShown to after.moveCloserRun)
+        assertEquals(three, after.snapshot)
+        assertEquals(3, after.count)
+        assertEquals(CountAnnouncement(3, 2), after.announcement)
+        assertEquals(ContinuousScanCue.TurnRemaining(3), after.cue)
+        val complete =
+            after.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries), ContinuousScanCue.AllVerified), emptyList()), 5_000, false)
+        assertEquals(6_000L, complete.reviewAtMs)
+        assertTrue(complete.outlines.isEmpty())
+        val twisted =
+            before.next(
+                ContinuousFrame(testSnapshot(testHandoff(Face.entries), ContinuousScanCue.LayerTwistDetected), emptyList()),
+                0,
+                false,
+            )
+        assertTrue(twisted.outlines.isEmpty())
+    }
+
+    /** GH #499: the hand-over's Editor seed: its own faces as read, every other face from Quick Scan, nothing guessed. */
+    @Test fun theHandOverSeedFillsOnlyFacesNeitherKeptNorCaptured() {
+        val solved = CubeState.SOLVED.toFacelets().colors
+        val scanned = List(54) { if (it / 9 == Face.U.ordinal && it != 0) solved[it] else null }
+        val fallback = List(54) { if (it == 9) null else solved[it] }
+        val seed = checkNotNull(handOverStickers(scanned, setOf(Face.U), fallback))
+        assertEquals(scanned.take(9), seed.take(9))
+        assertEquals(fallback.drop(9), seed.drop(9))
+        assertEquals(scanned, handOverStickers(scanned, setOf(Face.U), null))
+        assertEquals(fallback, handOverStickers(null, emptySet(), fallback))
+        assertNull(handOverStickers(null, emptySet(), null))
+    }
+
+    /** GH #499: a captured face the assembler could not place does not hide what Quick Scan had read of it. */
+    @Test fun anOwnFaceReadAsItsCentreOnlyKeepsWhatQuickScanRead() {
+        val solved = CubeState.SOLVED.toFacelets().colors
+        val centre = Face.U.ordinal * 9 + FaceSample.CENTER_INDEX
+        val scanned = List(54) { if (it == centre) solved[it] else null }
+        val fallback = List(54) { if (it == 0 || it == centre) null else solved[it] }
+        val seed = checkNotNull(handOverStickers(scanned, setOf(Face.U), fallback))
+        assertEquals(List(9) { if (it == 0) null else solved[it] }, seed.take(9))
+        assertEquals(fallback.drop(9), seed.drop(9))
     }
 
     @Test fun completeHoldsForASecondAndRetakeUsesEvidenceWithoutSixSamples() {

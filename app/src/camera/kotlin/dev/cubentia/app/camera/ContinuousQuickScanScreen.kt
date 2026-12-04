@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,7 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +69,7 @@ import dev.cubentia.app.ui.theme.DarkTokens
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.recognition.continuous.FaceSlot
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
 import dev.cubentia.domain.text.Text as ContentText
 
 /** GH #409: the debug overlay's detector peaks (filled dots sized by score); distinct from the outline highlight. */
@@ -243,11 +247,7 @@ internal fun ContinuousQuickScanScreen(
         if (quickScanSideBySide(window.width, window.height)) {
             Row(Modifier.fillMaxSize()) {
                 camera(Modifier.weight(1f).fillMaxHeight())
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    ContinuousNet(state, Modifier.weight(1f).fillMaxWidth())
+                SidePanel(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp), { ContinuousNet(state, it) }) {
                     count()
                     cue()
                     actionRows(short)
@@ -310,6 +310,38 @@ internal fun ContinuousQuickScanScreen(
                         it.place(0, y)
                         y += it.height
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The side-by-side panel: [below] (count, cue, actions) at its own height against the bottom, [net] in what is left
+ * above it. GH #499: where [below] is taller than the panel (a phone in landscape at a large font under a long cue) the
+ * panel scrolls, so no action is squeezed or its label cut off.
+ */
+@Composable
+private fun SidePanel(
+    modifier: Modifier,
+    net: @Composable (Modifier) -> Unit,
+    below: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val panel = constraints.maxHeight
+        Layout(
+            contents = listOf({ net(Modifier) }, { Column(horizontalAlignment = Alignment.CenterHorizontally, content = below) }),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("quickScan:panel"),
+        ) { (netPane, belowPane), constraints ->
+            val width = constraints.maxWidth
+            val placedBelow = belowPane.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
+            val netHeight = (panel - placedBelow.sumOf { it.height }).coerceAtLeast(0)
+            val placedNet = netPane.map { it.measure(Constraints.fixed(width, netHeight)) }
+            layout(width, netHeight + placedBelow.sumOf { it.height }) {
+                var y = 0
+                (placedNet + placedBelow).forEach {
+                    it.place(0, y)
+                    y += it.height
                 }
             }
         }
@@ -448,7 +480,8 @@ private fun ModelInputThumbnailView(
 
 /**
  * The haptic of a Quick Scan [pulse] on Android [sdk]: a light tick, a confirm and a reject. `Confirm` and `Reject` do
- * nothing below API 30 (the app's minSdk is 29), where a long-press pulse stands in for both.
+ * nothing below API 30 (the app's minSdk is 29), where a long-press pulse stands in for both, played
+ * [hapticPlays] times.
  */
 internal fun hapticFor(
     pulse: ContinuousQuickScanFlow.Pulse,
@@ -480,7 +513,16 @@ internal fun hapticFor(
         }
     }
 
-/** Plays each of [pulses] once, and only while the app's haptics setting ([LocalHaptics]) is on. */
+/** GH #499: below API 30 a reject is two long presses, so it never feels like the completion's one. */
+internal fun hapticPlays(
+    pulse: ContinuousQuickScanFlow.Pulse,
+    sdk: Int = Build.VERSION.SDK_INT,
+): Int = if (pulse == ContinuousQuickScanFlow.Pulse.Reject && sdk < Build.VERSION_CODES.R) 2 else 1
+
+/** GH #499: the pause between the two long presses of a reject below API 30. */
+internal const val REJECT_REPEAT_GAP_MS = 150L
+
+/** Plays each of [pulses], [hapticPlays] times each, and only while the app's haptics setting ([LocalHaptics]) is on. */
 @Composable
 internal fun ContinuousQuickScanHaptics(
     pulses: ReceiveChannel<ContinuousQuickScanFlow.Pulse>,
@@ -490,7 +532,10 @@ internal fun ContinuousQuickScanHaptics(
     val enabled by rememberUpdatedState(LocalHaptics.current)
     LaunchedEffect(pulses, feedback) {
         for (pulse in pulses) {
-            if (enabled) feedback.performHapticFeedback(hapticFor(pulse, sdk))
+            repeat(hapticPlays(pulse, sdk)) { play ->
+                if (play > 0) delay(REJECT_REPEAT_GAP_MS)
+                if (enabled) feedback.performHapticFeedback(hapticFor(pulse, sdk))
+            }
         }
     }
 }

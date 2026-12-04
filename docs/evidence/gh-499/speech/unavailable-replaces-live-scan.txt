@@ -1,0 +1,26 @@
+Emulator TalkBack 16.0.0.738667889 speech, extracted from logcat (utterance text and double-tap detections only). API 36.
+Each run starts at the double-tap on *Quick Scan* on the Solve tab (focus speech before it was cleared). Card text spoken = an utterance starting "Quick Scan isn't available".
+
+## run 1 (new app process)
+17:50:47.037 GESTURE_DOUBLE_TAP
+17:50:47.469 "Cubentia"
+17:50:48.413 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
+17:50:54.605 "Close"
+17:50:55.380 "Button"
+17:50:56.025 "Double-tap to activate"
+
+## run 2 (after force-stop)
+17:53:35.748 GESTURE_DOUBLE_TAP
+17:53:36.160 "Double-tap to activate"
+17:53:37.692 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
+17:53:43.843 "Close"
+17:53:44.636 "Button"
+17:53:45.286 "Double-tap to activate"
+
+## run 3 (after force-stop)
+17:54:26.565 GESTURE_DOUBLE_TAP
+17:54:26.859 "Double-tap to activate"
+17:54:28.389 "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand."
+17:54:34.540 "Close"
+17:54:35.335 "Button"
+17:54:35.984 "Double-tap to activate"

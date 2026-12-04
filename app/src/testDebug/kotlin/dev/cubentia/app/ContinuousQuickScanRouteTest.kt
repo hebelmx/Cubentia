@@ -35,6 +35,7 @@ import dev.cubentia.app.camera.CameraModule
 import dev.cubentia.app.camera.CameraScanLauncher
 import dev.cubentia.app.camera.ContinuousFrame
 import dev.cubentia.app.camera.ContinuousFrameTap
+import dev.cubentia.app.camera.ContinuousOverlayQuad
 import dev.cubentia.app.camera.ContinuousScanEngine
 import dev.cubentia.app.camera.ContinuousScanEngineFactory
 import dev.cubentia.app.camera.GuidedScanActivity
@@ -78,6 +79,7 @@ import dev.cubentia.domain.recognition.QuickScanPlan
 import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.FaceSlot
+import dev.cubentia.domain.recognition.continuous.Point2D
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -1039,8 +1041,11 @@ class ContinuousQuickScanRouteTest {
      * Six sides mapped with U, F and R fully read and one unread sticker on each of B, L and D, so the hand-over keeps
      * U, F and R. (Below six sides the mapper commits centres only, and no face is kept.)
      */
-    private fun showThreeFullyReadFaces() =
-        show(Face.entries, blanks = setOf(FaceSlot(Face.B, 0), FaceSlot(Face.L, 0), FaceSlot(Face.D, 0)))
+    private fun showThreeFullyReadFaces() = show(Face.entries, blanks = unreadOutsideTheKeptFaces)
+
+    private val unreadOutsideTheKeptFaces = setOf(FaceSlot(Face.B, 0), FaceSlot(Face.L, 0), FaceSlot(Face.D, 0))
+
+    private fun threeFullyReadFacesHandoff() = testHandoff(Face.entries, blanks = unreadOutsideTheKeptFaces)
 
     @Test fun scanFaceByFaceBelowSixSidesAsksForEveryCentreOnlyFaceAndTheReviewHasNoBlanks() {
         quickScanActivity { scan, model ->
@@ -1265,6 +1270,66 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
+    /** Takes the shown review's calibration offer, keeps all six swatches and saves; the live scan comes back empty. */
+    private fun calibrateFromTheReview(model: GuidedScanViewModel) {
+        rule.runOnIdle { model.phase = (model.phase as GuidedScanPhase.Review).copy(offerCalibration = true) }
+        rule.onNodeWithTag("review:calibrate:offer").performScrollTo().performClick()
+        rule.onNodeWithTag("review:calibrate:confirm").performClick()
+        settle(model)
+        rule.runOnIdle {
+            val phase = model.phase as GuidedScanPhase.Calibration
+            var session = phase.session
+            while (session.current != null) {
+                session = session.offer(CellReading(ScanRouteTest.labs.getValue(session.current!!), true)).keep()
+            }
+            model.phase = phase.copy(session = session)
+        }
+        rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
+        rule.awaitSynced { model.phase == GuidedScanPhase.Continuous && !model.saving }
+        settle(model)
+        waitForCamera(continuous = true)
+    }
+
+    private fun completedReview(model: GuidedScanViewModel): GuidedScanPhase.Review {
+        show(Face.entries, ContinuousScanCue.AllVerified)
+        advanceHold(model)
+        if (rule.onAllNodesWithTag("review:coach").fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithTag("review:coach").performClick()
+        return model.phase as GuidedScanPhase.Review
+    }
+
+    /** GH #499: a calibration saved from an early review takes that review's corrections with it. */
+    @Test fun aCalibrationSavedFromAnEarlyReviewDoesNotCarryItsCorrectionsOn() {
+        quickScanActivity { _, model ->
+            showStalled()
+            openEarlyReview(model)
+            paint(Color.RED)
+            assertEquals(mapOf(11 to Color.RED), earlyReview(model).corrections)
+            calibrateFromTheReview(model)
+            val later = completedReview(model)
+            assertTrue(later.corrections.isEmpty())
+            assertTrue(!later.edited)
+            assertEquals(CubeState.SOLVED.toFacelets().colors, later.review.stickers)
+        }
+    }
+
+    /** GH #499: an early review's calibration keeps what an earlier completed review's save kept, and nothing more. */
+    @Test fun anEarlyReviewsCalibrationKeepsAnEarlierCompletedReviewsCorrections() {
+        quickScanActivity { _, model ->
+            val first = completedReview(model)
+            rule.runOnIdle { model.phase = first.copy(corrections = mapOf(0 to Color.RED), edited = true) }
+            calibrateFromTheReview(model)
+            showStalled()
+            openEarlyReview(model)
+            assertEquals(mapOf(0 to Color.RED), earlyReview(model).corrections)
+            paint(Color.GREEN)
+            assertEquals(2, earlyReview(model).corrections.size)
+            calibrateFromTheReview(model)
+            val later = completedReview(model)
+            assertEquals(mapOf(0 to Color.RED), later.corrections)
+            assertEquals(Color.RED, later.review.stickers[0])
+        }
+    }
+
     @Test fun rotationKeepsTheTorchChoiceTheMapAndTheEngine() {
         camera.flash = true
         quickScanActivity { scan, model ->
@@ -1297,7 +1362,46 @@ class ContinuousQuickScanRouteTest {
             rule.onNodeWithTag("scanProgress").assertTextEquals("Face 1 of 3")
             rule.onNodeWithTag("scanEnterColors").performClick()
             settle(model)
-            assertEquals(ScanOutcome.FellBackToEditor(testHandoff(faces).toFallbackStickers()), outcome(scan.get()))
+            // GH #499: the three faces not kept come too, as far as Quick Scan read them.
+            assertEquals(ScanOutcome.FellBackToEditor(threeFullyReadFacesHandoff().toFallbackStickers()), outcome(scan.get()))
+            assertTrue(checkNotNull(threeFullyReadFacesHandoff().toFallbackStickers()).count { it != null } > faces.size * 9)
+        }
+    }
+
+    /** GH #499: no face kept and none captured: the Editor gets what the live screen's button would have given. */
+    @Test fun enterColorsInAHandOverThatKeptNoFaceSeedsWhatQuickScanRead() {
+        quickScanActivity { scan, model ->
+            show(listOf(Face.U, Face.F, Face.R), centresOnly = true)
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            rule.onNodeWithTag("scanProgress").assertTextEquals("Face 1 of 6")
+            rule.onNodeWithTag("scanEnterColors").performClick()
+            settle(model)
+            val expected = testHandoff(listOf(Face.U, Face.F, Face.R), centresOnly = true).toFallbackStickers()
+            assertEquals(3, expected.count { it != null })
+            assertEquals(ScanOutcome.FellBackToEditor(expected), outcome(scan.get()))
+        }
+    }
+
+    @Test fun enterColorsInAnEmptyHandOverOpensABlankEditor() {
+        quickScanActivity { scan, model ->
+            show(emptyList())
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            rule.onNodeWithTag("scanEnterColors").performClick()
+            settle(model)
+            assertEquals(ScanOutcome.FellBackToEditor(null), outcome(scan.get()))
+        }
+    }
+
+    @Test fun enterColorsInAnUnanchoredHandOverOpensABlankEditor() {
+        quickScanActivity { scan, model ->
+            show(listOf(Face.U), anchored = false)
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            rule.onNodeWithTag("scanEnterColors").performClick()
+            settle(model)
+            assertEquals(ScanOutcome.FellBackToEditor(null), outcome(scan.get()))
         }
     }
 
@@ -1324,6 +1428,98 @@ class ContinuousQuickScanRouteTest {
             }
             stickers.forEachIndexed { index, color -> if (color != null) assertEquals(solved[index], color) }
             assertEquals(Color.BLUE, stickers[Face.B.ordinal * 9 + 4])
+            // GH #499: the faces neither kept nor captured come from Quick Scan; what it did not read stays blank.
+            val read = threeFullyReadFacesHandoff().toFallbackStickers()
+            listOf(Face.L, Face.D).forEach { face ->
+                val from = face.ordinal * 9
+                assertEquals(read.subList(from, from + 9), stickers.subList(from, from + 9))
+                assertNull(stickers[from])
+            }
+        }
+    }
+
+    /** GH #499: *Scan face by face* on a reopened unavailable card, tapped before the calibration load has ended. */
+    @Test fun scanFaceByFaceBeforeTheCalibrationHasLoadedStaysOnTheHandOver() = faceByFaceBeforeTheLoad(recreate = false)
+
+    @Test fun scanFaceByFaceBeforeTheCalibrationHasLoadedStaysOnTheHandOverAcrossARecreation() = faceByFaceBeforeTheLoad(recreate = true)
+
+    private fun faceByFaceBeforeTheLoad(recreate: Boolean) {
+        unavailable = true
+        val scan =
+            Robolectric.buildActivity(
+                GuidedScanActivity::class.java,
+                launcher.quickScanIntent(RuntimeEnvironment.getApplication()),
+            )
+        scan.create()
+        val model = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+        val gate = java.util.concurrent.CountDownLatch(1)
+        try {
+            assertEquals(GuidedScanPhase.QuickScanUnavailable, model.phase)
+            // The tap, with main held: its export is on the analyzer thread ahead of the load's last step, which the
+            // gate then holds there.
+            model.switchToFaceByFace()
+            model.analyzerExecutor.submit {}.get()
+            model.analyzerExecutor.submit { gate.await() }
+            scan
+                .start()
+                .postCreate(null)
+                .resume()
+                .visible()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(!model.calibrationLoaded)
+            assertHandOver(model)
+            if (recreate) {
+                scan.recreate()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(!model.calibrationLoaded)
+                assertHandOver(model)
+            }
+            gate.countDown()
+            rule.awaitSynced { model.calibrationLoaded }
+            settle(model)
+            assertHandOver(model)
+            waitForCamera(continuous = false)
+            scan.get().onBackPressedDispatcher.onBackPressed()
+            settle(model)
+            assertEquals(GuidedScanPhase.QuickScanUnavailable, model.phase)
+        } finally {
+            gate.countDown()
+            scan.pause().stop().destroy()
+        }
+    }
+
+    private fun assertHandOver(model: GuidedScanViewModel) {
+        val phase = model.phase
+        assertTrue("$phase", phase is GuidedScanPhase.Viewfinder && phase.handOver)
+    }
+
+    /** GH #499: asked when main handles the frame, so a resize after its analysis began leaves the outlines alone. */
+    @Test fun aFrameWhoseViewIsGoneWhenMainHandlesItKeepsTheOutlines() {
+        quickScanActivity { _, model ->
+            val handoff = testHandoff(listOf(Face.U, Face.R))
+            val quad =
+                ContinuousOverlayQuad(
+                    Face.U,
+                    Face.U,
+                    listOf(Point2D(0.1, 0.1), Point2D(0.4, 0.1), Point2D(0.4, 0.4), Point2D(0.1, 0.4)),
+                )
+            var current = true
+
+            fun frame(overlays: List<ContinuousOverlayQuad>) =
+                ScanFrame(
+                    stats(Color.WHITE),
+                    0,
+                    continuous = ContinuousFrame(testSnapshot(handoff), overlays),
+                    viewCurrent = { current },
+                )
+            camera.feed(frame(listOf(quad)))
+            settle(model)
+            val outlines = model.continuous.outlines
+            assertEquals(1, outlines.size)
+            camera.feed(frame(emptyList())) { current = false }
+            settle(model)
+            assertEquals(outlines, model.continuous.outlines)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides mapped: 2/6")
         }
     }
 

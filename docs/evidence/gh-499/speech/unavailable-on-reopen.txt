@@ -1,0 +1,23 @@
+Emulator TalkBack 16.0.0.738667889 speech, extracted from logcat (utterance text and double-tap detections only). API 36.
+Each run starts at the double-tap on *Quick Scan* on the Solve tab (focus speech before it was cleared). Card text spoken = an utterance starting "Quick Scan isn't available".
+
+## run 1
+17:51:36.550 GESTURE_DOUBLE_TAP
+17:51:36.917 "Cubentia"
+17:51:37.828 "Close"
+17:51:38.610 "Button"
+17:51:39.660 "Double-tap to activate"
+
+## run 2
+17:52:16.419 GESTURE_DOUBLE_TAP
+17:52:16.745 "Cubentia"
+17:52:17.658 "Close"
+17:52:18.421 "Button"
+17:52:19.471 "Double-tap to activate"
+
+## run 3
+17:52:44.903 GESTURE_DOUBLE_TAP
+17:52:45.253 "Cubentia"
+17:52:46.160 "Close"
+17:52:46.921 "Button"
+17:52:47.969 "Double-tap to activate"

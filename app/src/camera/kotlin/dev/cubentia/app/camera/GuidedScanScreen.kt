@@ -119,8 +119,8 @@ internal sealed interface GuidedScanPhase {
          * Story 10.32, *Review and Correct*: this review was opened from a continuous Quick Scan that is not complete.
          * Back from it returns to that live scan with nothing of the review kept, and *Close* always asks first. Kept by
          * `copy` through edits, a retake and a calibration that is opened and left by Back. A calibration that is saved
-         * from it follows the older review rule instead: the scan restarts with an empty map and the review's corrections
-         * are carried into the next review (an open product decision).
+         * from it restarts the scan with an empty map, and (GH #499) the review's own corrections are not carried on; those
+         * an earlier completed review's save kept stay.
          */
         val early: Boolean = false,
     ) : GuidedScanPhase {
@@ -434,7 +434,12 @@ private fun Card(
 ) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(
-            modifier.widthIn(max = 480.dp).fillMaxWidth().testTag(tag),
+            // GH #499: scrolls where the window is too short for it (a landscape phone at 200% font).
+            modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .testTag(tag)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

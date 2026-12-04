@@ -174,7 +174,9 @@ class GuidedScanActivity : ComponentActivity() {
                 !intent.getBooleanExtra(QuickCheckContract.EXTRA_FULL_QUICK_CHECK, false)
         // GH #321: a Solve-tab scan seeds its Editor, so review *Enter colors instead* keeps the fixes without asking.
         val seedsEditor = intent.getBooleanExtra(ScanFlowContract.EXTRA_SEEDS_EDITOR, false)
-        if (phase is GuidedScanPhase.Viewfinder && (scan.calibrationMode || scan.quickScanMode) && !scan.calibrationLoaded) {
+        if (phase is GuidedScanPhase.Viewfinder && (scan.calibrationMode || scan.quickScanMode) && !scan.calibrationLoaded &&
+            !isHandOver(phase)
+        ) {
             phase = scan.capturePhase()
         }
         lifecycleScope.launch {
@@ -198,7 +200,10 @@ class GuidedScanActivity : ComponentActivity() {
                     scan.caseCapture = CaseCaptureController(saved, corners)
                 }
                 scan.calibrationLoaded = true
-                if (phase is GuidedScanPhase.Viewfinder || phase is GuidedScanPhase.CornerViewfinder) phase = scan.capturePhase()
+                // GH #499: *Scan face by face* tapped before this load ended stays on its hand-over viewfinder.
+                if ((phase is GuidedScanPhase.Viewfinder && !isHandOver(phase)) || phase is GuidedScanPhase.CornerViewfinder) {
+                    phase = scan.capturePhase()
+                }
             }
         }
         lifecycleScope.launch { lessonCatalog.load() }
@@ -587,18 +592,21 @@ class GuidedScanActivity : ComponentActivity() {
     private fun plainGuidedViewfinder(current: GuidedScanPhase): Boolean =
         current is GuidedScanPhase.Viewfinder && current.fromReview == null && !current.handOver && scan.isGuidedRun
 
+    private fun isHandOver(current: GuidedScanPhase) = current is GuidedScanPhase.Viewfinder && current.handOver
+
     private fun fallBackToEditor(): ScanOutcome.FellBackToEditor {
         if (scan.caseCorners != null) return ScanOutcome.FellBackToEditor(null)
         val current = phase
         val kept = scan.handoff
         if (current is GuidedScanPhase.Viewfinder && current.handOver && kept != null) {
-            val stickers =
+            val scanned =
                 if (current.captured.isEmpty()) {
                     kept.toFallbackStickers().takeIf { kept.faces.isNotEmpty() }
                 } else {
                     handoverReview(kept, current.captured, scan.saved).review.stickers
                 }
-            return ScanOutcome.FellBackToEditor(stickers)
+            val own = kept.faces.keys + current.captured.map { it.face }
+            return ScanOutcome.FellBackToEditor(handOverStickers(scanned, own, scan.handOverFallback))
         }
         return ScanOutcome.FellBackToEditor(GuidedScanFlow.fallbackStickers(current, scan.saved))
     }
@@ -709,7 +717,8 @@ class GuidedScanActivity : ComponentActivity() {
                 if (phase == GuidedScanPhase.Continuous && scan.revision == revision && !isFinishing) {
                     if (flash != null) scan.hasFlash = flash
                     val before = scan.continuous
-                    scan.continuous = before.next(continuous, now)
+                    // GH #499: asked here, on main, where the preview changes.
+                    scan.continuous = before.next(continuous, now, frame.viewCurrent())
                     scan.continuous.pulsesSince(before).forEach { scan.pulses.trySend(it) }
                 }
             }
@@ -979,6 +988,12 @@ internal class GuidedScanViewModel :
 
     @Volatile var handoff: ContinuousScanHandoff? = null
 
+    /**
+     * GH #499: what Quick Scan had read when the hand-over began, as the live screen's *Enter colors instead* would have
+     * seeded the Editor; it fills the faces the hand-over neither kept nor captured. Main thread only.
+     */
+    var handOverFallback: List<dev.cubentia.domain.cube.Color?>? = null
+
     @Volatile private var handoverController: GuidedScanController? = null
 
     fun resetContinuous() {
@@ -1050,7 +1065,8 @@ internal class GuidedScanViewModel :
      * Main thread: Back from an early review (Story 10.32, Q8): the live continuous scan again, with its camera-built
      * map, count and any latched twist as they were, and the torch off. Nothing done in the review is kept: its colours
      * and retakes go with it (a held or frozen capture and a running retake included). A calibration saved from the
-     * review never comes back here: [saveCalibration] restarts the scan and keeps the review's corrections.
+     * review never comes back here: [saveCalibration] restarts the scan, and the early review's corrections go too
+     * (GH #499).
      */
     fun backOutOfEarlyReview() {
         if ((phase as? GuidedScanPhase.Review)?.early != true) return
@@ -1084,6 +1100,7 @@ internal class GuidedScanViewModel :
                 val guided = GuidedScanController.handOver(steps, kept)
                 guidedFacesAsked = steps.size
                 handoverController = guided
+                handOverFallback = continuous.fallback(exported.handoff)
                 handoff = kept
                 phase = GuidedScanFlow.phaseOf(guided).copy(handOver = true, keptColors = kept.faces.mapValues { it.value.colors })
             }
@@ -1217,11 +1234,13 @@ internal class GuidedScanViewModel :
                     } else if (calibration.fromReview == null) {
                         calibrationFinished = true
                     } else {
-                        // Saved from a review: the scan restarts (Quick Scan with an empty map), keeping the review's corrections.
-                        corrections = calibration.fromReview?.corrections.orEmpty()
+                        // Saved from a review: the scan restarts (Quick Scan with an empty map), keeping a completed review's
+                        // corrections. GH #499: an early review's own go with it; those kept before it stay.
+                        if (!calibration.fromReview.early) corrections = calibration.fromReview.corrections
                         // The controller first: the analyzer reads the hand-off, then the controller.
                         handoverController = null
                         handoff = null
+                        handOverFallback = null
                         guidedFacesAsked = 0
                         withContext(analyzerExecutor.asCoroutineDispatcher()) {
                             controller = newController()
@@ -1329,6 +1348,7 @@ internal class GuidedScanViewModel :
         // The controller first: the analyzer reads the hand-off, then the controller.
         handoverController = null
         handoff = null
+        handOverFallback = null
         guidedFacesAsked = 0
         torchOn = false
         phase = quickScanPhase()
