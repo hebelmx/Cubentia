@@ -24,7 +24,7 @@ Screenshots have the status and navigation bars cropped. Speech files hold utter
 | Item | Verdict |
 |---|---|
 | ai-b2-deferred-device-physical-2look-result-line | proven |
-| ai-b4-deferred-device-demo-movenote-talkback | gap (defect found) |
+| ai-b4-deferred-device-demo-movenote-talkback | emulator only, needs PO (defect found, then fixed) |
 | ai-b4-deferred-device-header-wrap-edge | proven |
 | epic-1-retro-item-55-deferred-min-frame-floor-fails | emulator only, needs PO |
 | epic-14-deferred-14.1-device-check | emulator only, needs PO |
@@ -54,13 +54,25 @@ mode, entered after *I did something else*). Artefacts: `screens/b2-before-yes.p
 | TalkBack reads it when the note is on screen (display forced to 1080x3100) | emulator only: 5 of 6 spoke the note; the first, right after TalkBack was switched on, was silent |
 | Scrubber active track is ink-secondary | proven: pixels `#5A6370` (light theme ink-secondary) |
 
-**Defect (not fixed here):** on a 1080x2340, 450 dpi phone at 100% font the Demonstration's transport pane is
+**Defect (found by the 2026-12-03 run):** on a 1080x2340, 450 dpi phone at 100% font the Demonstration's transport pane is
 too short to show the MoveNote and scrubber without scrolling. The note is a polite live region
 (`PlaybackTransport.kt`), and while it is scrolled out of view TalkBack announces nothing when it changes.
 The cause is inferred from the two runs, which differ only in display height. A fix needs a design choice
 (where the note or its announcement lives in the short stage).
 Artefacts: `screens/demo-note-below-fold-phone.png`, `screens/demo-note-visible-tall.png`,
 `screens/demo-scrubber.png`, `speech/demo-movenote.txt`.
+
+**Fixed 2026-12-04** (`DemonstrationPlayer.kt`, `spec-gh-507-demo-movenote-talkback.md`): the Demonstration now
+announces the note from an invisible live region outside the scrolling pane, and its visible note is no longer a
+live region. Same emulator, debug build:
+
+| Point after the fix | Mark |
+|---|---|
+| TalkBack reads the MoveNote after each Move, phone size | emulator only: 6 of 6 double taps (forward, back, restart) spoke it once |
+| TalkBack reads it once when the note is on screen (1080x3100) | emulator only: 6 of 6 spoke it once |
+
+Not covered on the emulator: a Demonstration with several different Moves, Play and scrubbing (JVM tests only).
+Artefact: `speech/demo-movenote-after-fix.txt`.
 
 ## ai-b4: wrapped "<N> moves" header
 
