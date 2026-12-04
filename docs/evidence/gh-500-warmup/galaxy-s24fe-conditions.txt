@@ -1,0 +1,41 @@
+# Galaxy S24 FE SM-S721U1 (wireless adb): read-only, filtered observations, 2026-12-03 (CST).
+# Nothing was woken, unlocked, installed or started on it.
+
+## fresh snapshot
+Thu Dec  3 08:29:13 PM CST 2026
+deviceLocked=1
+mWakefulness=Dozing
+mDreamingLockscreen=true
+  AC powered: false
+  USB powered: false
+  Wireless powered: false
+  status: 3
+  level: 40
+  temperature: 267
+
+## earlier: about 20:09, reported before this work started
+deviceLocked=1, keyguard showing
+
+## earlier: about 20:11, before the Lenovo set
+deviceLocked=1
+mWakefulness=Dozing
+mDreamingLockscreen=true
+battery: not powered (AC, USB, wireless false), status 3, level 40, temperature 270
+
+## earlier: 20:25:15, measure.sh preflight after the Lenovo set (stopped here)
+deviceLocked=1
+mWakefulness=Dozing
+
+## earlier: 20:25:31
+deviceLocked=1
+mWakefulness=Dozing
+battery: not powered (AC, USB, wireless false), status 3, level 40, temperature 267
+
+## earlier: about 20:26
+deviceLocked=1
+
+## earlier: 20:28
+deviceLocked=1 (locked)
+mWakefulness=Dozing
+mDreamingLockscreen=true
+battery: not powered (AC, USB, wireless false), status 3, level 40, temperature 267
