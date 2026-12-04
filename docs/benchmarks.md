@@ -824,6 +824,13 @@ adb -s <serial> logcat -d -v epoch -s MethodSolveBenchmark:*
   per process after `prepared`, as the app runs it once the solver is prepared, and before the untimed `warmup`
   repeats and the first timed solve; it logs `warmed-up,nanos=`. Add `--ez warmUp false` to skip it and reproduce
   the "before" rows below.
+- Add `--ez joinWarmUp false` (GH #500) to time the solves while that warm-up still runs: it is started and not waited
+  for, so in cold mode the first timed solve begins at once (untimed `warmup` repeats, if any, still run first). It logs
+  `warm-up-overlapping,started`, an `overlap,...` line after each `solve` line (warm-up still running at the solve's
+  start and end, `togetherNanos=` run side by side) and, after the solves, `warmed-up-overlapping,nanos=` (the
+  warm-up's own duration). Discard an overlap sample that has a `warm-up-note` line or `warmUpRunningAtStart=false` on
+  its first solve. On a device with user data, run `am start` with `--activity-multiple-task`, and before each run the
+  device must be unlocked and showing its launcher or the harness.
 - Record the battery, thermal status, power save, memory and `/proc/loadavg` before and after each set;
   a busy device changes the first solve by several times (Galaxy set 1 below).
 
@@ -881,8 +888,37 @@ method solve costs about what a 2nd solve did before: on the Lenovo benchmark bu
 (was 60 of 60 over 3 s). The Galaxy benchmark set, on battery with power save on and load average 4–9, kept every
 one of 75 under 1.0 s. The cost moved into the untimed warm-up (median / max ms): Lenovo benchmark 1074 / 1102,
 Lenovo debug 3560 / 3600, Galaxy benchmark 3089 / 3229; it runs outside every deadline, and a tap made before it
-finishes still pays the cold cost (the "before" rows), in parallel with it. Conditions: Lenovo USB powered, 100 %,
+finishes still pays the cold cost (the "before" rows), in parallel with it (measured later, on the Lenovo and a Galaxy
+S24 FE, not on the Tab S7 FE: see the GH #500 paragraph below). Conditions: Lenovo USB powered, 100 %,
 thermal 0, power save off; Galaxy on battery 89 → 88 %, power save on, thermal 0.
+
+**First solve while the warm-up still runs (GH #500), 2026-12-03.** Benchmark build, 25 new processes per method and
+arm, the first timed solve begun together with the warm-up (`--ez joinWarmUp false`) against the same cubes after
+waiting for it. Lenovo 20:18–20:25 CST; Galaxy S24 FE 22:11–22:23 CST, without added load and then with synthetic CPU
+load (one endless `yes` process per CPU, 10). First solves over 3 s:
+
+| Device and condition | Method | Overlapping the warm-up: > 3 s (median / max ms) | After the warm-up: > 3 s (median / max ms) |
+| --- | --- | --- | --- |
+| Lenovo TB128XU | BEGINNER | 0 of 25 (1052 / 1290) | 0 of 25 (120 / 241) |
+| Lenovo TB128XU | TWO_LOOK | 0 of 25 (1008 / 1110) | 0 of 25 (39 / 143) |
+| Lenovo TB128XU | FULL_OLL_PLL | 0 of 25 (1028 / 1177) | 0 of 25 (77 / 182) |
+| Galaxy S24 FE, no added load | BEGINNER | 0 of 25 (342 / 408) | 0 of 25 (28 / 58) |
+| Galaxy S24 FE, no added load | TWO_LOOK | 0 of 25 (335 / 379) | 0 of 25 (10 / 35) |
+| Galaxy S24 FE, no added load | FULL_OLL_PLL | 0 of 25 (321 / 392) | 0 of 25 (20 / 46) |
+| Galaxy S24 FE, synthetic CPU load | BEGINNER | 0 of 25 (840 / 1527) | 0 of 25 (121 / 322) |
+| Galaxy S24 FE, synthetic CPU load | TWO_LOOK | 0 of 25 (798 / 1643) | 0 of 25 (36 / 179) |
+| Galaxy S24 FE, synthetic CPU load | FULL_OLL_PLL | 0 of 25 (841 / 1575) | 0 of 25 (62 / 183) |
+
+**Reading.** No release-equivalent solve was over 3 s: 0 of 225 first solves with the overlap, 0 of 1350 timed solves
+in all, so there is no timeout to take to the product owner. The overlapping first solve ran beside the warm-up for most
+of its time and cost several times a solve after a finished warm-up; the slowest was 1.64 s (loaded Galaxy). No session
+had an arm without a warm-up; as a cross-session comparison only, the Lenovo overlap cost is close to the no-warm-up
+"before" rows of 2026-11-27, measured on another revision. The Galaxy S24 FE is accepted in place of the Galaxy Tab
+S7 FE (product owner, 2026-12-03); **the Tab S7 FE remains unmeasured**, and these numbers say nothing about it. The
+"busy" condition is synthetic CPU load, not the busy tablet of 2026-11-27. Lenovo: USB powered, battery 60 %, thermal 0,
+power save off. Galaxy: USB powered, **power save on**, load average about 18 even without added load; the loaded set
+ended at 42.8 °C battery and thermal status 2. Method, raw logs and limits:
+[`evidence/gh-500-warmup/`](evidence/gh-500-warmup/README.md).
 
 ## Out of scope
 

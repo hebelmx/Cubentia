@@ -3808,7 +3808,12 @@ action_items:
       timeout to the PO (batch with epic-15-retro-item-208)"
     owner: "Dev (Amelia) + PO (BMad)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Done 2026-12-03 (GH #500): harness option joinWarmUp; cold benchmark
+      build, all three styles, Lenovo TB128XU and Galaxy S24 FE (accepted by the PO
+      2026-12-03 in place of the Tab S7 FE, which remains unmeasured); busy Galaxy
+      met with synthetic CPU load (one yes process per CPU), not the 2026-11-27 kind
+      of busy tablet. 0 of 225 overlapping first solves over 3 s (max 1.64 s), so no
+      timeout for the PO. docs/benchmarks.md and docs/evidence/gh-500-warmup/"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-27-story-15-4.md"
   - id: "e9-restore-torch-rule-in-ad-9"
     epic: 10
@@ -4307,6 +4312,12 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "issue-500-deferred-warmup-overlap-harness-test"
+    epic: 12
+    action: "No automated test covers the benchmark harness overlap arm (joinWarmUp false) or its overlap arithmetic."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-500-measure-release-warm-up-overlap.md"
   - id: "cube3d-deferred-queued-snap-keeps-previous-turn"
     epic: 12
     action: "A queued Snap applied while more items wait keeps the previous turn for one frame, pairing the old arrow and Move label with the snapped cube (low)."
