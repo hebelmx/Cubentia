@@ -5,6 +5,8 @@ import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.Facelets
+import dev.cubentia.domain.cube.Notation
+import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.recognition.continuous.ContinuousFaceHandoff
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -51,6 +53,53 @@ class ScanReviewTest {
         assertEquals(20, done.selected)
         assertEquals(solved, done.accepted?.toFacelets())
         assertEquals(listOf(7, 20), review.blanks)
+    }
+
+    @Test fun `the sticker needing correction is a check-first blank, then a blank, on the review or one face`() {
+        val colors = solved.colors.mapIndexed { i, color -> color.takeUnless { i in setOf(7, 20, 24) } }
+        val review = ScanReview(colors, 0, checkFirst = setOf(24))
+        assertEquals(24, review.needingCorrection())
+        assertEquals(7, review.needingCorrection(Face.U))
+        assertEquals(24, review.needingCorrection(Face.F))
+        assertNull(review.needingCorrection(Face.D))
+        assertEquals(24, review.showFace(Face.F).selected)
+        assertEquals(review.stickers, review.showFace(Face.F).stickers)
+        assertEquals(review.checkFirst, review.showFace(Face.F).checkFirst)
+    }
+
+    @Test fun `with a color on more than nine stickers its conflicting sticker comes before an earlier one (#545)`() {
+        val cube = CubeState.SOLVED.apply((Notation.parse("R U F' L2 D") as NotationResult.Parsed).moves).toFacelets()
+        // Front's sixth sticker (green) read as white: the bad edge is Right 4 and Front 6.
+        val review = ScanReview(cube.colors.toMutableList().also { it[23] = Color.WHITE }, null)
+        assertEquals(listOf(12, 23), review.problems.flatMap { it.positions })
+        assertEquals(23, review.needingCorrection())
+        assertEquals(23, review.needingCorrection(Face.F))
+        // The Right tab still points at its half of the bad edge.
+        assertEquals(12, review.needingCorrection(Face.R))
+    }
+
+    @Test fun `a later problem's sticker of a color on more than nine comes before the first problem's`() {
+        // U1 and R1 swapped (right counts), and D's back edge sticker read green: green is on ten
+        // stickers, in the last bad piece.
+        val colors = solved.colors.toMutableList()
+        colors[0] = Color.RED
+        colors[9] = Color.WHITE
+        colors[34] = Color.GREEN
+        val review = ScanReview(colors, null)
+        assertTrue(34 !in review.problems.first().positions)
+        assertEquals(34, review.needingCorrection())
+    }
+
+    @Test fun `without a blank the sticker needing correction is a conflicting one, else none`() {
+        val review = ScanReview(solved.colors.toMutableList().also { it[9] = Color.WHITE }, 27)
+        val conflicting = review.problems.flatMap { it.positions }
+        assertEquals(conflicting.first(), review.needingCorrection())
+        assertEquals(conflicting.first { it / 9 == Face.R.ordinal }, review.needingCorrection(Face.R))
+        // A face holding no conflicting sticker clears the selection: nothing correct is pre-selected.
+        assertTrue(conflicting.none { it / 9 == Face.D.ordinal })
+        val shown = review.showFace(Face.D)
+        assertNull(shown.selected)
+        assertSame(shown, shown.paint(Color.RED))
     }
 
     @Test fun `advance wraps and centers cannot be selected or painted`() {

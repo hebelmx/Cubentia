@@ -59,6 +59,8 @@ import dev.cubentia.app.scan.RunScanColorsExtra
 import dev.cubentia.app.scan.ScanFlowContract
 import dev.cubentia.app.scan.ScanLauncher
 import dev.cubentia.app.scan.ScanOutcome
+import dev.cubentia.app.ui.editor.FACE_FADE_MS
+import dev.cubentia.app.ui.editor.FACE_HOLD_MS
 import dev.cubentia.app.ui.solve.SolveFlowViewModel
 import dev.cubentia.app.ui.solve.SolvePhase
 import dev.cubentia.application.port.CalibrationLoad
@@ -1282,8 +1284,8 @@ class ContinuousQuickScanRouteTest {
         runBlocking { repository.save(torchlessCalibration) }
         quickScanActivity { _, model ->
             completedReview(model)
-            calibrateFromTheReview(model)
-            val stored = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
+            calibrateFromTheReview(model, torch = true)
+            val stored = storedCalibration()
             assertEquals(true, stored?.torchOn)
             assertEquals(stored, camera.savedCalibration())
             assertEquals(torchlessCalibration.centers, model.saved?.centers)
@@ -1470,7 +1472,7 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
-    @Test fun aCalibrationFromSettingsShowsTheTorchOnLightsItAndTagsTheSave() {
+    @Test fun aCalibrationFromSettingsStartsWithTheTorchOffAndASaveWithTheTorchTurnedOnIsTaggedSo() {
         camera.flash = true
         val intent = launcher.calibrationIntent(RuntimeEnvironment.getApplication())
         val scan = setupScan(intent)
@@ -1480,7 +1482,13 @@ class ContinuousQuickScanRouteTest {
             assertTrue(model.phase is GuidedScanPhase.Calibration)
             camera.feed(ScanFrame(stats(Color.WHITE), 0))
             settle(model)
-            rule.onNodeWithTag("quickScan:torch").assertIsDisplayed().assert(hasText("Torch on"))
+            rule
+                .onNodeWithTag("quickScan:torch")
+                .assertIsDisplayed()
+                .assert(hasText("Torch off"))
+                .performClick()
+            settle(model)
+            rule.onNodeWithTag("quickScan:torch").assert(hasText("Torch on"))
             assertEquals(true, camera.torchCalls.lastOrNull())
             rule.runOnIdle {
                 val phase = model.phase as GuidedScanPhase.Calibration
@@ -1500,7 +1508,104 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
-    @Test fun aCalibrationOpenedFromTheReviewStartsWithTheTorchOn() {
+    /** PO decision 2026-12-05: saved with its defaults, so the next scan's review classifies with it. */
+    @Test fun aCalibrationFromSettingsSavedWithItsDefaultsIsReadByTheNextQuickScanReview() {
+        storeCalibrations()
+        camera.flash = true
+        val scan = setupScan(launcher.calibrationIntent(RuntimeEnvironment.getApplication()))
+        try {
+            waitForCamera(continuous = false)
+            saveCalibrationWithItsDefaults(ViewModelProvider(scan.get())[GuidedScanViewModel::class.java])
+            rule.awaitSynced { scan.get().isFinishing }
+        } finally {
+            scan.pause().stop().destroy()
+        }
+        val stored = storedCalibration()
+        assertEquals(CalibrationCenters(ScanRouteTest.labs, torchOn = false), stored)
+        quickScanActivity { _, model ->
+            val review = completedReviewWithoutOwnCentres(model)
+            assertEquals(stored, review.calibration)
+            assertEquals(stored, retakeRedFace(model).calibration)
+        }
+    }
+
+    @Test fun aCalibrationSavedWithItsDefaultsFromARetakesReviewIsReadByTheNextReview() {
+        storeCalibrations()
+        camera.flash = true
+        quickScanActivity { _, model ->
+            completedReviewWithoutOwnCentres(model)
+            val retaken = retakeRedFace(model)
+            openCalibrationFromTheReview(model, retaken)
+            saveCalibrationWithItsDefaults(model)
+            awaitTheLiveScan(model)
+            val stored = storedCalibration()
+            assertEquals(CalibrationCenters(ScanRouteTest.labs, torchOn = false), stored)
+            assertEquals(stored, camera.savedCalibration())
+            assertEquals(stored, completedReviewWithoutOwnCentres(model).calibration)
+        }
+    }
+
+    @Test fun aCalibrationSavedWithItsDefaultsFromTheHandOverReviewIsReadByTheNextHandOverReview() {
+        storeCalibrations()
+        camera.flash = true
+        quickScanActivity { _, model ->
+            show(Face.entries, ownCentres = false)
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            dismissCoachMark()
+            openCalibrationFromTheReview(model, model.phase as GuidedScanPhase.Review)
+            saveCalibrationWithItsDefaults(model)
+            awaitTheLiveScan(model)
+            val stored = storedCalibration()
+            assertEquals(CalibrationCenters(ScanRouteTest.labs, torchOn = false), stored)
+            show(Face.entries, ownCentres = false)
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            val next = model.phase as GuidedScanPhase.Review
+            assertEquals(stored, next.calibration)
+            assertEquals(stored, retakeRedFace(model).calibration)
+        }
+    }
+
+    private fun storedCalibration() = (runBlocking { repository.load() } as CalibrationLoad.Loaded).calibration
+
+    /** Takes [review]'s calibration offer, as the Learner does. */
+    private fun openCalibrationFromTheReview(
+        model: GuidedScanViewModel,
+        review: GuidedScanPhase.Review,
+    ) {
+        rule.runOnIdle { model.phase = review.copy(offerCalibration = true) }
+        rule.onNodeWithTag("review:calibrate:offer").performScrollTo().performClick()
+        rule.onNodeWithTag("review:calibrate:confirm").performClick()
+        settle(model)
+        waitForCamera(continuous = false)
+    }
+
+    /** On a camera with a flash unit: the torch shows and is off; all six swatches are kept and saved untouched. */
+    private fun saveCalibrationWithItsDefaults(model: GuidedScanViewModel) {
+        camera.feed(ScanFrame(stats(Color.WHITE), 0))
+        settle(model)
+        assertEquals(true, model.hasFlash)
+        rule.onNodeWithTag("quickScan:torch").assertIsDisplayed().assert(hasText("Torch off"))
+        assertTrue(true !in camera.torchCalls.takeLast(1))
+        rule.runOnIdle {
+            val phase = model.phase as GuidedScanPhase.Calibration
+            var session = phase.session
+            while (session.current != null) {
+                session = session.offer(CellReading(ScanRouteTest.labs.getValue(session.current!!), true)).keep()
+            }
+            model.phase = phase.copy(session = session)
+        }
+        rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
+    }
+
+    private fun awaitTheLiveScan(model: GuidedScanViewModel) {
+        rule.awaitSynced { model.phase == GuidedScanPhase.Continuous && !model.saving }
+        settle(model)
+        waitForCamera(continuous = true)
+    }
+
+    @Test fun aCalibrationOpenedFromTheReviewStartsWithTheTorchOffAndATorchOnSaveRestartsTheScan() {
         camera.flash = true
         quickScanActivity { _, model ->
             show(listOf(Face.U))
@@ -1520,6 +1625,12 @@ class ContinuousQuickScanRouteTest {
             rule.onNodeWithTag("review:calibrate:confirm").performClick()
             settle(model)
             assertTrue(model.phase is GuidedScanPhase.Calibration)
+            assertEquals(false, model.torchOn)
+            waitForCamera(continuous = false)
+            camera.feed(ScanFrame(stats(Color.WHITE), 0))
+            settle(model)
+            rule.onNodeWithTag("quickScan:torch").assert(hasText("Torch off")).performClick()
+            settle(model)
             assertEquals(true, model.torchOn)
             // Saving it restarts Quick Scan: an empty map, the engine reset, the torch off, and frames analysed again.
             rule.runOnIdle {
@@ -1553,13 +1664,20 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
-    /** Takes the shown review's calibration offer, keeps all six swatches and saves; the live scan comes back empty. */
-    private fun calibrateFromTheReview(model: GuidedScanViewModel) {
+    /**
+     * Takes the shown review's calibration offer, keeps all six swatches and saves, turning the torch on first when
+     * [torch]; the live scan comes back empty.
+     */
+    private fun calibrateFromTheReview(
+        model: GuidedScanViewModel,
+        torch: Boolean = false,
+    ) {
         rule.runOnIdle { model.phase = (model.phase as GuidedScanPhase.Review).copy(offerCalibration = true) }
         rule.onNodeWithTag("review:calibrate:offer").performScrollTo().performClick()
         rule.onNodeWithTag("review:calibrate:confirm").performClick()
         settle(model)
         rule.runOnIdle {
+            if (torch) model.torchOn = true
             val phase = model.phase as GuidedScanPhase.Calibration
             var session = phase.session
             while (session.current != null) {
@@ -1567,6 +1685,7 @@ class ContinuousQuickScanRouteTest {
             }
             model.phase = phase.copy(session = session)
         }
+        if (torch) rule.awaitSynced { camera.torchCalls.lastOrNull() == true }
         rule.onNodeWithTag("calibration:save").performScrollTo().performClick()
         rule.awaitSynced { model.phase == GuidedScanPhase.Continuous && !model.saving }
         settle(model)
@@ -1890,7 +2009,12 @@ class ContinuousQuickScanRouteTest {
 
     private fun earlyReview(model: GuidedScanViewModel) = model.phase as GuidedScanPhase.Review
 
-    private fun paint(color: Color) = rule.onNodeWithTag("swatch:${color.name}").performScrollTo().performClick()
+    /** Taps [color], then waits out a face transition the paint may have started (GH #546): taps are ignored meanwhile. */
+    private fun paint(color: Color) {
+        rule.onNodeWithTag("swatch:${color.name}").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS + FACE_FADE_MS + FACE_MARGIN_MS)
+        rule.waitForIdle()
+    }
 
     @Test fun reviewAndCorrectOpensTheReviewWithTheConflictedStickersFirstAndAcceptFinishesTheScan() {
         camera.flash = true
@@ -1948,10 +2072,13 @@ class ContinuousQuickScanRouteTest {
             rule.onNodeWithTag("review:calibrate:offer").performScrollTo().performClick()
             rule.onNodeWithTag("review:calibrate:confirm").performClick()
             settle(model)
-            // A calibration opened from the review starts with the torch on (Story 10.21).
+            // A calibration opened from the review starts with the torch off (PO decision 2026-12-05); the Learner lights it.
             assertTrue(model.phase is GuidedScanPhase.Calibration)
-            assertEquals(true, model.torchOn)
+            assertEquals(false, model.torchOn)
             waitForCamera(continuous = false)
+            camera.feed(ScanFrame(stats(Color.WHITE), 0))
+            settle(model)
+            rule.onNodeWithTag("quickScan:torch").assert(hasText("Torch off")).performClick()
             settle(model)
             assertEquals(true, camera.torchCalls.last())
             // Back leaves the calibration for the same early review.
@@ -2059,8 +2186,11 @@ class ContinuousQuickScanRouteTest {
             assertTrue(opened.review.blanks.isEmpty())
             assertEquals(Color.RED to Color.WHITE, opened.review.stickers[0] to opened.review.stickers[9])
             rule.onNodeWithTag("review:accept").performScrollTo().assertIsNotEnabled()
-            // The Learner picks each wrong sticker (the first of its face) and sets its colour.
+            // The Learner picks each wrong sticker (the first of its face) and sets its colour. A face tab selects a
+            // conflicting sticker of that face (GH #545): U's first is U9, which repeats R1's white.
             rule.onNodeWithTag("editor:face:${Face.U.ordinal}").performScrollTo().performClick()
+            assertEquals(8, earlyReview(model).review.selected)
+            rule.onNodeWithTag("sticker:0").performScrollTo().performClick()
             assertEquals(0, earlyReview(model).review.selected)
             paint(Color.WHITE)
             rule.onNodeWithTag("review:accept").performScrollTo().assertIsNotEnabled()
@@ -2642,6 +2772,8 @@ class ContinuousQuickScanRouteTest {
     private fun stats(color: Color) = FrameStats(List(9) { CellReading(ScanRouteTest.labs.getValue(color), true) }, 120.0, 0.0, 100.0, 12)
 
     private companion object {
+        const val FACE_MARGIN_MS = 100L
+
         /** GH #406: the fake engine's timing body, in the debug pipeline's field order. */
         const val TIMING_BODY =
             "frames=3 read=2 fps=30.0 detectorMs=20.0/21.0/21.0 inferenceMs=18.0/19.0/19.0 fitMs=0.5/0.6/0.6 " +

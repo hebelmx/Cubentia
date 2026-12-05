@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -52,6 +54,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -60,8 +64,13 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalHaptics
 import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.render.Net2DRenderer
+import dev.cubentia.app.ui.editor.FACE_LABELS
 import dev.cubentia.app.ui.editor.FACE_NAMES
+import dev.cubentia.app.ui.editor.FaceDone
+import dev.cubentia.app.ui.editor.FaceDoneLine
 import dev.cubentia.app.ui.editor.FaceSelector
+import dev.cubentia.app.ui.editor.FaceTransition
+import dev.cubentia.app.ui.editor.FaceTransitionBox
 import dev.cubentia.app.ui.editor.PaintAnnouncer
 import dev.cubentia.app.ui.editor.PaintInstruction
 import dev.cubentia.app.ui.editor.PaintMode
@@ -77,6 +86,7 @@ import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.ConflictingStickers
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.ReviewProblem
@@ -264,6 +274,11 @@ private fun ReviewMode(
 ) {
     val painting = paint.locked
     var face by rememberSaveable { mutableIntStateOf((review.selected ?: 0) / 9) }
+    // One-face view's hold and cross-fade when auto-advance changes the shown face (GH #546), and its face-done line.
+    val transition = remember { FaceTransition() }
+    var faceDone by remember { mutableStateOf<FaceDone?>(null) }
+    SideEffect { if (painting != null) transition.cancel() }
+    val faceNames = FACE_LABELS.map { stringResource(it) }
     // In paint mode the selection is paused, so a paint that moves it on never switches the shown face.
     LaunchedEffect(review.selected, painting == null) {
         if (painting == null) review.selected?.let { face = it / 9 }
@@ -315,6 +330,9 @@ private fun ReviewMode(
         var netSize by remember { mutableStateOf(IntSize.Zero) }
         val viewportHeight = with(LocalDensity.current) { maxHeight.toPx() }
         val netModifier = Modifier.bringIntoViewRequester(netRequester).onSizeChanged { netSize = it }
+
+        // Palette and sticker taps are ignored while the transition runs.
+        fun inTransition() = oneFace && transition.running(face)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4),
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -330,10 +348,12 @@ private fun ReviewMode(
                 )
             }
             if (oneFace) {
-                FaceSelector(face, (review.outlined + review.blanks).map { it / 9 }.toSet()) { shown ->
+                // The tabs highlight the face the net displays, which lags during a transition.
+                FaceSelector(transition.shown(face), (review.outlined + review.blanks).map { it / 9 }.toSet()) { shown ->
+                    transition.cancel()
                     face = shown
-                    // Keep the selection on the shown face: its first blank, else its first sticker.
-                    onReview(review.select(review.blanks.firstOrNull { it / 9 == shown } ?: (shown * 9)))
+                    // Keep the selection on the shown face, on a sticker that needs correction, else on none (GH #545).
+                    onReview(review.showFace(Face.entries[shown]))
                 }
             }
             lastSet?.let { (index, color) -> SetStickerLine(index, color, strings) }
@@ -342,47 +362,57 @@ private fun ReviewMode(
                 SelectedStickerLine(review, strings)
                 SuspectLine(review, strings)
             }
-            StickerReviewNet(
-                selected = if (painting == null) review.selected else null,
-                invalid = review.outlined,
-                onStickerClick = { index ->
-                    val locked = paint.locked
-                    if (locked == null) {
-                        onReview(review.select(index))
-                    } else if (index % 9 != 4) {
-                        // Paint mode: set this sticker, keeping the paused selection where it was, unless this paint
-                        // filled the selected sticker itself: then the selection moves on as a plain paint's does.
-                        val stroke = review.select(index).paint(locked)
-                        val kept = if (index == review.selected) stroke.selected else review.selected
-                        val painted = ScanReview(stroke.stickers, kept, stroke.evidence, stroke.checkFirst)
-                        if (painted.stickers != review.stickers) {
-                            changed = true
-                            focusedIndex =
-                                if (review.blanks.isNotEmpty() && painted.blanks.isEmpty()) {
-                                    stroke.selected?.let { countsLineLedBy(painted.problems, it) }
-                                } else {
-                                    null
-                                }
+            // [shown] is the one face to draw (null: the full net); an [outgoing] face fades out and takes no taps.
+            val net: @Composable (Modifier, Int?, Boolean) -> Unit = { netArea, shown, outgoing ->
+                StickerReviewNet(
+                    selected = if (painting == null && !outgoing) review.selected else null,
+                    invalid = review.outlined,
+                    onStickerClick = { index ->
+                        val locked = paint.locked
+                        if (inTransition()) {
+                            // Ignored: the shown face is changing.
+                        } else if (locked == null) {
+                            onReview(review.select(index))
+                        } else if (index % 9 != 4) {
+                            // Paint mode: set this sticker, keeping the paused selection where it was, unless this paint
+                            // filled the selected sticker itself: then the selection moves on as a plain paint's does.
+                            val stroke = review.select(index).paint(locked)
+                            val kept = if (index == review.selected) stroke.selected else review.selected
+                            val painted = ScanReview(stroke.stickers, kept, stroke.evidence, stroke.checkFirst)
+                            if (painted.stickers != review.stickers) {
+                                changed = true
+                                focusedIndex =
+                                    if (review.blanks.isNotEmpty() && painted.blanks.isEmpty()) {
+                                        stroke.selected?.let { countsLineLedBy(painted.problems, it) }
+                                    } else {
+                                        null
+                                    }
+                            }
+                            cue = StickerCue(index, (cue?.serial ?: 0) + 1)
+                            lastSet = index to locked
+                            if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                            onReview(painted)
                         }
-                        cue = StickerCue(index, (cue?.serial ?: 0) + 1)
-                        lastSet = index to locked
-                        if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                        onReview(painted)
-                    }
-                },
-                editable = { it % 9 != 4 },
-                face = if (oneFace) face else null,
-                unresolved = review.stickers,
-                strings = strings,
-                cue = cue,
-                problemMarks = marks,
-                modifier =
-                    if (oneFace) {
-                        netModifier.widthIn(max = Spacing.touchMin * 6).fillMaxWidth().aspectRatio(1f)
-                    } else {
-                        netModifier.fillMaxWidth().aspectRatio(Net2DRenderer.NET_COLUMNS.toFloat() / Net2DRenderer.NET_ROWS)
                     },
-            )
+                    editable = { !outgoing && it % 9 != 4 },
+                    face = shown,
+                    unresolved = review.stickers,
+                    strings = strings,
+                    cue = cue.takeUnless { outgoing },
+                    problemMarks = marks,
+                    modifier = netArea,
+                )
+            }
+            if (oneFace) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val faceBox = netModifier.widthIn(max = Spacing.touchMin * 6).fillMaxWidth().aspectRatio(1f)
+                    FaceTransitionBox(transition, face, faceBox) { shown, outgoing -> net(Modifier.fillMaxSize(), shown, outgoing) }
+                    // In the gap below the net, so at the default font size the palette stays where it was.
+                    Box(Modifier.reachingIntoGap(Spacing.s4)) { FaceDoneLine(faceDone, faceNames, strings, "review:faceDone") }
+                }
+            } else {
+                net(netModifier.fillMaxWidth().aspectRatio(Net2DRenderer.NET_COLUMNS.toFloat() / Net2DRenderer.NET_ROWS), null, false)
+            }
             if (coachVisible && needsFix && painting == null) {
                 CoachMark(strings) {
                     coachVisible = false
@@ -391,7 +421,7 @@ private fun ReviewMode(
             }
             PaintPalette(paint, LocalRenderStyle.current, strings) { color ->
                 val index = review.selected
-                if (index != null && (!oneFace || index / 9 == face)) {
+                if (index != null && !inTransition() && (!oneFace || index / 9 == face)) {
                     val painted = review.paint(color)
                     if (painted.stickers != review.stickers) {
                         changed = true
@@ -407,14 +437,24 @@ private fun ReviewMode(
                     cue = StickerCue(index, (cue?.serial ?: 0) + 1)
                     lastSet = index to color
                     if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                    val next = painted.selected?.let { it / 9 }
+                    if (oneFace && next != null && next != face) {
+                        // Done: this paint set the face's last blank. Hold the face before showing the next one.
+                        if (review.blanks.any { it / 9 == face } && painted.blanks.none { it / 9 == face }) {
+                            faceDone = FaceDone(face, next, (faceDone?.serial ?: 0) + 1)
+                        }
+                        transition.start(face, next)
+                        face = next
+                    }
                     onReview(painted)
                 }
             }
             Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
                 problems.forEachIndexed { index, problem ->
                     ProblemLine(problem, problemNumbers[index], index == focused, strings, "review:problem:$index") {
-                        val sticker = problemTapTarget(problem)
+                        val sticker = problemTapTarget(problem, review.stickers)
                         focusedIndex = index
+                        transition.cancel()
                         face = sticker / 9
                         onReview(review.select(sticker))
                         scope.launch {
@@ -517,6 +557,13 @@ private fun ReviewMode(
         )
     }
 }
+
+/** Lets the content reach down into the [gap] that follows it, taking only the height that exceeds the gap. */
+private fun Modifier.reachingIntoGap(gap: Dp): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(placeable.width, (placeable.height - gap.roundToPx()).coerceAtLeast(0)) { placeable.place(0, 0) }
+    }
 
 /**
  * The review's [SecondaryButton] (#261), full width with an `ink-primary` label. Only retake mode's *Cancel* is ever
@@ -646,8 +693,14 @@ private fun hasSuspects(problem: ReviewProblem): Boolean = problem.reason.key ==
 internal fun shownReason(problem: ReviewProblem): ContentText =
     if (hasSuspects(problem)) ContentText("msg.scan.wrong-color-counts-suspects") else problem.reason
 
-/** The sticker a problem line's tap selects: its first conflicting sticker, else the first of its piece. */
-internal fun problemTapTarget(problem: ReviewProblem): Int = problem.positions.firstOrNull() ?: problem.piece.first()
+/**
+ * The sticker a problem line's tap selects on a review of [stickers]: its conflicting sticker to correct first
+ * ([ConflictingStickers.firstToCorrect]), else the first of its piece.
+ */
+internal fun problemTapTarget(
+    problem: ReviewProblem,
+    stickers: List<Color?>,
+): Int = ConflictingStickers.firstToCorrect(problem.positions, stickers) ?: problem.piece.first()
 
 /** The linked wrong-counts line among [problems] led by [selected] (its top suspect), if any. */
 private fun countsLineLedBy(

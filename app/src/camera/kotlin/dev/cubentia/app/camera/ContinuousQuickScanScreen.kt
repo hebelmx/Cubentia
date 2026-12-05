@@ -31,8 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -72,6 +76,7 @@ import dev.cubentia.app.ui.theme.DarkTokens
 import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Face
+import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FaceSlot
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
@@ -174,15 +179,46 @@ internal fun ContinuousQuickScanScreen(
             sessionOverlay?.invoke(this)
         }
     }
+    // GH #499: what TalkBack is told of the cue line, paced (see [CueAnnouncer]); the line itself changes at once.
+    var announcer by remember { mutableStateOf(CueAnnouncer()) }
+    val cueText = state.cueText
+    val sides = state.count
+    val complete = state.snapshot is ContinuousScanSnapshot.Complete
+    LaunchedEffect(cueText, sides, complete) {
+        // Frame times follow the Compose clock, which tests drive.
+        var now = withFrameMillis { it }
+        announcer = announcer.observe(cueText, sides, complete, now)
+        while (true) {
+            val due = announcer.dueMs ?: break
+            delay(due - now)
+            now = withFrameMillis { it }
+            announcer = announcer.at(now)
+        }
+    }
     // A portrait window (GH #415, PO 2026-11-28) reads cue, count, net, then the actions; side by side the panel keeps
     // net, count, cue. TalkBack follows the same top-to-bottom order.
     // GH #499: [PanelLook] is null for the normal look, and set only by a landscape panel too short for it.
     val styledCue: @Composable (PanelLook?) -> Unit = { look ->
-        Text(
-            strings.resolve(state.cueText),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("quickScan:cue"),
-            style = look?.body ?: LocalTextStyle.current,
-        )
+        val spoken = announcer.announced?.let(strings::resolve)
+        Box {
+            Text(
+                strings.resolve(state.cueText),
+                Modifier.semantics { if (spoken != null) hideFromAccessibility() }.testTag("quickScan:cue"),
+                style = look?.body ?: LocalTextStyle.current,
+            )
+            // GH #499: the paced cue node, taking no room of its own. A live region from the start, as the count's
+            // announcer below is. Compose drops from the accessibility tree a node covered by one drawn above it, so until
+            // there is a cue to say it is only a dot in the line's corner and the line is what TalkBack reads; once
+            // described it covers the line and is read in its place.
+            Spacer(
+                Modifier
+                    .then(if (spoken == null) Modifier.size(1.dp) else Modifier.matchParentSize())
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (spoken != null) contentDescription = spoken
+                    }.testTag("quickScan:cueAnnouncement"),
+            )
+        }
     }
     val styledCount: @Composable (PanelLook?) -> Unit = { look ->
         Text(

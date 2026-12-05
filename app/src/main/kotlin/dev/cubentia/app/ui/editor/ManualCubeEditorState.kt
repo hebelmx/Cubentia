@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.ConflictingStickers
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
@@ -58,7 +59,8 @@ data class EditorResume(
  *
  * A [seeded] editor (GH #321: a Solve-tab scan fell back to it) holds the scanned stickers as [set] and every other
  * non-center sticker [isUnset] (its color in [facelets] is only a placeholder, drawn as a blank well); a face counts as
- * entered only once all its stickers are set ([complete]), and it opens on the first unset sticker.
+ * entered only once all its stickers are set ([complete]), and it opens on the first unset sticker, else (all set but
+ * invalid) the conflicting one to correct first (GH #545, [conflicting]).
  */
 class ManualCubeEditorState(
     initial: Facelets = CubeState.SOLVED.toFacelets(),
@@ -75,8 +77,10 @@ class ManualCubeEditorState(
         private set
 
     /**
-     * The sticker the next palette color paints (moved on by [paint]); on a [fresh] or [seeded] entry the first sticker
-     * in [StickerOrder] not yet [set] (null when every sticker is set), so a restored draft never lands on an entered one.
+     * The sticker the next palette color paints (moved on by [paint]). A [fresh] or [seeded] editor is created on the
+     * first sticker in [StickerOrder] not yet [set] (when every sticker is set: on a [seeded] one the conflicting one to
+     * correct first, else null), so reopening a draft does not start on an entered one; [restore] then puts back a saved
+     * selection.
      */
     var selected: Int? by mutableStateOf(if (fresh || seeded) StickerOrder.next(Facelets.SIZE - 1, wrap = true) { it !in set } else null)
         private set
@@ -180,6 +184,11 @@ class ManualCubeEditorState(
         }
     }
 
+    // A seeded entry with every sticker set opens on what needs correction (GH #545).
+    init {
+        if (seeded && selected == null) conflicting()?.let(::select)
+    }
+
     /** Sticker indices of the numbered problems' pieces, to outline with the cube-highlight rule. */
     val outlined: Set<Int> by derivedStateOf { marks.keys }
 
@@ -211,19 +220,46 @@ class ManualCubeEditorState(
     }
 
     /**
-     * Selects face [face]'s first editable sticker (the full-net status strip's tab tap), so the cursor moves there.
-     * Out-of-range faces are ignored.
+     * Moves to face [face] (the full-net status strip's tab tap). While the entry is valid its first editable sticker is
+     * selected; else only a sticker needing correction (GH #545): its first unset one, else its conflicting one to
+     * correct first, else nothing. Out-of-range faces are ignored.
      */
     fun selectFace(face: Int) {
         if (face !in 0 until FACES) return
-        select(face * PER_FACE)
+        this.face = face
+        selected = if (validState != null) face * PER_FACE else needingCorrection(face)
     }
 
     /**
-     * Paints the selected sticker [color] and marks it [set], then advances the selection to the next editable sticker
-     * in [StickerOrder] (URFDLB row-major, centers skipped, crossing faces), so [face] follows it. A tap
-     * of the color the sticker already holds still advances. After sticker 53 the selection stays put
-     * (no wrap). Ignored while nothing is selected. Completing a face while the selection moves to another face records
+     * The one-face tab tap: [showFace], and when that leaves nothing selected on an entry that is not valid, selects the
+     * face's sticker needing correction, as [selectFace] does (GH #545).
+     */
+    fun openFace(face: Int) {
+        if (face !in 0 until FACES) return
+        showFace(face)
+        if (selected == null && validState == null) selected = needingCorrection(face)
+    }
+
+    /** The first unset sticker of [face], else its [conflicting] one; null when it needs no correction. */
+    private fun needingCorrection(face: Int): Int? =
+        stickersOf(face).firstOrNull { (fresh || seeded) && isEditable(it) && it !in set } ?: conflicting(face)
+
+    /**
+     * The conflicting sticker of the numbered problems to correct first ([ConflictingStickers.firstToCorrect]), on
+     * [face] when given; null when none names one.
+     */
+    private fun conflicting(face: Int? = null): Int? =
+        ConflictingStickers.firstToCorrect(
+            numbered.flatMap { it.positions }.filter { isEditable(it) && (face == null || it / PER_FACE == face) },
+            facelets.colors,
+        )
+
+    /**
+     * Paints the selected sticker [color] and marks it [set], then advances the selection along [StickerOrder]
+     * (URFDLB row-major, centers skipped, crossing faces), so [face] follows it. On a [fresh] or [seeded] entry it goes
+     * to the next sticker not yet [set], wrapping around, so it never moves onto one that has its color (GH #545); once
+     * none is left the selection stays put. Else it goes to the next sticker, and stays put after sticker 53 (no
+     * wrap). A tap of the color the sticker already holds still advances. Ignored while nothing is selected. Completing a face while the selection moves to another face records
      * a [faceDone]. The paint settles at once unless the stickers it leaves have still to be searched ([searchInput]).
      */
     fun paint(color: Color) {
@@ -231,13 +267,21 @@ class ManualCubeEditorState(
         val painted = index / PER_FACE
         val wasComplete = complete(painted)
         setSticker(index, color)
-        val next = StickerOrder.next(index) ?: index
+        val next = advanceFrom(index)
         select(next)
         if (!wasComplete && complete(painted) && next / PER_FACE != painted) {
             faceDone = FaceDone(painted, next / PER_FACE, (faceDone?.serial ?: 0) + 1)
         }
         settle(index)
     }
+
+    /** Where auto-advance goes from the just-painted sticker [index]; [index] itself when there is nowhere to go. */
+    private fun advanceFrom(index: Int): Int =
+        if (fresh || seeded) {
+            StickerOrder.next(index, wrap = true) { it !in set } ?: index
+        } else {
+            StickerOrder.next(index) ?: index
+        }
 
     /**
      * Paint mode (#249): paints sticker [index] [color] and marks it [set] (a same-color tap included), with the same

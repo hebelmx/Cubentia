@@ -125,8 +125,8 @@ class SuspectRankingTest {
         val unlabeled = ScanReview.from(ScanResult.Full(Facelets(oneOrangeAsYellow), List(54) { StickerConfidence.CONFIDENT }))
         assertNull(unlabeled.evidence)
         assertTrue(unlabeled.suspects.isEmpty())
-        // No suspect: the first problem that names stickers (the white-yellow corner 6, 38, 18) is selected instead.
-        assertEquals(6, unlabeled.selected)
+        // No suspect: of the white-yellow corner (6, 38, 18), the sticker of the over-counted yellow is selected (#545).
+        assertEquals(38, unlabeled.selected)
         val noCenters =
             ScanReview.from(
                 ScanResult.Full(
@@ -151,6 +151,25 @@ class SuspectRankingTest {
         assertEquals(listOf(Suspect(46, Color.BLUE), Suspect(38, Color.ORANGE)), review.suspects)
     }
 
+    @Test fun `one face's sticker needing correction is its own suspect, never another face's`() {
+        val colors =
+            solved.toMutableList().also {
+                it[38] = Color.YELLOW
+                it[46] = Color.RED
+            }
+        val review = ScanReview(colors, null, evidence(colors, 38 to Lab(70.0, 30.0, 70.0), 46 to Lab(42.0, 20.0, -30.0)))
+        assertEquals(listOf(46, 38), review.suspects.map { it.index })
+        assertEquals(46, review.needingCorrection())
+        assertEquals(38, review.needingCorrection(Face.L))
+        assertEquals(38, review.showFace(Face.L).selected)
+        assertEquals(46, review.showFace(Face.B).selected)
+        // Up holds no suspect, only a conflicting sticker of the white-yellow corner; Down holds neither.
+        assertEquals(6, review.needingCorrection(Face.U))
+        assertNull(review.needingCorrection(Face.D))
+        assertNull(review.showFace(Face.D).selected)
+        assertEquals(review.evidence, review.showFace(Face.D).evidence)
+    }
+
     @Test fun `right counts or any blank rank nothing`() {
         assertTrue(SuspectRanking.rank(solved, evidence(solved)).isEmpty())
         val blank = oneOrangeAsYellow.toMutableList<Color?>().also { it[0] = null }
@@ -172,9 +191,9 @@ class SuspectRankingTest {
         // Corrected to the same color: the Learner's edit, so no longer scan evidence.
         val edited = review.corrected(mapOf(38 to Color.YELLOW))
         assertNull(requireNotNull(edited.evidence).labs[38])
-        // The remaining yellows are exact (margin ≈ 55.9): no suspect, so the first piece problem's sticker is selected.
+        // The remaining yellows are exact (margin ≈ 55.9): no suspect, so the piece's over-counted yellow is selected.
         assertTrue(edited.suspects.isEmpty())
-        assertEquals(6, edited.selected)
+        assertEquals(38, edited.selected)
         // Corrected to orange: counts are right, nothing to suspect.
         val fixed = review.corrected(mapOf(38 to Color.ORANGE))
         assertTrue(fixed.suspects.isEmpty())
@@ -292,8 +311,8 @@ class SuspectRankingTest {
         assertTrue(review.suspects.isEmpty())
         val problem = review.problems.single { it.reason.key == counts }
         assertTrue(problem.positions.isEmpty() && problem.piece.isEmpty())
-        // #199's fallback: the first problem that names stickers (the white-yellow corner 6, 38, 18).
-        assertEquals(6, review.selected)
+        // #199's fallback on the white-yellow corner (6, 38, 18), at its over-counted yellow (#545).
+        assertEquals(38, review.selected)
     }
 
     @Test fun `at most three close stickers are listed, smallest margin first, equal margins by lower index`() {

@@ -1,21 +1,33 @@
 package dev.cubentia.app.ui.lesson
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.render.Cube3DRenderer
@@ -29,13 +41,23 @@ import dev.cubentia.app.ui.playback.PlaybackTransport
 import dev.cubentia.app.ui.playback.PlaybackTransportState
 import dev.cubentia.app.ui.playback.playbackControlsScroll
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.playback.Demonstration
 import dev.cubentia.domain.playback.DemonstrationStep
 import dev.cubentia.domain.playback.MoveNote
 import dev.cubentia.domain.playback.PlaybackSpeed
 import dev.cubentia.domain.tutor.Certainty
+import kotlinx.coroutines.delay
 import dev.cubentia.app.ui.playback.frameDelta as sharedFrameDelta
+
+private const val ANNOUNCER_TAG = "demonstration:announce"
+
+/** The announcer's empty time before it holds a note: over Compose's 100 ms accessibility event interval. */
+private const val ANNOUNCE_GAP_MS = 150L
+
+/** How long a MoveNote stays in the announcer, as a paint-mode announcement does. */
+private const val ANNOUNCE_MS = 1_500L
 
 /**
  * Ephemeral state of one [DemonstrationPlayer]: the shared [NetPlayback] over the
@@ -70,6 +92,19 @@ class DemonstrationPlayerState private constructor(
     override val currentIndex: Int? get() = presentedIndex.takeIf { moves.isNotEmpty() }
 
     internal val shownMoveIndex: Int get() = presentedIndex
+
+    /** The playback controller's current Move, which [currentMove] settles on once the renderer is idle. */
+    internal val settledMove: Move? get() = playback.currentMove
+
+    /** Changes whenever the playback submits Moves to the net, even when it ends on the same position. */
+    internal val submittedRevision: Long get() = playback.revision
+
+    /**
+     * The Cube State the renderer's presented frame draws, for the cube's summary; the transport's
+     * position's state should that frame not be a legal cube.
+     */
+    val shownState: CubeState
+        get() = renderer.presentedFrame.cubeState ?: demonstration.start.apply(demonstration.moves.take(position))
 
     /** The step holding the Move being shown, or null when the Demonstration has no steps. */
     val focusedStep: DemonstrationStep?
@@ -130,19 +165,73 @@ fun DemonstrationPlayer(
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
     ) {
         DemonstrationStage(state, strings, style, summary, certainty)
-        PlaybackTransport(
-            state,
-            strings,
-            Modifier
-                .semantics {
-                    isTraversalGroup = true
-                    traversalIndex = 2f
-                }.playbackControlsScroll(),
-            // UX-DR14: the MoveNote line under the current Move, as on every shared transport.
-            note = state.currentMove?.let { strings.resolve(MoveNote.of(it)) },
-            onScrub = state::scrubTo,
-        )
+        // UX-DR14: the MoveNote line under the current Move, as on every shared transport.
+        val note = state.currentMove?.let { strings.resolve(MoveNote.of(it)) }
+        Box(
+            Modifier.semantics {
+                isTraversalGroup = true
+                traversalIndex = 2f
+            },
+        ) {
+            PlaybackTransport(
+                state,
+                strings,
+                Modifier.playbackControlsScroll(),
+                note = note,
+                onScrub = state::scrubTo,
+                announceNote = false,
+            )
+            // After the transport, so the pane does not cover it in the accessibility tree.
+            MoveNoteAnnouncer(state, state.settledMove?.let { strings.resolve(MoveNote.of(it)) })
+        }
     }
+}
+
+/** What makes the [MoveNoteAnnouncer] speak: a Move submitted, a scrubbed position, or another note. */
+private data class Announced(
+    val revision: Long,
+    val position: Int,
+    val note: String?,
+)
+
+/**
+ * Announces the MoveNote of the playback's current Move, never of a Move the renderer is still turning: a visually empty polite live region outside the scrolling transport pane,
+ * because TalkBack says nothing for a live region scrolled out of view (#507). It is silent on entry; when a Move is
+ * then submitted, or the position or the [note] changes, it empties, holds the note after [ANNOUNCE_GAP_MS] for
+ * [ANNOUNCE_MS], and empties again, so the same note twice in a row is spoken twice and a quiet announcer is never a
+ * swipe stop.
+ */
+@Composable
+private fun MoveNoteAnnouncer(
+    state: DemonstrationPlayerState,
+    note: String?,
+) {
+    val shown = Announced(state.submittedRevision, state.position, note)
+    var entry by remember(state) { mutableStateOf<Announced?>(shown) }
+    var announced by remember(state) { mutableStateOf<String?>(null) }
+    LaunchedEffect(state, shown) {
+        announced = null
+        if (shown == entry) return@LaunchedEffect
+        entry = null
+        delay(ANNOUNCE_GAP_MS)
+        announced = note
+        delay(ANNOUNCE_MS)
+        announced = null
+    }
+    val text = announced
+    Box(
+        Modifier.size(1.dp).then(
+            if (text == null) {
+                Modifier.clearAndSetSemantics { testTag = ANNOUNCER_TAG }
+            } else {
+                Modifier.semantics {
+                    testTag = ANNOUNCER_TAG
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = text
+                }
+            },
+        ),
+    )
 }
 
 @Composable

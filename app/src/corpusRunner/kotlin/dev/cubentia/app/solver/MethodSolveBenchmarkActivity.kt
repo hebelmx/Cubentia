@@ -32,9 +32,15 @@ import dev.cubentia.solver.PruningTableLoadResult
 import dev.cubentia.solver.PruningTableProvider
 import dev.cubentia.solver.TwoPhaseCubeSolver
 import dev.cubentia.solver.benchmark.randomLegalState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlin.random.Random
 
@@ -49,6 +55,15 @@ import kotlin.random.Random
  * For the method kinds, the production [MethodSolveWarmUp] (Story 15.4) then runs once to completion, as the app runs it
  * after preparing the solver, and logs `warmed-up,nanos=`; it comes before the untimed [warmup] repeats and the first
  * timed solve. Pass `--ez warmUp false` to skip it and reproduce the "before" rows of `docs/benchmarks.md`.
+ *
+ * Pass `--ez joinWarmUp false` (GH #500) to time the solves while that warm-up still runs, as when a Learner taps a
+ * method before it finishes: it is started and not waited for, so the first timed solve begins at once (any untimed
+ * [warmup] repeats still run first and eat into the overlap). It logs `warm-up-overlapping,started`, then after each
+ * `solve` line an `overlap,...` line (whether the warm-up was still running at that solve's start and end, and for how
+ * many nanoseconds the two ran together), and after the solves waits for the warm-up and logs its own duration, from
+ * [MethodSolveWarmUp.start] to completion, as `warmed-up-overlapping,nanos=`. Discard an overlap sample that has a
+ * `warm-up-note` line or `warmUpRunningAtStart=false` on its first solve. The default (`true`) is the joined run above;
+ * the extra is ignored when the warm-up does not run.
  *
  * - cold: a new process (force-stop first) whose first [count] solves are timed, the first being JIT-cold;
  * - warm: [warmup] untimed solves, then [cases] timed ones in the same process.
@@ -71,13 +86,14 @@ class MethodSolveBenchmarkActivity : Activity() {
         val cases = intent.getIntExtra("cases", count)
         val warmup = intent.getIntExtra("warmup", if (mode == "cold") 0 else 20)
         val warmUp = intent.getBooleanExtra("warmUp", true)
+        val joinWarmUp = intent.getBooleanExtra("joinWarmUp", true)
         Log.i(TAG, "identity,fingerprint=${Build.FINGERPRINT},model=${Build.MODEL},cpus=${Runtime.getRuntime().availableProcessors()}")
         Log.i(TAG, "args,kind=$kind,mode=$mode,seed=$seed,index=$index,cases=$cases,warmup=$warmup")
         Log.i(TAG, "build,debuggable=${applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0}")
         Log.i(TAG, conditions("start"))
         thread(name = "method-solve-benchmark") {
             try {
-                runBlocking { run(kind, mode, seed, index, cases, warmup, warmUp) }
+                runBlocking { run(kind, mode, seed, index, cases, warmup, warmUp, joinWarmUp) }
                 Log.i(TAG, conditions("end"))
                 Log.i(TAG, "done")
             } catch (failure: Exception) {
@@ -95,6 +111,7 @@ class MethodSolveBenchmarkActivity : Activity() {
         cases: Int,
         warmup: Int,
         warmUp: Boolean,
+        joinWarmUp: Boolean,
     ) {
         val prepareStart = System.nanoTime()
         val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
@@ -141,32 +158,85 @@ class MethodSolveBenchmarkActivity : Activity() {
                 }
             }
         Log.i(TAG, "prepared,nanos=${System.nanoTime() - prepareStart}")
-        if (warmUp && kind != SOLVE_CUBE && kind != PLAN_RECOVERY) {
+        val runsWarmUp = warmUp && kind != SOLVE_CUBE && kind != PLAN_RECOVERY
+        if (runsWarmUp && joinWarmUp) {
             // The production warm-up (Story 15.4), run to completion before any timed solve.
             val warmStart = System.nanoTime()
-            coroutineScope {
-                MethodSolveWarmUp(
-                    bundle = { bundle },
-                    scope = this,
-                    log = { message, failure -> Log.i(TAG, "warm-up-note,$message", failure) },
-                ).start()?.join()
-            }
+            coroutineScope { warmUp(bundle, this).start()?.join() }
             Log.i(TAG, "warmed-up,nanos=${System.nanoTime() - warmStart}")
         }
+        val overlapping = if (runsWarmUp && !joinWarmUp) startOverlappingWarmUp(bundle) else null
         // Warmup cases come from a disjoint index range so they never repeat a timed case.
         repeat(warmup) { timed(WARMUP_OFFSET + it) }
         val all = mutableListOf<Long>()
         for (ordinal in 1..cases) {
             val i = index + ordinal - 1
+            val runningAtStart = overlapping?.isRunning()
             val start = System.nanoTime()
             val result = timed(i)
             val nanos = System.nanoTime() - start
             all += nanos
+            val overlap = overlapping?.let { "warmUpRunningAtEnd=${it.isRunning()},togetherNanos=${it.together(start, nanos)}" }
             Log.i(TAG, "solve,kind=$kind,mode=$mode,ordinal=$ordinal,index=$i,nanos=$nanos,outcome=$result")
+            if (overlap != null) {
+                Log.i(TAG, "overlap,kind=$kind,ordinal=$ordinal,index=$i,warmUpRunningAtStart=$runningAtStart,$overlap")
+            }
         }
         // One line with every time, in case logcat drops a per-solve line.
         for ((part, chunk) in all.chunked(SUMMARY_CHUNK).withIndex()) {
             Log.i(TAG, "summary,kind=$kind,mode=$mode,part=$part,nanos=${chunk.joinToString(";")}")
+        }
+        overlapping?.let { Log.i(TAG, "warmed-up-overlapping,nanos=${it.awaitNanos()}") }
+    }
+
+    /** The production warm-up over [bundle], launched in [scope]; its notes go to this harness's log tag. */
+    private fun warmUp(
+        bundle: ContentBundle,
+        scope: CoroutineScope,
+    ): MethodSolveWarmUp =
+        MethodSolveWarmUp(
+            bundle = { bundle },
+            scope = scope,
+            log = { message, failure -> Log.i(TAG, "warm-up-note,$message", failure) },
+        )
+
+    /** Starts the warm-up in a scope like the app's own (`SolverModule`) and returns without waiting for it. */
+    private fun startOverlappingWarmUp(bundle: ContentBundle): OverlappingWarmUp {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val started = System.nanoTime()
+        val job = checkNotNull(warmUp(bundle, scope).start())
+        Log.i(TAG, "warm-up-overlapping,started")
+        return OverlappingWarmUp(job, started)
+    }
+
+    /** A warm-up started at [startNanos] that the timed solves run alongside. */
+    private class OverlappingWarmUp(
+        private val job: Job,
+        private val startNanos: Long,
+    ) {
+        private val endNanos = AtomicLong(RUNNING)
+
+        init {
+            job.invokeOnCompletion { endNanos.set(System.nanoTime()) }
+        }
+
+        fun isRunning(): Boolean = endNanos.get() == RUNNING
+
+        /** How long the warm-up ran inside the solve that began at [solveStart] and took [solveNanos]. */
+        fun together(
+            solveStart: Long,
+            solveNanos: Long,
+        ): Long {
+            val end = endNanos.get()
+            return if (end == RUNNING) solveNanos else (end - solveStart).coerceIn(0, solveNanos)
+        }
+
+        /** Waits for the warm-up and returns how long it took. */
+        suspend fun awaitNanos(): Long {
+            job.join()
+            // join() can resume before the completion handler has stored the end time.
+            while (isRunning()) yield()
+            return endNanos.get() - startNanos
         }
     }
 
@@ -215,5 +285,6 @@ class MethodSolveBenchmarkActivity : Activity() {
         const val DEFAULT_SEED = 20_261_127L
         const val WARMUP_OFFSET = 1_000_000
         const val SUMMARY_CHUNK = 50
+        const val RUNNING = Long.MIN_VALUE
     }
 }

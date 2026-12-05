@@ -56,6 +56,8 @@ import dev.cubentia.app.ui.a11y.assertClickablesAtLeast48dp
 import dev.cubentia.app.ui.a11y.assertNoMidWordBreaks
 import dev.cubentia.app.ui.a11y.assertNoTextOverflow
 import dev.cubentia.app.ui.a11y.fontScale200
+import dev.cubentia.app.ui.editor.FACE_FADE_MS
+import dev.cubentia.app.ui.editor.FACE_HOLD_MS
 import dev.cubentia.app.ui.editor.SelectedRing
 import dev.cubentia.app.ui.editor.StickerBlankEdgeKey
 import dev.cubentia.app.ui.editor.StickerCueScalesKey
@@ -627,10 +629,206 @@ class ScanReviewScreenTest {
         rule.onAllNodesWithTag("sticker:7").assertCountEquals(1)
         rule.onAllNodesWithTag("sticker:20").assertCountEquals(0)
         rule.onNodeWithTag("swatch:WHITE").performScrollTo().performClick()
+        settleTransition()
         rule.onNodeWithTag("sticker:20").assertIsSelected()
         rule.onAllNodesWithTag("sticker:7").assertCountEquals(0)
         rule.onNodeWithTag("swatch:GREEN").performScrollTo().performClick()
         rule.onNodeWithTag("review:accept").performScrollTo().assertIsEnabled()
+    }
+
+    /** Waits out the hold and cross-fade a paint starts when auto-advance changes the shown face (GH #546). */
+    private fun settleTransition() {
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS + FACE_FADE_MS + 100)
+        rule.waitForIdle()
+    }
+
+    private fun shows(tag: String): Boolean = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    /** Stops the clock, then sets the selected sticker [swatch]'s color and lets the first frames run. */
+    private fun paintWithTheClockStopped(swatch: String) {
+        rule.onNodeWithTag(swatch).performScrollTo()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag(swatch).performClick()
+        rule.mainClock.advanceTimeBy(100)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `filling a face's last blank holds it, says it is done and ignores taps until the next face fades in (GH #546)`() {
+        launch()
+        paintWithTheClockStopped("swatch:WHITE")
+        assertEquals(20, review.selected)
+        assertTrue(shows("sticker:7"))
+        assertFalse(shows("sticker:20"))
+        rule.onNodeWithTag("editor:face:0").assertIsSelected()
+        rule.onNodeWithTag("sticker:7:cue", useUnmergedTree = true).assertExists()
+        val line = rule.onNodeWithTag("review:faceDone").fetchSemanticsNode().config
+        assertEquals("Up done ✓ → Front", line[SemanticsProperties.Text].joinToString { it.text })
+        assertEquals(listOf("Up face done. Front face next."), line[SemanticsProperties.ContentDescription])
+        assertEquals(LiveRegionMode.Polite, line[SemanticsProperties.LiveRegion])
+        rule.onNodeWithTag("swatch:GREEN").performClick()
+        rule.onNodeWithTag("sticker:0").performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertNull(review.stickers[20])
+        assertEquals(20, review.selected)
+        assertEquals(1, ticks)
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS - 150 + FACE_FADE_MS / 2L)
+        assertTrue(shows("faceTransition:outgoing"))
+        assertTrue(shows("sticker:20"))
+        rule.mainClock.advanceTimeBy(FACE_FADE_MS.toLong())
+        assertFalse(shows("faceTransition:outgoing"))
+        assertFalse(shows("sticker:7"))
+        rule.onNodeWithTag("editor:face:2").assertIsSelected()
+        rule.mainClock.autoAdvance = true
+        rule.onNodeWithTag("swatch:GREEN").performScrollTo().performClick()
+        assertEquals(Color.GREEN, review.stickers[20])
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `the face-done line sits between the net and the palette and takes no room`() {
+        launch()
+        rule.onNodeWithTag("swatch:WHITE").performScrollTo()
+        val net = rule.onNodeWithTag("reviewNet").getUnclippedBoundsInRoot()
+        val gap = rule.onNodeWithTag("swatch:WHITE").getUnclippedBoundsInRoot().top - net.bottom
+        paintWithTheClockStopped("swatch:WHITE")
+        val line = rule.onNodeWithTag("review:faceDone").getUnclippedBoundsInRoot()
+        val held = rule.onNodeWithTag("reviewNet", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val palette = rule.onNodeWithTag("swatch:WHITE").getUnclippedBoundsInRoot()
+        assertEquals(gap.value, (palette.top - held.bottom).value, 0.5f)
+        assertTrue("line below the net", line.top >= held.bottom)
+        assertTrue("line above the palette", line.bottom <= palette.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `under reduce motion the review's next face replaces the held one with no cross-fade`() {
+        launch(reduceMotion = true)
+        paintWithTheClockStopped("swatch:WHITE")
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS - 200)
+        assertTrue(shows("sticker:7"))
+        repeat(20) {
+            rule.mainClock.advanceTimeByFrame()
+            assertFalse(shows("faceTransition:outgoing"))
+        }
+        assertTrue(shows("sticker:20"))
+        assertFalse(shows("sticker:7"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `auto-advance leaving a face that still has blanks holds it with no done line`() {
+        val colors =
+            CubeState.SOLVED
+                .toFacelets()
+                .colors
+                .mapIndexed { i, color -> color.takeUnless { i in setOf(1, 7, 20) } }
+        review = ScanReview(colors, 7, checkFirst = setOf(7, 20))
+        launch()
+        paintWithTheClockStopped("swatch:WHITE")
+        assertEquals(20, review.selected)
+        assertTrue(shows("sticker:7"))
+        assertFalse(shows("review:faceDone"))
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS + FACE_FADE_MS)
+        assertTrue(shows("sticker:20"))
+        assertFalse(shows("review:faceDone"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `a face tab during the hold switches at once`() {
+        launch()
+        paintWithTheClockStopped("swatch:WHITE")
+        // The face the transition leads to, so only ending it shows that face at once. A semantics click: scrolling to a
+        // node needs the clock running.
+        rule.onNodeWithTag("editor:face:2").performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(50)
+        assertTrue(shows("sticker:20"))
+        assertFalse(shows("sticker:7"))
+        assertFalse(shows("faceTransition:outgoing"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `locking a paint color during the review's hold ends the transition`() {
+        launch()
+        paintWithTheClockStopped("swatch:WHITE")
+        assertTrue(shows("sticker:7"))
+        rule.onNodeWithTag("swatch:RED").performSemanticsAction(SemanticsActions.OnLongClick)
+        rule.mainClock.advanceTimeBy(50)
+        assertTrue(shows("sticker:20"))
+        assertFalse(shows("sticker:7"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `a suspect fix that moves to another face holds it with no done line`() {
+        review = suspectReview()
+        assertEquals(50, review.selected)
+        launch()
+        paintWithTheClockStopped("swatch:BLUE")
+        assertEquals(39, review.selected)
+        assertTrue(shows("sticker:50"))
+        assertFalse(shows("review:faceDone"))
+        rule.mainClock.advanceTimeBy(FACE_HOLD_MS + FACE_FADE_MS)
+        assertTrue(shows("sticker:39"))
+        assertFalse(shows("review:faceDone"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `at 200 percent the face-done line stays clear of the coach mark and moves nothing`() {
+        coachPending = true
+        launch(large = true)
+        rule.onNodeWithTag("swatch:WHITE").performScrollTo()
+
+        fun netToCoach() =
+            rule.onNodeWithTag("review:coach").getUnclippedBoundsInRoot().top -
+                rule.onNodeWithTag("reviewNet", useUnmergedTree = true).getUnclippedBoundsInRoot().bottom
+
+        val before = netToCoach()
+        paintWithTheClockStopped("swatch:WHITE")
+        val line = rule.onNodeWithTag("review:faceDone").getUnclippedBoundsInRoot()
+        val coach = rule.onNodeWithTag("review:coach").getUnclippedBoundsInRoot()
+        val held = rule.onNodeWithTag("reviewNet", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("line taller than the gap", line.bottom - line.top > 16.dp)
+        assertTrue("line below the net", line.top >= held.bottom)
+        assertTrue("line above the coach mark", line.bottom <= coach.top)
+        assertEquals(before.value, netToCoach().value, 0.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun `a problem line during the hold switches at once`() {
+        // The Front-Right edge shows green twice (first conflicting sticker on Right, the face the transition leads to);
+        // U8 and R2 are blank.
+        val colors: List<Color?> =
+            CubeState.SOLVED.toFacelets().colors.mapIndexed { i, color ->
+                when (i) {
+                    7, 10 -> null
+                    12 -> Color.GREEN
+                    else -> color
+                }
+            }
+        review = ScanReview(colors, 7)
+        launch()
+        paintWithTheClockStopped("swatch:WHITE")
+        assertEquals(10, review.selected)
+        assertTrue(shows("sticker:7"))
+        rule.onNodeWithTag("review:problem:0").performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals(12, review.selected)
+        assertTrue(shows("sticker:12"))
+        assertFalse(shows("sticker:7"))
+    }
+
+    @Test fun `the full net has no hold, so the next sticker takes the next tap at once`() {
+        launch()
+        paintWithTheClockStopped("swatch:WHITE")
+        rule.onNodeWithTag("swatch:GREEN").performClick()
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals(Color.GREEN, review.stickers[20])
+        assertFalse(shows("review:faceDone"))
     }
 
     @Test
@@ -642,13 +840,14 @@ class ScanReviewScreenTest {
         rule.onNodeWithTag("editor:face:2").performClick()
         rule.onNodeWithTag("sticker:20").assertIsSelected()
         rule.onNodeWithTag("review:selected").assertTextEquals("Front face, position 3, needs a color")
-        // A face with no blank selects its first sticker, so the palette paints only what is shown.
+        // A face with nothing to correct is shown with nothing selected, so the palette paints nothing (GH #545).
         rule.onNodeWithTag("editor:face:3").performClick()
-        rule.onNodeWithTag("sticker:27").assertIsSelected()
-        assertEquals(27, review.selected)
+        rule.onNodeWithTag("sticker:27").assertIsNotSelected()
+        assertNull(review.selected)
+        rule.onNodeWithTag("review:selected").assertDoesNotExist()
+        val before = review.stickers
         rule.onNodeWithTag("swatch:RED").performScrollTo().performClick()
-        assertEquals(Color.RED, review.stickers[27])
-        assertNull(review.stickers[20])
+        assertEquals(before, review.stickers)
     }
 
     @Test fun `the selected sticker pulses`() {
@@ -1533,15 +1732,17 @@ class ScanReviewScreenTest {
         rule.onNodeWithTag("review:problem:0").performScrollTo().assertIsNotSelected()
     }
 
-    @Test fun `a problem line's tap target is its first conflicting sticker, else its piece's first`() {
+    @Test fun `a problem line's tap target is the conflicting sticker to correct first, else its piece's first`() {
         val reason =
             dev.cubentia.domain.text
                 .Text("msg.validation.parity")
+        val solved: List<dev.cubentia.domain.cube.Color?> = CubeState.SOLVED.toFacelets().colors
         assertEquals(
             3,
             problemTapTarget(
                 dev.cubentia.domain.cube
                     .ReviewProblem(reason, emptyList(), piece = listOf(3, 5)),
+                solved,
             ),
         )
         assertEquals(
@@ -1549,8 +1750,40 @@ class ScanReviewScreenTest {
             problemTapTarget(
                 dev.cubentia.domain.cube
                     .ReviewProblem(reason, listOf(5), piece = listOf(3, 5)),
+                solved,
             ),
         )
+        // Sticker 12 repainted white: ten white, so the white one of the pair is the target.
+        assertEquals(
+            12,
+            problemTapTarget(
+                dev.cubentia.domain.cube
+                    .ReviewProblem(reason, listOf(14, 12), piece = listOf(14, 12)),
+                solved.toMutableList().also { it[12] = Color.WHITE },
+            ),
+        )
+    }
+
+    @Test fun `tapping a problem line selects its sticker of the color on more than nine (#545)`() {
+        val cube =
+            CubeState.SOLVED.apply(
+                (
+                    dev.cubentia.domain.cube.Notation
+                        .parse("R U F' L2 D") as dev.cubentia.domain.cube.NotationResult.Parsed
+                ).moves,
+            )
+        review =
+            ScanReview(
+                cube
+                    .toFacelets()
+                    .colors
+                    .toMutableList()
+                    .also { it[23] = Color.WHITE },
+                0,
+            )
+        launch()
+        rule.onNodeWithTag("review:problem:0").performScrollTo().performClick()
+        assertEquals(23, review.selected)
     }
 
     @Test fun `on the smallest full-net cell a problem tag and the glyph never overlap`() {

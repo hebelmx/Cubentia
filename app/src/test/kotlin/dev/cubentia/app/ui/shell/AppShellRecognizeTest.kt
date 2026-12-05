@@ -3,6 +3,7 @@ package dev.cubentia.app.ui.shell
 import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.content.LessonCatalog
 import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.scan.CaseCaptureOutcome
@@ -25,6 +27,8 @@ import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.placement.PlacementFlowViewModel
 import dev.cubentia.app.ui.placement.PlacementPhase
 import dev.cubentia.app.ui.recognize.RecognizeFlowViewModel
+import dev.cubentia.app.ui.recognize.RecognizePhase
+import dev.cubentia.app.ui.recognize.RecognizeScreen
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.port.FeatureFlag
 import dev.cubentia.application.port.FeatureFlags
@@ -37,6 +41,7 @@ import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
+import dev.cubentia.domain.cube.Orientation
 import dev.cubentia.domain.lastlayer.CaseStateResult
 import dev.cubentia.domain.lastlayer.LastLayerMatcher
 import dev.cubentia.domain.recognition.CornerView
@@ -56,7 +61,7 @@ class AppShellRecognizeTest {
     private val content = ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded
     private val flow = RecognizeFlowViewModel()
     private val placementFlow = PlacementFlowViewModel()
-    private val requests = mutableListOf<Int>()
+    private var requests = 0
     private var placementRequests = 0
     private lateinit var back: OnBackPressedDispatcher
 
@@ -67,12 +72,12 @@ class AppShellRecognizeTest {
     }
 
     @Test
-    fun betaUsesSharedNoteAndAccessibleLabelAndRequestsTwoHolds() {
+    fun betaUsesSharedNoteAndAccessibleLabelAndRequestsAScan() {
         launch(FlagLevel.BETA)
         rule.onNodeWithTag("library:recognize:beta", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("library:recognize:betaNote").assertExists()
         rule.onNodeWithTag("library:recognize").assertContentDescriptionEquals("Recognize case, BETA").performClick()
-        assertEquals(listOf(2), requests)
+        assertEquals(1, requests)
     }
 
     @Test
@@ -110,15 +115,15 @@ class AppShellRecognizeTest {
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithText("This could be one of $count cases").assertIsDisplayed()
         rule.onNodeWithText("Scan another angle").performClick()
-        assertEquals(listOf(1), requests)
-        rule.runOnIdle { flow.onCapture(CaseCaptureOutcome.Cancelled) }
+        assertEquals(1, requests)
+        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Cancelled) }
         rule.onNodeWithText("This could be one of $count cases").assertIsDisplayed()
 
         recognize { flow.onCapture(CaseCaptureOutcome.Captured(listOf(first, first))) }
         rule.onNodeWithText("I couldn't match this to a case. Try another angle or better light.").assertIsDisplayed()
         rule.onNodeWithText("Scan another angle").performClick()
-        assertEquals(listOf(1, 2), requests)
-        rule.runOnIdle { flow.onCapture(CaseCaptureOutcome.Cancelled) }
+        assertEquals(2, requests)
+        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Cancelled) }
         rule.onNodeWithText("Browse the Library").performClick()
         rule.onNodeWithTag("library:recognize").assertIsDisplayed()
     }
@@ -181,6 +186,41 @@ class AppShellRecognizeTest {
         launch(FlagLevel.GA)
         rule.onNodeWithTag("library:recognize").assertExists()
         rule.onNodeWithTag("library:recognize:beta", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("library:recognize:betaNote").assertDoesNotExist()
+        rule.onNodeWithTag("library:recognize").performClick()
+        assertEquals(1, requests)
+    }
+
+    /** The shell evaluates a waiting cube at once, so the waiting screen is rendered on its own. */
+    @Test
+    fun aWaitingCubeShowsTheWorkingLinePolitelyWithClose() {
+        rule.setContent {
+            CubentiaTheme {
+                RecognizeScreen(
+                    RecognizePhase.Evaluating,
+                    CatalogState.Ready(content.bundle),
+                    flow,
+                    onScan = {},
+                    onPlacement = null,
+                    placementBeta = false,
+                    onOpen = { _, _ -> },
+                )
+            }
+        }
+        rule
+            .onNodeWithText("Finding your case…")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        rule.onNodeWithTag("recognize:close").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAcceptedScanShowsItsCase() {
+        launch()
+        val algorithm = content.bundle.algorithms.single { it.id.value == "alg-oll-45-a" }
+        val state = (LastLayerMatcher.caseState(algorithm, Color.YELLOW) as CaseStateResult.Derived).state
+        recognize { flow.onScanOutcome(ScanOutcome.Accepted(state.reoriented(Orientation.HOME))) }
+        rule.onNodeWithText("OLL 45 · T-shape").assertIsDisplayed()
     }
 
     @Test
@@ -207,7 +247,7 @@ class AppShellRecognizeTest {
     @Test
     fun enterColorsInsteadOpensTheEditorAndItsAcceptedCubeIsRecognized() {
         launch()
-        rule.runOnIdle { flow.onCapture(CaseCaptureOutcome.FellBackToEditor) }
+        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.FellBackToEditor()) }
         rule.onNodeWithText("No scan this time. Enter your cube's colors here.").assertIsDisplayed()
         with(dev.cubentia.app.ui.editor.EditorFixtures) {
             rule.assertEditorGated()
@@ -247,7 +287,7 @@ class AppShellRecognizeTest {
                     false,
                     flags,
                     preferenceStore = preferences,
-                    onRecognize = { requests += it },
+                    onRecognize = { requests++ },
                     recognizeFlow = flow,
                     onPlacementScan = { placementRequests++ },
                     placementFlow = placementFlow,

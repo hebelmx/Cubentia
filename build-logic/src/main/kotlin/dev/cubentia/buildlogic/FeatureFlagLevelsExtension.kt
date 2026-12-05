@@ -24,9 +24,11 @@ open class FeatureFlagLevelsExtension {
     fun isContinuousModelEnabled(buildType: String?): Boolean =
         composesCamera && FeatureFlagLevels.isContinuousModelEnabled(levels(buildType))
 
-    /** True when [buildType] enables legacy corner detection (`CASE_RECOGNITION`, LiteRT 7-keypoint detector). */
-    fun isCornerModelEnabled(buildType: String?): Boolean = composesCamera && FeatureFlagLevels.isCornerModelEnabled(levels(buildType))
+    /** True when [buildType] composes legacy corner detection (LiteRT 7-keypoint detector; `debug` and `cornerR8` only). */
+    fun isCornerModelEnabled(buildType: String?): Boolean =
+        composesCamera && FeatureFlagLevels.isCornerModelEnabled(buildType.orEmpty(), levels(buildType))
 
-    /** True when [buildType] enables any LiteRT-backed camera detector (`QUICK_SCAN` or `CASE_RECOGNITION`). */
-    fun isLiteRtEnabled(buildType: String?): Boolean = composesCamera && FeatureFlagLevels.isLiteRtEnabled(levels(buildType))
+    /** True when [buildType] composes any LiteRT-backed camera detector (continuous or legacy corner). */
+    fun isLiteRtEnabled(buildType: String?): Boolean =
+        composesCamera && FeatureFlagLevels.isLiteRtEnabled(buildType.orEmpty(), levels(buildType))
 }

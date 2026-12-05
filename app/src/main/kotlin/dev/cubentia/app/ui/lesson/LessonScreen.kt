@@ -124,15 +124,11 @@ import dev.cubentia.domain.tutor.AssistanceLevel
 import dev.cubentia.domain.tutor.Certainty
 import dev.cubentia.domain.tutor.HintLadder
 import dev.cubentia.domain.tutor.HintRung
-import dev.cubentia.domain.tutor.Mastery
-import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.Recovery
 import dev.cubentia.domain.tutor.RecoveryOffer
-import dev.cubentia.domain.tutor.StageProgress
 import dev.cubentia.domain.tutor.TeachingMode
 import dev.cubentia.domain.tutor.Tutor
 import dev.cubentia.domain.tutor.TutorDecision
-import dev.cubentia.domain.tutor.TwoLookMastery
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
@@ -186,58 +182,27 @@ fun LessonScreen(
     val session by host.state.collectAsState()
     val attemptRecords by host.attemptRecords.collectAsState()
     val progressEvents by host.progressEvents.collectAsState()
-    var initialCompleted by rememberSaveable(lesson.id.value) { mutableStateOf<Boolean?>(null) }
-    var initialMastered by rememberSaveable(lesson.id.value) { mutableStateOf<Boolean?>(null) }
-    var initialTwoLookMastered by rememberSaveable(lesson.id.value, lesson.entryState) { mutableStateOf<Boolean?>(null) }
-    val twoLookProgress =
-        TwoLookMastery.evaluate(
-            twoLookStages,
-            attemptRecords,
-            progressEvents,
-            entry.tutorConfig.twoLookSolvesRequired,
-        )
-    var milestoneDismissed by rememberSaveable(lesson.id.value, lesson.entryState) { mutableStateOf(false) }
+    val milestone = rememberLessonMilestoneState(lesson)
 
     val isPhysical = session.syncState != SyncState.VIRTUAL
-    val isEndOfStage6 = lesson.isCourseFinale
 
-    val currentEpochAttempts =
-        remember(attemptRecords, progressEvents) {
-            Mastery.currentEpochAttempts(attemptRecords, progressEvents)
-        }
-    val masteryProgress =
-        remember(entry.stage, currentEpochAttempts, entry.tutorConfig.mastery) {
-            Mastery.evaluate(entry.stage, currentEpochAttempts, entry.tutorConfig.mastery)
-        }
-    val isMasteryMilestone =
-        !isTwoLook && !twoLookPractice && !isPhysical &&
-            initialMastered == false &&
-            !milestoneDismissed &&
-            session.lesson?.id == lesson.id &&
-            (session.decision?.satisfied == true || session.objectiveMet) &&
-            masteryProgress.isMastered
-
-    val isFirstSolveMilestone =
-        isEndOfStage6 &&
-            initialCompleted == false &&
-            !milestoneDismissed &&
-            session.lesson?.id == lesson.id &&
-            if (isPhysical) {
-                session.physicalSolveConfirmed
-            } else {
-                session.decision?.satisfied == true && !session.physicalSolveUnconfirmed
-            }
-
-    val isTwoLookMilestone =
-        (twoLookPractice || isTwoLook) && initialTwoLookMastered == false && twoLookProgress.mastered && !milestoneDismissed &&
-            session.lesson?.id == lesson.id &&
-            session.objectiveMet &&
-            (!twoLookPractice || if (isPhysical) session.physicalSolveConfirmed else !session.physicalSolveUnconfirmed)
-    val showMilestone = isFirstSolveMilestone || isMasteryMilestone || isTwoLookMilestone
+    val milestoneFlags =
+        lessonMilestoneFlags(
+            state = milestone,
+            entry = entry,
+            session = session,
+            attemptRecords = attemptRecords,
+            progressEvents = progressEvents,
+            twoLookStages = twoLookStages,
+            isPhysical = isPhysical,
+            isTwoLook = isTwoLook,
+            twoLookPractice = twoLookPractice,
+        )
+    val showMilestone = milestoneFlags.show
 
     BackHandler(onBack = {
         if (showMilestone) {
-            milestoneDismissed = true
+            milestone.dismissed = true
             onClose()
         } else {
             onClose()
@@ -246,57 +211,24 @@ fun LessonScreen(
     LaunchedEffect(lesson.id, lesson.entryState) {
         host.awaitRestored()
         preferenceStore.awaitLoaded()
-        if (initialTwoLookMastered == null) {
-            initialTwoLookMastered =
-                TwoLookMastery
-                    .evaluate(
-                        twoLookStages,
-                        host.attemptRecords.value,
-                        host.progressEvents.value,
-                        entry.tutorConfig.twoLookSolvesRequired,
-                    ).mastered
-        }
-        if (initialCompleted == null) {
-            val epochEvents = StageProgress.currentEpochEvents(host.progressEvents.value)
-            initialCompleted = epochEvents.any { it is ProgressEvent.LessonCompleted && it.lessonId == lesson.id }
-        }
-        if (initialMastered == null) {
-            val epochAttempts = Mastery.currentEpochAttempts(host.attemptRecords.value, host.progressEvents.value)
-            initialMastered = Mastery.evaluate(entry.stage, epochAttempts, entry.tutorConfig.mastery).isMastered
-        }
-        val practicing = !isTwoLook && (isPractice || isSkipCheck)
-        val shouldStart =
-            if (practicing) {
-                host.state.value.lesson
-                    ?.id != lesson.id || host.state.value.lesson
-                    ?.entryState != lesson.entryState
-            } else {
-                host.state.value.lesson
-                    ?.id != lesson.id ||
-                    host.state.value.kind != if (isTwoLook) SessionKind.TWO_LOOK else SessionKind.LESSON
-            }
-        if (shouldStart) {
-            if (practicing) {
-                host.dispatch {
-                    SessionEvent.PracticeStarted(
-                        lesson,
-                        entry.tutorConfig,
-                        it,
-                        twoLookAlgorithms = if (twoLookPractice) twoLookAlgorithms else emptyList(),
-                    )
-                }
-            } else {
-                host.dispatch {
-                    SessionEvent.LessonStarted(
-                        lesson,
-                        entry.tutorConfig,
-                        it,
-                        adaptiveAssistance != FlagLevel.OFF,
-                        preferenceStore.preferences.value.lastTeachingMode
-                            .takeIf { it in modes } ?: TeachingMode.DEFAULT,
-                        kind = if (isTwoLook) SessionKind.TWO_LOOK else SessionKind.LESSON,
-                    )
-                }
+        milestone.captureBaseline(host, entry, twoLookStages)
+        if (isPracticeRun(isTwoLook, isPractice, isSkipCheck)) {
+            startPracticeRun(host, entry, twoLookPractice, twoLookAlgorithms)
+        } else if (
+            host.state.value.lesson
+                ?.id != lesson.id ||
+            host.state.value.kind != if (isTwoLook) SessionKind.TWO_LOOK else SessionKind.LESSON
+        ) {
+            host.dispatch {
+                SessionEvent.LessonStarted(
+                    lesson,
+                    entry.tutorConfig,
+                    it,
+                    adaptiveAssistance != FlagLevel.OFF,
+                    preferenceStore.preferences.value.lastTeachingMode
+                        .takeIf { it in modes } ?: TeachingMode.DEFAULT,
+                    kind = if (isTwoLook) SessionKind.TWO_LOOK else SessionKind.LESSON,
+                )
             }
         }
     }
@@ -338,15 +270,7 @@ fun LessonScreen(
                 )
             }
             if (skipCheckInstruction != null) {
-                Text(
-                    text = skipCheckInstruction,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CubentiaTheme.tokens.inkSecondary,
-                    modifier =
-                        Modifier
-                            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-                            .testTag("lesson:skipCheckInstruction"),
-                )
+                SkipCheckInstruction(skipCheckInstruction)
             }
             val decision = session.decision
             val demonstration = remember(lesson) { (Demonstration.of(lesson) as? DemonstrationResult.Ready)?.demonstration }
@@ -367,27 +291,14 @@ fun LessonScreen(
                     recognition = recognition,
                     offerAlgorithms = offerAlgorithms,
                     onAddToLearning = onAddToLearning,
-                    twoLookResult =
-                        if (
-                            twoLookPractice &&
-                            session.objectiveMet &&
-                            (if (isPhysical) session.physicalSolveConfirmed else !session.physicalSolveUnconfirmed)
-                        ) {
-                            val errors = remember(session.history, session.twoLookAlgorithms) { session.twoLookErrors }
-                            val qualified = session.hintsUsed == 0 && errors == 0
-                            strings.resolve(
-                                TextKey(if (qualified) "msg.lesson.two-look.qualified" else "msg.lesson.two-look.not-qualified"),
-                            )
-                        } else {
-                            null
-                        },
+                    twoLookResult = twoLookPracticeResult(twoLookPractice, session, isPhysical, strings),
                     isPractice = isPractice,
                     isSkipCheck = isSkipCheck,
                     onSkipCheckPassed = onSkipCheckPassed,
                     onYesItsSolved = {
                         scope.launch {
                             host.dispatch { SessionEvent.PhysicalSolveConfirmed(it) }
-                            if (initialCompleted == true) {
+                            if (milestone.initialCompleted == true) {
                                 onClose()
                             }
                         }
@@ -396,52 +307,15 @@ fun LessonScreen(
             }
         }
         if (showMilestone) {
-            val stageIndex = stages.indexOfFirst { it.id == entry.stage.id }
-            val nextStage = if (stageIndex >= 0 && stageIndex < stages.size - 1) stages[stageIndex + 1] else null
-
-            val headline =
-                if (isTwoLookMilestone) {
-                    strings.resolve(TextKey("msg.milestone.two-look-mastered"))
-                } else if (isFirstSolveMilestone) {
-                    strings.resolve(TextKey("msg.milestone.first-solve"))
-                } else {
-                    strings.resolve(
-                        ContentText(
-                            "msg.milestone.stage-mastered",
-                            mapOf("stage" to strings.resolve(entry.stage.title)),
-                        ),
-                    )
-                }
-
-            val offerNextStage =
-                if (isMasteryMilestone && nextStage != null && onNextStage != null) {
-                    {
-                        milestoneDismissed = true
-                        onNextStage(nextStage.id)
-                    }
-                } else {
-                    null
-                }
-
-            val nextStageLabel =
-                if (isMasteryMilestone && nextStage != null) {
-                    strings.resolve(nextStage.title)
-                } else {
-                    null
-                }
-
-            FirstSolveMilestone(
-                headline = headline,
-                onPracticeNewScramble = {
-                    milestoneDismissed = true
-                    onPracticeNewScramble()
-                },
-                onContinue = {
-                    milestoneDismissed = true
-                    onClose()
-                },
-                nextStageLabel = nextStageLabel,
-                onNextStage = offerNextStage,
+            LessonMilestoneOverlay(
+                state = milestone,
+                flags = milestoneFlags,
+                entry = entry,
+                stages = stages,
+                strings = strings,
+                onPracticeNewScramble = onPracticeNewScramble,
+                onClose = onClose,
+                onNextStage = onNextStage,
             )
         }
         GuidedRecoveryRunner(host, planRecovery)
@@ -571,13 +445,9 @@ private fun LessonBody(
     // demonstration frame is ever drawn.
     var playingMove by remember(lesson.id) { mutableStateOf<Move?>(null) }
     val onPlayingMove: (Move?) -> Unit = { playingMove = it }
-    // The Cube State the running demonstration shows on the net, so its summary describes that cube.
-    var playingState by remember(lesson.id) { mutableStateOf<CubeState?>(null) }
-    val onPlayingState: (CubeState?) -> Unit = { playingState = it }
     val reorientation = remember(lesson.id) { mutableStateOf<Job?>(null) }
     val stopReorientation: () -> Unit = {
         playingMove = null
-        playingState = null
         reorientation.value?.let { job ->
             reorientation.value = null
             if (job.isActive) {
@@ -610,7 +480,7 @@ private fun LessonBody(
         if (escalated && shownStep !in host.state.value.demonstratedSteps) {
             stopReorientation()
             reorientation.value =
-                scope.launch { demonstrateStep(host, renderer, demonstration, shownStep, reduceMotion, onPlayingMove, onPlayingState) }
+                scope.launch { demonstrateStep(host, renderer, demonstration, shownStep, reduceMotion, onPlayingMove) }
             host.dispatch { SessionEvent.StepDemonstrated(shownStep, it) }
         }
     }
@@ -685,7 +555,7 @@ private fun LessonBody(
             onHint = {
                 stopReorientation()
                 reorientation.value =
-                    scope.launch { climbHintLadder(host, renderer, demonstration, reduceMotion, onPlayingMove, onPlayingState) }
+                    scope.launch { climbHintLadder(host, renderer, demonstration, reduceMotion, onPlayingMove) }
             },
             nextEnabled = decision.advance || (isPhysical && (decision.satisfied || session.objectiveMet)),
             onNext = {
@@ -724,7 +594,7 @@ private fun LessonBody(
                 stopReorientation()
                 reorientation.value =
                     scope.launch {
-                        demonstrateOnNet(host, renderer, host.state.value.virtual, rotations, reduceMotion, onPlayingMove, onPlayingState)
+                        demonstrateOnNet(host, renderer, host.state.value.virtual, rotations, reduceMotion, onPlayingMove)
                     }
             },
             isPhysical = isPhysical,
@@ -814,12 +684,7 @@ private fun LessonBody(
                     null
                 },
             isEndOfStage6 =
-                lesson.isCourseFinale ||
-                    (
-                        session.kind == SessionKind.PRACTICE && session.twoLookAlgorithms.isNotEmpty() &&
-                            (session.syncState == SyncState.PHYSICAL_PREDICTED || session.syncState == SyncState.PHYSICAL_VERIFIED) &&
-                            session.objectiveMet && !session.physicalSolveConfirmed
-                    ),
+                lesson.isCourseFinale || session.isTwoLookPracticeAwaitingConfirm,
             onYesItsSolved = onYesItsSolved,
         )
     }
@@ -836,14 +701,13 @@ private fun LessonBody(
             }
             when (mode) {
                 TeachingMode.SHOW_ME -> {
-                    // The Demonstration's shown state, summarized against the Lesson's Objective like the Learner stage.
-                    val shown = demonstration.start.apply(demonstration.moves.take(player.position))
                     Column(Modifier.fillMaxSize()) {
                         DemonstrationPlayer(
                             player,
                             strings,
                             Modifier.fillMaxWidth().weight(1f).padding(Spacing.s2),
-                            summary = cubeSummary(shown, lesson, strings),
+                            // The drawn cube, summarized against the Lesson's Objective like the Learner stage.
+                            summary = cubeSummary(player.shownState, lesson, strings),
                             certainty = decision.certainty,
                         )
                         // Rung 1 asks which turn the Learner made, so its keys are here in every Teaching Mode.
@@ -912,11 +776,12 @@ private fun LessonBody(
                         camera = quickCheck != null,
                         certainty = decision.certainty,
                         quickCheckCardShown = quickCheckCardShown,
-                        // A running demonstration's shown cube, so the summary agrees with Read faces and Solved.
-                        summary = cubeSummary(playingState ?: session.virtual, lesson, strings),
+                        // The drawn cube, so the summary agrees with Read faces and Solved.
+                        summary = cubeSummary(renderer.presentedFrame.cubeState ?: session.virtual, lesson, strings),
                         emphasis = emphasis,
+                        // A running demonstration points at the Move being turned, else at the demonstrated Move.
                         arrow =
-                            playingMove
+                            playingMove?.let { renderer.presentedFrame.move ?: it }
                                 ?: if (session.shownRung >= HintRung.TARGET &&
                                     !decision.advance
                                 ) {
@@ -1026,9 +891,6 @@ private fun LessonBody(
     }
 }
 
-/** The course's last Lesson, whose solve is the first-solve milestone; the one place its id is named. */
-private val Lesson.isCourseFinale: Boolean get() = id.value == "lesson-06-03"
-
 /** What TalkBack reads for a Lesson cube in [state]: its Objective progress, or null when there is none to tell. */
 private fun cubeSummary(
     state: CubeState,
@@ -1045,7 +907,7 @@ private fun cubeSummary(
  * the first-solve confirmation: the camera variant only when [camera] is enabled with a camera check action, else
  * the camera-free "compare it with the picture" copy.
  */
-private fun physicalObjectiveMetCopy(
+internal fun physicalObjectiveMetCopy(
     session: SessionState,
     lesson: Lesson,
     strings: ContentStrings,
@@ -1079,51 +941,7 @@ private fun stepCard(
     isPractice: Boolean = false,
 ): StepCardContent {
     if (isPractice || session.kind == SessionKind.PRACTICE) {
-        return StepCardContent(
-            number = 1,
-            count = 1,
-            goal = strings.resolve(lesson.objective),
-            keep = "",
-            watch = "",
-            notice = null,
-            moves = null,
-            objectiveMet = decision.satisfied || (session.syncState != SyncState.VIRTUAL && session.objectiveMet),
-            feedback = null,
-            diagnosis = null,
-            recoveryPrompt = null,
-            showMeHow = null,
-            showMeHowLabel = "",
-            feedbackMove = session.revision,
-            showMoveControl = false,
-            hint =
-                when (session.shownRung) {
-                    HintRung.NONE -> {
-                        null
-                    }
-
-                    HintRung.CLUE -> {
-                        strings.resolve(HintLadder.clue(lesson, 0))
-                    }
-
-                    HintRung.TARGET -> {
-                        strings.resolve(
-                            dev.cubentia.domain.text
-                                .Text("msg.practice.hint.target"),
-                        )
-                    }
-
-                    HintRung.DEMONSTRATION -> {
-                        null
-                    }
-                },
-            recoveryActions = emptyList(),
-            guidedRecovery = null,
-            assistance = null,
-            isPractice = true,
-            isPhysical = session.syncState != SyncState.VIRTUAL,
-            objectiveMetCopy = physicalObjectiveMetCopy(session, lesson, strings, camera),
-            isEndOfStage6 = lesson.isCourseFinale,
-        )
+        return practiceStepCard(session, decision, lesson, strings, camera)
     }
     val index: Int
     val notice: Boolean
@@ -1475,17 +1293,14 @@ internal suspend fun demonstrateOnNet(
     moves: List<Move>,
     reduceMotion: Boolean,
     onMove: (Move?) -> Unit = {},
-    onShown: (CubeState?) -> Unit = {},
 ) {
     try {
         val held = host.state.value
         if (from != held.virtual) renderer.submit(listOf(PresentationItem.Snap(held.revision, from.toFacelets())))
         var shown = from
-        onShown(shown)
         moves.forEach { move ->
             onMove(move)
             shown = shown.apply(move)
-            onShown(shown)
             val target = shown.toFacelets()
             val item =
                 if (reduceMotion) {
@@ -1501,7 +1316,6 @@ internal suspend fun demonstrateOnNet(
         renderer.submit(listOf(PresentationItem.Snap(now.revision, now.virtual.toFacelets())))
     } finally {
         onMove(null)
-        onShown(null)
     }
 }
 

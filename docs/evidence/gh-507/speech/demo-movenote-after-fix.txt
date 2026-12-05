@@ -1,0 +1,28 @@
+Emulator TalkBack speech after the #507 MoveNote fix, extracted from logcat (utterance text only). GalaxyS24FE_API36, headless, API 36, TalkBack 16.0.0.738667889, debug build of the committed code. Cube fundamentals "Show me" Demonstration (one Move, U), so every note is the same sentence. Each block is one double tap (TalkBack GESTURE_DOUBLE_TAP detected, then ACTION_CLICK) on a transport button, 7 s of log; the focusing tap is not included. Restart-at-end is Restart with the counter at 1 / 1.
+f-*: phone size 1080x2340 at 450 dpi, MoveNote below the visible part of the transport pane. TalkBack was switched on just before f-fwd.
+ft-*: display overridden to 1080x3100, MoveNote visible.
+
+## f-fwd
+11:55:08.339 "Turn the Up face clockwise: the top row moves left."
+## f-back
+11:55:21.079 "Turn the Up face clockwise: the top row moves left."
+## f-fwd2
+11:55:33.287 "Turn the Up face clockwise: the top row moves left."
+## f-restart-at-end
+11:55:45.776 "Turn the Up face clockwise: the top row moves left."
+## f-back2
+11:55:58.578 "Turn the Up face clockwise: the top row moves left."
+## f-fwd3
+11:56:10.872 "Turn the Up face clockwise: the top row moves left."
+## ft-fwd
+11:57:11.154 "Turn the Up face clockwise: the top row moves left."
+## ft-back
+11:57:23.893 "Turn the Up face clockwise: the top row moves left."
+## ft-fwd2
+11:57:36.116 "Turn the Up face clockwise: the top row moves left."
+## ft-restart-at-end
+11:57:48.610 "Turn the Up face clockwise: the top row moves left."
+## ft-back2
+11:58:01.302 "Turn the Up face clockwise: the top row moves left."
+## ft-fwd3
+11:58:13.623 "Turn the Up face clockwise: the top row moves left."

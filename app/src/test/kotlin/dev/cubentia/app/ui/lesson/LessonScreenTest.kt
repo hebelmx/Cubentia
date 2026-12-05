@@ -54,6 +54,7 @@ import dev.cubentia.app.render.RenderedStickersKey
 import dev.cubentia.app.render.StickerDimmedKey
 import dev.cubentia.app.render.StickerHighlightedKey
 import dev.cubentia.app.render.StickerPulsingKey
+import dev.cubentia.app.render.gl.PresentationQueue
 import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.TickingClock
 import dev.cubentia.app.session.oneLongStepLesson
@@ -2131,6 +2132,9 @@ class LessonScreenTest {
         const val PULSE_CHECK_MILLIS = 80L
         const val DEMO_CHECKS = 40
         const val DEMO_CHECK_MILLIS = 50L
+        const val FRAME_MILLIS = 16
+        const val SESSION_SETTLE_MILLIS = 20L
+        const val SESSION_WAIT_NANOS = 5_000_000_000L
     }
 
     /** The solved cube's drawn colors: the whiteCross step's F' played from its authored start (SOLVED + F). */
@@ -2548,6 +2552,210 @@ class LessonScreenTest {
         node("playback:end").performClick()
         rule.waitForIdle()
         assertEquals("White cross solved; First-layer corners solved", spoken())
+    }
+
+    @Test
+    fun `Show me mid-turn the arrow, emphasis, Move label and summary describe one presented frame`() {
+        val demonstration = (Demonstration.of(cornerLesson) as DemonstrationResult.Ready).demonstration
+        val moves = demonstration.moves
+        val states = moves.runningFold(demonstration.start) { state, move -> state.apply(move) }
+        assertEquals("the drawn colors identify the state", states.size, states.map(::colorsOf).distinct().size)
+        open(cornerLesson.id.value)
+        switchTo(TeachingMode.SHOW_ME)
+        rule.mainClock.autoAdvance = false
+        // The first turn is presenting before the transport runs ahead to the end.
+        node("playback:forward").performClick()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        repeat(moves.size - 1) { node("playback:forward").performClick() }
+
+        var behindTheTransport = false
+        repeat(moves.size * PresentationQueue.TURN_MILLIS / FRAME_MILLIS + 4) {
+            rule.mainClock.advanceTimeByFrame()
+            node("playback:counter").assertTextEquals("${moves.size} / ${moves.size}")
+            val drawn = states.indexOfFirst { colorsOf(it) == drawnColors() }
+            assertTrue("the cube drew a state off the Demonstration", drawn >= 0)
+            val arrow = node("cube3d").fetchSemanticsNode().config[RenderedArrowKey].notation
+            node("playback:move").assertTextEquals(arrow)
+            // The presented turn starts from the drawn state, or has just ended on it.
+            val turn = listOf(drawn, drawn - 1).firstOrNull { moves.getOrNull(it)?.let(Notation::format) == arrow }
+            assertNotNull("arrow $arrow is not a turn at drawn state $drawn", turn)
+            val focus = demonstration.steps[demonstration.stepIndexAt(turn!!)].focus
+            val facelets = states[drawn].toFacelets()
+
+            fun stickersWhose(matches: (Piece) -> Boolean) =
+                (0 until Facelets.SIZE).filter { Piece.at(facelets, it)?.let(matches) == true }.map { "sticker:$it" }.toSet()
+            assertEquals(stickersWhose { it in focus.target }, stickersWith(StickerHighlightedKey))
+            assertEquals(stickersWhose { it !in focus.lit && it !in focus.target }, stickersWith(StickerDimmedKey))
+            assertEquals(summaryOf(states[drawn]), spokenCube())
+            if (turn < moves.lastIndex && summaryOf(states[drawn]) != summaryOf(states.last())) behindTheTransport = true
+        }
+        assertTrue("never sampled the renderer behind the transport", behindTheTransport)
+        assertEquals(colorsOf(states.last()), drawnColors())
+        rule.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun `a Learner Move's summary describes the drawn cube until its turn has finished`() {
+        open(cornerLesson.id.value)
+        switchTo(TeachingMode.TEST_ME)
+        node("moveKey:L").performScrollTo()
+        rule.waitForIdle()
+        val before = host.state.value
+        rule.mainClock.autoAdvance = false
+        node("moveKey:L").performSemanticsAction(SemanticsActions.OnClick)
+        awaitSessionWithoutFrames { it.revision > before.revision }
+
+        var turning = false
+        repeat(PresentationQueue.TURN_MILLIS / FRAME_MILLIS + 6) {
+            rule.mainClock.advanceTimeByFrame()
+            val committed = host.state.value
+            val drawn = listOf(before.virtual, committed.virtual).first { colorsOf(it) == drawnColors() }
+            assertEquals(summaryOf(drawn), spokenCube())
+            if (committed.revision > before.revision && drawn == before.virtual) turning = true
+        }
+        rule.mainClock.autoAdvance = true
+        assertTrue("never sampled the committed Move still turning", turning)
+        assertNotEquals(summaryOf(before.virtual), summaryOf(host.state.value.virtual))
+        assertNetMatchesSession("the turn finished")
+        assertEquals(summaryOf(host.state.value.virtual), spokenCube())
+    }
+
+    @Test
+    fun `a demonstration turn's arrow and summary describe the drawn cube`() {
+        val demonstration = (Demonstration.of(cornerLesson) as DemonstrationResult.Ready).demonstration
+        open(cornerLesson.id.value)
+        switchTo(TeachingMode.TEST_ME)
+        press("L", 1)
+        press("D", 2)
+        press("L'", 3)
+        tapHint(HintRung.CLUE)
+        tapHint(HintRung.TARGET)
+        val session = host.state.value.virtual
+        val step = demonstration.steps[host.state.value.stepIndex]
+        val start = demonstration.start.apply(demonstration.moves.take(step.firstMove))
+        val states = step.moves.runningFold(start) { state, move -> state.apply(move) }
+
+        node("lesson:hint").performScrollTo()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        node("lesson:hint").performClick()
+        var midTurn = false
+        // Each Move turns from its drawn state and is still pointed at once drawn there, until the next is shown.
+        val expected =
+            step.moves.flatMapIndexed { index, move ->
+                listOf(index to Notation.format(move), index + 1 to Notation.format(move))
+            }
+        // Each distinct (drawn step state, arrow) pair, in the order sampled.
+        val pointed = mutableListOf<Pair<Int, String?>>()
+        val millis = step.moves.size * REORIENT_STEP_MILLIS + REORIENT_HOLD_MILLIS
+        repeat((millis / FRAME_MILLIS).toInt() + 20) {
+            rule.mainClock.advanceTimeByFrame()
+            val drawn = (listOf(session) + states).first { colorsOf(it) == drawnColors() }
+            assertEquals(summaryOf(drawn), spokenCube())
+            val arrow =
+                node("cube3d")
+                    .fetchSemanticsNode()
+                    .config
+                    .getOrNull(RenderedArrowKey)
+                    ?.notation
+            val turn = states.indexOf(drawn)
+            // Until the net snaps back to the session, every frame's arrow is checked below.
+            if (turn >= 0 && pointed.size < expected.size) {
+                if (pointed.lastOrNull() != turn to arrow) pointed += turn to arrow
+            }
+            if (turn in step.moves.indices && arrow == Notation.format(step.moves[turn]) &&
+                summaryOf(drawn) != summaryOf(states[turn + 1])
+            ) {
+                midTurn = true
+            }
+        }
+        rule.mainClock.autoAdvance = true
+        assertEquals(expected, pointed)
+        assertTrue("never sampled a demonstration turn that changes the summary", midTurn)
+        assertNetMatchesSession("net returns to the session after the demonstration")
+        assertEquals(summaryOf(session), spokenCube())
+    }
+
+    @Test
+    fun `a demonstration starting while a Learner Move is turning points at that turn first, then at its own Moves`() {
+        val demonstration = (Demonstration.of(cornerLesson) as DemonstrationResult.Ready).demonstration
+        open(cornerLesson.id.value)
+        switchTo(TeachingMode.TEST_ME)
+        press("L", 1)
+        press("D", 2)
+        press("L'", 3)
+        tapHint(HintRung.CLUE)
+        tapHint(HintRung.TARGET)
+        val step = demonstration.steps[host.state.value.stepIndex]
+        val demonstrated = step.moves.map(Notation::format)
+        val key = listOf("U", "D", "F", "B").first { it !in demonstrated }
+        node("moveKey:$key").performScrollTo()
+        rule.waitForIdle()
+        val before = host.state.value
+        rule.mainClock.autoAdvance = false
+        // The semantics actions, so neither tap needs a frame or a scroll while the turn is presenting.
+        node("moveKey:$key").performSemanticsAction(SemanticsActions.OnClick)
+        awaitSessionWithoutFrames { it.history.done.size == before.history.done.size + 1 }
+        // Two frames: the renderer picks the committed Move up and starts turning it.
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("its turn is still presenting", colorsOf(before.virtual), drawnColors())
+
+        node("lesson:hint").performSemanticsAction(SemanticsActions.OnClick)
+        awaitSessionWithoutFrames { it.hintRung == HintRung.DEMONSTRATION }
+        val pointed = mutableListOf<String?>()
+        val millis = step.moves.size * REORIENT_STEP_MILLIS + REORIENT_HOLD_MILLIS
+        repeat((millis / FRAME_MILLIS).toInt() + 20) {
+            rule.mainClock.advanceTimeByFrame()
+            val arrow =
+                node("cube3d")
+                    .fetchSemanticsNode()
+                    .config
+                    .getOrNull(RenderedArrowKey)
+                    ?.notation
+            // Off the authored path there is no hint arrow, so the first arrow is the demonstration's.
+            if (pointed.isEmpty() && arrow != null) assertEquals("still the Learner's turn", colorsOf(before.virtual), drawnColors())
+            if (pointed.lastOrNull() != arrow) pointed += arrow
+        }
+        val expected =
+            (listOf(key) + demonstrated).fold(emptyList<String>()) { all, next ->
+                if (all.lastOrNull() ==
+                    next
+                ) {
+                    all
+                } else {
+                    all + next
+                }
+            }
+        assertEquals(expected, pointed.take(expected.size))
+        rule.mainClock.autoAdvance = true
+    }
+
+    /**
+     * Waits in wall time, the frame clock stopped, for the session (reduced off the main thread) to
+     * meet [condition], then runs what resumes on the main thread.
+     */
+    private fun awaitSessionWithoutFrames(condition: (SessionState) -> Boolean) {
+        val deadline = System.nanoTime() + SESSION_WAIT_NANOS
+        do {
+            assertTrue("the session never got there", System.nanoTime() < deadline)
+            rule.waitForIdle()
+            Thread.sleep(SESSION_SETTLE_MILLIS)
+        } while (!condition(host.state.value))
+        Thread.sleep(SESSION_SETTLE_MILLIS)
+        rule.waitForIdle()
+    }
+
+    private fun colorsOf(state: dev.cubentia.domain.cube.CubeState): List<Color> =
+        state.toFacelets().colors.map { Color(StickerAppearance.of(it).fill) }
+
+    private fun spokenCube(): String = node("cube3d").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+    /** What the corner lesson's cube reads for [state]. */
+    private fun summaryOf(state: dev.cubentia.domain.cube.CubeState): String {
+        val strings = (catalog.state.value as CatalogState.Ready).strings
+        return dev.cubentia.domain.predicate.CubeSummary
+            .of(state, cornerLesson.completion)
+            .joinToString("; ") { strings.resolve(it) }
     }
 
     @Test

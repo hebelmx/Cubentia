@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -260,29 +261,32 @@ fun StickerReviewNet(
                     },
             ) {
                 for (index in indices) {
-                    val (column, row) =
-                        if (face == null) {
-                            Net2DRenderer.netCell(index)
-                        } else {
-                            (index % CELLS_PER_FACE % FACE_SIDE) to (index % CELLS_PER_FACE / FACE_SIDE)
-                        }
-                    ReviewSticker(
-                        color = if (unresolved != null) unresolved[index] else requireNotNull(facelets).colors[index],
-                        strings = strings,
-                        index = index,
-                        style = style,
-                        isSelected = !retake && index == selected,
-                        isInvalid = !retake && index in invalid,
-                        onClick = if (!retake && editable(index)) ({ onStickerClick(index) }) else null,
-                        cell = cell,
-                        reduceMotion = reduceMotion,
-                        cueSerial = cue?.takeIf { !retake && it.index == index }?.serial,
-                        playedCues = playedCues,
-                        problemMark = if (retake) null else problemMarks?.get(index),
-                        retake = retake,
-                        blankDescriptionKey = blankDescriptionKey,
-                        modifier = Modifier.offset(cell * column, cell * row),
-                    )
+                    // Keyed, so a one-face view's face change never hands a cue still playing to another sticker.
+                    key(index) {
+                        val (column, row) =
+                            if (face == null) {
+                                Net2DRenderer.netCell(index)
+                            } else {
+                                (index % CELLS_PER_FACE % FACE_SIDE) to (index % CELLS_PER_FACE / FACE_SIDE)
+                            }
+                        ReviewSticker(
+                            color = if (unresolved != null) unresolved[index] else requireNotNull(facelets).colors[index],
+                            strings = strings,
+                            index = index,
+                            style = style,
+                            isSelected = !retake && index == selected,
+                            isInvalid = !retake && index in invalid,
+                            onClick = if (!retake && editable(index)) ({ onStickerClick(index) }) else null,
+                            cell = cell,
+                            reduceMotion = reduceMotion,
+                            cueSerial = cue?.takeIf { !retake && it.index == index }?.serial,
+                            playedCues = playedCues,
+                            problemMark = if (retake) null else problemMarks?.get(index),
+                            retake = retake,
+                            blankDescriptionKey = blankDescriptionKey,
+                            modifier = Modifier.offset(cell * column, cell * row),
+                        )
+                    }
                 }
                 if (retakeSelected != null && strings != null) {
                     faceOrigins.forEachIndexed { slot, (column, row) ->

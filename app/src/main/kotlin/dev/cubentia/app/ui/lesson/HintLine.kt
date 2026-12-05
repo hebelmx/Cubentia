@@ -13,7 +13,6 @@ import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.toItems
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.session.SessionEvent
-import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.playback.Demonstration
 import dev.cubentia.domain.tutor.HintRung
@@ -50,14 +49,13 @@ internal suspend fun climbHintLadder(
     demonstration: Demonstration,
     reduceMotion: Boolean,
     onMove: (Move?) -> Unit = {},
-    onShown: (CubeState?) -> Unit = {},
 ) {
     val before = host.state.value.shownRung
     val transition = host.dispatch(SessionEvent::HintRequested)
     renderer.submit(transition.presentation.toItems())
     val landed = transition.state
     if (before == HintRung.TARGET && landed.shownRung == HintRung.DEMONSTRATION) {
-        demonstrateStep(host, renderer, demonstration, landed.stepIndex, reduceMotion, onMove, onShown)
+        demonstrateStep(host, renderer, demonstration, landed.stepIndex, reduceMotion, onMove)
     }
 }
 
@@ -73,10 +71,9 @@ internal suspend fun demonstrateStep(
     stepIndex: Int,
     reduceMotion: Boolean,
     onMove: (Move?) -> Unit = {},
-    onShown: (CubeState?) -> Unit = {},
 ) {
     demonstration.steps.getOrNull(stepIndex)?.let { shown ->
         val from = demonstration.start.apply(demonstration.moves.take(shown.firstMove))
-        demonstrateOnNet(host, renderer, from, shown.moves, reduceMotion, onMove, onShown)
+        demonstrateOnNet(host, renderer, from, shown.moves, reduceMotion, onMove)
     }
 }

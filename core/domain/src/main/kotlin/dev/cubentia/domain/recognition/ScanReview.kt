@@ -1,6 +1,7 @@
 package dev.cubentia.domain.recognition
 
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.ConflictingStickers
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
@@ -65,6 +66,23 @@ class ScanReview(
 
     fun select(index: Int): ScanReview = if (editable(index)) ScanReview(stickers, index, evidence, checkFirst) else this
 
+    /**
+     * The sticker that needs correction first, on [face] or in the whole review: a blank among [checkFirst], else a
+     * blank, else the best-ranked suspect, else the conflicting sticker to correct first
+     * ([ConflictingStickers.firstToCorrect], over the problems in order); null when none needs correction.
+     */
+    fun needingCorrection(face: Face? = null): Int? {
+        fun candidate(index: Int): Boolean = editable(index) && (face == null || index / 9 == face.ordinal)
+        val open = blanks.filter(::candidate)
+        return open.firstOrNull { it in checkFirst }
+            ?: open.firstOrNull()
+            ?: suspects.map { it.index }.firstOrNull(::candidate)
+            ?: ConflictingStickers.firstToCorrect(problems.flatMap { it.positions }.filter(::candidate), stickers)
+    }
+
+    /** This review on moving to [face]: its sticker [needingCorrection] selected, or nothing when it has none (GH #545). */
+    fun showFace(face: Face): ScanReview = ScanReview(stickers, needingCorrection(face), evidence, checkFirst)
+
     fun paint(color: Color): ScanReview {
         val index = selected ?: return this
         val painted = stickers.toMutableList().also { it[index] = color }
@@ -94,8 +112,7 @@ class ScanReview(
 
         /**
          * The review of [result]. With [centers] and a [ScanResult.Full] carrying Labs, the review keeps them as
-         * [evidence]. Pre-selects the first blank, else the top suspect, else the first sticker of the first problem
-         * that names stickers.
+         * [evidence]. Pre-selects the sticker [needingCorrection].
          */
         fun from(
             result: ScanResult,
@@ -177,26 +194,14 @@ class ScanReview(
             return preselected(colors, evidence, checkFirst)
         }
 
-        /**
-         * Selects the first blank among [checkFirst], else the first blank, else the top suspect, else the first sticker
-         * of the first problem naming stickers.
-         */
+        /** The review of [colors] with its sticker [needingCorrection] selected, or nothing. */
         private fun preselected(
             colors: List<Color?>,
             evidence: ScanEvidence?,
             checkFirst: Set<Int> = emptySet(),
         ): ScanReview {
             val review = ScanReview(colors, null, evidence, checkFirst)
-            val blanks = review.blanks
-            val selected =
-                blanks.firstOrNull { it in review.checkFirst }
-                    ?: blanks.firstOrNull()
-                    ?: review.suspects.firstOrNull()?.index
-                    ?: review.problems
-                        .firstOrNull { it.positions.isNotEmpty() }
-                        ?.positions
-                        ?.first()
-            return ScanReview(review.stickers, selected, evidence, review.checkFirst)
+            return ScanReview(review.stickers, review.needingCorrection(), evidence, review.checkFirst)
         }
 
         private fun ScanEvidence.without(indices: Set<Int>): ScanEvidence =

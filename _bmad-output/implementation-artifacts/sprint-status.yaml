@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-03-2026 22:36'
+last_updated: '12-05-2026 11:40'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -142,7 +142,8 @@ development_status:
   10-8-recognition-test-matrix-and-ga-beta-decision: done
   10-9-keep-camera-code-out-of-a-release-whose-camera-flags-are-off: done
   10-10-live-recognition-baseline-and-fixture-recorder: done
-  10-11-raise-a-camera-feature-above-off-for-a-release: done
+  # Run 2 (2026-12-04, SCP recognize-case-grid-scan): CASE_RECOGNITION to GA; site wording check, Play Console, listing, device check and tag still owed.
+  10-11-raise-a-camera-feature-above-off-for-a-release: in-progress
   10-12-fixture-recorder-a-phone-operator-can-finish-quickly: done
   10-13-choose-the-recognition-approach-oq-7: done
   10-14-scan-each-face-in-any-rotation: done
@@ -171,6 +172,7 @@ development_status:
   11-1-quick-scan-from-two-corners: done
   11-2-start-the-course-from-my-cube-placement: done
   11-3-recognize-an-oll-pll-case: done
+  11-4-recognize-case-from-the-guided-6-face-scan: done
   epic-11-retrospective: done
 
   epic-12: in-progress
@@ -372,7 +374,7 @@ action_items:
       summary"
     owner: "Dev (Amelia) + Architect (Winston)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03: arrow overlay split into render/MoveArrowOverlay.kt (gesture host already CubeGestureHost.kt) and one PresentedFrame source; spec-gh-cube3d-renderer-split.md."
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-11-05.md"
   - id: "epic-5-retro-item-20-every-story-commit-subject-carries-its-s"
     epic: 5
@@ -749,7 +751,7 @@ action_items:
       story"
     owner: "Architect (Winston) + Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #506 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-04: AppShell flow wiring extracted (PR #542); milestone, practice and skip-check modes extracted into ui/lesson/LessonMilestone.kt and LessonPractice.kt (mode flags, skip-check branch of Next and the shared Quick Check gate stay); spec-gh-lesson-split-modes.md."
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-11-12.md"
   - id: "epic-7-retro-item-70-when-an-epic-last-story-is-gated-on-anot"
     epic: 7
@@ -1072,7 +1074,7 @@ action_items:
       next story touching AppShell; fold into epic-7-retro-item-69 and watch GuidedScanActivity/GuidedScanScreen"
     owner: "Architect (Winston) + Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #505 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03: AppShell flow wiring extracted into ui/shell/Shell*.kt (AppShell.kt 1337 -> 714 lines); spec-gh-appshell-extract-flow-wiring.md."
     ref: "_bmad-output/implementation-artifacts/epic-11-retro-2026-11-18.md"
   - id: "epic-11-retro-item-106-prune-spec-11-3-stale-placement-save-fai"
     epic: 11
@@ -1766,7 +1768,7 @@ action_items:
       (medium; deferred from 10.18, build-logic/src/main/kotlin/dev/cubentia/buildlogic/ReleaseConventionPlugin.kt:228)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): LiteRtCornerDetector compiles only when CASE_RECOGNITION is above OFF (FeatureFlagLevels.kt:17); it is OFF in 0.11.0; minified app code covered by the release011 profile and release-APK smoke test; docs/evidence/12-18/action-item-triage.md:202."
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): LiteRtCornerDetector compiles only when CASE_RECOGNITION is above OFF (FeatureFlagLevels.kt:17); it is OFF in 0.11.0; minified app code covered by the release011 profile and release-APK smoke test; docs/evidence/12-18/action-item-triage.md:202. Still holds after Story 11.4 (2026-12-04): CASE_RECOGNITION is GA, but LiteRtCornerDetector and corner_keypoints.tflite are composed only into debug and cornerR8, never release or benchmark (FeatureFlagLevels.cornerModelBuildTypes; CameraCompositionFunctionalTest)."
     ref: "_bmad-output/implementation-artifacts/spec-10-18-quick-scan-finds-the-cube-s-real-edges-and-corners.md"
   - id: "epic-10-deferred-10.18-litert-init-failure-silent"
     epic: 10
@@ -1776,7 +1778,7 @@ action_items:
       the app-lifetime Interpreter (low, Learner-visible; deferred from 10.18, app/src/camera/corner/kotlin/dev/cubentia/app/camera/corner/LiteRtCornerDetector.kt:60)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Targets retired two-corner Quick Scan; corner detector gated on CASE_RECOGNITION (OFF in 0.11.0); docs/evidence/12-18/action-item-triage.md:203."
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Targets retired two-corner Quick Scan; corner detector gated on CASE_RECOGNITION (OFF in 0.11.0); docs/evidence/12-18/action-item-triage.md:203. Still holds after Story 11.4 (2026-12-04): CASE_RECOGNITION is GA, but LiteRtCornerDetector and corner_keypoints.tflite are composed only into debug and cornerR8, never release or benchmark (FeatureFlagLevels.cornerModelBuildTypes; CameraCompositionFunctionalTest)."
     ref: "_bmad-output/implementation-artifacts/spec-10-18-quick-scan-finds-the-cube-s-real-edges-and-corners.md"
   - id: "epic-10-deferred-10.17-freeze-tap-untested"
     epic: 10
@@ -2244,7 +2246,7 @@ action_items:
       (A3)"
     owner: "SM / Dev"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #503 (Story 12.18 pass 2b, 2026-12-02)"
+    resolution: "Done 2026-12-03: AppShell flow wiring extracted into ui/shell/Shell*.kt (AppShell.kt 1337 -> 714 lines); spec-gh-appshell-extract-flow-wiring.md."
     ref: "_bmad-output/implementation-artifacts/epic-14-retro-2026-11-22.md"
   - id: "epic-14-retro-item-226-add-an-algorithm-practice-test-that-driv"
     epic: 14
@@ -3808,7 +3810,12 @@ action_items:
       timeout to the PO (batch with epic-15-retro-item-208)"
     owner: "Dev (Amelia) + PO (BMad)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #500 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Done 2026-12-03 (GH #500): harness option joinWarmUp; cold benchmark
+      build, all three styles, Lenovo TB128XU and Galaxy S24 FE (accepted by the PO
+      2026-12-03 in place of the Tab S7 FE, which remains unmeasured); busy Galaxy
+      met with synthetic CPU load (one yes process per CPU), not the 2026-11-27 kind
+      of busy tablet. 0 of 225 overlapping first solves over 3 s (max 1.64 s), so no
+      timeout for the PO. docs/benchmarks.md and docs/evidence/gh-500-warmup/"
     ref: "_bmad-output/implementation-artifacts/epic-15-retro-2026-11-27-story-15-4.md"
   - id: "e9-restore-torch-rule-in-ad-9"
     epic: 10
@@ -4061,7 +4068,7 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
   - id: "issue-505-deferred-recognize-matcher-build-window"
     epic: 12
-    action: "While the first Recognize matcher builds there is no busy state, a late result can overwrite a scanDenied or editor fallback, and the first result is not timed on a device; fix before CASE_RECOGNITION is raised (low; #505)"
+    action: "The first Recognize result of a loaded catalog is not timed on a device (recognize run elapsedMs in debug); it waits for the matcher build (low; #505). Fixed in Story 11.4, before CASE_RECOGNITION was raised: a working line shows while it waits (RecognizePhase.Evaluating), and opening the editor drops the waiting input so a late result never replaces it (RecognizeFlowViewModelTest)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
@@ -4075,7 +4082,8 @@ action_items:
     epic: 12
     action: "The Lesson Demonstration MoveNote is below the fold on a phone and TalkBack stays silent (0 of 6 steps, emulator); needs a design decision and fix (medium; found by the #507 run)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Fixed 2026-12-04 by an announcer outside the scrolling pane; 6 of 6 spoken once on the emulator (spec-gh-507-demo-movenote-talkback.md)"
     ref: "docs/evidence/gh-507/README.md"
   - id: "issue-507-deferred-compact-move-keys-squeezed-200pct"
     epic: 12
@@ -4277,6 +4285,13 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+  - id: "po-torch-readers-deferred-calibration-torch-default"
+    epic: 10
+    action: "Decide whether calibration opened from a Quick Scan review or from Settings should start with the torch off, since a calibration saved with it on is not used by reviews or the hand-over (medium)"
+    owner: "PO (hebelmx)"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/spec-gh-torch-readers-and-net-exception.md"
+    resolution: "Resolved (product owner, 2026-12-05; SCP 2026-12-05 po-calibration-torch-off): both start with the torch off, so every calibration opens with it off. Built with route tests in ContinuousQuickScanRouteTest."
   - id: "issue-499-deferred-net-hidden-short-landscape"
     epic: 12
     action: "At 640x312 and 767x332 dp, 200% font, the mapped net is not drawn under the longest cues; needs product-owner acknowledgement and an exception in the Quick Scan capture row of EXPERIENCE.md."
@@ -4308,3 +4323,58 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+  - id: "issue-500-deferred-warmup-overlap-harness-test"
+    epic: 12
+    action: "No automated test covers the benchmark harness overlap arm (joinWarmUp false) or its overlap arithmetic."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-500-measure-release-warm-up-overlap.md"
+  - id: "cube3d-deferred-queued-snap-keeps-previous-turn"
+    epic: 12
+    action: "A queued Snap applied while more items wait keeps the previous turn for one frame, pairing the old arrow and Move label with the snapped cube (low)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+  - id: "cube3d-deferred-show-me-step-card-follows-transport"
+    epic: 12
+    action: "Decide whether the Show me step card should follow the presented frame; it uses player.position (low)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+  - id: "cube3d-deferred-solution-playback-arrow-reads-transport"
+    epic: 12
+    action: "Decide whether Solution Playback's 3D arrow and Move label should follow the presented frame; they read the transport, as spec 12-14 chose (low)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+
+  - id: "issue-507-deferred-solution-playback-note-talkback"
+    epic: 12
+    action: "Solution Playback (and possibly Algorithm detail) keep the visible note as the live region inside a scrolling pane, so TalkBack may stay silent there too; needs a TalkBack run on a 1080x2340 phone (medium, unverified)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-demo-movenote-talkback.md"
+  - id: "issue-507-deferred-demo-note-play-2x"
+    epic: 12
+    action: "Show that TalkBack speaks every note during Demonstration Play at 2x, where the announcer holds each note about 150 ms (medium, unverified)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-demo-movenote-talkback.md"
+  - id: "issue-507-deferred-bench-find-then-click-stale"
+    epic: 12
+    action: "A transport button found by UI Automator could still go stale between find and click in rewindPlayback or the measured Step forward taps; a solutionPlaybackSteps run on the Lenovo TB128XU would settle it (medium, unverified)."
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/spec-gh-507-lenovo-playback-bench-harness.md"
+  - id: "story-11.4-device-check-and-release-steps"
+    epic: 10
+    action: "Before the release that ships Recognize case: check Library > Recognize case on a device with the release build (PRD gate 6, FR-28 targets), check the site privacy page wording, paste docs/store/listing-next-recognize-case.md, re-confirm Data safety, choose the version and push the tag (high; owed by 10.11 run 2)"
+    owner: "PO (hebelmx)"
+    status: open
+    ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-04-recognize-case-grid-scan.md"
+  - id: "story-11.4-deferred-remove-corner-capture"
+    epic: 11
+    action: "Remove the retired two-corner Recognize code: CaseCaptureContract, ScanLauncher.caseCaptureIntent, the corner capture mode of GuidedScanActivity, RecognizeCase.fromCorners, the camera input of RecognizeFlowViewModel, msg.recognize hold strings, app/src/camera/corner and its debug and cornerR8 composition, once the cornerR8 corner test is retired (low)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-04-recognize-case-grid-scan.md"

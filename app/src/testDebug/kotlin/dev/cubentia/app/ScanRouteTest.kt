@@ -716,23 +716,24 @@ class ScanRouteTest {
         }
     }
 
-    @Test fun theCalibrationScreenFromSettingsReadsTheLatestCalibrationWithTheTorchOnByDefault() {
+    @Test fun theCalibrationScreenFromSettingsReadsTheLatestCalibrationWithTheTorchOffByDefault() {
         store(torchOn = false)
         val latest = store(torchOn = true)
         source.flash = true
         withScan(Intent().putExtra(GuidedScanActivity.CALIBRATION_MODE, true)) { _, vm ->
             assertEquals(latest, vm.saved)
-            assertEquals(true, vm.torchOn)
+            assertEquals(false, vm.torchOn)
         }
     }
 
-    /** GH #501 (PO decision 2026-12-03): Settings keeps the torch on by default and loses no torch-off calibration. */
+    /** GH #501 (PO decision 2026-12-03): a save with the torch turned on in Settings loses no torch-off calibration. */
     @Test fun aTorchOnCalibrationSavedFromSettingsLeavesTheTorchOffOneForTheNextGuidedScan() {
         val torchless = store(torchOn = false)
         source.flash = true
         withScan(Intent().putExtra(GuidedScanActivity.CALIBRATION_MODE, true)) { _, vm ->
             rule.runOnIdle {
-                assertEquals(true, vm.torchOn)
+                assertEquals(false, vm.torchOn)
+                vm.torchOn = true
                 vm.hasFlash = true
                 vm.phase = GuidedScanPhase.Calibration(session = keptSession())
             }

@@ -160,7 +160,6 @@ class GuidedScanActivity : ComponentActivity() {
             scan.engineFactory = continuousFactory.orElse(null)?.takeIf { featureFlags.isEnabled(FeatureFlag.QUICK_SCAN) }
             scan.engine = scan.engineFactory?.create()
             scan.quickStartedAt = ScanDiagnostics.startRun()
-            scan.torchOn = false
             // Story 10.34: one session per Quick Scan screen, kept by the view model across a rotation (debug only).
             if (scan.engine != null && scan.session == null) scan.session = sessionFactory.orElse(null)?.create(scan)
         }
@@ -195,12 +194,7 @@ class GuidedScanActivity : ComponentActivity() {
                         .getOrNull()
                         ?.takeIf { it.isNotEmpty() && it.size < 6 && (scan.saved ?: scan.runScan) != null }
                 withContext(scan.analyzerExecutor.asCoroutineDispatcher()) { scan.controller = scan.newController() }
-                scan.caseCorners?.let { corners ->
-                    // Case capture never lights the torch, so a calibration it opens starts with it off: one saved with it
-                    // on would never be read here.
-                    scan.torchOn = false
-                    scan.caseCapture = scan.newCaseCapture(corners)
-                }
+                scan.caseCorners?.let { corners -> scan.caseCapture = scan.newCaseCapture(corners) }
                 scan.calibrationLoaded = true
                 // GH #499: *Scan face by face* tapped before this load ended stays on its hand-over viewfinder.
                 if ((phase is GuidedScanPhase.Viewfinder && !isHandOver(phase)) || phase is GuidedScanPhase.CornerViewfinder) {
@@ -414,9 +408,8 @@ class GuidedScanActivity : ComponentActivity() {
                                             // A Capture tap left over from an earlier calibration never samples this one.
                                             scan.captureCalibration = false
                                             scan.calibrationMeterColor = null
-                                            // Story 10.21: a calibration opened from the review starts with the torch on;
-                                            // GH #501: off from a Guided 6-face Scan's, which never lights it.
-                                            scan.torchOn = !scan.isGuidedRun
+                                            // PO decision 2026-12-05: calibration opens with the torch off, from every review.
+                                            scan.torchOn = false
                                             phase =
                                                 GuidedScanPhase.Calibration(
                                                     fromReview = reviewPhase,
@@ -960,7 +953,13 @@ internal class GuidedScanViewModel :
     var quickResult by mutableStateOf<dev.cubentia.domain.recognition.PhysicalObservation.Partial?>(null)
     var calibrationMode = false
     var quickScanMode = false
-    var torchOn by mutableStateOf(true)
+
+    /**
+     * The Learner's torch choice in the calibration phase and the continuous Quick Scan. Off by default, and every
+     * calibration opens with it off, from Settings and from any review (PO decision 2026-12-05): the classifying readers
+     * ignore a calibration saved with it on.
+     */
+    var torchOn by mutableStateOf(false)
 
     /** Whether the bound camera has a flash unit; null until a camera reports it. */
     var hasFlash by mutableStateOf<Boolean?>(null)

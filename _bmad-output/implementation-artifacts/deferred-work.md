@@ -49,3 +49,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-477-meter-exposure-focus-on-cube.md`
   summary: The deferred *Exp +* and *Exp −* buttons entry (GitHub #477) is not to be built for now.
   evidence: Product owner, 2026-12-01: exposure controls deemed not needed at the moment; #477 is closed.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-545-editor-advance-to-unset.md`
+  summary: Paint mode can leave the selection on a sticker it just filled, so a plain tap after leaving paint mode repaints it.
+  evidence: ManualCubeEditorState.paintAt keeps the selection (approved #249 behaviour) whether or not it filled it; pre-existing.

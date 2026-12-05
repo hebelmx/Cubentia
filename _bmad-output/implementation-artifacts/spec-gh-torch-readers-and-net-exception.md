@@ -9,14 +9,7 @@ followup_review_recommended: false
 context:
   - '{project-root}/AGENTS.md'
 warnings: [multiple-goals, oversized]
-deferred:
-  - summary: >-
-      Calibration opened from a Quick Scan review or from Settings still starts with the torch on, so with no torch-off calibration kept, one saved with that default is not used by reviews, the hand-over or Case capture; product-owner question whether these should start with the torch off.
-    evidence: |-
-      GuidedScanActivity onCalibrate sets scan.torchOn = !scan.isGuidedRun and the Settings screen defaults to on, both per the standing PO decision (SCP 2026-12-03 po-followups-496-501-505). After this change such a save reaches only the live continuous fallback and the calibration screen. Case capture then asks to calibrate again.
-    location: >-
-      app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanActivity.kt
-    severity: medium
+deferred: []
 ---
 
 <intent-contract>
@@ -50,7 +43,8 @@ deferred:
 | Case capture, only torch-on saved | Nothing kept | Calibration runs first (as without one), torch toggle starting off | — |
 | Case capture calibration saved torch-on | Learner turned the torch on; no usable torch-off one | Stored; never classifies; calibration starts again, torch off | Failed write: as today |
 | Case capture calibration saved torch-off | Default | Corner capture starts with the new one | — |
-| Calibration screen from Settings | Latest torch-on | Reads the latest; torch on by default, as today | — |
+| Calibration screen from Settings | Latest torch-on | Reads the latest; torch off by default (PO decision 2026-12-05) | — |
+| Calibration opened from a Quick Scan review (hand-over included) | Flash unit | Torch off by default (PO decision 2026-12-05); saved so, the next classifying reader uses it | — |
 
 </intent-contract>
 
@@ -88,6 +82,14 @@ deferred:
 - Given the finished change, when `./gradlew --no-daemon spotlessCheck build` runs, then it passes.
 
 ## Spec Change Log
+
+### 2026-12-05 — PO decision after the acceptance gate failed
+- **Trigger:** the gate failed commit 578b76d7: calibration opened from a Quick Scan review or from Settings started with the torch on, so a default save was silently unused.
+- **Decision (product owner, 2026-12-05):** both start with the torch off (SCP 2026-12-05 po-calibration-torch-off). With the Guided review already off, every calibration opens with the torch off. This supersedes the "torch on by default" cell of the matrix and the first paragraph of *Design Notes*, and resolves the one deferred item (now action item `po-torch-readers-deferred-calibration-torch-default`, done).
+- **Merge:** origin/main (PRs #547-#554) merged. Recognize case now runs the Guided 6-face Scan (Story 11.4), so the corner Case capture of this spec has no app entry point; its code and tests stay until `story-11.4-deferred-remove-corner-capture`. The Recognize capture row of EXPERIENCE.md is main's. The silent restart of Case capture's calibration is therefore not reachable and gets no action item.
+- **Also fixed:** the EXPERIENCE.md Color Calibration clause saying a torch mismatch offers to calibrate again; as built it brings no offer.
+- **Verification (2026-12-05):** `./gradlew --no-daemon spotlessCheck build` -- BUILD SUCCESSFUL after the merge; `:app:testDebugUnitTest` 2122 tests, 7 skipped, 0 failed. `sprint_plan.py validate` passes. No emulator or device use. Tests that pinned the torch-on default were changed to pin the new one; torch-on saves are still covered by turning the torch on.
+- **Code and tests:** `torchOn` defaults to off and opening calibration from any review sets it off. New route tests in `ContinuousQuickScanRouteTest` save with the defaults from Settings, from a retake's review and from the hand-over's review and assert the next review reads that calibration.
 
 ## Review Triage Log
 
