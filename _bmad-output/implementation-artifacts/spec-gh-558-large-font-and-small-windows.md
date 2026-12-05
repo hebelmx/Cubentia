@@ -105,3 +105,7 @@ Status: done
 **Verification:** `flock /tmp/cubentia-build.lock ./gradlew --no-daemon spotlessCheck build :app:compileDebugAndroidTestKotlin` BUILD SUCCESSFUL (a first run failed once in `:app:kspBenchmarkKotlin` with ExceptionInInitializerError; the rerun passed unchanged). The new tests of the first implementation were run against the previous main and camera sources and failed; tests added after review were not.
 
 **Residual risks:** JVM and Robolectric only: no emulator or device check, no TalkBack pass. Robolectric uses linear font scaling.
+
+## Product owner decision (2026-12-05)
+
+Product owner, 2026-12-05: the mixed Faster last layer badge (`issue-503-deferred-2look-badge-mixed`) and the Placement chooser group heading (`issue-505-deferred-chooser-2look-heading`) are not planned. The Quick Scan small-window and calibration panel item stays open on #558.
