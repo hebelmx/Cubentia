@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-05-2026 14:22'
+last_updated: '12-05-2026 15:30'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -3974,14 +3974,16 @@ action_items:
     epic: 12
     action: "Short landscape windows narrower than 520 dp (small phone, large display size, narrow split screen) keep the stacked Solve layout and can still draw a tiny cube (medium; deferred from #519)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-519-deferred-200pct-side-pane-polish"
     epic: 12
     action: "Side-by-side Solve layout at 200% font: header buttons touch, a long-press Move name shrinks the cube canvas, and there are no tests at the 480 and 520 dp thresholds (low; deferred from #519 acceptance gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-519-deferred-keyflow-talkback-ux-doc"
     epic: 12
     action: "Run the Key Flow suite on an emulator before the next release tag (flows 3 and 6 rotate the Solve tab), note a TalkBack pass as owed, and describe the short-landscape Solve layout in EXPERIENCE.md through bmad-ux (low; deferred from #519 acceptance gate)"
@@ -3992,38 +3994,44 @@ action_items:
     epic: 12
     action: "Pull-request CI only compiles CubeGhostOutlinePixelTest; it runs in the release instrumentation gate or by hand on an emulator (medium; deferred from #504)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-504-3d-cube-gesture-tests.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #559; tracked there."
   - id: "issue-504-deferred-invalid-ring-wording-red-vs-violet"
     epic: 12
     action: "EXPERIENCE.md:141, epics.md and UX-DR16 still say the invalid-piece ring is red (status-invalid); the shipped ring is violet per DESIGN.md:273 and the PO decision of 2026-11-16. Fix the wording through bmad-ux or bmad-correct-course (medium; deferred from #504 acceptance gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-504-3d-cube-gesture-tests.md"
+    resolution: "2026-12-05, triage pass 3: EXPERIENCE.md and epics.md now name the violet sticker-highlight ring."
   - id: "issue-494-deferred-learn-you-stage-rows-mid-word"
     epic: 12
     action: "The Learn Stage list row and the You tab Stage row still break \"Cube fundamentals\" mid-word at 200% font in portrait on the Galaxy S24 FE (medium; deferred from #494)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-494-200pct-mid-word-breaks.md"
+    resolution: "2026-12-05, triage pass 3: Learn and You Stage rows use TitleWithTrailing; NarrowPortraitWordBreakTest covers both at 384 dp, 200 percent. Not checked on a device."
   - id: "issue-494-deferred-very-narrow-200pct-widths"
     epic: 12
     action: "Portrait widths well below 384 dp at 200% font may not fit the longest Stage title word; add a 320 dp test run, and optionally assert TalkBack order for the stacked header (low; deferred from #494)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-494-200pct-mid-word-breaks.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-502-deferred-cue-check-half-faded"
     epic: 12
     action: "A sticker update-cue check mark can stay half-faded when the cue is replaced or its face is left during the fade (StickerReviewNet.kt, ReviewSticker cue effect); predates #502, read from code (medium)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-502-editor-solve-follow-ups.md"
+    resolution: "2026-12-05, triage pass 3: A cleared cue resets the check and scale; StickerReviewNetCueTest fails without the fix."
   - id: "issue-502-deferred-taps-during-turn-search"
     epic: 12
     action: "Palette or paint-mode taps while the off-main turn search is pending land on the unturned grid and abandon the pending turn; consider ignoring paint input until it settles (low; #502 acceptance gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-502-editor-solve-follow-ups.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #556; tracked there."
   - id: "issue-502-deferred-lenovo-paint-frames"
     epic: 12
     action: "Every editor paint still drops frames on the Lenovo TB128XU (benchmark build, docs/evidence/gh-502/README.md); cause not profiled; swatch lock action not listened to with TalkBack (low)"
@@ -4034,50 +4042,58 @@ action_items:
     epic: 12
     action: "EXPERIENCE.md lacks the suspect-sticker review wording and the keeps-progress note on the picker opened from Learn; amend through bmad-ux or bmad-correct-course (low; deferred from #501)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: EXPERIENCE.md records the likely-misread wording and the keeps-progress note."
   - id: "issue-501-deferred-playback-mismatch-flag"
     epic: 12
     action: "Solve playback still clears the after-mismatch highlight before its physical confirm is accepted (SolutionPlayback.kt) (low; deferred from #501)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
   - id: "issue-501-deferred-relearn-solved-picker-note-and-tests"
     epic: 12
     action: "The picker opened from the solved outcome of a Learn re-placement has no keeps-progress note, and no test gives up the check from it or restores after process death while that check is open (low; #501)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: The picker from a Learn re-placement's solved outcome shows the note; AppShellPlacementTest covers giving up the check and restoring after process death."
   - id: "issue-501-deferred-enter-colors-during-freeze"
     epic: 12
     action: "Enter colors instead tapped during the last capture freeze still leaves for the Editor and skips the held review; predates #501 (low)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #556; tracked there."
   - id: "issue-502-deferred-lesson-test-me-flake"
     epic: 12
     action: "LessonScreenTest \"test me tells how each Move did\" failed once in CI at line 1640 (mode:TEST_ME assertIsSelected right after the click) and passed on rerun (PR #526 run 47038588729) (low)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: switchTo now waits for the mode node to be selected (LessonScreenTest). The single CI flake was not reproduced."
   - id: "issue-505-deferred-placement-matcher-main-thread"
     epic: 12
     action: "The Placement matcher (AppShell.kt placementMatcher) is still built on the main thread in composition for every loaded catalog, whatever the flags (low; deferred from #505)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #559; tracked there."
   - id: "issue-505-deferred-recognize-matcher-build-window"
     epic: 12
     action: "The first Recognize result of a loaded catalog is not timed on a device (recognize run elapsedMs in debug); it waits for the matcher build (low; #505). Fixed in Story 11.4, before CASE_RECOGNITION was raised: a working line shows while it waits (RecognizePhase.Evaluating), and opening the editor drops the waiting input so a late result never replaces it (RecognizeFlowViewModelTest)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+    resolution: "2026-12-05, triage pass 3: Already done: the working line is tested (RecognizeFlowViewModelTest, AppShellRecognizeTest) and the Lenovo debug run timed the first recognize at 489 ms (docs/evidence/11-4/README.md). Release-build checks stay under story-11.4-device-check-and-release-steps."
   - id: "issue-505-deferred-chooser-2look-heading"
     epic: 12
     action: "The Placement chooser now numbers 2-look OLL and PLL 1 and 2 with no Faster last layer group heading as Learn has; optional UX decision (low; #505)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-507-deferred-demo-movenote-not-announced"
     epic: 12
     action: "The Lesson Demonstration MoveNote is below the fold on a phone and TalkBack stays silent (0 of 6 steps, emulator); needs a design decision and fix (medium; found by the #507 run)"
@@ -4089,50 +4105,58 @@ action_items:
     epic: 12
     action: "At 200% font with a rotated view the compact Lesson Move key bar is squeezed to a sliver (second row clipped at 100%) (medium; found by the #507 run)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "docs/evidence/gh-507/README.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-507-deferred-style-memory-null-input"
     epic: 12
     action: "SolutionStyles onCleared writes memory.open even when input is null, so destroying a second Activity with no playback would erase a kept playback; no test through AppShell recreation (low; #507 gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "docs/evidence/gh-507/README.md"
+    resolution: "2026-12-05, triage pass 3: onCleared leaves the kept playback when the ViewModel has none (SolutionStyleViewModelTest)."
   - id: "issue-507-deferred-suggested-badge-wrap-200dp"
     epic: 12
     action: "At 200 dp width and 200% font the Suggested badge breaks letter by letter in Solution Playback (low; #507 gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "docs/evidence/gh-507/README.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-503-deferred-no-warning-live-practice-or-2look"
     epic: 12
     action: "No warning when the picker check replaces a live practice, or when a level choice ends a live 2-look Lesson (low; deferred from #503)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #556; tracked there."
   - id: "issue-503-deferred-stage-skip-check-restore"
     epic: 12
     action: "Per-Stage skip checks do not restore the Lesson they replace; check exit writes run in the composition scope (low; #503)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #556; tracked there."
   - id: "issue-503-deferred-playback-quick-check-pending"
     epic: 12
     action: "Playback and practice Quick Check controls stay tappable with no feedback while a capture is pending (low; #503)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
   - id: "issue-503-deferred-2look-badge-mixed"
     epic: 12
     action: "The Faster last layer badge reads In progress when one 2-look Stage is completed and the other skipped (low; #503)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-503-deferred-skip-check-save-failure-silent"
     epic: 12
     action: "A failed save of a passed skip-ahead check is not shown (low; #503)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #556; tracked there."
   - id: "issue-503-deferred-playback-no-something-else"
     epic: 12
     action: "Playback and Algorithm practice have no \"I did something else\" control or mismatch ladder (needs a product-owner decision; relates to epic-14-retro-item-226)"
@@ -4144,8 +4168,9 @@ action_items:
     epic: 12
     action: "A Quick Check requested during a style build is dropped when the build loads and playback restarts; predates #503, window slightly wider since (medium)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
   - id: "issue-503-deferred-skipped-lesson-not-resumed"
     epic: 12
     action: "Checkpoints of Stages skipped by placement or a check are no longer resumed after a playback or check; confirm the reach with the product owner (medium; #503 gate)"
@@ -4155,7 +4180,7 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
   - id: "issue-507-deferred-talkback-glyph-letters"
     epic: 10
-    action: "With Color-blind glyphs on, TalkBack speaks the glyph letter after a set sticker (\"capital R\") and reads the fixed centre sticker as only \"capital W\"; other StickerGlyph sites (editor palette swatches, paint mode, recognition diagram, 2D net) were not checked with TalkBack, and there is no glyphs-off capture of the centre sticker as a control (medium; #507 wording)"
+    action: "Color-blind glyph sites outside the review net (editor palette swatches, paint mode, recognition diagram, 2D net, scan screens) were not checked for spoken glyph letters, and no TalkBack run confirmed the review net fix of 2026-12-05 (low; remainder of #507 wording)."
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"
@@ -4163,20 +4188,23 @@ action_items:
     epic: 10
     action: "Scan review's \"Selected\" line has two shapes: a set sticker reads \"Selected: White sticker, up face, position 1\" and a blank one \"Up face, position 4, needs a color\" (EXPERIENCE.md Accessibility) (low; #507 wording)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-506-deferred-release-run-skips-parity"
     epic: 12
     action: "The release-tag instrumentation run pushes no PNG tuning stills, so the detector parity test is always skipped there."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+    resolution: "2026-12-05, triage pass 3: Already done: GH #500 added the cornerR8 parity step to release.yml, which fails on a skipped case (docs/evidence/gh-500/). Its first GitHub run is tracked by issue-500-deferred-release-cornerr8-step-unproven."
   - id: "issue-506-deferred-agents-ci-tier-text"
     epic: 12
     action: "The AGENTS.md 3-Tier CI text does not list the camera size check, the widened release011 gates or the center-model tests."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+    resolution: "2026-12-05, triage pass 3: AGENTS.md CI section lists checkCameraSize, the release011 gates and the center-model tests."
   - id: "issue-506-deferred-planned-recovery-harmful-feedback"
     epic: 12
     action: "A planned recovery Move judged Harmful still shows Harmful feedback in Test me, and a planned half turn entered as two quarter turns leaves the plan (needs a product decision)."
@@ -4187,11 +4215,12 @@ action_items:
     epic: 12
     action: "The archived sticker tool argument defaults are checked only by hand."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: Still true, but the tool is retired, outside CI and no build packages its model. Dropping loses only automated detection of a broken default in an archived script."
   - id: "issue-506-deferred-lenovo-debug-latency-test"
     epic: 12
-    action: "The end-to-end latency test in LiteRtStickerCenterDetectorDeviceTest failed on the Lenovo debug build (p50 about 86 ms against the 50 ms R8 budget); run it on R8 or limit it to that build."
+    action: "The detector latency budget is asserted only on a non-debug build on a physical device since 2026-12-05; run LiteRtStickerCenterDetectorDeviceTest on cornerR8 on the Lenovo to confirm the 50 ms figure (low; remainder of #506)."
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
@@ -4199,44 +4228,51 @@ action_items:
     epic: 12
     action: "Debug recording: a session writer failure, or a size cap detected on the writer thread, can leave the saved outcome and net ahead of the written frames (ContinuousSessionWriter)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-497-quickscan-test-gaps.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: The writer-failure path still stops as OPERATOR so finish() judges by the engine export; the size-cap path appears handled (capStopped, drained wait). Debug-only and the session is marked defective WRITE_FAILED; dropping leaves a wrong outcome on an already defective recording."
   - id: "issue-497-deferred-partial-anchor-negatives-no-control"
     epic: 12
     action: "The partial-anchor finger and skin negative tests in ContinuousFaceletMapperTest have no positive control since the turn test was removed, and most are discarded earlier by the glare rule."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-497-quickscan-test-gaps.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: The partly-anchored negative tests still assert only no twist. The colour fallback they guarded was removed and the PO closed the partial-anchor turn miss as not planned (2026-12-03, #497); dropping leaves tests that may pass vacuously."
   - id: "issue-498-deferred-real-sessions-deviation-verdicts"
     epic: 12
     action: "Recorded real-phone sessions do not confirm the D2, D3, D4 or I401 keep verdicts (D3 off scores better on 4 sessions, D4 off on 3) and give no I402 data; needs a product-owner decision or new labelled clips."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+    resolution: "2026-12-05, triage pass 3: Closed as decided: the product owner kept the current mapper behaviour (GH #498, 2026-12-03). New labelled clips stay tracked as issue-411-deferred-real-clip-confirmation on #498."
   - id: "issue-498-deferred-d2-no-deciding-evidence"
     epic: 12
     action: "The D2 keep verdict has no synthetic evidence that D2 decides on its own since I405."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: Still true and pinned by a test and the catalogue note; the PO kept D2 behaviour on 2026-12-03 but did not rule on this gap. Dropping loses a synthetic session isolating D2; real-clip confirmation remains tracked."
   - id: "issue-498-deferred-matrix-recommendations-stale"
     epic: 12
     action: "The hand-written release recommendations in docs/spikes/oq-8-recognition-matrix.md predate the regenerated tables (all-device Guided median target now MISSED)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: A dated note already says the 2026-11-18 recommendations were not revisited and Guided median now reads MISSED; later release levels were set by Story 10.11 PO decisions. Dropping loses only a rewritten recommendation section."
   - id: "issue-498-deferred-sticker-read-evaluations-stale"
     epic: 12
     action: "docs/evidence/10-23/evaluation.md and evaluation-10-20.md predate the regenerated Kotlin sticker reads of the evaluation-only two-corner reader."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: Evaluations were not re-run; the gh-498 evidence records the drift, it affects only the evaluation-only two-corner reader, and the sticker tool is archived. Dropping loses refreshed numbers for a retired reader."
   - id: "issue-498-deferred-parity-part-a-exporter-unpinned"
     epic: 12
     action: "The part (a) parity exporter docstring under planning artifacts still documents the unpinned uv command."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+    resolution: "2026-12-05, triage pass 3: The exporter docstring pins opencv-python-headless 5.1.0.95 and numpy 2.5.5."
   - id: "issue-500-deferred-release-cornerr8-step-unproven"
     epic: 12
     action: "The release.yml cornerR8 emulator step has not run on GitHub; watch the instrumentation job on the next release tag or manual dispatch."
@@ -4247,44 +4283,51 @@ action_items:
     epic: 12
     action: "AppShellTest last-layer practice (and some later Stage-practice waits) still wait only 5 s for the progress read and fail under an injected 8 s delay."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+    resolution: "2026-12-05, triage pass 3: The last-layer practice progress and lesson waits are 30 s (AppShellTest). The injected-delay run was not repeated."
   - id: "issue-500-deferred-agents-ci-text"
     epic: 12
     action: "The AGENTS.md 3-Tier CI section and pre-push guidance omit release lint, release unit tests and release/benchmark alignment."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+    resolution: "2026-12-05, triage pass 3: AGENTS.md CI section and pre-push rule list release lint, ELF alignment and release unit tests."
   - id: "issue-500-deferred-release-unit-test-opt-in-packaging"
     epic: 12
     action: "A hand-run unsigned release packaging with -Pcubentia.releaseUnitTests=true would include the test activity and schemas; only signed packaging refuses the property."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: Still literally true, but signed packaging refuses the property, release.yml is asserted not to opt in, and docs say never to build artifacts with it. No owner decision is recorded."
   - id: "issue-508-deferred-partial-after-unknown-restores-actions"
     epic: 12
     action: "After an Unknown Quick Check following a mismatch, a later matching but unverified Partial offers adopt or re-solve from the older Full observation again."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
   - id: "issue-508-deferred-handdrawn-outlines-hairline"
     epic: 12
     action: "Hand-drawn interactive outlines (style chips, Move keys, Teaching Mode switcher, Library filter chips) still use hairline (about 1.3:1), and some outlined secondary buttons do not take the DESIGN.md text color and radius."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-508-deferred-discard-record-only-when-completed-stale"
     epic: 12
     action: "A discarded solver result is recorded only when a build completes stale before it is cancelled; a cancelled build records nothing."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: Still true by construction: a cancelled build produces no result, so there is nothing to record; PR #539 delivered the decision to record discarded results. No owner decision names the cancelled case."
   - id: "issue-508-deferred-restyle-drops-pending-capture-silently"
     epic: 12
     action: "A style change while a Learner-started Quick Check capture is pending drops it with no retry message."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-508-po-decisions-code.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
   - id: "po-torch-readers-deferred-calibration-torch-default"
     epic: 10
     action: "Decide whether calibration opened from a Quick Scan review or from Settings should start with the torch off, since a calibration saved with it on is not used by reviews or the hand-over (medium)"
@@ -4303,63 +4346,73 @@ action_items:
     epic: 12
     action: "Outlines from the old preview stay after a resize and are averaged into the first current frame."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-499-deferred-blank-editor-camera-unavailable-handover"
     epic: 12
     action: "Enter colors instead on the camera-unavailable card during a hand-over opens a blank Editor."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #556; tracked there."
   - id: "issue-499-deferred-small-landscape-and-calibration-panel"
     epic: 12
     action: "Landscape-shaped windows below 640x312 dp can clip Quick Scan content, and the calibration panel still scrolls."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #558; tracked there."
   - id: "issue-499-deferred-talkback-delay-physical"
     epic: 12
     action: "The unavailable-card announcement relies on a 600 ms delay measured on one emulator; recheck on a physical or Samsung device."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-499-quickscan-screen.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: The recheck has not been done; the owner accepted emulator TalkBack for this card (2026-12-03). The card needs a failing detector, hard to force on a device, and no failure has been reported."
   - id: "issue-500-deferred-warmup-overlap-harness-test"
     epic: 12
     action: "No automated test covers the benchmark harness overlap arm (joinWarmUp false) or its overlap arithmetic."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-measure-release-warm-up-overlap.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: Still true; the harness is compiled only into debug and benchmark and its measurements were already taken and recorded for #500. Dropping loses regression protection if someone re-measures."
   - id: "cube3d-deferred-queued-snap-keeps-previous-turn"
     epic: 12
     action: "A queued Snap applied while more items wait keeps the previous turn for one frame, pairing the old arrow and Move label with the snapped cube (low)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
   - id: "cube3d-deferred-show-me-step-card-follows-transport"
     epic: 12
     action: "Decide whether the Show me step card should follow the presented frame; it uses player.position (low)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
   - id: "cube3d-deferred-solution-playback-arrow-reads-transport"
     epic: 12
     action: "Decide whether Solution Playback's 3D arrow and Move label should follow the presented frame; they read the transport, as spec 12-14 chose (low)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-cube3d-renderer-split.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #557; tracked there."
 
   - id: "issue-507-deferred-solution-playback-note-talkback"
     epic: 12
     action: "Solution Playback (and possibly Algorithm detail) keep the visible note as the live region inside a scrolling pane, so TalkBack may stay silent there too; needs a TalkBack run on a 1080x2340 phone (medium, unverified)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-demo-movenote-talkback.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #559; tracked there."
   - id: "issue-507-deferred-demo-note-play-2x"
     epic: 12
     action: "Show that TalkBack speaks every note during Demonstration Play at 2x, where the announcer holds each note about 150 ms (medium, unverified)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-demo-movenote-talkback.md"
+    resolution: "2026-12-05, product owner decision (triage pass 3): dropped, not planned. Accepted loss: No run exists; the owner closed the parent defect on 1x single-step emulator speech. At 2x, speech being cut short is expected, and every step remains available by manual stepping."
   - id: "issue-507-deferred-bench-find-then-click-stale"
     epic: 12
     action: "A transport button found by UI Automator could still go stale between find and click in rewindPlayback or the measured Step forward taps; a solutionPlaybackSteps run on the Lenovo TB128XU would settle it (medium, unverified)."
@@ -4376,8 +4429,9 @@ action_items:
     epic: 11
     action: "Remove the retired two-corner Recognize code: CaseCaptureContract, ScanLauncher.caseCaptureIntent, the corner capture mode of GuidedScanActivity, RecognizeCase.fromCorners, the camera input of RecognizeFlowViewModel, msg.recognize hold strings, app/src/camera/corner and its debug and cornerR8 composition, once the cornerR8 corner test is retired (low)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-04-recognize-case-grid-scan.md"
+    resolution: "2026-12-05, triage pass 3: deferred to GitHub #559; tracked there."
   - id: "issue-497-deferred-lattice-snap-device-scan"
     epic: 10
     action: "No physical-device Quick Scan has run with the 2^-20 px peak snapping in FaceLatticeFitter; 35 refitted frames with a different face set and 61 unreproduced frames were not compared through the mapper (medium, unverified)"

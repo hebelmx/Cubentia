@@ -382,15 +382,23 @@ private fun StageRow(
                     .semantics(mergeDescendants = true) {}
                     .testTag("learn:stage:number:${stage.id}"),
         )
-        Text(
-            text = strings.resolve(stage.title),
-            style = MaterialTheme.typography.titleLarge,
-            color = if (locked) tokens.inkDisabled else tokens.inkPrimary,
+        val title = strings.resolve(stage.title)
+        TitleWithTrailing(
             modifier = Modifier.weight(1f),
-        )
-        StageStatusBadge(
-            status = status,
-            tag = "learn:stage:status:${stage.id}",
+            spacing = Spacing.s3,
+            title = {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (locked) tokens.inkDisabled else tokens.inkPrimary,
+                    modifier =
+                        Modifier
+                            .testTag(
+                                "learn:stage:title:${stage.id.value}",
+                            ).wholeWords(title, MaterialTheme.typography.titleLarge),
+                )
+            },
+            trailing = { StageStatusBadge(status = status, tag = "learn:stage:status:${stage.id}") },
         )
     }
 }

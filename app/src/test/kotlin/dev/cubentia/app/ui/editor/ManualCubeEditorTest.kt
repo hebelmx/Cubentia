@@ -316,9 +316,10 @@ class ManualCubeEditorTest {
         CubeColor.entries.forEach { assertEquals(Color(StickerAppearance.of(it).glyphInk), inkOf("swatch:${it.name}")) }
         CubeColor.entries.forEach { color ->
             val glyph = StickerAppearance.of(color).glyph.toString()
-            // Nine stickers and one swatch per color.
-            rule.onAllNodesWithText(glyph, useUnmergedTree = true).assertCountEquals(10)
+            // The swatch's glyph is text; the stickers' glyphs are drawn only (12.18 pass 3).
+            rule.onAllNodesWithText(glyph, useUnmergedTree = true).assertCountEquals(1)
         }
+        (0 until Facelets.SIZE).forEach { rule.onNodeWithTag("sticker:$it:glyph", useUnmergedTree = true).assertExists() }
 
         glyphs = false
         rule.waitForIdle()

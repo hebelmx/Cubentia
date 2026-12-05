@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import dev.cubentia.app.R
 import dev.cubentia.app.content.CatalogState
+import dev.cubentia.app.ui.components.TitleWithTrailing
+import dev.cubentia.app.ui.components.wholeWords
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.app.ui.trend.TrendRow
@@ -120,34 +122,34 @@ fun YouScreen(
                             .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
                             .testTag("you:stage:${stage.id.value}"),
                 ) {
-                    Row(
+                    val title = strings.resolve(stage.title)
+                    TitleWithTrailing(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                text = stageNumber,
-                                style = CubentiaTheme.textStyles.data,
-                                color = if (status == StageStatus.LOCKED) tokens.inkDisabled else tokens.inkSecondary,
-                                modifier = Modifier.testTag("you:stage:number:${stage.id.value}"),
-                            )
-                            Text(
-                                text = strings.resolve(stage.title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (status == StageStatus.LOCKED) tokens.inkDisabled else tokens.inkPrimary,
-                                modifier = Modifier.testTag("you:stage:title:${stage.id.value}"),
-                            )
-                        }
-                        StageStatusBadge(
-                            status = status,
-                            tag = "you:stage:status:${stage.id.value}",
-                        )
-                    }
+                        spacing = Spacing.s2,
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                            ) {
+                                Text(
+                                    text = stageNumber,
+                                    style = CubentiaTheme.textStyles.data,
+                                    color = if (status == StageStatus.LOCKED) tokens.inkDisabled else tokens.inkSecondary,
+                                    modifier = Modifier.testTag("you:stage:number:${stage.id.value}"),
+                                )
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (status == StageStatus.LOCKED) tokens.inkDisabled else tokens.inkPrimary,
+                                    modifier =
+                                        Modifier
+                                            .testTag("you:stage:title:${stage.id.value}")
+                                            .wholeWords(title, MaterialTheme.typography.titleMedium),
+                                )
+                            }
+                        },
+                        trailing = { StageStatusBadge(status = status, tag = "you:stage:status:${stage.id.value}") },
+                    )
                     Spacer(Modifier.height(Spacing.s2))
                     TrendRow(
                         attemptsCount = trend.attemptsCount,

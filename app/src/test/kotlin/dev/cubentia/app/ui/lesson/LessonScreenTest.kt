@@ -31,6 +31,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAncestors
@@ -1616,6 +1617,10 @@ class LessonScreenTest {
         rule.waitForIdle()
         node("mode:${mode.name}").performScrollTo().performClick()
         rule.waitUntil(5_000) { host.state.value.teachingMode == mode }
+        // The host state can lead the recomposed switcher on a loaded runner.
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasTestTag("mode:${mode.name}").and(isSelected())).fetchSemanticsNodes().isNotEmpty()
+        }
         rule.waitForIdle()
     }
 
