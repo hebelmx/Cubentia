@@ -50,6 +50,6 @@
   summary: The deferred *Exp +* and *Exp −* buttons entry (GitHub #477) is not to be built for now.
   evidence: Product owner, 2026-12-01: exposure controls deemed not needed at the moment; #477 is closed.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-gh-545-546-review-focus-face-fade.md`
-  summary: In a scan-seeded Editor, auto-advance can land on a sticker the scan already set correctly, so the next colour tap repaints it.
-  evidence: ManualCubeEditorState.paint advances to StickerOrder.next(index) whether or not that sticker is set; pre-existing, and #545's spec excludes changing the auto-advance order.
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-545-editor-advance-to-unset.md`
+  summary: Paint mode can leave the selection on a sticker it just filled, so a plain tap after leaving paint mode repaints it.
+  evidence: ManualCubeEditorState.paintAt keeps the selection (approved #249 behaviour) whether or not it filled it; pre-existing.
