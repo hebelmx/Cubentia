@@ -10,7 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.cubentia.app.content.CatalogState
-import dev.cubentia.app.ui.recognize.RecognizeCaseHolder
+import dev.cubentia.app.ui.OffMainHolder
 import dev.cubentia.app.ui.recognize.RecognizeFlowViewModel
 import dev.cubentia.app.ui.recognize.RecognizePhase
 import dev.cubentia.app.ui.recognize.RecognizeScreen
@@ -45,9 +45,9 @@ internal fun rememberShellRecognizeState(
 
 /** One Recognize matcher per loaded catalog, built only once a Recognize input waits (GH #505). */
 @Composable
-internal fun rememberRecognizeCases(content: CatalogState): RecognizeCaseHolder? =
+internal fun rememberRecognizeCases(content: CatalogState): OffMainHolder<RecognizeCase?>? =
     remember(content) {
-        (content as? CatalogState.Ready)?.let { RecognizeCaseHolder { RecognizeCase.of(it.bundle.cases, it.bundle.algorithms) } }
+        (content as? CatalogState.Ready)?.let { OffMainHolder { RecognizeCase.of(it.bundle.cases, it.bundle.algorithms) } }
     }
 
 /** Evaluates a waiting Recognize input once the content is ready. */
@@ -57,7 +57,7 @@ internal fun RecognizeEvaluation(
     ready: CatalogState.Ready?,
     recognizeFlow: RecognizeFlowViewModel,
     recognize: ShellRecognizeState,
-    cases: RecognizeCaseHolder?,
+    cases: OffMainHolder<RecognizeCase?>?,
 ) {
     LaunchedEffect(ready, recognize.pending, recognizeFlow) {
         if (ready != null && recognize.pending) {

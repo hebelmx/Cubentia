@@ -25,7 +25,7 @@ SPLIT_FILE = TOOL_DIR / "split.json"
 MODEL_CARD = TOOL_DIR / "model-card.json"
 MODEL_OUTPUT = ARTIFACTS / "sticker_reader.tflite"
 TRAINED_CARD = ARTIFACTS / "model-card.json"
-CORNER_MODEL = REPO_ROOT / "app/src/camera/corner/assets/corner_keypoints.tflite"
+CORNER_MODEL = REPO_ROOT / "tools/corner-model/corner_keypoints.tflite"
 
 # The model contract (README): input [1, 96, 96, 3] float32 RGB in [0, 1]; output [1, 9, 6] softmax in Kotlin cell order.
 INPUT_SIZE = 96

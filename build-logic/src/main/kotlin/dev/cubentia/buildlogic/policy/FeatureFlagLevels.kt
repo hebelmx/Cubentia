@@ -14,34 +14,15 @@ object FeatureFlagLevels {
     val cameraFlags = setOf("CAMERA_SCAN", "QUICK_SCAN", "PLACEMENT", "CASE_RECOGNITION")
     val cameraDependentFlags = cameraFlags - "CAMERA_SCAN"
     val continuousModelFlags = setOf("QUICK_SCAN")
-    val cornerModelFlags = setOf("CASE_RECOGNITION")
-    val liteRtFlags = continuousModelFlags + cornerModelFlags
-
-    /**
-     * The only build types the retired two-corner code and its model are composed into (Story 11.4, AD-18). Case
-     * recognition reads the Guided 6-face Scan, so no build that ships carries them whatever its flag level.
-     */
-    val cornerModelBuildTypes = setOf("debug", "cornerR8")
+    val liteRtFlags = continuousModelFlags
 
     fun isCameraEnabled(levels: Map<String, String>): Boolean = cameraFlags.any { levels[it] in setOf("BETA", "GA") }
 
     /** True when continuous Quick Scan (`QUICK_SCAN`, LiteRT v2 INT8 sticker-center detector) is above OFF. */
     fun isContinuousModelEnabled(levels: Map<String, String>): Boolean = continuousModelFlags.any { levels[it] in setOf("BETA", "GA") }
 
-    /**
-     * True when legacy corner detection (LiteRT 7-keypoint corner detector) is composed: [buildType] is in
-     * [cornerModelBuildTypes] and `CASE_RECOGNITION` is above OFF in its [levels].
-     */
-    fun isCornerModelEnabled(
-        buildType: String,
-        levels: Map<String, String>,
-    ): Boolean = buildType in cornerModelBuildTypes && cornerModelFlags.any { levels[it] in setOf("BETA", "GA") }
-
-    /** True when [buildType] composes any LiteRT-backed camera detector (continuous or legacy corner). */
-    fun isLiteRtEnabled(
-        buildType: String,
-        levels: Map<String, String>,
-    ): Boolean = isContinuousModelEnabled(levels) || isCornerModelEnabled(buildType, levels)
+    /** True when a build type with these [levels] composes a LiteRT-backed camera detector. */
+    fun isLiteRtEnabled(levels: Map<String, String>): Boolean = isContinuousModelEnabled(levels)
 
     fun cameraViolations(
         buildType: String,
@@ -56,7 +37,7 @@ object FeatureFlagLevels {
     /**
      * Story 7.8 pilot: the shipped teaching features ship in release. Story 10.11 run 1 (0.11.0, PO decision
      * 2026-11-30): the Guided Scan (`CAMERA_SCAN`) ships at GA. Story 10.11 run 2 (Story 11.4, PO decision 2026-12-04,
-     * "build it, but no beta label"): `CASE_RECOGNITION` ships at GA, reading the Guided Scan with no corner model.
+     * "build it, but no beta label"): `CASE_RECOGNITION` ships at GA, reading the Guided Scan.
      */
     private val releaseGa: Set<String> = setOf("ADAPTIVE_ASSISTANCE", "CAMERA_SCAN", "CASE_RECOGNITION")
 
@@ -85,13 +66,12 @@ object FeatureFlagLevels {
                 flags.associateWith {
                     when (it) {
                         "QUICK_SCAN" -> "BETA"
-                        "CASE_RECOGNITION" -> "GA"
                         else -> "GA"
                     }
                 },
             "release" to releaseLevels,
             "benchmark" to releaseLevels,
-            // Opt-in R8 test build type (-Pcubentia.cornerR8=true, Story 10.18 / 10.31); composes both LiteRT models, never shipped.
+            // Opt-in R8 test build type (-Pcubentia.cornerR8=true, Story 10.18 / 10.31); composes the LiteRT model, never shipped.
             // It runs CAMERA_SCAN at BETA, below release's GA since 0.11.0.
             "cornerR8" to releaseLevels + liteRtFlags.plus("CAMERA_SCAN").associateWith { "BETA" },
             // Opt-in 0.11.0-profile minified size/gate verification build type (-Pcubentia.release011=true, Story 10.31); never

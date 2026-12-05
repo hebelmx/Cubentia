@@ -1,4 +1,4 @@
-package dev.cubentia.app.ui.recognize
+package dev.cubentia.app.ui
 
 import dev.cubentia.application.usecase.RecognizeCase
 import dev.cubentia.domain.content.ContentLoadResult
@@ -17,7 +17,7 @@ import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
-class RecognizeCaseHolderTest {
+class OffMainHolderTest {
     private val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
     private val builds = CopyOnWriteArrayList<Thread>()
 
@@ -25,7 +25,7 @@ class RecognizeCaseHolderTest {
     fun nothingIsBuiltUntilAskedThenOnceOffTheCallerThread() =
         withWorker { worker, dispatcher ->
             val holder =
-                RecognizeCaseHolder(dispatcher) {
+                OffMainHolder(dispatcher) {
                     builds += Thread.currentThread()
                     RecognizeCase.of(bundle.cases, bundle.algorithms)
                 }
@@ -43,7 +43,7 @@ class RecognizeCaseHolderTest {
     fun aCatalogThatCannotBuildGivesNullAndIsNotRetried() =
         withWorker { _, dispatcher ->
             val holder =
-                RecognizeCaseHolder(dispatcher) {
+                OffMainHolder(dispatcher) {
                     builds += Thread.currentThread()
                     RecognizeCase.of(bundle.cases, emptyList())
                 }
@@ -57,7 +57,7 @@ class RecognizeCaseHolderTest {
     @Test
     fun theDefaultDispatcherBuildsOffTheCallerThread() {
         val holder =
-            RecognizeCaseHolder {
+            OffMainHolder {
                 builds += Thread.currentThread()
                 RecognizeCase.of(bundle.cases, bundle.algorithms)
             }

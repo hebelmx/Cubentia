@@ -75,3 +75,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-556-nothing-lost-without-warning.md`
   summary: A passed skip check whose save failed is lost if the process dies before Try again.
   evidence: PlacementFlowViewModel.unsavedCheckPass is in memory only.
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-559-code-health.md`
+  summary: ARCHITECTURE-SPINE.md (AD-9, AD-18 and the source tree) still describes the removed corner source set, model and Case capture; it needs a bmad-architecture update.
+  evidence: GH #559 removed app/src/camera/corner/; the spine is not hand-edited.

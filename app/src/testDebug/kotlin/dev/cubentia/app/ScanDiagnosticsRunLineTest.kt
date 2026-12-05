@@ -1,6 +1,5 @@
 package dev.cubentia.app
 
-import dev.cubentia.app.scan.CaseCaptureOutcome
 import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.app.ui.placement.PlacementFlowViewModel
 import dev.cubentia.app.ui.recognize.RecognizeFlowViewModel
@@ -53,28 +52,23 @@ class ScanDiagnosticsRunLineTest {
         assertTrue(line, Regex("elapsedMs=\\d+ ").containsMatchIn(line))
     }
 
-    @Test fun `recognize logs several candidates, a unique Case, a cancel and an editor fallback`() {
+    @Test fun `recognize logs several candidates and a unique Case`() {
         ScanDiagnostics.onCaseCaptured()
-        ScanDiagnostics.onRecognizeRun(Recognition.Several(setOf(CaseId("case-oll-28"), CaseId("case-oll-27"))), 2)
+        ScanDiagnostics.onRecognizeRun(Recognition.Several(setOf(CaseId("case-oll-28"), CaseId("case-oll-27"))))
         ScanDiagnostics.onCaseCaptured()
-        ScanDiagnostics.onRecognizeRun(Recognition.Unique(CaseId("case-pll-ua")), 1)
-        val flow = RecognizeFlowViewModel()
-        flow.onCapture(CaseCaptureOutcome.Cancelled)
-        flow.onCapture(CaseCaptureOutcome.FellBackToEditor)
+        ScanDiagnostics.onRecognizeRun(Recognition.Unique(CaseId("case-pll-ua")))
         val lines = runs("recognize")
-        assertEquals(4, lines.size)
+        assertEquals(2, lines.size)
         assertTrue(
             lines[0],
             Regex(
-                "recognize run elapsedMs=\\d+ outcome=SEVERAL case=- candidates=case-oll-27,case-oll-28 captures=2 device=\\S+",
+                "recognize run elapsedMs=\\d+ outcome=SEVERAL case=- candidates=case-oll-27,case-oll-28 captures=- device=\\S+",
             ).matches(lines[0]),
         )
         assertTrue(
             lines[1],
-            Regex("recognize run elapsedMs=\\d+ outcome=UNIQUE case=case-pll-ua candidates=- captures=1 device=\\S+").matches(lines[1]),
+            Regex("recognize run elapsedMs=\\d+ outcome=UNIQUE case=case-pll-ua candidates=- captures=- device=\\S+").matches(lines[1]),
         )
-        assertTrue(lines[2], lines[2].startsWith("recognize run elapsedMs=- outcome=CANCELLED case=- candidates=- captures=- "))
-        assertTrue(lines[3], lines[3].startsWith("recognize run elapsedMs=- outcome=EDITOR case=- candidates=- captures=- "))
     }
 
     @Test fun `a cancelled Guided Scan and its editor fallback each log one recognize run line`() {
@@ -109,7 +103,8 @@ class ScanDiagnosticsRunLineTest {
 
     @Test fun `a placement suggestion from manual entry is never logged`() {
         val flow = PlacementFlowViewModel()
-        flow.editorAccepted(CubeState.SOLVED, bundle.stages)
+        flow.editorAccepted(CubeState.SOLVED)
+        flow.evaluateScan(bundle.stages)
         flow.reset()
         assertTrue(runs("placement").isEmpty())
     }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.session.SessionHost
+import dev.cubentia.app.ui.OffMainHolder
 import dev.cubentia.app.ui.placement.PlacementAcceptance
 import dev.cubentia.app.ui.placement.PlacementFlowViewModel
 import dev.cubentia.app.ui.placement.PlacementPhase
@@ -60,24 +61,28 @@ internal fun rememberShellPlacementState(placementFlow: PlacementFlowViewModel):
     }
 }
 
+/** One Placement matcher per loaded catalog, built only once a Placement cube waits (GH #559). */
 @Composable
-internal fun rememberPlacementMatcher(ready: CatalogState.Ready?): LastLayerMatcher? =
+internal fun rememberPlacementMatcher(ready: CatalogState.Ready?): OffMainHolder<LastLayerMatcher?>? =
     remember(ready) {
-        ready?.let { (LastLayerMatcher.of(it.bundle.cases, it.bundle.algorithms) as? LastLayerMatcherResult.Built)?.matcher }
+        ready?.let {
+            OffMainHolder { (LastLayerMatcher.of(it.bundle.cases, it.bundle.algorithms) as? LastLayerMatcherResult.Built)?.matcher }
+        }
     }
 
-/** Evaluates a Placement scan once the content is ready. */
+/** Places a waiting cube (scanned or entered) once the content is ready, building the matcher off the main thread. */
 @Composable
 @NonRestartableComposable
 internal fun PlacementScanEvaluation(
     ready: CatalogState.Ready?,
     placementFlow: PlacementFlowViewModel,
     placement: ShellPlacementState,
-    matcher: LastLayerMatcher?,
+    matcher: OffMainHolder<LastLayerMatcher?>?,
 ) {
     LaunchedEffect(ready, placement.acceptedScan, placementFlow) {
         if (ready != null && placement.acceptedScan != null) {
-            placementFlow.evaluateScan(ready.bundle.stages, matcher)
+            val built = matcher?.get()
+            placementFlow.evaluateScan(ready.bundle.stages, built)
         }
     }
 }
@@ -144,7 +149,6 @@ internal fun PlacementRoute(
     placement: ShellPlacementState,
     entryLevel: ShellEntryLevelState,
     course: ShellCourse,
-    matcher: LastLayerMatcher?,
     progressEvents: List<ProgressEvent>,
     placementScan: () -> Unit,
     modifier: Modifier,
@@ -178,7 +182,6 @@ internal fun PlacementRoute(
         strings = ready.strings,
         stages = ready.bundle.stages,
         twoLookStages = ready.bundle.twoLookStages,
-        matcher = matcher,
         cases = ready.bundle.cases,
         onAccept = { target, faster ->
             if (placement.acceptance != PlacementAcceptance.Saving) {

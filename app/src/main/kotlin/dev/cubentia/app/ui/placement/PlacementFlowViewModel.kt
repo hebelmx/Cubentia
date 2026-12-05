@@ -119,6 +119,7 @@ class PlacementFlowViewModel private constructor(
         save: suspend () -> Boolean,
     ) {
         if (mutableAcceptance.value == PlacementAcceptance.Saving) return
+        dropWaitingCube()
         val epoch = acceptEpoch
         acceptShown = shown
         mutableAcceptance.value = PlacementAcceptance.Saving
@@ -212,6 +213,7 @@ class PlacementFlowViewModel private constructor(
             }
 
             is ScanOutcome.FellBackToEditor -> {
+                dropWaitingCube()
                 show(PlacementPhase.Editing(Text("msg.solve.scan-fell-back")))
             }
 
@@ -221,7 +223,7 @@ class PlacementFlowViewModel private constructor(
         }
     }
 
-    /** Places the accepted scan; [matcher] names a last-layer Case when exactly one fits. */
+    /** Places the waiting cube; [matcher] names a last-layer Case when exactly one fits. */
     fun evaluateScan(
         stages: List<Stage>,
         matcher: LastLayerMatcher? = null,
@@ -234,29 +236,37 @@ class PlacementFlowViewModel private constructor(
     }
 
     fun scanDenied() {
+        dropWaitingCube()
         show(PlacementPhase.Editing(Text("msg.solve.scan-camera-denied")))
     }
 
-    fun editorAccepted(
-        state: CubeState,
-        stages: List<Stage>,
-        matcher: LastLayerMatcher? = null,
-    ) {
-        show(PlacementPhase.Result(suggest(state, stages, matcher)))
+    /** The editor's accepted cube waits, like a scan, for [evaluateScan] once the matcher is built (GH #559). */
+    fun editorAccepted(state: CubeState) {
+        mutableAcceptedScan.value = state
+    }
+
+    /** A cube still waiting for the matcher never replaces what the Learner opened or left since. */
+    private fun dropWaitingCube() {
+        mutableAcceptedScan.value = null
     }
 
     fun chooseAnother() {
         val result = mutablePhase.value as? PlacementPhase.Result ?: return
+        dropWaitingCube()
         show(PlacementPhase.Choosing(result.outcome))
     }
 
-    fun accepted(stageId: StageId) = ScanDiagnostics.onPlacementRun(stageId.value)
+    fun accepted(stageId: StageId) {
+        dropWaitingCube()
+        ScanDiagnostics.onPlacementRun(stageId.value)
+    }
 
     override fun onCleared() = ScanDiagnostics.onPlacementRun(null)
 
     fun scanningAgain() = ScanDiagnostics.onPlacementRun(null)
 
     fun back() {
+        dropWaitingCube()
         val current = mutablePhase.value
         if (current !is PlacementPhase.Choosing) ScanDiagnostics.onPlacementRun(null)
         show(if (current is PlacementPhase.Choosing) PlacementPhase.Result(current.outcome) else PlacementPhase.Idle)
@@ -264,7 +274,7 @@ class PlacementFlowViewModel private constructor(
 
     fun reset() {
         ScanDiagnostics.onPlacementRun(null)
-        mutableAcceptedScan.value = null
+        dropWaitingCube()
         acceptEpoch++
         mutableAcceptance.value = PlacementAcceptance.Idle
         mutablePhase.value = PlacementPhase.Idle

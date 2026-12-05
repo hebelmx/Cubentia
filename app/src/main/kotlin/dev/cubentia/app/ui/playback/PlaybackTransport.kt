@@ -242,8 +242,8 @@ fun PlaybackFrameLoop(state: PlaybackTransportState) {
 /**
  * The one playback transport (AD-20, UX-DR14): |◀ ◀ ▶/❚❚ ▶ ▶|, the speed choice, the step counter
  * and the current Move, with the optional [note] (already resolved) under the Move and the optional [segment] label
- * (the current segment's Stage or Case name, already resolved) above the counter. The note is a polite live region unless
- * [announceNote] is false, for an owner that announces it itself.
+ * (the current segment's Stage or Case name, already resolved) above the counter. The note is not a live region: the
+ * pane that holds the transport scrolls, so its owner announces the note with a [MoveNoteAnnouncer] outside it.
  */
 @Composable
 fun PlaybackTransport(
@@ -254,7 +254,6 @@ fun PlaybackTransport(
     onScrub: ((Double) -> Unit)? = null,
     prominentCounter: Boolean = false,
     segment: String? = null,
-    announceNote: Boolean = true,
 ) {
     val tokens = CubentiaTheme.tokens
     val styles = CubentiaTheme.textStyles
@@ -332,14 +331,11 @@ fun PlaybackTransport(
                 it,
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.inkSecondary,
-                // A live region, announced when it changes, unless [announceNote] is false: then the owner announces the
-                // note itself, as the Lesson Demonstration does from outside its scrolling pane (#507).
                 modifier =
                     Modifier
                         .padding(
                             horizontal = Spacing.s4,
-                        ).testTag("playback:note")
-                        .then(if (announceNote) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+                        ).testTag("playback:note"),
             )
         }
         MoveStrip(

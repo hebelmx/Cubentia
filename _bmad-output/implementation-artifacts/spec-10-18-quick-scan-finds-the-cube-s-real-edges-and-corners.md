@@ -11,28 +11,7 @@ context:
   - '{project-root}/_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-20-quick-scan-litert-escalation.md'
   - '{project-root}/docs/evidence/10-18/quick-scan-litert-escalation.md'
 warnings: ['oversized']
-deferred:
-  - summary: >-
-      Device gate D1: re-run LiteRtCornerDetectorDeviceTest on the Lenovo TB128XU (HA1S28MM) to confirm the < 40 ms median and the strengthened accuracy/rejection asserts.
-    evidence: |-
-      No device run was required in this session. An earlier run reported a 13.99 ms median (local app/build androidTest XML + logcat, not committed). The test has since gained real-palette frames, 100% negative rejection and an asserted end-to-end CornerReader check, and has only been compiled. CI only compiles androidTest (ci.yml refuses connected tasks), so model-in-the-loop inference is not checked in CI.
-    location: >-
-      app/src/androidTestDebug/kotlin/dev/cubentia/app/camera/LiteRtCornerDetectorDeviceTest.kt
-    severity: medium
-  - summary: >-
-      Device gate D2: on-device R/L side-face check and real-frame detection with stickered/stickerless cubes on the Lenovo and S24 FE, including whether Hold 2 without FLAG_AWB actually stops AWB drift.
-    evidence: |-
-      All R/L evidence is synthetic (JVM CornerLocatorTest with ideal quads; ΔE ~23-27). The 0.48 ROI could not be shown to change the end-to-end outcome on synthetic data; only a deterministic ROI-geometry test pins it. No Fixtures/corner captures exist. Whether AWB drifts without FLAG_AWB is unverified (CameraX AWB stays continuous auto).
-    location: >-
-      app/src/camera/kotlin/dev/cubentia/app/camera/CornerLocator.kt, ScanFrameSource.kt
-    severity: medium
-  - summary: >-
-      Device gate D3: install an R8-minified build with corner flags raised and confirm LiteRT inference runs.
-    evidence: |-
-      A minified benchmark build with CAMERA_SCAN/QUICK_SCAN raised built and kept NativeInterpreterWrapper/TensorImpl in the mapping (flags reverted afterwards), but inference on a minified APK was not run.
-    location: >-
-      build-logic/src/main/resources/cubentia-keep-rules.pro
-    severity: medium
+deferred: []
 ---
 
 <intent-contract>
@@ -139,8 +118,6 @@ Status: done
 - `:app:connectedDebugAndroidTest` (LiteRtCornerDetectorDeviceTest): not run this session (no device required); deferred as D1.
 - Matrix audit: every I/O matrix row has a passing JVM/functional test; the < 40 ms device part of row 2 is the deferred device gate.
 
-**Residual risks:** the model is trained on synthetic renders plus real palettes only (no `Fixtures/corner/` captures); real-camera generalization is the main risk until the PO device session.
-
 ### Follow-up review pass (2026-11-20)
 
 - Four Claude review layers (blind, edge-case, verification-gap, intent) re-reviewed the full diff since `859e7f5a`: 42 findings, 0 high.
@@ -149,7 +126,6 @@ Status: done
 - Files changed: app/src/testDebug/.../CameraXFrameSourceTest.kt (new test), app/src/androidTestDebug/.../LiteRtCornerDetectorDeviceTest.kt (emulator guard, poses), app/src/camera/.../ScanFrameSource.kt (KDoc), tools/corner-model/render_cube.py (fixed chunks), tools/corner-model/train_corner_model.py (comment), docs/evidence/10-18/litert-model-evaluation.md (wording).
 - Verification: evaluate_model.py (396.6 KB, precision 99.84%, recall 98.28%, unchanged); `./gradlew -p build-logic test` BUILD SUCCESSFUL; `./gradlew spotlessCheck build checkReleaseSize checkCameraSize` BUILD SUCCESSFUL (projected camera 26,727,904 B < 30,000,000); `:app:compileDebugAndroidTestKotlin` OK. The connected Lenovo run was not performed (D1).
 - Follow-up review recommended: false (follow-up pass patched no high finding).
-- Residual risks: D1-D3 device gates. The device test's widened poses and the emulator latency skip have been compiled but not run.
 
 ## Spec Change Log
 
@@ -279,3 +255,10 @@ Status: done
 
 **Manual checks (if no CLI):**
 - PO fast hands-on BETA evaluation on Lenovo TB128XU and Galaxy S24 FE (both stickered scrambled/solved and stickerless cubes, plain and dark/glossy surfaces) runs after PR opens.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "Device gate D1: re-run LiteRtCornerDetectorDeviceTest on the Lenovo TB128XU (HA1S28MM) to...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- "Device gate D2: on-device R/L side-face check and real-frame detection with stickered/stic...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- "Device gate D3: install an R8-minified build with corner flags raised and confirm LiteRT i...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- The residual-risk lines about the corner model and the D1-D3 device gates were removed for the same reason.

@@ -308,6 +308,45 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew -Pcubentia.spike3d=true :app:testDebugUnitTest --tests 'dev.cubentia.app.spike3d.*'
 
+  # GH #559: the one pixel readback of the drag-ghost outline (GH #504) on a hosted emulator, since compiling it proves
+  # nothing about what the shaders draw. Only that class; the whole instrumentation suite stays in release.yml.
+  ghost-outline-pixels:
+    name: Tier 3 — Ghost outline pixels (emulator)
+    needs: [static-checks]
+    if: needs.static-checks.outputs.tier3 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: CubeGhostOutlinePixelTest on an API 34 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.cubentia.app.render.CubeGhostOutlinePixelTest
+
+      - name: Upload instrumentation results and reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ghost-outline-test-results-${{ github.run_attempt }}
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ---------------------------------------------------------------------------
   # Gatekeeper: single unconditional check for branch protection & PR merges
   # ---------------------------------------------------------------------------
@@ -323,6 +362,7 @@ jobs:
       - r8-and-release011
       - build-logic
       - spikes
+      - ghost-outline-pixels
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -341,7 +381,8 @@ jobs:
             "app-release-checks:${{ needs.app-release-checks.result }}" \
             "r8-and-release011:${{ needs.r8-and-release011.result }}" \
             "build-logic:${{ needs.build-logic.result }}" \
-            "spikes:${{ needs.spikes.result }}"; do
+            "spikes:${{ needs.spikes.result }}" \
+            "ghost-outline-pixels:${{ needs.ghost-outline-pixels.result }}"; do
             job="${pair%%:*}"
             res="${pair#*:}"
             if [[ "$res" != "success" && "$res" != "skipped" ]]; then

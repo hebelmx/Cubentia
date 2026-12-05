@@ -275,6 +275,7 @@ class AppShellPlacementTest {
             }
         }
         rule.onNodeWithTag("editor:accept").performScrollTo().performClick()
+        awaitPlaced(flow)
         rule
             .onNodeWithTag("placement:reading", useUnmergedTree = true)
             .assertTextContains("It looks like OLL 1.", substring = true)
@@ -747,6 +748,7 @@ class AppShellPlacementTest {
         rule.onNodeWithTag("entryLevel").assertDoesNotExist()
         // The caller is cleared, so a later Placement result shows instead of staying hidden under a stale picker.
         rule.runOnIdle { shellFlow.onScanOutcome(ScanOutcome.Accepted(CubeState.SOLVED)) }
+        awaitPlaced(shellFlow)
         waitForTag("placement:prompt")
         rule.onNodeWithTag("entryLevel").assertDoesNotExist()
     }
@@ -777,6 +779,7 @@ class AppShellPlacementTest {
             rule.enterEveryFace()
         }
         rule.onNodeWithTag("editor:accept").performScrollTo().performClick()
+        awaitPlaced(flow)
         assertPrompt("Your cube is solved.", "Scramble it and scan again, or start Stage 1.")
         rule.onNodeWithTag("placement:setup").assertIsDisplayed()
         assertTrue(records.isEmpty())
@@ -1072,8 +1075,8 @@ class AppShellPlacementTest {
         assertDetail("Cube fundamentals")
         rule.onNodeWithTag("nav:you").performClick()
         rule.onNodeWithTag("you:settings").performClick()
-        // Late outcomes land while Settings covers the shell.
-        deliver(ScanOutcome.Accepted(entry("lesson-03-01")))
+        // Late outcomes land while Settings covers the shell, so the accepted cube is not placed there.
+        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Accepted(entry("lesson-03-01"))) }
         deliver(ScanOutcome.FellBackToEditor())
         rule.onNodeWithTag("settings:resetProgress").performScrollTo().performClick()
         rule.onNodeWithTag("settings:resetProgress:confirm").performClick()
@@ -1153,6 +1156,13 @@ class AppShellPlacementTest {
 
     private fun deliver(outcome: ScanOutcome) {
         rule.runOnIdle { flow.onScanOutcome(outcome) }
+        awaitPlaced(flow)
+    }
+
+    /** A waiting cube is placed once the matcher is built, off the main thread (GH #559). */
+    private fun awaitPlaced(run: PlacementFlowViewModel) {
+        rule.waitUntil(5_000) { run.acceptedScan.value == null }
+        rule.waitForIdle()
     }
 
     private fun entry(id: String): CubeState {

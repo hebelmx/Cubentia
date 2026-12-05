@@ -21,14 +21,6 @@ deferred:
       core/domain/src/main/kotlin/dev/cubentia/domain/recognition/QuickScan.kt
     severity: medium
   - summary: >-
-      CameraXFrameSource's corner branch (ImageProxy to CornerReader) has no automated test.
-    evidence: |-
-      QuickScanRouteTest injects prebuilt CornerFrames through a fake source; no test drives the production adapter.
-      Needs a pure frame-reading seam; device session C exercises the real path before merge.
-    location: >-
-      app/src/camera/kotlin/dev/cubentia/app/camera/ScanFrameSource.kt
-    severity: medium
-  - summary: >-
       CheckCameraSizeTask has no task-level test of its runtime-byte accounting.
     evidence: |-
       CameraSizePolicyTest covers only the arithmetic and forbidden filter; a TestKit run with a fixture AAR
@@ -36,23 +28,6 @@ deferred:
     location: >-
       build-logic/src/main/kotlin/dev/cubentia/buildlogic/tasks/CheckCameraSizeTask.kt
     severity: low
-  - summary: >-
-      Corner detection is verified only on rendered and warped views inside the guide's search ranges; the real-corner
-      harness prints counts without assertions.
-    evidence: |-
-      CornerFixtureHarnessTest is skipped (no Fixtures/corner yet) and asserts nothing; add expected recognition and
-      assembly results once device session C records labeled corner pairs.
-    location: >-
-      app/src/testDebug/kotlin/dev/cubentia/app/camera/CornerFixtureHarnessTest.kt
-    severity: medium
-  - summary: >-
-      CornerLocator may discard a valid lower-scoring corner when a cluttered background candidate wins on aggregate contrast.
-    evidence: |-
-      The minimum outline/seam checks run only on the top-scoring candidate, but the score already includes outline.min()
-      and seams.min(); a cluttered-background render test or labeled session C corner fixtures would settle it.
-    location: >-
-      app/src/camera/kotlin/dev/cubentia/app/camera/CornerLocator.kt:132-184
-    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -279,4 +254,11 @@ New suites passed: `QuickScanControllerTest` 10/10, `QuickScanRouteTest` 3/3, `C
 - **Review findings:** 33 findings across 4 layers (high 0, medium 8, low 17, false 7, maybe-false 1); 24 carried from the first pass. Patched: 1 medium entry (producer-to-parser record shape). Deferred: 1 new entry (CornerLocator candidate selection on cluttered backgrounds, medium unverified); the carried deferrals are unchanged. Rejected: 7 false and 16 low rows, each with its reason in the second Review Triage Log entry (new lows: hold-2 single-face unlock, steady timer across frame gaps, run-record counters after calibrate-from-review, off-cube hold-1 top reading).
 - **Follow-up review recommendation:** false. This follow-up pass patched 0 high and 1 medium entries, so the review has converged.
 - **Verification:** `./gradlew :app:testDebugUnitTest --tests dev.cubentia.app.QuickScanRouteTest` passed; `./gradlew spotlessCheck build` passed (BUILD SUCCESSFUL); `./gradlew -p build-logic test` passed; `./gradlew :app:checkCameraSize` passed; `./gradlew :core:domain:evaluateQuickScan --args=<sample log>` printed the counts and `Recommendation: GA` for one accepted run.
-- **Residual risks:** the same as the first pass (real-corner accuracy, the production adapter path and prompt trust are all settled at device session C), plus the unverified CornerLocator candidate-selection risk.
+- **Residual risks:** the same as the first pass (real-corner accuracy, the production adapter path and prompt trust are all settled at device session C).
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "CornerLocator may discard a valid lower-scoring corner when a cluttered background candida...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- The other residual risks above about corner detection no longer apply: that code is removed (same change).
+- "CameraXFrameSource's corner branch (ImageProxy to CornerReader) has no automated test.": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- "Corner detection is verified only on rendered and warped views inside the guide's search r...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).

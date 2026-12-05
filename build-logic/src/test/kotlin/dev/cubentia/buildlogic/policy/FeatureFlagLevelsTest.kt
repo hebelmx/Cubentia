@@ -14,7 +14,7 @@ class FeatureFlagLevelsTest {
     }
 
     @Test
-    fun `release ships Guided Scan and CASE_RECOGNITION as GA, Quick Scan and Placement as BETA, with no corner model`() {
+    fun `release ships Guided Scan and CASE_RECOGNITION as GA, Quick Scan and Placement as BETA`() {
         assertEquals(
             "QUICK_SCAN=BETA,PLACEMENT=BETA,CASE_RECOGNITION=GA,TEST_ME=BETA,CAMERA_SCAN=GA,ADAPTIVE_ASSISTANCE=GA",
             FeatureFlagLevels.forBuildType("release"),
@@ -23,9 +23,6 @@ class FeatureFlagLevelsTest {
         val levels = FeatureFlagLevels.byBuildType.getValue("release")
         assertEquals(true, FeatureFlagLevels.isCameraEnabled(levels))
         assertEquals(true, FeatureFlagLevels.isContinuousModelEnabled(levels))
-        listOf("release", "benchmark", "release011").forEach {
-            assertEquals(false, FeatureFlagLevels.isCornerModelEnabled(it, FeatureFlagLevels.byBuildType.getValue(it)), it)
-        }
         assertEquals(emptyList<String>(), FeatureFlagLevels.cameraViolations("release", levels))
     }
 
@@ -33,8 +30,7 @@ class FeatureFlagLevelsTest {
     fun `a release with every camera flag OFF enables no camera, model or LiteRT`() {
         assertEquals(false, FeatureFlagLevels.isCameraEnabled(cameraOffRelease))
         assertEquals(false, FeatureFlagLevels.isContinuousModelEnabled(cameraOffRelease))
-        assertEquals(false, FeatureFlagLevels.isCornerModelEnabled("release", cameraOffRelease))
-        assertEquals(false, FeatureFlagLevels.isLiteRtEnabled("release", cameraOffRelease))
+        assertEquals(false, FeatureFlagLevels.isLiteRtEnabled(cameraOffRelease))
         assertEquals(emptyList<String>(), FeatureFlagLevels.cameraViolations("release", cameraOffRelease))
     }
 
@@ -45,19 +41,18 @@ class FeatureFlagLevelsTest {
     }
 
     @Test
-    fun `the opt-in cornerR8 test build type raises both LiteRT flags over the release levels`() {
+    fun `the opt-in cornerR8 test build type raises the camera and LiteRT flags over the release levels`() {
         assertEquals(
-            "QUICK_SCAN=BETA,PLACEMENT=BETA,CASE_RECOGNITION=BETA,TEST_ME=BETA,CAMERA_SCAN=BETA,ADAPTIVE_ASSISTANCE=GA",
+            "QUICK_SCAN=BETA,PLACEMENT=BETA,CASE_RECOGNITION=GA,TEST_ME=BETA,CAMERA_SCAN=BETA,ADAPTIVE_ASSISTANCE=GA",
             FeatureFlagLevels.forBuildType("cornerR8"),
         )
         val levels = FeatureFlagLevels.byBuildType.getValue("cornerR8")
         assertEquals(true, FeatureFlagLevels.isContinuousModelEnabled(levels))
-        assertEquals(true, FeatureFlagLevels.isCornerModelEnabled("cornerR8", levels))
-        assertEquals(true, FeatureFlagLevels.isLiteRtEnabled("cornerR8", levels))
+        assertEquals(true, FeatureFlagLevels.isLiteRtEnabled(levels))
     }
 
     @Test
-    fun `the opt-in release011 build type enables continuous Quick Scan without the corner model`() {
+    fun `the opt-in release011 build type enables continuous Quick Scan`() {
         assertEquals(
             "QUICK_SCAN=BETA,PLACEMENT=BETA,CASE_RECOGNITION=GA,TEST_ME=BETA,CAMERA_SCAN=GA,ADAPTIVE_ASSISTANCE=GA",
             FeatureFlagLevels.forBuildType("release011"),
@@ -65,33 +60,23 @@ class FeatureFlagLevelsTest {
         val levels = FeatureFlagLevels.byBuildType.getValue("release011")
         assertEquals(true, FeatureFlagLevels.isCameraEnabled(levels))
         assertEquals(true, FeatureFlagLevels.isContinuousModelEnabled(levels))
-        assertEquals(false, FeatureFlagLevels.isCornerModelEnabled("release011", levels))
-        assertEquals(true, FeatureFlagLevels.isLiteRtEnabled("release011", levels))
+        assertEquals(true, FeatureFlagLevels.isLiteRtEnabled(levels))
     }
 
     @Test
-    fun `continuous and corner model flags split cleanly while LiteRT covers either`() {
+    fun `only continuous Quick Scan needs LiteRT`() {
         val base = cameraOffRelease + ("CAMERA_SCAN" to "GA")
         assertEquals(false, FeatureFlagLevels.isContinuousModelEnabled(base))
-        assertEquals(false, FeatureFlagLevels.isCornerModelEnabled("debug", base))
-        assertEquals(false, FeatureFlagLevels.isLiteRtEnabled("debug", base))
+        assertEquals(false, FeatureFlagLevels.isLiteRtEnabled(base))
 
         val continuousOnly = base + ("QUICK_SCAN" to "BETA")
         assertEquals(true, FeatureFlagLevels.isContinuousModelEnabled(continuousOnly))
-        assertEquals(false, FeatureFlagLevels.isCornerModelEnabled("debug", continuousOnly))
-        assertEquals(true, FeatureFlagLevels.isLiteRtEnabled("debug", continuousOnly))
+        assertEquals(true, FeatureFlagLevels.isLiteRtEnabled(continuousOnly))
 
-        val cornerOnly = base + ("CASE_RECOGNITION" to "BETA")
-        assertEquals(false, FeatureFlagLevels.isContinuousModelEnabled(cornerOnly))
-        listOf("debug", "cornerR8").forEach {
-            assertEquals(true, FeatureFlagLevels.isCornerModelEnabled(it, cornerOnly), it)
-            assertEquals(true, FeatureFlagLevels.isLiteRtEnabled(it, cornerOnly), it)
-        }
-        // A level alone never pulls the corner model or its LiteRT need into a build that ships.
-        listOf("release", "benchmark", "release011").forEach {
-            assertEquals(false, FeatureFlagLevels.isCornerModelEnabled(it, cornerOnly), it)
-            assertEquals(false, FeatureFlagLevels.isLiteRtEnabled(it, cornerOnly), it)
-        }
+        // GH #559: Case recognition reads the Guided Scan, so its level never pulls in a model.
+        val caseOnly = base + ("CASE_RECOGNITION" to "GA")
+        assertEquals(false, FeatureFlagLevels.isContinuousModelEnabled(caseOnly))
+        assertEquals(false, FeatureFlagLevels.isLiteRtEnabled(caseOnly))
     }
 
     @Test

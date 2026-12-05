@@ -95,7 +95,6 @@ import dev.cubentia.domain.recognition.Coaching
 import dev.cubentia.domain.recognition.FaceSample
 import dev.cubentia.domain.recognition.GuidedScanPlan
 import dev.cubentia.domain.recognition.Lab
-import dev.cubentia.domain.recognition.QuickScanPlan
 import dev.cubentia.domain.recognition.ScanStep
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -155,14 +154,6 @@ internal sealed interface GuidedScanPhase {
      * face* and *Enter colors instead*. No camera, no torch; the map built so far is kept for both actions.
      */
     data object QuickScanUnavailable : QuickScan
-
-    data class CornerViewfinder(
-        val hold: Int,
-        val captured: List<FaceSample> = emptyList(),
-        val coaching: Coaching? = null,
-        val prompt: ContentText? = null,
-        val totalHolds: Int = QuickScanPlan.holds.size,
-    ) : GuidedScanPhase
 
     /** The camera rationale, before any system dialog. */
     data object Rationale : GuidedScanPhase
@@ -249,7 +240,6 @@ internal class FrozenCapture(
     val id: Long,
     val face: Face,
     val image: ImageBitmap?,
-    val shrink: Boolean = true,
 )
 
 private const val VIEWFINDER_HEIGHT_FRACTION = 0.45f
@@ -296,7 +286,7 @@ internal fun GuidedScanScreen(
      * The torch control's state in the continuous Quick Scan (Story 10.32) and the calibration phase (Story 10.21); null
      * shows no control (no flash unit).
      */
-    cornerTorch: Boolean? = null,
+    torch: Boolean? = null,
     /** Story 10.21: whether the calibration phase's *Keep* is enabled (false while a torch change is pending). */
     keepEnabled: Boolean = true,
     /** Story 10.34: the debug Quick Scan session recording's controls on the continuous scan; null without a session. */
@@ -315,19 +305,6 @@ internal fun GuidedScanScreen(
                         onClick = actions.onClose,
                         modifier = Modifier.testTag("scanClose"),
                     ) { Text(strings.resolve(ContentText("btn.scan.close"))) }
-                    if (phase is GuidedScanPhase.CornerViewfinder && phase.totalHolds == 2) {
-                        Text(
-                            strings.resolve(ContentText("msg.quick-scan.counter", mapOf("n" to phase.hold, "total" to phase.totalHolds))),
-                            Modifier
-                                .weight(
-                                    1f,
-                                ).padding(end = 8.dp)
-                                .semantics { liveRegion = LiveRegionMode.Polite }
-                                .testTag("quickScan:counter"),
-                            textAlign = TextAlign.End,
-                            style = if (phase.hold > 1) MaterialTheme.typography.titleLarge else LocalCubentiaTextStyles.current.data,
-                        )
-                    }
                 }
             }
             when (phase) {
@@ -336,7 +313,7 @@ internal fun GuidedScanScreen(
                         continuous,
                         strings,
                         actions,
-                        cornerTorch,
+                        torch,
                         viewfinder,
                         sessionOverlay,
                         quickScanActionsEnabled,
@@ -355,11 +332,11 @@ internal fun GuidedScanScreen(
 
                 is GuidedScanPhase.Calibration -> {
                     // Story 10.21: the same torch toggle, locked from the first kept swatch until saved or left.
-                    val torch =
-                        cornerTorch?.let { on ->
+                    val control =
+                        torch?.let { on ->
                             TorchControl(on, strings, actions.onToggleTorch, enabled = !GuidedScanFlow.torchLocked(phase))
                         }
-                    CalibrationViewfinder(phase, strings, actions, offerEnterColors, viewfinder, torch, keepEnabled)
+                    CalibrationViewfinder(phase, strings, actions, offerEnterColors, viewfinder, control, keepEnabled)
                 }
 
                 is GuidedScanPhase.Review -> {
@@ -398,19 +375,6 @@ internal fun GuidedScanScreen(
                             Text(strings.resolve(ContentText("btn.scan.enter-colors-instead")))
                         }
                     }
-                }
-
-                is GuidedScanPhase.CornerViewfinder -> {
-                    Viewfinder(
-                        GuidedScanPhase.Viewfinder(captured = phase.captured, coaching = phase.coaching, step = null),
-                        strings,
-                        actions,
-                        frozen,
-                        offerEnterColors,
-                        viewfinder,
-                        cornerHold = phase.hold,
-                        cornerPrompt = phase.prompt,
-                    )
                 }
 
                 is GuidedScanPhase.Viewfinder -> {
@@ -521,8 +485,6 @@ private fun Viewfinder(
     frozen: FrozenCapture?,
     offerEnterColors: Boolean,
     preview: @Composable () -> Unit,
-    cornerHold: Int? = null,
-    cornerPrompt: ContentText? = null,
     /** GH #313: the plain Guided viewfinder's *Close*, set beside *Capture*; null leaves *Close* out of the panel. */
     onClose: (() -> Unit)? = null,
     /** GH #313: the plain Guided viewfinder's "Face n of 6", set beside the face prompt. */
@@ -530,18 +492,12 @@ private fun Viewfinder(
 ) {
     val geometry = remember { ViewfinderGeometry() }
     val highlighted = setOfNotNull(phase.step?.face)
-    val showCorner = cornerHold != null || frozen?.shrink == false
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { geometry.origin = it.boundsInRoot().topLeft }) {
         val wide = scanTwoPane(maxWidth, maxHeight)
         if (wide) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    CameraArea(
-                        geometry,
-                        preview,
-                        showCorner,
-                        captureHighlight = frozen != null && showCorner,
-                    )
+                    CameraArea(geometry, preview)
                 }
                 Column(
                     Modifier
@@ -551,13 +507,9 @@ private fun Viewfinder(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (cornerHold == null) {
-                        PromptRow(phase, strings, progress)
-                    } else {
-                        CornerPrompt(cornerHold, strings, cornerPrompt)
-                    }
+                    PromptRow(phase, strings, progress)
                     CoachingLine(phase, strings)
-                    if (cornerPrompt == null) MiniNet(phase, geometry, Modifier.weight(1f).fillMaxWidth(), highlighted)
+                    MiniNet(phase, geometry, Modifier.weight(1f).fillMaxWidth(), highlighted)
                     CaptureButtons(phase, strings, actions, onClose)
                     if (offerEnterColors) EnterColorsButton(strings, actions.onEnterColors)
                 }
@@ -572,25 +524,16 @@ private fun Viewfinder(
                     maxHeight * VIEWFINDER_HEIGHT_FRACTION
                 }
             Column(Modifier.fillMaxSize()) {
-                if (cornerHold == null) {
-                    PromptRow(phase, strings, progress, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
-                } else {
-                    CornerPrompt(cornerHold, strings, cornerPrompt)
-                }
+                PromptRow(phase, strings, progress, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
                 Box(Modifier.fillMaxWidth().height(cameraHeight)) {
-                    CameraArea(
-                        geometry,
-                        preview,
-                        showCorner,
-                        captureHighlight = frozen != null && showCorner,
-                    )
+                    CameraArea(geometry, preview)
                 }
                 CoachingLine(phase, strings)
                 Column(
                     Modifier.weight(1f).fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (cornerPrompt == null) MiniNet(phase, geometry, Modifier.weight(1f).fillMaxWidth(), highlighted)
+                    MiniNet(phase, geometry, Modifier.weight(1f).fillMaxWidth(), highlighted)
                     CaptureButtons(phase, strings, actions, onClose)
                     if (offerEnterColors) EnterColorsButton(strings, actions.onEnterColors)
                 }
@@ -605,8 +548,6 @@ private fun Viewfinder(
 private fun CameraArea(
     geometry: ViewfinderGeometry,
     preview: @Composable () -> Unit,
-    corner: Boolean = false,
-    captureHighlight: Boolean = false,
     torch: TorchControl? = null,
 ) {
     BoxWithConstraints(
@@ -619,35 +560,20 @@ private fun CameraArea(
     ) {
         preview()
         val side = minOf(maxWidth, maxHeight) * FrameReader.GRID_FRACTION.toFloat()
-        if (corner) {
-            CornerOutline(
-                modifier = Modifier.fillMaxSize().onGloballyPositioned { geometry.grid = it.boundsInRoot() },
-            )
-        } else {
-            Canvas(
-                Modifier
-                    .align(Alignment.Center)
-                    .size(side)
-                    .onGloballyPositioned { geometry.grid = it.boundsInRoot() }
-                    .testTag("scanGrid"),
-            ) {
-                val stroke = 2.dp.toPx()
-                drawRect(UiColor.White, Offset.Zero, Size(size.width, size.height), style = Stroke(stroke))
-                for (line in 1..2) {
-                    val at = size.width * line / SIDE
-                    drawLine(UiColor.White, Offset(at, 0f), Offset(at, size.height), stroke)
-                    drawLine(UiColor.White, Offset(0f, at), Offset(size.width, at), stroke)
-                }
+        Canvas(
+            Modifier
+                .align(Alignment.Center)
+                .size(side)
+                .onGloballyPositioned { geometry.grid = it.boundsInRoot() }
+                .testTag("scanGrid"),
+        ) {
+            val stroke = 2.dp.toPx()
+            drawRect(UiColor.White, Offset.Zero, Size(size.width, size.height), style = Stroke(stroke))
+            for (line in 1..2) {
+                val at = size.width * line / SIDE
+                drawLine(UiColor.White, Offset(at, 0f), Offset(at, size.height), stroke)
+                drawLine(UiColor.White, Offset(0f, at), Offset(size.width, at), stroke)
             }
-        }
-        if (captureHighlight) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                    .border(4.dp, MaterialTheme.colorScheme.primary)
-                    .testTag("quickScan:captureFlash"),
-            )
         }
         if (torch != null) TorchButton(torch, Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
@@ -756,7 +682,7 @@ private fun FrozenOverlay(
     LaunchedEffect(frozen.id) {
         if (hapticsOn) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
         delay(CaptureFreeze.FREEZE_MS)
-        if (frozen.shrink && !reduceMotion) progress.animateTo(1f, tween(SHRINK_MS))
+        if (!reduceMotion) progress.animateTo(1f, tween(SHRINK_MS))
         end(frozen.id)
     }
     val image = frozen.image ?: return
@@ -799,7 +725,6 @@ internal fun coachingKey(coaching: Coaching): String =
         Coaching.MOVE_RIGHT -> "msg.scan.coach.move-right"
         Coaching.MOVE_UP -> "msg.scan.coach.move-up"
         Coaching.MOVE_DOWN -> "msg.scan.coach.move-down"
-        Coaching.PLAIN_LIGHT_SURFACE -> "msg.scan.plain-light-surface"
     }
 
 /** "Face 2 of 6" (a Quick Check: "Face 1 of 2") in the first round; "Again: face 1 of 2" in the re-prompt round. */
@@ -884,70 +809,6 @@ internal fun promptColorName(
     name: String,
     locale: Locale,
 ): String = name.lowercase(locale)
-
-@Composable
-internal fun CornerPrompt(
-    hold: Int,
-    strings: ContentStrings,
-    casePrompt: ContentText? = null,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(8.dp).testTag("scanPrompt"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val prompt = casePrompt ?: ContentText(if (hold == 1) "msg.recognize.hold-first" else "msg.recognize.hold-second")
-        // Re-prompts replace this text: TalkBack announces the change.
-        Text(
-            strings.resolve(prompt),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-@Composable
-internal fun CornerOutline(
-    modifier: Modifier,
-    detectedCornerQuads: List<List<CornerPoint>> = emptyList(),
-) {
-    val detectedColor = MaterialTheme.colorScheme.primary
-    Canvas(
-        modifier.testTag(if (detectedCornerQuads.isEmpty()) "quickScan:outline" else "quickScan:detectedOutline"),
-    ) {
-        // Always draw the 3-line Y guide so it never disappears or flickers during detection.
-        val zone = minOf(size.width, size.height) * FrameReader.GRID_FRACTION.toFloat()
-        val arm = zone * 0.46f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val guideStroke = 2.5.dp.toPx()
-        val guideOutline = 4.5.dp.toPx()
-        val guideColor = UiColor.White.copy(alpha = 0.68f)
-        val centerPt = Offset(cx, cy)
-        val arms =
-            listOf(-150, -30, 90).map { deg ->
-                val rad = deg * kotlin.math.PI / 180.0
-                Offset(cx + (kotlin.math.cos(rad) * arm).toFloat(), cy + (kotlin.math.sin(rad) * arm).toFloat())
-            }
-        arms.forEach { end ->
-            drawLine(UiColor.Black.copy(alpha = 0.50f), centerPt, end, guideOutline)
-            drawLine(guideColor, centerPt, end, guideStroke)
-        }
-        if (detectedCornerQuads.isNotEmpty()) {
-            detectedCornerQuads.forEach { quad ->
-                if (quad.size == 4) {
-                    val pts = quad.map { Offset((it.x * size.width).toFloat(), (it.y * size.height).toFloat()) }
-                    for (i in 0..3) {
-                        val a = pts[i]
-                        val b = pts[(i + 1) % 4]
-                        drawLine(UiColor.Black, a, b, 4.dp.toPx())
-                        drawLine(detectedColor, a, b, 2.dp.toPx())
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun Swatch(

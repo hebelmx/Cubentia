@@ -335,7 +335,6 @@ private fun ShellContent(
             placement,
             entryLevel,
             course,
-            placementMatcher,
             progressEvents,
             placementScan,
             modifier,

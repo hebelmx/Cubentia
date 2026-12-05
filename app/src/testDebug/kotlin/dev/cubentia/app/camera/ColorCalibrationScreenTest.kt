@@ -128,7 +128,7 @@ class ColorCalibrationScreenTest {
                         onKeep = { phase = phase.copy(session = phase.session.keep()) },
                         onToggleTorch = { toggles++ },
                     ),
-                    cornerTorch = torch,
+                    torch = torch,
                 )
             }
         }
@@ -154,7 +154,7 @@ class ColorCalibrationScreenTest {
         val phase = GuidedScanPhase.Calibration().let { it.copy(session = it.session.offer(CellReading(Lab(55.0, -60.0, 40.0), true))) }
         rule.setContent {
             CubentiaTheme {
-                GuidedScanScreen(phase, strings, GuidedScanActions(onKeep = { kept++ }), cornerTorch = true, keepEnabled = keepEnabled)
+                GuidedScanScreen(phase, strings, GuidedScanActions(onKeep = { kept++ }), torch = true, keepEnabled = keepEnabled)
             }
         }
         rule.onNodeWithTag("calibration:keep").assertIsNotEnabled()

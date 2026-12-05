@@ -29,7 +29,7 @@ import kotlin.math.sqrt
 internal object GuidedScanFlow {
     /**
      * GH #501 (PO decision 2026-12-03): what a classifying reader takes of a calibration just [saved] from its screen:
-     * Quick Scan's review, retakes and face-by-face hand-over, Case capture, the Guided 6-face Scan and Quick Check.
+     * Quick Scan's review, retakes and face-by-face hand-over, the Guided 6-face Scan and Quick Check.
      * One saved with the torch lit is not taken: they keep the torch-less one they already read. Their opening load asks
      * the repository for the torch-less one. The continuous live fallback and the calibration screen do not come here.
      */
@@ -176,7 +176,7 @@ internal object GuidedScanFlow {
     /**
      * The stickers a fallback to the Editor carries from [phase] (GH #321): the review's (the Learner's fixes included),
      * also from a retake or calibration opened from review; else the stickers [ScanReview.fromSamples] reads from the
-     * viewfinder's captured and kept faces or Case capture's corner view's captured ones, with [saved]. Null with no captured face,
+     * viewfinder's captured and kept faces, with [saved]. Null with no captured face,
      * and for the rationale, denial and unavailable cards and the continuous Quick Scan (whose stickers come from its
      * exported hand-off instead). Never filled from an expected state (AD-5).
      */
@@ -196,10 +196,6 @@ internal object GuidedScanFlow {
 
             is GuidedScanPhase.Viewfinder -> {
                 phase.fromReview?.review?.stickers ?: read(phase.kept + phase.captured)
-            }
-
-            is GuidedScanPhase.CornerViewfinder -> {
-                read(phase.captured)
             }
 
             is GuidedScanPhase.QuickScan, GuidedScanPhase.Rationale, is GuidedScanPhase.Denied, GuidedScanPhase.Unavailable -> {
@@ -252,18 +248,10 @@ internal object GuidedScanFlow {
             retake = quickCheck && controller.repeating,
         )
 
-    fun phaseOf(case: dev.cubentia.domain.recognition.CaseCaptureController): GuidedScanPhase.CornerViewfinder =
-        GuidedScanPhase.CornerViewfinder(
-            hold = case.hold.coerceAtMost(case.corners),
-            coaching = case.coaching,
-            prompt = case.prompt,
-            totalHolds = case.corners,
-        )
-
     /**
      * The torch control [phase] shows: the Learner's choice [torchOn] in the continuous Quick Scan (Story 10.32) and in
      * the calibration phase (Story 10.21) on a camera with a flash unit; null (no control, no torch copy) without a flash
-     * unit, before the camera is known, or in any other phase (Case capture, the Guided grid and the hand-over included).
+     * unit, before the camera is known, or in any other phase (the Guided grid and the hand-over included).
      */
     fun torchControl(
         phase: GuidedScanPhase,

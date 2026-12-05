@@ -31,8 +31,8 @@ import org.gradle.kotlin.dsl.register
  * debug-signed so it installs, and profileable from shell only through its own manifest.
  *
  * With `-Pcubentia.cornerR8=true` only, also creates `cornerR8` (Story 10.18 / 10.31): release R8 + keep rules with
- * the LiteRT flags raised, debug-signed, made the `testBuildType` so `LiteRtCornerDetectorDeviceTest` and
- * `LiteRtStickerCenterDetectorDeviceTest` prove LiteRT inference survives R8. With `-Pcubentia.release011=true` only,
+ * the LiteRT flags raised, debug-signed, made the `testBuildType` so
+ * `LiteRtStickerCenterDetectorDeviceTest` proves LiteRT inference survives R8. With `-Pcubentia.release011=true` only,
  * also creates `release011` (Story 10.31): the opt-in minified 0.11.0 camera release profile without test keep rules.
  * Neither opt-in build type ever ships in the default build.
  *
@@ -96,9 +96,8 @@ class ReleaseConventionPlugin : Plugin<Project> {
                         ) {}
                     }
                     if (cornerR8) {
-                        // Story 10.18 / 10.31: R8-minified like release, both LiteRT flags raised, debug-signed, and the
-                        // instrumented test build type so LiteRtCornerDetectorDeviceTest + LiteRtStickerCenterDetectorDeviceTest
-                        // run against R8 output.
+                        // Story 10.18 / 10.31: R8-minified like release, the LiteRT flag raised, debug-signed, and the
+                        // instrumented test build type so LiteRtStickerCenterDetectorDeviceTest runs against R8 output.
                         buildTypes.create(CORNER_R8) {
                             initWith(release)
                             signingConfig = signingConfigs.getByName("debug")
@@ -112,7 +111,7 @@ class ReleaseConventionPlugin : Plugin<Project> {
                         testBuildType = CORNER_R8
                     }
                     if (release011) {
-                        // Story 10.31: opt-in minified 0.11.0-profile build (the release levels; no corner model) without test keep
+                        // Story 10.31: opt-in minified 0.11.0-profile build (the release levels) without test keep
                         // rules, for measuring real Play-delivered AAB/APK size and gates.
                         buildTypes.create(RELEASE_011) {
                             initWith(release)
@@ -147,11 +146,7 @@ class ReleaseConventionPlugin : Plugin<Project> {
                                 sourceSet.kotlin.directories += "src/camera/continuous/kotlin"
                                 sourceSet.assets.directories += "src/camera/continuous/assets"
                             }
-                            if (FeatureFlagLevels.isCornerModelEnabled(buildType.name, levels)) {
-                                sourceSet.kotlin.directories += "src/camera/corner/kotlin"
-                                sourceSet.assets.directories += "src/camera/corner/assets"
-                            }
-                            if (FeatureFlagLevels.isLiteRtEnabled(buildType.name, levels)) {
+                            if (FeatureFlagLevels.isLiteRtEnabled(levels)) {
                                 dependencies.addProvider<MinimalExternalModuleDependency, ExternalModuleDependency>(
                                     "${buildType.name}Implementation",
                                     libs.library("litert"),
@@ -177,9 +172,6 @@ class ReleaseConventionPlugin : Plugin<Project> {
                         variant.sources.manifests.addStaticManifestFile("src/camera/AndroidManifest.xml")
                         if (flagLevels.isContinuousModelEnabled(variant.buildType)) {
                             variant.sources.manifests.addStaticManifestFile("src/camera/continuous/AndroidManifest.xml")
-                        }
-                        if (flagLevels.isCornerModelEnabled(variant.buildType)) {
-                            variant.sources.manifests.addStaticManifestFile("src/camera/corner/AndroidManifest.xml")
                         }
                         if (variant.debuggable) {
                             variant.sources.manifests.addStaticManifestFile("src/camera/debug/AndroidManifest.xml")
@@ -249,7 +241,7 @@ class ReleaseConventionPlugin : Plugin<Project> {
                         tasks.register<CheckCameraSizeTask>("checkCameraSize") {
                             group = "verification"
                             releaseReport.set(releaseSize.flatMap { it.report })
-                            val excludedClasses = CameraSizePolicy.debugOnlyClassGlobs + CameraSizePolicy.legacyCornerClassGlobs
+                            val excludedClasses = CameraSizePolicy.debugOnlyClassGlobs
                             if (!releaseHasContinuous) {
                                 val compile = tasks.named("compileDebugKotlin")
                                 dependsOn(compile)

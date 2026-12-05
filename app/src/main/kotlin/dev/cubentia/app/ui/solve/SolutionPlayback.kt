@@ -55,6 +55,7 @@ import dev.cubentia.app.ui.lesson.QuickCheckResultCard
 import dev.cubentia.app.ui.lesson.QuickCheckSuggestion
 import dev.cubentia.app.ui.lesson.rememberQuickCheckSuggestion
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
+import dev.cubentia.app.ui.playback.MoveNoteAnnouncer
 import dev.cubentia.app.ui.playback.MoveStrip
 import dev.cubentia.app.ui.playback.NET_ASPECT
 import dev.cubentia.app.ui.playback.NetPlayback
@@ -140,6 +141,9 @@ class SolutionPlaybackState private constructor(
 
     /** Whether a mismatch happened since the last *Done* (#298); UI state kept by [rememberSolutionPlaybackState]. */
     internal var quickCheckSuggestion: QuickCheckSuggestion = QuickCheckSuggestion()
+
+    /** Changes whenever the playback submits Moves to the cube, even when it ends on the same position. */
+    internal val submittedRevision: Long get() = playback.revision
 
     var session: SessionState by mutableStateOf(session)
         internal set
@@ -588,18 +592,22 @@ fun SolutionPlayback(
                 }
             }
         }
-        Column(
-            Modifier.fillMaxWidth().playbackControlsScroll(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-        ) {
-            key(state.isPhysical) { controls() }
-            PhysicalModeSwitch(
-                label = strings.resolve(ContentText("msg.physical.mode")),
-                checked = state.isPhysical,
-                onCheckedChange = { if (it) state.followOnMyCube() else state.switchToVirtual() },
-                modifier = Modifier.testTag("playback:physicalModeSwitch"),
-            )
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().playbackControlsScroll(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            ) {
+                key(state.isPhysical) { controls() }
+                PhysicalModeSwitch(
+                    label = strings.resolve(ContentText("msg.physical.mode")),
+                    checked = state.isPhysical,
+                    onCheckedChange = { if (it) state.followOnMyCube() else state.switchToVirtual() },
+                    modifier = Modifier.testTag("playback:physicalModeSwitch"),
+                )
+            }
+            // The note of either mode, from after the scrolling pane so the pane never hides it (GH #559).
+            MoveNoteAnnouncer(state, state.submittedRevision, state.position, state.note?.let(strings::resolve))
         }
     }
 }
@@ -643,8 +651,7 @@ private fun PhysicalPlaybackControls(
                     Modifier
                         .padding(
                             horizontal = Spacing.s4,
-                        ).testTag("playback:note")
-                        .semantics { liveRegion = LiveRegionMode.Polite },
+                        ).testTag("playback:note"),
             )
         }
 

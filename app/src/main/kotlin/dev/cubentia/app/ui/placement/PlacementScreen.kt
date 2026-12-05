@@ -36,7 +36,6 @@ import dev.cubentia.domain.content.Case
 import dev.cubentia.domain.content.Stage
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.Turn
-import dev.cubentia.domain.lastlayer.LastLayerMatcher
 import dev.cubentia.domain.tutor.PlacementOutcome
 import dev.cubentia.domain.text.Text as ContentText
 
@@ -47,7 +46,6 @@ internal fun PlacementScreen(
     strings: ContentStrings,
     stages: List<Stage>,
     twoLookStages: List<Stage>,
-    matcher: LastLayerMatcher?,
     cases: List<Case>,
     onAccept: (Stage, Boolean) -> Unit,
     onScanAgain: () -> Unit,
@@ -84,7 +82,7 @@ internal fun PlacementScreen(
 
                     is PlacementPhase.Editing -> {
                         Text(strings.resolve(phase.note), modifier = Modifier.testTag("placement:editorNote"))
-                        ManualCubeEditor(strings, { flow.editorAccepted(it, stages, matcher) }, Modifier.weight(1f), fresh = true)
+                        ManualCubeEditor(strings, flow::editorAccepted, Modifier.weight(1f), fresh = true)
                     }
 
                     is PlacementPhase.Choosing -> {

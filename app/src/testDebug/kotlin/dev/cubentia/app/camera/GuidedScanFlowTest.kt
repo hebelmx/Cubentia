@@ -804,10 +804,6 @@ class GuidedScanFlowTest {
             ScanReview.fromSamples(captured, null).stickers,
             GuidedScanFlow.fallbackStickers(GuidedScanPhase.Viewfinder(kept = captured.take(1), captured = captured.drop(1)), null),
         )
-        assertEquals(
-            ScanReview.fromSamples(captured, null).stickers,
-            GuidedScanFlow.fallbackStickers(GuidedScanPhase.CornerViewfinder(hold = 1, captured = captured), null),
-        )
         // A partial scan cannot pose faces: every non-center sticker is unset, centers stay home colors.
         checkNotNull(read).forEachIndexed { i, color ->
             assertEquals(if (i % 9 == 4) Color.home(Face.entries[i / 9]) else null, color)
@@ -817,7 +813,6 @@ class GuidedScanFlowTest {
     @Test fun `no captured face, a denial or the rationale carries no stickers`() {
         listOf(
             GuidedScanPhase.Viewfinder(),
-            GuidedScanPhase.CornerViewfinder(hold = 0),
             GuidedScanPhase.Viewfinder(handOver = true),
             GuidedScanPhase.Rationale,
             GuidedScanPhase.Denied(permanent = false),

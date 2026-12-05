@@ -148,7 +148,6 @@ object ScanDiagnostics {
 
     fun onRecognizeRun(
         result: Recognition?,
-        captures: Int?,
         captureOutcome: String = "-",
     ) = Unit
 

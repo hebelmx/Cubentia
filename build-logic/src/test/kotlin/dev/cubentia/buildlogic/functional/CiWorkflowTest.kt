@@ -120,6 +120,7 @@ class CiWorkflowTest {
             ":app:checkRelease011SdkDenylist",
             ":app:checkCameraSize",
             CENTER_MODEL_TESTS,
+            GHOST_PIXEL_TEST,
             "./gradlew :app:checkPrivacyFacts",
             RELEASE_LINT_AND_ALIGNMENT,
             RELEASE_UNIT_TESTS,
@@ -143,6 +144,25 @@ class CiWorkflowTest {
         val optIn = runs.single { it.contains("cubentia.releaseUnitTests") }
         assertEquals(RELEASE_UNIT_TESTS, optIn.trim())
         assertTrue("cubentia.releaseUnitTests" !in releaseWorkflow, "release.yml must not opt in")
+    }
+
+    /** GH #559: the ghost-outline pixel test runs on every code PR, not only compiles, and its failure blocks the merge. */
+    @Test
+    fun `ci runs the ghost outline pixel test on an emulator and gates on it`() {
+        val job = allJobs.single { it.first == "ghost-outline-pixels" }.second
+        assertTrue(job.contains("if: needs.static-checks.outputs.tier3 == 'true'"), job)
+        assertTrue(job.contains("reactivecircus/android-emulator-runner@"), job)
+        assertTrue(
+            job.contains(
+                "script: ./gradlew :app:connectedDebugAndroidTest " +
+                    "-Pandroid.testInstrumentationRunnerArguments.class=$GHOST_PIXEL_TEST",
+            ),
+            job,
+        )
+        // A renamed or moved class would leave a run that selects no test.
+        assertTrue(File("../app/src/androidTest/kotlin/${GHOST_PIXEL_TEST.replace('.', '/')}.kt").isFile)
+        val gatekeeper = allJobs.single { it.first == "build" }.second
+        assertTrue(gatekeeper.contains("\"ghost-outline-pixels:\${{ needs.ghost-outline-pixels.result }}\""), gatekeeper)
     }
 
     @Test
@@ -249,6 +269,7 @@ class CiWorkflowTest {
     }
 
     private companion object {
+        const val GHOST_PIXEL_TEST = "dev.cubentia.app.render.CubeGhostOutlinePixelTest"
         const val CENTER_MODEL_TESTS = "python3 -m unittest discover -s tools/center-model -p 'test_*.py'"
         const val RELEASE_LINT_AND_ALIGNMENT =
             "./gradlew :app:lintRelease :app:checkReleaseElfAlignment :app:checkBenchmarkElfAlignment"

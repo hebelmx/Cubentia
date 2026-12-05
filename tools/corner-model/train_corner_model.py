@@ -21,7 +21,7 @@ import corner_index
 from render_cube import FixtureAssets, generate_dataset, load_live_fixtures
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUTPUT = REPO_ROOT / "app/src/camera/corner/assets/corner_keypoints.tflite"
+DEFAULT_OUTPUT = REPO_ROOT / "tools/corner-model/corner_keypoints.tflite"
 DEFAULT_FIXTURES_LIVE = REPO_ROOT / "Fixtures/live"
 DEFAULT_FIXTURES_CORNER = REPO_ROOT / "Fixtures/corner"
 

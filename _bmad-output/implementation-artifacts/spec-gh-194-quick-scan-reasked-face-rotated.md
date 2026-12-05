@@ -17,13 +17,6 @@ deferred:
     location: >-
       core/domain/src/main/kotlin/dev/cubentia/domain/recognition/QuickScan.kt
     severity: medium (unverified)
-  - summary: >-
-      Recognize (Story 11.3) last-layer sticker order is checked only by reasoning plus the shared corner-frame projection test.
-    evidence: |-
-      ScanAssembler.lastLayerView maps corner top cells 7,6 / 5,8 / 1,2 / 3,0 to LastLayerView blocks F/R/B/L, consistent with the net-frame top the projection test proves; no projection-based Recognize test or device run confirms it. A projection test feeding CornerReader output into lastLayerView, or a device session, settles it.
-    location: >-
-      core/domain/src/main/kotlin/dev/cubentia/domain/recognition/ScanAssembler.kt
-    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -126,3 +119,7 @@ Status: done
 **Verification:** `./gradlew :core:domain:test` (QuickScanController 14/14, ScanAssembler, GuidedScan, CaseCapture) pass; `./gradlew :app:testDebugUnitTest` CornerLocatorTest 4/4, QuickScanRouteTest 4/4 pass; the new route test fails with the fix removed; `./gradlew spotlessCheck build` BUILD SUCCESSFUL.
 
 **Residual risks:** A re-asked face whose freed turns give several valid states, or a corner face that is itself misread, still goes to review as before. The device screenshots suggest the Lenovo grid U capture was taken while the cube was held as a corner; a non-flat capture is a read problem this change cannot fix. Needs a device session (Lenovo + S24).
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "Recognize (Story 11.3) last-layer sticker order is checked only by reasoning plus the shar...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).

@@ -55,7 +55,6 @@ private val EMPTY_STATS =
 internal data class ScanFrame(
     val stats: dev.cubentia.domain.recognition.FrameStats,
     val rotationDegrees: Int,
-    val corner: CornerFrame? = null,
     val continuous: ContinuousFrame? = null,
     /** GH #390: no frame came out of the continuous analyzer and its detector is unavailable; nothing else is set. */
     val detectorFailed: Boolean = false,
@@ -81,8 +80,6 @@ internal interface ScanFrameSource {
         engine: ContinuousScanEngine?,
         analyzing: () -> Boolean,
     ) = Unit
-
-    fun cornerMode(enabled: Boolean) = Unit
 
     /**
      * Story 10.37 E9: where the continuous Quick Scan reads the Learner's persisted calibration, on the analyzer thread for
@@ -169,12 +166,7 @@ private class BoundCubeMeteringCamera(
 
 internal class CameraXFrameSource
     @Inject
-    constructor(
-        private val cornerDetector: Optional<CornerDetector>,
-    ) : ScanFrameSource {
-        @VisibleForTesting
-        internal constructor() : this(Optional.empty())
-
+    constructor() : ScanFrameSource {
         private lateinit var context: Context
         private lateinit var owner: ComponentActivity
         private lateinit var analyzerExecutor: ExecutorService
@@ -585,7 +577,7 @@ internal class CameraXFrameSource
         private fun applyTorch(force: Boolean) {
             val bound = camera ?: return
             val hasFlash = bound.cameraInfo.hasFlashUnit()
-            val lit = torchLit(hasFlash, torchWanted, torchSuspended, corner, calibrating, continuous != null)
+            val lit = torchLit(hasFlash, torchWanted, torchSuspended, calibrating, continuous != null)
             if (flashReported != hasFlash || force) {
                 flashReported = hasFlash
                 ScanDiagnostics.onTorch(hasFlash, lit)
@@ -734,17 +726,11 @@ internal class CameraXFrameSource
                 }
         }
 
-        @Volatile private var corner = false
-
         /** Story 10.21: the calibration phase is shown, where the torch may be lit. */
         @Volatile private var calibrating = false
 
         override fun calibrationMode(enabled: Boolean) {
             calibrating = enabled
-        }
-
-        override fun cornerMode(enabled: Boolean) {
-            corner = enabled
         }
 
         @VisibleForTesting
@@ -836,37 +822,6 @@ internal class CameraXFrameSource
             val rotation = image.imageInfo.rotationDegrees
             val crop = image.cropRect
             val grid = ViewfinderGrid.inFrame(width.toDouble(), height.toDouble(), crop.left, crop.top, crop.right, crop.bottom, rotation)
-            if (corner) {
-                meteringGrid = MeteringGrid(image.width, image.height, grid)
-                val detector = cornerDetector.orElse(CornerLocator)
-                val reading =
-                    CornerReader.read(
-                        with(FrameReader) { image.asYuvFrame() },
-                        CornerGuide(grid, rotation),
-                        detector,
-                    )
-                applyTorch(force = false)
-                val viewQuads =
-                    reading.frameQuads.map { quad ->
-                        quad.map { p ->
-                            val (vx, vy) =
-                                ViewfinderGrid.frameToViewFraction(
-                                    p.x,
-                                    p.y,
-                                    width.toDouble(),
-                                    height.toDouble(),
-                                    crop.left,
-                                    crop.top,
-                                    crop.right,
-                                    crop.bottom,
-                                    rotation,
-                                )
-                            CornerPoint(vx, vy)
-                        }
-                    }
-                deliver(ScanFrame(EMPTY_STATS, rotation, corner = reading.copy(normalizedQuads = viewQuads)))
-                return
-            }
             // Story 10.21: the calibration phase keeps the torch as wanted (re-applied when it drifted after a reopen).
             if (calibrating) applyTorch(force = false)
             val reading = FrameReader.locate(image, grid, rotation)
@@ -879,7 +834,7 @@ internal class CameraXFrameSource
 
         /**
          * AF/AE/AWB on the accepted Guided face lattice, falling back to the drawn grid when the frame is rejected.
-         * Corner mode uses the drawn grid for centre metering. The point's size is a share of the frame's longer side, so the metered
+         * The point's size is a share of the frame's longer side, so the metered
          * region stays inside the grid. The lock cancels after [METERING_LOCK_SECONDS] so continuous AF resumes when the
          * cube moves nearer or farther (PO 2026-11-16).
          */
@@ -899,7 +854,7 @@ internal class CameraXFrameSource
             startGridMetering { bound.cameraControl.startFocusAndMetering(action) }
         }
 
-        /** [start]s a grid metering action (Guided, calibration, Case capture). */
+        /** [start]s a grid metering action (Guided, calibration). */
         @VisibleForTesting
         internal fun startGridMetering(start: () -> Unit) {
             // GH #477: outside continuous it replaces the cube regions, so a cube cancel still owed would cancel it instead.
@@ -915,17 +870,16 @@ internal class CameraXFrameSource
 
             /**
              * Whether the torch is physically lit: only on a camera with a flash unit, when wanted and not suspended (the
-             * app in the background), and only in a view that may light it: Case capture's corner view, the calibration
-             * phase or the continuous Quick Scan (Story 10.32).
+             * app in the background), and only in a view that may light it: the calibration phase or the continuous Quick
+             * Scan (Story 10.32).
              */
             internal fun torchLit(
                 hasFlash: Boolean,
                 wanted: Boolean,
                 suspended: Boolean,
-                corner: Boolean,
                 calibrating: Boolean,
                 continuous: Boolean,
-            ): Boolean = hasFlash && wanted && !suspended && (corner || calibrating || continuous)
+            ): Boolean = hasFlash && wanted && !suspended && (calibrating || continuous)
 
             /** The torch is re-applied at most this often when it drifted from what is wanted. */
             const val TORCH_RETRY_MS = 1000L
@@ -954,7 +908,7 @@ internal class CameraXFrameSource
                     ).setAutoCancelDuration(METERING_LOCK_SECONDS, TimeUnit.SECONDS)
                     .build()
 
-            /** Every Guided, calibration and Case capture metering request meters AF, AE and AWB. */
+            /** Every Guided and calibration metering request meters AF, AE and AWB. */
             internal fun meteringFlags(): Int = FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
 
             /** GH #477: the cube meters exposure, and focus too when [focus]; white balance is left alone. */

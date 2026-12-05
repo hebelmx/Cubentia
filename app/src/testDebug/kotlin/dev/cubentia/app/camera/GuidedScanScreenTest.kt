@@ -144,7 +144,7 @@ class GuidedScanScreenTest {
         rule.setContent {
             CubentiaTheme {
                 GuidedScanScreen(
-                    GuidedScanPhase.CornerViewfinder(hold = 1, captured = greenCaptured),
+                    GuidedScanPhase.Continuous,
                     strings,
                     GuidedScanActions(),
                     confirmDiscard = true,

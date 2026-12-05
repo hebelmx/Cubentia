@@ -51,6 +51,7 @@ import dev.cubentia.app.preferences.LocalRenderStyle
 import dev.cubentia.app.ui.lesson.DemonstrationStage
 import dev.cubentia.app.ui.lesson.NotationChip
 import dev.cubentia.app.ui.lesson.rememberDemonstrationPlayerState
+import dev.cubentia.app.ui.playback.MoveNoteAnnouncer
 import dev.cubentia.app.ui.playback.PlaybackFrameLoop
 import dev.cubentia.app.ui.playback.PlaybackTransport
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -248,6 +249,8 @@ fun AlgorithmDetailScreen(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { controls() }
             }
         }
+        // After either layout, so no scrolling pane hides the note from the accessibility tree (GH #559).
+        MoveNoteAnnouncer(state, state.submittedRevision, state.position, state.settledMove?.let { strings.resolve(MoveNote.of(it)) })
     }
 }
 

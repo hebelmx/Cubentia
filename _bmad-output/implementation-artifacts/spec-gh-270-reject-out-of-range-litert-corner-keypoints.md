@@ -7,21 +7,7 @@ review_loop_iteration: 0
 followup_review_recommended: false
 context: []
 warnings: []
-deferred:
-  - summary: >-
-      decode() rejections are silent and indistinguishable (size, non-finite, out-of-range, low presence, geometry all return null with no log).
-    evidence: |-
-      Pre-existing design; LiteRtCornerDetector.locate passes null through without logging, so a mis-exported model is invisible in device diag logs.
-    location: >-
-      app/src/camera/corner/kotlin/dev/cubentia/app/camera/corner/LiteRtCornerDetector.kt:55
-    severity: low
-  - summary: >-
-      The output.size < OUTPUT_FLOATS guard and oversized buffers (extra values ignored) have no unit test.
-    evidence: |-
-      Pre-existing guard in decode(); neither old nor new CornerModelTransformTest cases exercise undersized or oversized output arrays.
-    location: >-
-      app/src/camera/corner/kotlin/dev/cubentia/app/camera/corner/CornerModelTransform.kt
-    severity: low
+deferred: []
 baseline_revision: '715ad9bd255f7f67026f48b690b462fde4052fed'
 ---
 
@@ -113,4 +99,10 @@ Status: done
 
 **Verification:** `./gradlew :app:testDebugUnitTest --tests 'dev.cubentia.app.camera.CornerModelTransformTest' spotlessCheck` -- BUILD SUCCESSFUL; JUnit XML: 7 tests, 0 failures, 0 skipped. Range-check removal made the presence and "range alone" tests fail (implementer check).
 
-**Residual risks:** The near-edge test relies on tuned fixture values (cube scale 1.5, 0.06 edge window); changes to `projectCube` or `isValidCubeGeometry` may require retuning. Full `./gradlew build` was not run locally; CI will gate it.
+**Residual risks:** Full `./gradlew build` was not run locally; CI will gate it.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "decode() rejections are silent and indistinguishable (size, non-finite, out-of-range, low...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- "The output.size < OUTPUT_FLOATS guard and oversized buffers (extra values ignored) have no...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- The residual risk about the near-edge corner test was removed: the code and test are gone (same change).

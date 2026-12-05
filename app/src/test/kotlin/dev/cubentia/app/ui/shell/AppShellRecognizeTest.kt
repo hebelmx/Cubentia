@@ -3,6 +3,7 @@ package dev.cubentia.app.ui.shell
 import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,7 +20,6 @@ import androidx.compose.ui.test.performScrollTo
 import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.content.LessonCatalog
 import dev.cubentia.app.preferences.PreferenceStore
-import dev.cubentia.app.scan.CaseCaptureOutcome
 import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.app.session.SessionHost
 import dev.cubentia.app.session.TickingClock
@@ -33,18 +33,17 @@ import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.application.port.FeatureFlag
 import dev.cubentia.application.port.FeatureFlags
 import dev.cubentia.application.port.FlagLevel
+import dev.cubentia.application.usecase.Recognition
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
-import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.cube.Orientation
 import dev.cubentia.domain.lastlayer.CaseStateResult
 import dev.cubentia.domain.lastlayer.LastLayerMatcher
-import dev.cubentia.domain.recognition.CornerView
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -101,31 +100,53 @@ class AppShellRecognizeTest {
         rule.onNodeWithTag("recognize:match").assertIsDisplayed()
     }
 
+    /** A whole cube names one Case, so the shared ambiguous and no-fit results are rendered on their own. */
     @Test
-    fun ambiguousAndNoFitOfferDifferentRescansAndCancellationKeepsTheResult() {
-        launch()
-        val first = corner(Color.GREEN, Color.ORANGE)
-        val second = corner(Color.BLUE, Color.RED)
-        recognize { flow.onCapture(CaseCaptureOutcome.Captured(listOf(first, second))) }
+    fun ambiguousAndNoFitResultsOfferDifferentActions() {
+        val shown =
+            mutableStateOf<Recognition>(
+                Recognition.Several(
+                    content.bundle.cases
+                        .map { it.id }
+                        .toSet(),
+                ),
+            )
+        val opened = mutableListOf<Boolean>()
+        flow.editorAccepted(CubeState.SOLVED)
+        rule.setContent {
+            CubentiaTheme {
+                RecognizeScreen(
+                    RecognizePhase.Result(shown.value),
+                    CatalogState.Ready(content.bundle),
+                    flow,
+                    onScan = { requests++ },
+                    onPlacement = null,
+                    placementBeta = false,
+                    onOpen = { _, autoPlay -> opened += autoPlay },
+                )
+            }
+        }
         val count = content.bundle.cases.size
         rule.onNodeWithText("This could be one of $count cases").assertIsDisplayed()
         rule.onNodeWithText("OLL 1").performClick()
-        rule.onNodeWithTag("algorithmDetail:title").assertTextContains("OLL 1")
-        rule.onNodeWithTag("playback:playPause").assertContentDescriptionEquals("Play")
-        rule.runOnIdle { back.onBackPressed() }
-        rule.onNodeWithText("This could be one of $count cases").assertIsDisplayed()
+        assertEquals(listOf(false), opened)
         rule.onNodeWithText("Scan another angle").performClick()
         assertEquals(1, requests)
-        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Cancelled) }
-        rule.onNodeWithText("This could be one of $count cases").assertIsDisplayed()
 
-        recognize { flow.onCapture(CaseCaptureOutcome.Captured(listOf(first, first))) }
+        shown.value = Recognition.NoFit
         rule.onNodeWithText("I couldn't match this to a case. Try another angle or better light.").assertIsDisplayed()
         rule.onNodeWithText("Scan another angle").performClick()
         assertEquals(2, requests)
-        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Cancelled) }
         rule.onNodeWithText("Browse the Library").performClick()
-        rule.onNodeWithTag("library:recognize").assertIsDisplayed()
+        rule.runOnIdle { assertEquals(RecognizePhase.Idle, flow.phase.value) }
+    }
+
+    @Test
+    fun aCancelledScanKeepsTheResultAndBackToLibraryClosesIt() {
+        launch()
+        recognize { flow.editorAccepted(CubeState.SOLVED) }
+        rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Cancelled) }
+        rule.onNodeWithText("Your last layer is already solved.").assertIsDisplayed()
     }
 
     @Test
@@ -239,6 +260,7 @@ class AppShellRecognizeTest {
         // Fully mixed, so Placement suggests Stage 1 (a cube one or two turns from solved offers no Start).
         val moves = (Notation.parse("R2 U' F L2 D B' R U2 B2 D' L F2 U' R2 D2 L' B U2") as NotationResult.Parsed).moves
         rule.runOnIdle { placementFlow.onScanOutcome(ScanOutcome.Accepted(CubeState.SOLVED.apply(moves))) }
+        rule.waitUntil(5_000) { placementFlow.acceptedScan.value == null }
         rule.onNodeWithTag("placement:prompt").assertIsDisplayed()
         rule.onNodeWithTag("placement:start").performClick()
         rule.onNodeWithTag("placement:prompt").assertDoesNotExist()
@@ -312,13 +334,5 @@ class AppShellRecognizeTest {
         val moves = (Notation.parse("F") as NotationResult.Parsed).moves
         recognize { flow.editorAccepted(CubeState.SOLVED.apply(moves)) }
         rule.onNodeWithText("The first two layers aren't solved yet.").assertIsDisplayed()
-    }
-
-    private fun corner(
-        left: Color,
-        right: Color,
-    ): CornerView {
-        fun face(center: Color) = List(9) { center.takeIf { _ -> it == 4 } }
-        return CornerView(face(Color.YELLOW), face(left), face(right))
     }
 }

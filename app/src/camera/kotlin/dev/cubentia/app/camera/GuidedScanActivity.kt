@@ -36,7 +36,6 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.content.LessonCatalog
 import dev.cubentia.app.preferences.PreferenceProvider
 import dev.cubentia.app.preferences.PreferenceStore
-import dev.cubentia.app.scan.CaseCaptureContract
 import dev.cubentia.app.scan.QuickCheckContract
 import dev.cubentia.app.scan.RunScanColorsExtra
 import dev.cubentia.app.scan.ScanFlowContract
@@ -53,9 +52,6 @@ import dev.cubentia.application.port.FeatureFlags
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.CaptureQuality
-import dev.cubentia.domain.recognition.CaseCaptureController
-import dev.cubentia.domain.recognition.CaseCaptureEffect
-import dev.cubentia.domain.recognition.CornerView
 import dev.cubentia.domain.recognition.FrameQuality
 import dev.cubentia.domain.recognition.GuidedScanController
 import dev.cubentia.domain.recognition.GuidedScanEffect
@@ -166,7 +162,6 @@ class GuidedScanActivity : ComponentActivity() {
         scan.onEngineSwapped = { if (cameraStarted) bindContinuous() }
         // GH #477: a reset map is a new scan, so the metering on the cube is released with it.
         scan.onMapReset = { frameSource.releaseMetering() }
-        scan.caseCorners = intent.getIntExtra(EXTRA_CASE_CAPTURE, 0).takeIf { it in 1..2 }
         val solveScan =
             !scan.calibrationMode &&
                 !intent.hasExtra(QuickCheckContract.EXTRA_FACES) &&
@@ -194,10 +189,9 @@ class GuidedScanActivity : ComponentActivity() {
                         .getOrNull()
                         ?.takeIf { it.isNotEmpty() && it.size < 6 && (scan.saved ?: scan.runScan) != null }
                 withContext(scan.analyzerExecutor.asCoroutineDispatcher()) { scan.controller = scan.newController() }
-                scan.caseCorners?.let { corners -> scan.caseCapture = scan.newCaseCapture(corners) }
                 scan.calibrationLoaded = true
                 // GH #499: *Scan face by face* tapped before this load ended stays on its hand-over viewfinder.
-                if ((phase is GuidedScanPhase.Viewfinder && !isHandOver(phase)) || phase is GuidedScanPhase.CornerViewfinder) {
+                if (phase is GuidedScanPhase.Viewfinder && !isHandOver(phase)) {
                     phase = scan.capturePhase()
                 }
             }
@@ -334,13 +328,6 @@ class GuidedScanActivity : ComponentActivity() {
                         Surface(Modifier.fillMaxSize(), color = CubentiaTheme.tokens.surfaceBase) {}
                         return@CubentiaTheme
                     }
-                    LaunchedEffect(scan.caseResult) {
-                        scan.caseResult?.let { views ->
-                            val (code, data) = CaseCaptureContract.encode(views)
-                            setResult(code, data)
-                            finish()
-                        }
-                    }
                     LaunchedEffect(scan.quickResult) {
                         scan.quickResult?.let { partial ->
                             val (code, data) = QuickCheckContract.encode(partial)
@@ -426,7 +413,7 @@ class GuidedScanActivity : ComponentActivity() {
                             onClose = { finishWith(fallBackToEditor()) },
                             onDiscard = { finishWith(ScanOutcome.Cancelled) },
                             enterColorsAsks = !seedsEditor,
-                            // Retake in a Guided 6-face Scan or Quick Scan review: never Quick Check, calibration or Case capture.
+                            // Retake in a Guided 6-face Scan or Quick Scan review: never Quick Check or calibration.
                             onRetake =
                                 if ((scan.isGuidedRun || scan.quickScanMode) && !isQuickCheck) {
                                     { faces -> startRetake(reviewPhase, faces) }
@@ -453,7 +440,7 @@ class GuidedScanActivity : ComponentActivity() {
                             continuous = scan.continuous,
                             confirmDiscard = scan.confirmDiscard,
                             discardKind = if (plainGuidedViewfinder(phase)) DiscardKind.GuidedFaces else DiscardKind.Scan,
-                            cornerTorch = GuidedScanFlow.torchControl(phase, scan.hasFlash, scan.torchOn),
+                            torch = GuidedScanFlow.torchControl(phase, scan.hasFlash, scan.torchOn),
                             keepEnabled = GuidedScanFlow.keepAllowed(phase, scan.hasFlash, scan.torchOn, scan.torchApplied),
                             sessionOverlay = scan.session?.let { session -> { session.Overlay(this) } },
                             quickScanActionsEnabled = scan.session?.locksActions != true,
@@ -521,17 +508,11 @@ class GuidedScanActivity : ComponentActivity() {
             intent.hasExtra(QuickCheckContract.EXTRA_FACES) ||
                 intent.getBooleanExtra(QuickCheckContract.EXTRA_FULL_QUICK_CHECK, false)
 
-    /** The shutter: a corner, Case or Guided capture decision on the analyzer thread, or a calibration sample. */
+    /** The shutter: a Guided capture decision on the analyzer thread, or a calibration sample. */
     private fun capture() {
         when (phase) {
             is GuidedScanPhase.Calibration -> {
                 scan.captureCalibration = true
-            }
-
-            is GuidedScanPhase.CornerViewfinder -> {
-                analyzerExecutor.execute {
-                    captureCase { it.onShutter() }
-                }
             }
 
             else -> {
@@ -581,9 +562,9 @@ class GuidedScanActivity : ComponentActivity() {
     }
 
     /**
-     * The plain Guided 6-face viewfinder (GH #325): not a retake, Quick Scan, its hand-over, calibration, Case capture or
-     * a partial Quick Check; Close (or Back) there asks "Discard the faces you captured?" once a face is captured. The
-     * Quick Scan, calibration, Case capture and partial Quick Check exclusions come from [GuidedScanViewModel.isGuidedRun].
+     * The plain Guided 6-face viewfinder (GH #325): not a retake, Quick Scan, its hand-over, calibration or a partial
+     * Quick Check; Close (or Back) there asks "Discard the faces you captured?" once a face is captured. The Quick Scan,
+     * calibration and partial Quick Check exclusions come from [GuidedScanViewModel.isGuidedRun].
      */
     private fun plainGuidedViewfinder(current: GuidedScanPhase): Boolean =
         current is GuidedScanPhase.Viewfinder && current.fromReview == null && !current.handOver && scan.isGuidedRun
@@ -591,7 +572,6 @@ class GuidedScanActivity : ComponentActivity() {
     private fun isHandOver(current: GuidedScanPhase) = current is GuidedScanPhase.Viewfinder && current.handOver
 
     private fun fallBackToEditor(): ScanOutcome.FellBackToEditor {
-        if (scan.caseCorners != null) return ScanOutcome.FellBackToEditor(null)
         val current = phase.takeIf { it != GuidedScanPhase.Unavailable } ?: scan.replacedByUnavailable ?: phase
         val kept = scan.handoff
         if (current is GuidedScanPhase.Viewfinder && current.handOver && kept != null) {
@@ -644,25 +624,18 @@ class GuidedScanActivity : ComponentActivity() {
                 earlyReview = review?.early == true,
             )
         }
-        val (code, data) =
-            if (scan.caseCorners != null && capture is ScanOutcome.FellBackToEditor) {
-                CaseCaptureContract.editor()
-            } else {
-                ScanFlowContract.encode(capture)
-            }
+        val (code, data) = ScanFlowContract.encode(capture)
         setResult(code, data)
         finish()
     }
 
     private fun cameraPhase() =
-        phase == GuidedScanPhase.Continuous || phase is GuidedScanPhase.Viewfinder || phase is GuidedScanPhase.CornerViewfinder ||
-            phase is GuidedScanPhase.Calibration
+        phase == GuidedScanPhase.Continuous || phase is GuidedScanPhase.Viewfinder || phase is GuidedScanPhase.Calibration
 
     private fun startCamera() {
         if (!previewReady || cameraStarted || !hasPermission() || !scan.calibrationLoaded || !cameraPhase()) return
         cameraStarted = true
         boundTo = phase::class to previewViews
-        frameSource.cornerMode(phase is GuidedScanPhase.CornerViewfinder)
         // Story 10.21: the torch may be lit in the calibration phase too.
         frameSource.calibrationMode(phase is GuidedScanPhase.Calibration)
         bindContinuous()
@@ -776,36 +749,12 @@ class GuidedScanActivity : ComponentActivity() {
             }
             return
         }
-        if (scan.caseCorners != null) {
-            val corner = frame.corner ?: return
-            captureCase { it.onFrame(corner.detected, corner.faces, now) }
-            return
-        }
-        if (frame.corner != null) return
         val active = scan.guidedController() ?: return
         if (!isQuickCheck && scan.isGuidedRun && scan.guidedStartedAt == null) scan.guidedStartedAt = ScanDiagnostics.startRun()
         if (isQuickCheck && scan.quickCheckStartedAt == null) {
             scan.quickCheckStartedAt = ScanDiagnostics.startRun()
         }
         handle(scan.freeze.decide(now) { active.onFrame(stats, rotation, now) })
-    }
-
-    private fun captureCase(decision: (CaseCaptureController) -> List<CaseCaptureEffect>) {
-        val controller = scan.caseCapture ?: return
-        if (phase !is GuidedScanPhase.CornerViewfinder || controller.hold > controller.corners) return
-        val effects = decision(controller)
-        val done = effects.filterIsInstance<CaseCaptureEffect.Done>().firstOrNull()
-        val next = if (done == null) GuidedScanFlow.phaseOf(controller) else null
-        ContextCompat.getMainExecutor(this).execute {
-            if (phase !is GuidedScanPhase.CornerViewfinder || isFinishing) return@execute
-            if (effects.any { it is CaseCaptureEffect.CornerCaptured }) shutterSound.play()
-            if (CaseCaptureEffect.Remeter in effects) meterOnGrid()
-            if (next != null && phase != next) phase = next
-            if (done != null) {
-                ScanDiagnostics.onCaseCaptured()
-                scan.caseResult = done.views
-            }
-        }
     }
 
     /** A shutter or override decision on the analyzer thread; none runs while a capture is frozen. */
@@ -931,7 +880,6 @@ class GuidedScanActivity : ComponentActivity() {
     private fun meterOnGrid() = frameSource.meter()
 
     companion object {
-        const val EXTRA_CASE_CAPTURE = "dev.cubentia.app.scan.CASE_CAPTURE"
         const val EXTRA_QUICK_SCAN = "dev.cubentia.app.scan.QUICK_SCAN"
         const val CALIBRATION_MODE = "dev.cubentia.calibration"
         const val METERING_LOCK_SECONDS = 3L
@@ -973,11 +921,6 @@ internal class GuidedScanViewModel :
 
     /** Story 10.21: the torch state the camera last applied, as the calibration phase's analyzer saw it; null before any. */
     var torchApplied by mutableStateOf<Boolean?>(null)
-
-    @Volatile var caseCorners: Int? = null
-
-    @Volatile var caseCapture: CaseCaptureController? = null
-    var caseResult by mutableStateOf<List<CornerView>?>(null)
 
     @Volatile var engine: ContinuousScanEngine? = null
 
@@ -1128,7 +1071,7 @@ internal class GuidedScanViewModel :
     var guidedLogged = false
 
     /** A plain Guided 6-face run; also decides where Close asks "Discard the faces you captured?" (GH #325). */
-    val isGuidedRun get() = !quickScanMode && caseCorners == null && quickFaces == null && !calibrationMode
+    val isGuidedRun get() = !quickScanMode && quickFaces == null && !calibrationMode
     var saving by mutableStateOf(false)
     var calibrationFinished by mutableStateOf(false)
 
@@ -1144,11 +1087,6 @@ internal class GuidedScanViewModel :
         when {
             calibrationMode -> {
                 GuidedScanPhase.Calibration()
-            }
-
-            caseCorners != null -> {
-                caseCapture?.let(GuidedScanFlow::phaseOf)
-                    ?: if (calibrationLoaded) GuidedScanPhase.Calibration() else GuidedScanFlow.phaseOf(controller)
             }
 
             quickScanMode -> {
@@ -1227,13 +1165,6 @@ internal class GuidedScanViewModel :
         }
     }
 
-    /**
-     * Case capture's controller over [saved], or null when there is none it can use: an unusable one could never capture
-     * a corner, so calibration runs first, as without one (GH #505).
-     */
-    fun newCaseCapture(corners: Int): CaseCaptureController? =
-        saved?.takeIf(StickerClassifier::isValid)?.let { CaseCaptureController(it, corners) }
-
     /** Saves the calibration tagged with the torch lit now (Story 10.21): wanted, on a flash unit, and [torchApplied]. */
     fun saveCalibration(
         update: dev.cubentia.application.usecase.UpdateCalibration,
@@ -1251,17 +1182,7 @@ internal class GuidedScanViewModel :
                     // a torch-on save every run but the calibration screen keeps classifying with its torch-less one.
                     liveSaved = centers
                     saved = if (calibrationMode) centers else GuidedScanFlow.torchlessCalibration(centers) ?: saved
-                    val corners = caseCorners
-                    if (corners != null) {
-                        caseCapture = newCaseCapture(corners)
-                        // Nothing Case capture can read yet: calibration again, as first opened, with the torch off.
-                        if (caseCapture == null) {
-                            torchOn = false
-                            captureCalibration = false
-                            calibrationMeterColor = null
-                        }
-                        phase = capturePhase()
-                    } else if (calibration.fromReview == null) {
+                    if (calibration.fromReview == null) {
                         calibrationFinished = true
                     } else {
                         // Saved from a review: the scan restarts (Quick Scan with an empty map), keeping a completed review's

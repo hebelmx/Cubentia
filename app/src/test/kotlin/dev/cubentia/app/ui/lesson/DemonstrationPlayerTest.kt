@@ -502,7 +502,7 @@ class DemonstrationPlayerTest {
     }
 
     @Test
-    fun `the shared transport keeps its note a polite live region by default`() {
+    fun `the shared transport never makes its note a live region, its owner announces it`() {
         rule.setContent {
             CubentiaTheme {
                 state = rememberDemonstrationPlayerState(demonstration, reduceMotion = true)
@@ -510,7 +510,14 @@ class DemonstrationPlayerTest {
                     .PlaybackTransport(state, strings, note = noteOf("F'"))
             }
         }
-        assertEquals(LiveRegionMode.Polite, rule.onNodeWithTag("playback:note").fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
+        assertEquals(
+            null,
+            rule
+                .onNodeWithTag("playback:note")
+                .fetchSemanticsNode()
+                .config
+                .getOrNull(SemanticsProperties.LiveRegion),
+        )
     }
 
     @Test
