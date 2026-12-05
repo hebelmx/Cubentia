@@ -9,21 +9,7 @@ followup_review_recommended: false
 context:
   - '{project-root}/AGENTS.md'
 warnings: [multiple-goals, oversized]
-deferred:
-  - summary: >-
-      EXPERIENCE.md does not yet give the suspect-sticker instruction wording or the keeps-progress note on the picker opened from Learn.
-    evidence: |-
-      The Sticker review net section names only "Check the outlined piece."; this build may not edit planning artifacts.
-    location: >-
-      _bmad-output/planning-artifacts (EXPERIENCE.md, Sticker review net and Entry level)
-    severity: low
-  - summary: >-
-      The picker opened from the solved outcome of a Learn re-placement offers the scan without the keeps-progress note.
-    evidence: |-
-      The note follows the picker's caller "learn" only; whether that picker keeps its scan action awaits a product-owner decision (issue-324-deferred-picker-scan-loop-from-placement).
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt (EntryLevelScreen call)
-    severity: low
+deferred: []
 ---
 
 <intent-contract>
@@ -177,3 +163,8 @@ Status: done
 **Pruned 2026-12-05 (GH #556):** the residual-risk clause about *Enter colors instead* during the last capture freeze is pruned; fixed there (spec-gh-556-nothing-lost-without-warning.md). Review and triage logs are as written.
 
 > 2026-12-05: one deferral closed by GH #557 and pruned from the frontmatter; see `spec-gh-557-quick-check-and-playback.md`.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "EXPERIENCE.md does not yet give the suspect-sticker instruction wording or the keeps-progr...": fixed in PR #560 (12.18 triage pass 3).
+- "The picker opened from the solved outcome of a Learn re-placement offers the scan without...": fixed in PR #560 (12.18 triage pass 3).

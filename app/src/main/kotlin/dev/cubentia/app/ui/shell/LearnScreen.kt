@@ -43,6 +43,7 @@ import dev.cubentia.app.R
 import dev.cubentia.app.content.CatalogEntry
 import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.content.ContentStrings
+import dev.cubentia.app.ui.components.NumberedTitle
 import dev.cubentia.app.ui.components.TitleWithTrailing
 import dev.cubentia.app.ui.components.wholeWords
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -230,36 +231,41 @@ private fun StageListContent(
 ) {
     Column(Modifier.fillMaxSize()) {
         // The Stage list's top app bar (UX Flow 8): the tab heading and, when offered, *Find my place*.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        // GH #558: *Find my place* moves below a title that would otherwise break inside the word.
+        TitleWithTrailing(
+            spacing = Spacing.s2,
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = Spacing.touchMin)
                     .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                     .testTag("learn:topBar"),
-        ) {
-            Text(
-                text = stringResource(R.string.nav_learn),
-                style = MaterialTheme.typography.titleLarge,
-                color = CubentiaTheme.tokens.inkPrimary,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            if (onFindMyPlace != null && catalog.bundle.stages.isNotEmpty()) {
-                TextButton(
-                    onClick = onFindMyPlace,
-                    modifier = Modifier.heightIn(min = Spacing.touchMin).testTag("learn:findMyPlace"),
-                ) {
-                    Text(
-                        catalog.strings.resolve(
-                            dev.cubentia.domain.text
-                                .Text("btn.learn.find-my-place"),
-                        ),
-                    )
-                }
-            }
-        }
+            title = {
+                val title = stringResource(R.string.nav_learn)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = CubentiaTheme.tokens.inkPrimary,
+                    modifier = Modifier.semantics { heading() }.wholeWords(title, MaterialTheme.typography.titleLarge),
+                )
+            },
+            trailing =
+                onFindMyPlace?.takeIf { catalog.bundle.stages.isNotEmpty() }?.let { findMyPlace ->
+                    {
+                        TextButton(
+                            onClick = findMyPlace,
+                            modifier = Modifier.heightIn(min = Spacing.touchMin).testTag("learn:findMyPlace"),
+                        ) {
+                            Text(
+                                catalog.strings.resolve(
+                                    dev.cubentia.domain.text
+                                        .Text("btn.learn.find-my-place"),
+                                ),
+                            )
+                        }
+                    }
+                },
+        )
         StageListBody(
             catalog,
             continueEntry,
@@ -593,9 +599,9 @@ fun StageDetailScreen(
                 modifier = Modifier.weight(1f),
                 spacing = Spacing.s2,
                 title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                    // GH #558: in a very narrow window at large type the number moves above the name.
+                    NumberedTitle(
+                        spacing = Spacing.s2,
                         modifier =
                             Modifier
                                 .semantics(mergeDescendants = true) { heading() }

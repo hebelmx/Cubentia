@@ -115,35 +115,30 @@ fun MismatchLadder(
                 ) {
                     SecondaryButton(
                         onClick = { onRungChange(3) },
-                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:top_left"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-top-left")))
                     }
                     SecondaryButton(
                         onClick = { onRungChange(3) },
-                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:top_right"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-top-right")))
                     }
                     SecondaryButton(
                         onClick = { onRungChange(3) },
-                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:bottom_left"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-bottom-left")))
                     }
                     SecondaryButton(
                         onClick = { onRungChange(3) },
-                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:bottom_right"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-bottom-right")))
                     }
                     SecondaryButton(
                         onClick = { onRungChange(3) },
-                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.testTag("mismatch:corner:none"),
                     ) {
                         Text(text = strings.resolve(ContentText("msg.physical.mismatch.corner-none")))

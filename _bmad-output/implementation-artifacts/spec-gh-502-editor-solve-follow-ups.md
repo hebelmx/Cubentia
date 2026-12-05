@@ -8,14 +8,7 @@ review_loop_iteration: 0
 followup_review_recommended: false
 context: []
 warnings: ['multiple-goals', 'oversized']
-deferred:
-  - summary: >-
-      A sticker's update-cue check mark can stay half-faded on screen when the cue is replaced or its face is left during the fade.
-    evidence: |-
-      ReviewSticker's LaunchedEffect(cueSerial) is cancelled when the serial turns null and returns early without resetting checkAlpha or cueScale; stickers are composed by position, so a face switch reuses the slot. Behaviour predates GH #502. Read from the code, not observed on a device.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/editor/StickerReviewNet.kt (ReviewSticker cue effect)
-    severity: medium
+deferred: []
 ---
 
 <intent-contract>
@@ -132,3 +125,7 @@ Status: done
 **Verification:** `./gradlew --no-daemon spotlessCheck build :app:compileDebugAndroidTestKotlin :app:assembleBenchmark` passed (3542 test results, 0 failures, 7 skipped). Lenovo before/after `gfxinfo`, 15 runs per build: search-paint worst frame 77.9 ms to 53.9 ms (median). Tab-switch behaviour checked on the emulator, Lenovo and Galaxy.
 
 **Residual risks:** paints on the Lenovo still drop frames, before and after; the swatch change was not listened to with TalkBack; a palette tap during the short search window paints the not-yet-turned stickers.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "A sticker's update-cue check mark can stay half-faded on screen when the cue is replaced o...": fixed in PR #560 (12.18 triage pass 3).

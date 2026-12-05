@@ -120,7 +120,7 @@ internal fun ContinuousQuickScanScreen(
                     .align(
                         Alignment.TopStart,
                     ).padding(4.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
                     .testTag("scanClose"),
             ) {
                 Text(strings.resolve(ContentText("btn.scan.close")))
@@ -214,7 +214,7 @@ internal fun ContinuousQuickScanScreen(
                 actions.onReset,
                 place.testTag("quickScan:reset"),
                 enabled = actionsEnabled,
-                shape = look?.shape ?: ButtonDefaults.shape,
+                shape = look?.shape ?: MaterialTheme.shapes.medium,
                 contentPadding = padding ?: ButtonDefaults.ContentPadding,
             ) { label("btn.quick-scan.reset", look) }
         } else {
@@ -222,7 +222,7 @@ internal fun ContinuousQuickScanScreen(
                 actions.onReset,
                 place.testTag("quickScan:reset"),
                 enabled = actionsEnabled,
-                shape = look?.shape ?: ButtonDefaults.outlinedShape,
+                shape = look?.shape ?: MaterialTheme.shapes.medium,
                 contentPadding = padding ?: ButtonDefaults.ContentPadding,
             ) { label("btn.quick-scan.reset", look) }
         }
@@ -232,7 +232,7 @@ internal fun ContinuousQuickScanScreen(
             actions.onFaceByFace,
             place.testTag("quickScan:faceByFace"),
             enabled = actionsEnabled,
-            shape = look?.shape ?: ButtonDefaults.outlinedShape,
+            shape = look?.shape ?: MaterialTheme.shapes.medium,
             contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
         ) { label("btn.quick-scan.face-by-face", look) }
     }
@@ -248,7 +248,7 @@ internal fun ContinuousQuickScanScreen(
             actions.onReviewAndCorrect,
             if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
             enabled = offered,
-            shape = look?.shape ?: ButtonDefaults.outlinedShape,
+            shape = look?.shape ?: MaterialTheme.shapes.medium,
             contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
         ) { label("btn.quick-scan.review-and-correct", look) }
     }

@@ -50,6 +50,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /** The Galaxy S24 FE in portrait: 1080 px at 450 dpi, 384 dp (GH #494). */
 private const val NARROW_PORTRAIT = "w384dp-h832dp-port-450dpi"
+
+/** Well below the reference device: a small phone or a narrow split screen (GH #558). */
+private const val VERY_NARROW_PORTRAIT = "w320dp-h720dp-port-450dpi"
 private const val LANDSCAPE = "w832dp-h384dp-land-450dpi"
 
 /** No word of the Stage detail headers, the Library title, the Learn top bar or the tab row breaks inside itself. */
@@ -235,10 +238,41 @@ class NarrowPortraitWordBreakTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = VERY_NARROW_PORTRAIT)
+    fun `at 320 dp every Stage header keeps its words whole at 200 percent`() =
+        `every Stage header keeps its words whole at 200 percent in every status`()
+
+    @Test
+    @Config(qualifiers = VERY_NARROW_PORTRAIT)
+    fun `at 320 dp the Learn and You Stage rows keep their words whole at 200 percent`() =
+        `the Learn and You Stage rows keep their words whole at 200 percent`()
+
+    @Test
+    @Config(qualifiers = VERY_NARROW_PORTRAIT)
+    fun `at 320 dp the locked 2-look header keeps its words whole at 200 percent`() =
+        `the locked 2-look header keeps its words whole at 200 percent`()
+
+    @Test
+    @Config(qualifiers = VERY_NARROW_PORTRAIT)
+    fun `at 320 dp the Library title and Recognize case keep their words whole at 200 percent`() =
+        `the Library title stays on one line and Recognize case stays tappable at 200 percent`()
+
+    @Test
+    @Config(qualifiers = VERY_NARROW_PORTRAIT)
+    fun `at 320 dp the Learn top bar keeps its words whole at 200 percent`() {
+        start(largeType = true)
+        // The tab row is not asserted here: "Library" does not fit a quarter of 320 dp at 200 percent.
+        show { LearnScreen(ready, {}, onFindMyPlace = {}) }
+        assertWholeWords("learn:topBar", "Learn top bar")
+        rule.onNodeWithTag("learn:findMyPlace").assertIsDisplayed()
+    }
+
     @Test fun `at font 1 the trailing items stay beside their titles`() {
         start(largeType = false)
         showStage(0, StageStatus.IN_PROGRESS)
         assertBeside("stageDetail:title", "stageDetail:status")
+        assertNumberBesideName()
         showLibrary(recognize = true, beta = true)
         assertRecognizeBesideTitle()
     }
@@ -253,6 +287,15 @@ class NarrowPortraitWordBreakTest {
         showLibrary(recognize = true)
         assertLibraryTitleOnOneLine()
         assertRecognizeBesideTitle()
+    }
+
+    private fun assertNumberBesideName() {
+        val number = rule.onNode(hasText("1") and hasAnyAncestor(hasTestTag("stageDetail:title")), useUnmergedTree = true)
+        val name =
+            rule.onNode(hasText(ready.strings.resolve(allStages[0].title)) and hasAnyAncestor(hasTestTag("stageDetail:title")), true)
+        val n = number.fetchSemanticsNode().boundsInRoot
+        val t = name.fetchSemanticsNode().boundsInRoot
+        assertTrue("number beside the name: $n $t", n.right <= t.left && n.top < t.bottom && n.bottom > t.top)
     }
 
     private fun assertRecognizeBesideTitle() {

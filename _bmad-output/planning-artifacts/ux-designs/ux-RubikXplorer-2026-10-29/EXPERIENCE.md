@@ -191,7 +191,7 @@ Behavioral rules here; visual contrast is in DESIGN.md.
 - **TalkBack:**
   - The cube stage exposes a description derived from `CubeState` (AD-17). It summarizes by default: "White cross solved; 2 of 4 first-layer corners placed". A *Read faces* action reads face by face: "Up face: yellow, yellow, red…".
   - Every certainty change is announced.
-  - Scan review announces the selected sticker ("Up face, position 4, needs a color") and every set color ("Up face, position 4: orange").
+  - Scan review announces the selected sticker ("Selected: Up face, position 4, needs a color"; a set one "Selected: White sticker, up face, position 1") and every set color ("Up face, position 4: orange"). *(2026-12-05, #558: blank and set stickers share the "Selected:" shape.)*
   - *(SCP 2026-11-20)* Paint mode is announced on and off ("Painting red", "Painting off"). In the Editor, a completed face announces "Front face done. Right face next.", a resolved rotation "Up face turned to match", and an orientation question reads the face and hold ("Check the Up face: hold green toward you and look at the top."). Placement reads the reading, the reason, then the suggestion.
   - Move keys announce plain names, for example "R prime: right face counter-clockwise".
   - The previewed Move is announced by name while dragging; "Turn cancelled" (only when a locked drag is cancelled), "View rotated" and "View reset" are announced once.
@@ -202,6 +202,7 @@ Behavioral rules here; visual contrast is in DESIGN.md.
   - camera transitions snap;
   - the scan review's pulsing next-sticker ring is static, and the update cue shows only its ✓.
 - **Dynamic type** up to 200%. The lesson panel reflows and scrolls, the cube stage keeps its minimum size, and no control truncates.
+  - *(2026-12-05, #558)* Where large type leaves no room: the Stage header number moves above the Stage name, *Find my place* moves below the *Learn* title, and a BETA label or the *Suggested* badge takes its own line inside its button or chip. No word breaks inside itself for these. Known exception: at 320 dp and 200% the "Library" tab label does not fit its tab.
 - **Touch targets:** at least 48dp, including move keys.
 - **Labels:** every interactive control has a content description, enforced by Android lint in CI (AD-14).
 - **Focus order:** the frame label, then the cube description, then the Move key bar, then the lesson panel, then the Teaching Mode switcher.
@@ -214,12 +215,15 @@ Behavioral rules here; visual contrast is in DESIGN.md.
 | Medium (phone landscape, small tablet) | Side by side: the cube stage on the left (about 55%), the lesson panel on the right. The Move keys form a vertical grid on the stage's right edge. | Navigation rail |
 | Expanded (tablet) | Side by side, with the lesson panel capped at 560dp wide. Library uses a 4-column grid. | Navigation rail |
 
+- **Compact Lesson stage (2026-12-05, #558):** when large type or the View rotated badge grows the stage header, the stage takes more than 45% so the cube keeps its 96dp minimum above the face and Cube Rotation key rows, leaving the lesson panel at least 144dp. Where even that does not fit, the key area scrolls and, in a still shorter stage, the whole stage.
+- **Solve tab free cube (2026-12-05, #519 and #558):** in a landscape window under 480dp tall and at least 440dp wide, the cube stage takes the left pane (about 55%) and the header actions, Move keys and switches scroll in the right pane. Narrower or taller windows stay stacked; below 440dp wide the cube can still be small.
 - **State preservation:** changing orientation never changes session state. All state lives in the session (AD-3), so the layout just recomposes.
 - **Camera:** the camera runs in portrait. In landscape the scan UI rotates its overlays and keeps the grid upright.
 - **Scan layout (SCP 2026-11-15):** never scrolls.
   - **Compact (phone portrait):** the viewfinder takes the top ~45% of the height, with the grid, the face prompt and a 6-face progress strip on it. Below it sit the 3×3 net of the current face beside a 2×3 palette, then one primary action (*Capture* or *Next*).
   - **Medium and expanded (tablet, the Lenovo's 600 dp):** in portrait the viewfinder stacks on top (about 45% of the height, never taller than about 4:3 wide) with the face net, palette and action below; side by side (viewfinder left, panel right) only in landscape. (GH #481)
   - **Quick Scan capture (SCP 2026-11-27 quickscan-framing-crop, #415):** follows its own rule instead of the two above: stacked like a phone in any portrait window, tablets included, with the camera on top; side by side in any landscape window. **Guided 6-face Scan and calibration (GH #481):** now follow the same portrait-stacking rule too — side by side only in landscape.
+  - *(2026-12-05, #558)* When a Quick Scan frame arrives for a preview that has since been resized or replaced, the old outlines stay drawn only until the next current frame, which replaces them without averaging.
   - Rare or destructive controls (a quality override, *Reset labels*, *Recalibrate*) sit apart from the net and palette, behind an overflow or a separate row, and each asks for a confirm. An active override shows on the primary action.
 - **Back:** system back follows Android conventions. In a Lesson, back leaves immediately with no confirmation, because every Move is committed and checkpointed before it animates (AD-4, AD-10).
 

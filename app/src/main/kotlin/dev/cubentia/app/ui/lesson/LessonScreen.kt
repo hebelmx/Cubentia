@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -688,6 +689,8 @@ private fun LessonBody(
             onYesItsSolved = onYesItsSolved,
         )
     }
+    // GH #558: the height a compact stage needs to show two Move key rows under the cube; zero without keys.
+    var stageWanted by remember { mutableStateOf(0.dp) }
     val stage: @Composable (Modifier, Boolean) -> Unit = { stageModifier, compactVirtual ->
         Box(stageModifier.testTag("lesson:stage")) {
             val isMismatch = session.syncState == SyncState.PHYSICAL_MISMATCH
@@ -795,6 +798,7 @@ private fun LessonBody(
                         showMoveKeyBar = if (isMismatch) mismatchRung == 1 else (!isPhysical || showMoveKeyBar),
                         onDragStart = stopReorientation,
                         onMove = onMoveKey,
+                        onWantedHeight = { stageWanted = it },
                     )
                 }
             }
@@ -830,7 +834,11 @@ private fun LessonBody(
         when (widthClass) {
             WindowWidthClass.COMPACT -> {
                 // The stage's own height (inside its gutter) is at least COMPACT_STAGE_MIN.
-                val stageHeight = min(max(height * COMPACT_STAGE_FRACTION, COMPACT_STAGE_MIN + Spacing.s2 * 2), height)
+                val baseHeight = min(max(height * COMPACT_STAGE_FRACTION, COMPACT_STAGE_MIN + Spacing.s2 * 2), height)
+                // GH #558: a header grown by large type or the View rotated badge may take more, leaving the
+                // panel [COMPACT_PANEL_MIN], so the Move keys are not left below the fold of the stage.
+                val keyed = if (mode == TeachingMode.SHOW_ME) 0.dp else stageWanted
+                val stageHeight = max(baseHeight, min(keyed, height - COMPACT_PANEL_MIN))
                 Column(Modifier.fillMaxSize()) {
                     stage(Modifier.fillMaxWidth().height(stageHeight).stageSurface(), compactVirtual)
                     panel(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()))
@@ -1083,15 +1091,35 @@ private fun LearnerStage(
     showMoveKeyBar: Boolean = true,
     onDragStart: () -> Unit,
     onMove: (Move) -> Unit = {},
+    onWantedHeight: (Dp) -> Unit = {},
 ) {
     val tokens = CubentiaTheme.tokens
     var caption by remember { mutableStateOf<String?>(null) }
+    var headerPx by remember { mutableIntStateOf(0) }
+    var keysPx by remember { mutableIntStateOf(0) }
+    var seenPx by remember { mutableIntStateOf(0) }
+    val seenShown = camera && session.syncState == SyncState.PHYSICAL_MISMATCH && session.observed != null
+    val density = LocalDensity.current
+    val wanted =
+        if (showMoveKeyBar && headerPx > 0 && keysPx > 0) {
+            with(density) {
+                val seen = if (seenShown) seenPx.toDp() else 0.dp
+                stageHeightFor(headerPx.toDp(), min(keysPx.toDp(), KEYS_SHOWN_MAX) + seen, compactVirtual)
+            }
+        } else {
+            0.dp
+        }
+    SideEffect { onWantedHeight(wanted) }
     StageColumn(
         compactVirtual = compactVirtual,
         header = {
             // The frame label (and chip) and the toolbar share one line; with large type the toolbar wraps
             // below instead of squeezing its 48dp buttons.
-            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            FlowRow(
+                itemVerticalAlignment = Alignment.CenterVertically,
+                // A long-pressed key's caption does not grow the stage under the finger.
+                modifier = Modifier.fillMaxWidth().onSizeChanged { if (caption == null) headerPx = it.height },
+            ) {
                 val isPhysical = session.syncState != SyncState.VIRTUAL
                 FlowRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
@@ -1191,21 +1219,36 @@ private fun LearnerStage(
                                     },
                                     onShowName = { caption = it },
                                     modifier =
-                                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).semantics {
-                                            isTraversalGroup = true
-                                            traversalIndex = 2f
-                                        },
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .verticalScroll(rememberScrollState())
+                                            .onSizeChanged { keysPx = it.height }
+                                            .semantics {
+                                                isTraversalGroup = true
+                                                traversalIndex = 2f
+                                            },
                                 )
                             }
                         } else {
                             null
                         },
                 )
-                if (camera && session.syncState == SyncState.PHYSICAL_MISMATCH && session.observed != null) SeenStrip(session, strings)
+                if (seenShown) Box(Modifier.onSizeChanged { seenPx = it.height }) { SeenStrip(session, strings) }
             }
         },
     )
     ResetConfirmation(host = host, resolve = strings::resolve, onTransition = { renderer.submit(it.presentation.toItems()) })
+}
+
+/** The outer height of a compact stage whose [header] sits over the cube's [CUBE_MIN] and [keys] (GH #558). */
+private fun stageHeightFor(
+    header: Dp,
+    keys: Dp,
+    compactVirtual: Boolean,
+): Dp {
+    val padding = if (compactVirtual) COMPACT_VIRTUAL_STAGE_PADDING else Spacing.s2
+    // [StageColumn]'s three gaps, [CubeAndKeys]' one, its own padding and the stage surface's gutter.
+    return header + CUBE_MIN + keys + Spacing.s1 * 4 + padding * 2 + Spacing.s2 * 2
 }
 
 /**
@@ -1383,6 +1426,12 @@ private val KEYS_MIN: Dp = Spacing.touchMin
 
 /** The stage body's floor (gap aside): the cube's minimum plus one key row; a shorter stage scrolls. */
 private val STAGE_BODY_MIN: Dp = CUBE_MIN + KEYS_MIN
+
+/** The most key height a compact stage grows for: the face and Cube Rotation rows, also at 200% type (GH #558). */
+private val KEYS_SHOWN_MAX: Dp = 136.dp
+
+/** What a growing compact stage always leaves the Lesson panel (GH #558). */
+private val COMPACT_PANEL_MIN: Dp = Spacing.touchMin * 3
 private val EXPANDED_PANEL_MAX: Dp = 560.dp
 private val TOP_BAR_HEIGHT: Dp = 56.dp
 

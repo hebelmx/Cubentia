@@ -9,13 +9,6 @@ context: ['{project-root}/AGENTS.md']
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      The Faster last layer badge reads In progress when one 2-look Stage is completed and the other skipped.
-    evidence: |-
-      Needs a product choice of badge for the mixed state.
-    location: >-
-      core/domain/src/main/kotlin/dev/cubentia/domain/tutor/TwoLookMastery.kt
-    severity: low
-  - summary: >-
       Solution Playback and Algorithm practice have no I did something else control or mismatch ladder although retro item 226 and Story 14.2 AC2 mention them.
     evidence: |-
       PhysicalPlaybackControls has neither and the reducer rejects MismatchReported for SOLVE_PLAYBACK.
@@ -182,3 +175,7 @@ Status: done
 > 2026-12-05: two deferrals closed by GH #557 and pruned from the frontmatter; see `spec-gh-557-quick-check-and-playback.md`.
 
 **Pruned 2026-12-05 (GH #556):** the `deferred` entries for the missing picker warnings, the per-Stage skip-check restore and composition-scope exit writes, and the silent failed save of a passed check are pruned; fixed there (spec-gh-556-nothing-lost-without-warning.md). Review and triage logs are as written.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "The Faster last layer badge reads In progress when one 2-look Stage is completed and the o...": not planned (product owner, 2026-12-05).

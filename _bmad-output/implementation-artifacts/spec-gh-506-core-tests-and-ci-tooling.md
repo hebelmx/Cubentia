@@ -17,32 +17,11 @@ deferred:
       app/src/androidTestDebug/kotlin/dev/cubentia/app/camera/LiteRtStickerCenterDetectorDeviceTest.kt
     severity: medium
   - summary: >-
-      The release-tag instrumentation run pushes no tuning stills, so it always skips parity.
-    evidence: |-
-      run-instrumentation.sh runs on an emulator without a push step.
-    location: >-
-      .github/scripts/run-instrumentation.sh
-    severity: low
-  - summary: >-
-      The AGENTS.md CI tier description omits the new camera size, release011 and center-model checks.
-    evidence: |-
-      AGENTS.md 3-Tier CI Pipeline section; agent-context file, not edited by this run.
-    location: >-
-      AGENTS.md
-    severity: low
-  - summary: >-
       A planned recovery Move judged Harmful still shows Harmful feedback in Test me.
     evidence: |-
       AdaptiveAssistanceSessionTest asserts the feedback stays; changing it is a product decision.
     location: >-
       core/application/src/main/kotlin/dev/cubentia/application/session/Reduce.kt
-    severity: low
-  - summary: >-
-      The archived sticker tool argument defaults are checked only by hand.
-    evidence: |-
-      No test covers evaluate.py without --model or the trainer output paths.
-    location: >-
-      tools/sticker-model/
     severity: low
 ---
 
@@ -192,3 +171,9 @@ The eight in-scope items of GitHub #506 are implemented; the two file-splitting 
 - x86_64 does not prove arm64.
 - Older app builds likely cannot decode a snapshot with the new field (downgrade, not tested).
 - During implementation `/tmp` filled up once; the temporary environment and emulator were removed and the run repeated.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "The release-tag instrumentation run pushes no tuning stills, so it always skips parity.": already fixed by GH #500's release parity step.
+- "The AGENTS.md CI tier description omits the new camera size, release011 and center-model c...": fixed in PR #560 (12.18 triage pass 3).
+- "The archived sticker tool argument defaults are checked only by hand.": not planned (product owner, 2026-12-05).

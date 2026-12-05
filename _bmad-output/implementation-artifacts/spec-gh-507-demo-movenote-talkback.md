@@ -16,13 +16,6 @@ deferred:
     location: >-
       app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt
     severity: medium (unverified)
-  - summary: >-
-      It is not shown that TalkBack speaks every note during Play at 2x, where the announcer holds each note about 150 ms.
-    evidence: |-
-      The emulator run covered a one-Move Demonstration without Play. Settled by a TalkBack speech log of a multi-Move Demonstration played at 2x.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/lesson/DemonstrationPlayer.kt
-    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -125,3 +118,7 @@ Status: done
 **Verification:** `./gradlew --no-daemon spotlessCheck build` BUILD SUCCESSFUL on the final code. Headless GalaxyS24FE_API36 with TalkBack: 6 of 6 double taps spoke the note exactly once at 1080x2340 and again at 1080x3100.
 
 **Residual risks:** TalkBack speech is emulator only (no physical device); the emulator Demonstration has one Move, so different notes, Play and scrub are covered by JVM tests only.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "It is not shown that TalkBack speaks every note during Play at 2x, where the announcer hol...": not planned (product owner, 2026-12-05).

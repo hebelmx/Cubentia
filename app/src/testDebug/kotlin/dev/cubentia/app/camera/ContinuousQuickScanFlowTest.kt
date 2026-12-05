@@ -544,6 +544,17 @@ class ContinuousQuickScanFlowTest {
         assertTrue(twisted.outlines.isEmpty())
     }
 
+    /** GH #558: outlines of a preview that changed are neither averaged into the first current frame nor kept by it. */
+    @Test fun theFirstCurrentFrameAfterAResizeStartsItsOutlinesAfresh() {
+        val snap = testSnapshot(testHandoff(emptyList()))
+        val before = ContinuousQuickScanFlow().feed(snap, listOf(rect(0.1, 0.1)))
+        val stale = before.next(ContinuousFrame(snap, listOf(rect(0.5, 0.5)), null), 0, false)
+        val current = stale.next(ContinuousFrame(snap, listOf(rect(0.5, 0.5)), null), 0)
+        assertEquals(listOf(rect(0.5, 0.5).viewCorners), current.outlines.values.map { it.corners })
+        val empty = stale.next(ContinuousFrame(snap, emptyList(), null), 0)
+        assertTrue(empty.outlines.isEmpty())
+    }
+
     /** GH #499: the hand-over's Editor seed: its own faces as read, every other face from Quick Scan, nothing guessed. */
     @Test fun theHandOverSeedFillsOnlyFacesNeitherKeptNorCaptured() {
         val solved = CubeState.SOLVED.toFacelets().colors
