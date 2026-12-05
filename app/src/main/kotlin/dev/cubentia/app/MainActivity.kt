@@ -16,8 +16,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.cubentia.app.content.LessonCatalog
 import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.preferences.PreferredTheme
-import dev.cubentia.app.scan.CaseCaptureContract
-import dev.cubentia.app.scan.CaseCaptureInput
 import dev.cubentia.app.scan.QuickCheckCapture
 import dev.cubentia.app.scan.QuickCheckOutcome
 import dev.cubentia.app.scan.ScanLauncher
@@ -168,18 +166,10 @@ class MainActivity : ComponentActivity() {
             } else {
                 null
             }
-        val onRecognize: ((Int) -> Unit)? =
-            if (featureFlags.isEnabled(FeatureFlag.CASE_RECOGNITION) && scanLauncher.isPresent) {
-                val launcher = scanLauncher.get()
-                val result =
-                    registerForActivityResult(CaseCaptureContract(launcher)) {
-                        scanInFlight = false
-                        recognizeFlow.onCapture(it)
-                    }
-                val action: (Int) -> Unit = { corners ->
-                    launchScan(launcher, recognizeFlow::scanDenied) { result.launch(CaseCaptureInput(corners)) }
-                }
-                action
+        // Case recognition reads the Guided 6-face Scan (Story 11.4); its cube reaches only the Recognize flow.
+        val onRecognize =
+            if (featureFlags.isEnabled(FeatureFlag.CASE_RECOGNITION)) {
+                guidedScanAction({ recognizeFlow.scanDenied() }) { recognizeFlow.onScanOutcome(it) }
             } else {
                 null
             }

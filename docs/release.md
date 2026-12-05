@@ -36,6 +36,10 @@ For any release whose privacy facts change (0.11.0 is the first), keep this orde
 
 For a release whose facts do not change, only steps 4 and 5 apply.
 
+## Case recognition in releases after 0.11.1
+
+Story 10.11 run 2 (PO decision 2026-12-04, "build it, but no beta label") raises `CASE_RECOGNITION` to GA for the next release after 0.11.1; its version and tag are not yet chosen. *Recognize case* in the Library opens the Guided 6-face Scan; no corner model ships. The privacy facts are unchanged (`CAMERA` only, no `INTERNET`), so only steps 4 and 5 of [Point the website at the release](#point-the-website-at-the-release) apply; check that the published privacy page's wording still covers it. Owed before open testing: a check of this entry point on a device with the release build (PRD gate 6: it is unproven there), [the listing draft](store/listing-next-recognize-case.md), and re-confirming Data safety.
+
 ## Closed-testing pilot
 
 Create a Google Group for the approximately eight consenting beginner testers and add it to the closed-testing track's tester list. Promote the verified internal release to closed testing in Play Console, review and roll it out, then share that track's opt-in link with the group. Testers must join the group and opt in with the same Google account used in Play. Allow Play processing time. Confirm that a pilot tester can install the expected version, and record the version and date in issue #127: real pilot access is a human check, not proved by a successful CI upload.

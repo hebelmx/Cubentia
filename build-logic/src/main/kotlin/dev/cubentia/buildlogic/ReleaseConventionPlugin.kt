@@ -111,8 +111,8 @@ class ReleaseConventionPlugin : Plugin<Project> {
                         testBuildType = CORNER_R8
                     }
                     if (release011) {
-                        // Story 10.31: opt-in minified 0.11.0-profile build (CAMERA_SCAN=GA, PLACEMENT=BETA, QUICK_SCAN=BETA,
-                        // CASE_RECOGNITION=OFF) without test keep rules, for measuring real Play-delivered AAB/APK size and gates.
+                        // Story 10.31: opt-in minified 0.11.0-profile build (the release levels; no corner model) without test keep
+                        // rules, for measuring real Play-delivered AAB/APK size and gates.
                         buildTypes.create(RELEASE_011) {
                             initWith(release)
                             signingConfig = signingConfigs.getByName("debug")
@@ -146,11 +146,11 @@ class ReleaseConventionPlugin : Plugin<Project> {
                                 sourceSet.kotlin.directories += "src/camera/continuous/kotlin"
                                 sourceSet.assets.directories += "src/camera/continuous/assets"
                             }
-                            if (FeatureFlagLevels.isCornerModelEnabled(levels)) {
+                            if (FeatureFlagLevels.isCornerModelEnabled(buildType.name, levels)) {
                                 sourceSet.kotlin.directories += "src/camera/corner/kotlin"
                                 sourceSet.assets.directories += "src/camera/corner/assets"
                             }
-                            if (FeatureFlagLevels.isLiteRtEnabled(levels)) {
+                            if (FeatureFlagLevels.isLiteRtEnabled(buildType.name, levels)) {
                                 dependencies.addProvider<MinimalExternalModuleDependency, ExternalModuleDependency>(
                                     "${buildType.name}Implementation",
                                     libs.library("litert"),

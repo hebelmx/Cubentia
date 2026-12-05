@@ -25,20 +25,17 @@ import dev.cubentia.domain.content.AlgorithmId
 internal class ShellRecognizeState(
     phase: State<RecognizePhase>,
     pending: State<Boolean>,
-    val scan: ((Int) -> Unit)?,
+    val scan: (() -> Unit)?,
 ) {
     val phase by phase
     val pending by pending
-
-    /** The Library tab's entry: a recognition starting at two sides. */
-    val scanFromLibrary: (() -> Unit)? = scan?.let { start -> { start(2) } }
 }
 
 @Composable
 internal fun rememberShellRecognizeState(
     recognizeFlow: RecognizeFlowViewModel,
     flags: FeatureFlags,
-    onRecognize: ((Int) -> Unit)?,
+    onRecognize: (() -> Unit)?,
 ): ShellRecognizeState {
     val phase = recognizeFlow.phase.collectAsState()
     val pending = recognizeFlow.pending.collectAsState()
@@ -75,7 +72,7 @@ internal fun ShellRecognizeScreen(
     ready: CatalogState.Ready,
     recognizeFlow: RecognizeFlowViewModel,
     recognize: ShellRecognizeState,
-    scan: (Int) -> Unit,
+    scan: () -> Unit,
     placementScan: (() -> Unit)?,
     flags: FeatureFlags,
     nav: ShellNavState,

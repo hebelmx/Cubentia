@@ -3,6 +3,7 @@ package dev.cubentia.app.ui.recognize
 import androidx.lifecycle.ViewModel
 import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.scan.CaseCaptureOutcome
+import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.application.usecase.Recognition
 import dev.cubentia.application.usecase.RecognizeCase
 import dev.cubentia.domain.cube.CubeState
@@ -13,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 sealed interface RecognizePhase {
     data object Idle : RecognizePhase
+
+    /** A whole cube waits for the matcher, which the first Recognize input of a catalog builds (GH #505). */
+    data object Evaluating : RecognizePhase
 
     data class Editing(
         val note: Text,
@@ -27,6 +31,11 @@ class RecognizeFlowViewModel : ViewModel() {
     private sealed interface Input {
         data class Camera(
             val views: List<CornerView>,
+        ) : Input
+
+        /** An accepted Guided 6-face Scan. */
+        data class Scan(
+            val state: CubeState,
         ) : Input
 
         data class Manual(
@@ -57,6 +66,25 @@ class RecognizeFlowViewModel : ViewModel() {
         }
     }
 
+    /** The Guided 6-face Scan's result; only the accepted cube is recognized, and it goes nowhere else. */
+    fun onScanOutcome(outcome: ScanOutcome) {
+        when (outcome) {
+            is ScanOutcome.Accepted -> {
+                ScanDiagnostics.onCaseCaptured()
+                queue(Input.Scan(outcome.state))
+            }
+
+            ScanOutcome.Cancelled -> {
+                ScanDiagnostics.onRecognizeRun(null, null, "CANCELLED")
+            }
+
+            is ScanOutcome.FellBackToEditor -> {
+                ScanDiagnostics.onRecognizeRun(null, null, "EDITOR")
+                edit("msg.solve.scan-fell-back")
+            }
+        }
+    }
+
     fun scanDenied() = edit("msg.solve.scan-camera-denied")
 
     fun editorAccepted(state: CubeState) = queue(Input.Manual(state))
@@ -74,10 +102,15 @@ class RecognizeFlowViewModel : ViewModel() {
         val result =
             when (input) {
                 is Input.Camera -> recognizeCase?.fromCorners(input.views, previous?.caseIds.takeIf { input.views.size == 1 })
+                is Input.Scan -> recognizeCase?.fromCube(input.state)
                 is Input.Manual -> recognizeCase?.fromCube(input.state)
             }
         val recognition = result ?: Recognition.NoFit
-        if (input is Input.Camera) ScanDiagnostics.onRecognizeRun(recognition, input.views.size)
+        when (input) {
+            is Input.Camera -> ScanDiagnostics.onRecognizeRun(recognition, input.views.size)
+            is Input.Scan -> ScanDiagnostics.onRecognizeRun(recognition, null)
+            is Input.Manual -> Unit
+        }
         mutablePhase.value = RecognizePhase.Result(recognition)
         pendingInput = null
         mutablePending.value = false
@@ -90,11 +123,17 @@ class RecognizeFlowViewModel : ViewModel() {
     }
 
     private fun queue(input: Input) {
+        // A corner input keeps the phase: its extra angle narrows the candidates that phase still holds.
+        if (input !is Input.Camera) mutablePhase.value = RecognizePhase.Evaluating
         pendingInput = input
         mutablePending.value = true
     }
 
+    /** Opens the Manual Cube Editor. A waiting input is dropped, so its late result never replaces the Editor. */
     private fun edit(note: String) {
+        pendingInput = null
+        mutablePending.value = false
+        ScanDiagnostics.discardCaseCapture()
         mutablePhase.value = RecognizePhase.Editing(Text(note))
     }
 }

@@ -136,7 +136,7 @@ fun AppShell(
         },
     onPlacementScan: (() -> Unit)? = null,
     placementFlow: PlacementFlowViewModel = remember { PlacementFlowViewModel() },
-    onRecognize: ((Int) -> Unit)? = null,
+    onRecognize: (() -> Unit)? = null,
     recognizeFlow: RecognizeFlowViewModel = remember { RecognizeFlowViewModel() },
     solveDeadline: SolveDeadline = SolveDeadline.RELEASE,
     solutionStyles: SolutionStyleViewModel =
@@ -192,7 +192,7 @@ private fun ShellContent(
     quickCheck: QuickCheckCapture?,
     onPlacementScan: (() -> Unit)?,
     placementFlow: PlacementFlowViewModel,
-    onRecognize: ((Int) -> Unit)?,
+    onRecognize: (() -> Unit)?,
     recognizeFlow: RecognizeFlowViewModel,
     solutionStyles: SolutionStyleViewModel,
     solveDeadline: SolveDeadline,
@@ -536,7 +536,7 @@ private fun ShellContent(
                             nav.autoPlayAlgorithm = false
                             nav.openAlgorithm = it.value
                         },
-                        onRecognize = recognize.scanFromLibrary,
+                        onRecognize = recognize.scan,
                         recognizeBeta = flags.showsBeta(FeatureFlag.CASE_RECOGNITION),
                     )
                 }

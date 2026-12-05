@@ -9,8 +9,8 @@ import org.junit.jupiter.api.assertThrows
 
 class BuildConfigFeatureFlagsTest {
     /**
-     * Only the debug branch runs: `:app` has no release unit-test task. The release string is checked by
-     * build-logic's CameraCompositionFunctionalTest (generateReleaseBuildConfig) and FeatureFlagLevelsTest.
+     * The release branch runs only with `-Pcubentia.releaseUnitTests=true` (GH #500). The release string is also checked
+     * by build-logic's CameraCompositionFunctionalTest (generateReleaseBuildConfig) and FeatureFlagLevelsTest.
      */
     @Test
     fun `levels come from build-logic per build type`() {
@@ -20,12 +20,12 @@ class BuildConfigFeatureFlagsTest {
                     FeatureFlag.entries.associateWith { if (it == FeatureFlag.QUICK_SCAN) FlagLevel.BETA else FlagLevel.GA }
                 }
 
-                // Story 10.11 run 1 (0.11.0): Guided Scan GA, Quick Scan and Placement BETA, CASE_RECOGNITION OFF.
+                // Story 10.11 runs 1 and 2: Guided Scan and Case recognition GA, Quick Scan and Placement BETA.
                 "release" -> {
                     mapOf(
                         FeatureFlag.QUICK_SCAN to FlagLevel.BETA,
                         FeatureFlag.PLACEMENT to FlagLevel.BETA,
-                        FeatureFlag.CASE_RECOGNITION to FlagLevel.OFF,
+                        FeatureFlag.CASE_RECOGNITION to FlagLevel.GA,
                         FeatureFlag.TEST_ME to FlagLevel.BETA,
                         FeatureFlag.CAMERA_SCAN to FlagLevel.GA,
                         FeatureFlag.ADAPTIVE_ASSISTANCE to FlagLevel.GA,
