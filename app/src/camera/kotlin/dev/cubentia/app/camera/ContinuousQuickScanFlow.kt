@@ -38,6 +38,8 @@ internal data class ContinuousQuickScanFlow(
     val outlines: Map<OutlineKey, TrackedOutline> = emptyMap(),
     val announcement: CountAnnouncement? = null,
     val reviewAtMs: Long? = null,
+    /** GH #558: the outlines were placed on a preview that has since changed; the next current frame starts fresh. */
+    val outlinesStale: Boolean = false,
     /** GH #409: the latest frame's debug overlay; null unless the debug view is on (never in release). */
     val debugOverlay: ContinuousDebugOverlay? = null,
     /** GH #415: whether "Move the cube into the frame." is on (see [cueText]); it changes only after [FRAMING_CUE_FRAMES]. */
@@ -109,7 +111,8 @@ internal data class ContinuousQuickScanFlow(
     /**
      * The state after [frame], read at [nowMs]. [viewCurrent] is false when the preview was resized, replaced or stopped
      * after the frame's analysis began (GH #499): everything from the mapper still applies, but what was placed on the old
-     * preview (outlines, the framing cues' counts, the debug overlay) stays as it was.
+     * preview (outlines, the framing cues' counts, the debug overlay) stays as it was. Those outlines are only drawn until
+     * the next current frame, which neither averages with them nor keeps them (GH #558).
      */
     fun next(
         frame: ContinuousFrame,
@@ -122,7 +125,8 @@ internal data class ContinuousQuickScanFlow(
         val outlined = !snap.twistDetected && snap !is ContinuousScanSnapshot.Complete
         if (outlined && !viewCurrent) tracked.putAll(outlines)
         if (outlined && viewCurrent) {
-            for ((face, old) in outlines) {
+            val previous = if (outlinesStale) emptyMap() else outlines
+            for ((face, old) in previous) {
                 if (old.missingFrames < 2) tracked[face] = old.copy(missingFrames = old.missingFrames + 1)
             }
             for (quad in frame.viewOverlays) {
@@ -135,7 +139,7 @@ internal data class ContinuousQuickScanFlow(
                     tracked.remove(face)
                     continue
                 }
-                val old = (outlines[face] ?: outlines[local].takeIf { face != local })?.corners?.takeIf { it.size == quad.viewCorners.size }
+                val old = (previous[face] ?: previous[local].takeIf { face != local })?.corners?.takeIf { it.size == quad.viewCorners.size }
                 val corners =
                     if (old == null) {
                         quad.viewCorners
@@ -183,6 +187,7 @@ internal data class ContinuousQuickScanFlow(
             copy(
                 snapshot = snap,
                 outlines = tracked,
+                outlinesStale = !viewCurrent,
                 debugOverlay = if (viewCurrent) frame.debug else debugOverlay,
                 reviewAtMs = if (snap is ContinuousScanSnapshot.Complete) reviewAtMs ?: (nowMs + 1000L) else null,
                 framingShown = shown,

@@ -10,12 +10,12 @@ context: []
 warnings: []
 deferred:
   - summary: >-
-      Short landscape windows narrower than 520 dp (small phones, large display size, narrow split screen) keep the stacked Solve layout and can still draw a small cube.
+      Landscape windows narrower than 440 dp and shorter than 480 dp keep the stacked Solve layout and can still draw a small cube.
     evidence: |-
-      FreeCubeScreen applies side by side only from 520 dp width; below it the header, stage and Move-key floor stack as before this change. Not the Galaxy S24 FE or Lenovo windows of GitHub issue 519.
+      GH #558 lowered the side-by-side width from 520 to 440 dp; below it the header, stage and Move-key floor stack.
     location: >-
       app/src/main/kotlin/dev/cubentia/app/ui/freecube/FreeCubeScreen.kt
-    severity: medium
+    severity: low
 ---
 
 <intent-contract>
@@ -132,3 +132,5 @@ Status: done
 **Verification:** `./gradlew --no-daemon spotlessCheck build` BUILD SUCCESSFUL after the patches; SolveLandscapeLayoutTest 16/0 failures, FreeCubeScreenTest 42/0. Matrix rows are each covered by SolveLandscapeLayoutTest. Emulators GalaxyS24FE_API36 (landscape 1.0 and 2.0, light and dark, portrait) and GalaxyTabS7FE_API34 (both orientations, 1.0 and 2.0); S24 FE portrait and tablet 1.0 screenshots are pixel-identical to the baseline.
 
 **Residual risks:** No physical Galaxy S24 FE or Lenovo TB128XU check; emulators stand in (the S24 FE emulator used gesture navigation, the phone's screenshots show three-button navigation). No real TalkBack pass. At 200% font in landscape the Move keys need a scroll of the side pane, and a long-press key name shrinks the canvas to about 108 dp until the next Move.
+
+**Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the narrow-window deferral is narrowed to widths under 440 dp.

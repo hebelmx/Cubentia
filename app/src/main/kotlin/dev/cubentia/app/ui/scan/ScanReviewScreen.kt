@@ -778,13 +778,14 @@ private fun SelectedStickerLine(
     val face = stringResource(FACE_NAMES[index / 9])
     val position = index % 9 + 1
     val color = review.stickers[index]
-    val line =
+    // GH #558: set and blank stickers share one "Selected: …" shape.
+    val sticker =
         if (color == null) {
             strings.resolve(ContentText("msg.scan.sticker-needs-color", stickerArgs(index)))
         } else {
-            val sticker = stringResource(R.string.editor_sticker, stringResource(colorName(color)), face, position)
-            strings.resolve(ContentText("msg.scan.selected", mapOf("sticker" to sticker)))
+            stringResource(R.string.editor_sticker, stringResource(colorName(color)), face, position)
         }
+    val line = strings.resolve(ContentText("msg.scan.selected", mapOf("sticker" to sticker)))
     Text(
         line,
         style = MaterialTheme.typography.bodyMedium,

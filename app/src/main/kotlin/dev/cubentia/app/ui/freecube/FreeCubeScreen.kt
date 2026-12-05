@@ -414,8 +414,8 @@ private val CONTROLS_MIN = Spacing.touchMin * 2
 /** Below this height (the compact-height breakpoint) a landscape window lays the stage and controls side by side. */
 private val SHORT_WINDOW_HEIGHT = 480.dp
 
-/** The narrowest window with room for two panes: the stage pane still fits its toolbar's four 48dp buttons. */
-private val SIDE_BY_SIDE_MIN_WIDTH = 520.dp
+/** The narrowest window with room for two panes: here the stage's share still fits its toolbar's four 48dp buttons (GH #558). */
+private val SIDE_BY_SIDE_MIN_WIDTH = 440.dp
 
 /** The stage's share of the side-by-side width; wide enough to keep its header on one row at 200% font scale on a phone. */
 private const val STAGE_SHARE = 0.55f

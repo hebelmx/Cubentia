@@ -9,14 +9,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
@@ -26,6 +30,7 @@ import dev.cubentia.app.preferences.PreferenceProvider
 import dev.cubentia.app.preferences.PreferenceStore
 import dev.cubentia.app.solver.SolverLoad
 import dev.cubentia.app.solver.SolverSource
+import dev.cubentia.app.ui.a11y.assertNoMidWordBreaks
 import dev.cubentia.app.ui.freecube.FreeCubeScreen
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.theme.CubentiaTheme
@@ -121,11 +126,19 @@ class SolveLandscapeLayoutTest {
     }
 
     private fun assertReachable(tag: String) {
+        scrollPaneTo(tag)
         node(tag).performScrollTo().assertIsDisplayed()
         val target = bounds(tag)
         val pane = bounds("freeCube:pane")
         assertTrue("$tag $target inside the pane $pane", target.left >= pane.left && target.right <= pane.right)
         assertTrue("$tag $target inside the pane $pane", target.top >= pane.top && target.bottom <= pane.bottom)
+    }
+
+    /** Scrolls the controls pane to [tag]: [performScrollTo] moves only a Move key's own sideways row. */
+    private fun scrollPaneTo(tag: String) {
+        val by = bounds(tag).top - bounds("freeCube:pane").top
+        node("freeCube:pane").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, with(rule.density) { by.toPx() }) }
+        rule.waitForIdle()
     }
 
     private fun assertTouchTarget(tag: String) {
@@ -143,7 +156,9 @@ class SolveLandscapeLayoutTest {
         node("solve:quickScan").performScrollTo().performClick()
         assertEquals(1 to 1, scans to quickScans)
         // The last key of a row is reached by scrolling the row sideways.
+        scrollPaneTo("moveKey:B2")
         node("moveKey:B2").performScrollTo().assertIsDisplayed()
+        scrollPaneTo("moveKey:U")
         node("moveKey:U").performScrollTo().performClick()
         assertNotEquals(CubeState.SOLVED, freeCube.history.state)
         node("freeCube:haptics").performScrollTo().performClick()
@@ -189,7 +204,7 @@ class SolveLandscapeLayoutTest {
         node("solve:scan").performScrollTo()
         val scan = bounds("solve:scan")
         val enter = bounds("solve:enterColors")
-        assertTrue("Enter colors $enter wraps below Scan $scan", enter.top >= scan.bottom && enter.left == scan.left)
+        assertTrue("Enter colors $enter wraps below Scan $scan", enter.top >= scan.bottom + 4.dp && enter.left == scan.left)
     }
 
     @Test
@@ -236,6 +251,74 @@ class SolveLandscapeLayoutTest {
         // The controls keep their floor: the first Move keys are on screen without scrolling.
         node("moveKey:U").assertIsDisplayed()
         assertTouchTarget("moveKey:U")
+    }
+
+    /** GH #558: the two-pane thresholds, 440 dp of width and under 480 dp of height. */
+    @Test
+    @Config(qualifiers = "w439dp-h360dp-land", fontScale = 2.0f)
+    fun `one dp under the two-pane width stays stacked`() {
+        show()
+        assertStacked()
+    }
+
+    @Test
+    @Config(qualifiers = "w440dp-h360dp-land", fontScale = 2.0f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the narrowest two-pane window keeps the cube, the toolbar and whole words`() {
+        show()
+        assertSideBySide(minCanvas = 150.dp)
+        listOf("toolbar:undo", "toolbar:redo", "toolbar:reset", "stage:viewMenu").forEach {
+            val button = bounds(it)
+            assertTrue("$it $button narrower than 48dp", button.right - button.left >= 48.dp)
+            assertTrue("$it $button outside the stage", button.right <= bounds("freeCube:stage").right)
+        }
+        rule.assertNoMidWordBreaks(hasAnyAncestor(hasTestTag("freeCube:pane")))
+        assertEverythingReachableAndUsable()
+    }
+
+    @Test
+    @Config(qualifiers = "w519dp-h360dp-land")
+    fun `a window under the former 520 dp threshold shows the stage beside the controls`() {
+        show()
+        assertSideBySide(minCanvas = 160.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w520dp-h360dp-land")
+    fun `a window 520 dp wide shows the stage beside the controls`() {
+        show()
+        assertSideBySide(minCanvas = 160.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w700dp-h479dp-land")
+    fun `one dp under the compact height lays the panes side by side`() {
+        show()
+        assertSideBySide(minCanvas = 160.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w700dp-h480dp-land")
+    fun `at the compact height the window stays stacked`() {
+        show()
+        assertStacked()
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2.0f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `wrapped header buttons keep a gap at 200 percent font`() {
+        show()
+        node("solve:scan").performScrollTo()
+        val buttons = listOf("solve:scan", "solve:quickScan", "solve:enterColors").map(::bounds)
+        val rows = buttons.map { it.top }.distinct()
+        assertTrue("the buttons wrap: $buttons", rows.size > 1)
+        buttons.forEachIndexed { i, a ->
+            buttons.drop(i + 1).forEach { b ->
+                val apart = b.top - a.bottom >= 4.dp || b.left - a.right >= 4.dp || a.left - b.right >= 4.dp
+                assertTrue("buttons touch: $a $b", apart)
+            }
+        }
     }
 
     @Test fun `the paused Lesson note is in the controls pane`() {

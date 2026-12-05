@@ -24,11 +24,11 @@ deferred:
       app/src/main/kotlin/dev/cubentia/app/ui/shell/YouScreen.kt
     severity: medium
   - summary: >-
-      On portrait widths well below 384 dp at 200% font the longest Stage title word may not fit even with the badge below.
+      On a 320 dp portrait screen at 200% font the "Library" tab label breaks inside the word.
     evidence: |-
-      TitleWithTrailing's only fallback is moving the trailing item down; "fundamentals" takes most of the room left of the back button and number. Settled by a 320 dp run of NarrowPortraitWordBreakTest (not run).
+      GH #558 added the 320 dp runs of NarrowPortraitWordBreakTest and fixed the Stage header, Learn top bar and Recognize case breaks they found; the tab row is not asserted there. TalkBack order of the stacked header is not asserted.
     location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/components/TitleWithTrailing.kt
+      app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt NavigationBar
     severity: low
 ---
 
@@ -140,3 +140,5 @@ Status: done
 Physical check after commit `9073f556` (benchmark APK, `adb install -r`): Galaxy S24 FE portrait and landscape and Lenovo TB128XU portrait at font scale 2.0, see `docs/evidence/gh-494/device/`.
 
 **Residual risks:** the Learn list and You tab Stage rows still break the same title (deferred).
+
+**Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the 320 dp deferral is narrowed to the tab label and TalkBack order.

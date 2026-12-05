@@ -41,6 +41,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.cubentia.app.content.CatalogEntry
 import dev.cubentia.app.content.CatalogState
 import dev.cubentia.app.content.LessonCatalog
@@ -142,6 +143,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Instant
 
@@ -1030,6 +1032,35 @@ class LessonScreenTest {
         open(whiteCrossLesson().id.value)
         switchTo(TeachingMode.GUIDE_ME)
         assertEquals(38.0, renderedPose().fovDegrees, 0.0)
+    }
+
+    /** GH #558: a header grown by 200% type and the View rotated badge leaves both Move key rows whole on screen. */
+    @Test
+    @Config(qualifiers = "w384dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a rotated view at 200 percent type keeps both Move key rows whole`() = assertRotatedKeys(fontScale = 2f)
+
+    @Test
+    @Config(qualifiers = "w384dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a rotated view at 100 percent type keeps both Move key rows whole`() = assertRotatedKeys(fontScale = 1f)
+
+    private fun assertRotatedKeys(fontScale: Float) {
+        open(whiteCrossLesson().id.value, fontScale = fontScale)
+        switchTo(TeachingMode.LET_ME_TRY)
+        node("stage:viewMenu").performClick()
+        node("viewRotate:left").performClick()
+        rule.waitForIdle()
+        node("stage:viewRotated").assertIsDisplayed()
+        assertFullyVisible(node("moveKey:U"))
+        assertFullyVisible(node("moveKey:x"))
+        node("cube3d").assertHeightIsAtLeast(96.dp)
+        val panel = node("lesson:panel").getUnclippedBoundsInRoot()
+        assertTrue("panel $panel kept", panel.bottom - panel.top >= 144.dp)
+        val grown = node("lesson:stage").getUnclippedBoundsInRoot()
+        switchTo(TeachingMode.SHOW_ME)
+        val shown = node("lesson:stage").getUnclippedBoundsInRoot()
+        if (fontScale > 1f) assertTrue("Show me $shown returns to the base height from $grown", shown.height < grown.height)
     }
 
     private fun assertCompactVirtualCubeFits() {

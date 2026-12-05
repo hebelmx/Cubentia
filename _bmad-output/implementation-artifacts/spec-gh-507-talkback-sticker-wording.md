@@ -30,13 +30,6 @@ deferred:
     location: >-
       docs/evidence/gh-507-wording/speech/glyphs-on.txt
     severity: medium (unverified)
-  - summary: >-
-      Scan review's Selected line reads set and blank stickers in two shapes ("Selected: White sticker, up face, position 1" against "Up face, position 4, needs a color").
-    evidence: |-
-      ScanReviewScreen.kt SelectedStickerLine; EXPERIENCE.md Accessibility specifies the blank form. Outside the tracked seeded-editor item.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/scan/ScanReviewScreen.kt
-    severity: low
 ---
 
 <intent-contract>
@@ -148,3 +141,5 @@ Status: done (2026-12-03)
 **Verification:** `./gradlew --no-daemon spotlessCheck build` passed after the patches. TalkBack on a headless `emulator-5580` (shut down) in `docs/evidence/gh-507-wording/`.
 
 **Residual risks:** with Color-blind glyphs on, glyph letters are still spoken; Scan review's blank was not captured with TalkBack; no physical device (Samsung TalkBack).
+
+**Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the two-shapes deferral and the "Selected:" shape of a Scan review blank are closed.

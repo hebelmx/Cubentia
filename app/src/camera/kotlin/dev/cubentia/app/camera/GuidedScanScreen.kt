@@ -1127,7 +1127,7 @@ internal fun EnterColorsButton(
         onClick,
         modifier.heightIn(min = 48.dp).testTag("scanEnterColors"),
         enabled = enabled,
-        shape = look?.shape ?: ButtonDefaults.outlinedShape,
+        shape = look?.shape ?: MaterialTheme.shapes.medium,
         contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
     ) {
         Text(

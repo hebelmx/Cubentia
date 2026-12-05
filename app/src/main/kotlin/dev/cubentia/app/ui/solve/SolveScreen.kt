@@ -72,7 +72,11 @@ fun SolveScreen(
                 FreeCubeScreen(freeCube, showDebugToggles, Modifier.fillMaxSize(), strings) {
                     val guidedBeta = scanBeta && onScan != null
                     if (guidedBeta || onQuickScan != null) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        // GH #558: wrapped buttons keep a gap at 200% type, where they are taller than their touch padding.
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+                        ) {
                             if (guidedBeta) EnterColors(strings, flow::enterColors)
                             onScan?.let {
                                 ScanButton(
@@ -105,7 +109,10 @@ fun SolveScreen(
                         }
                     } else {
                         // Wraps when the two buttons do not fit one row, as in the narrow side pane at 200% font scale.
-                        FlowRow {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+                        ) {
                             onScan?.let {
                                 ScanButton(strings, it, ContentText("btn.solve.scan"), "solve:scan", beta = false, outlined = false)
                             }
@@ -219,7 +226,8 @@ private fun ScanButton(
             onClick,
             if (beta) modifier.semantics { contentDescription = "$label, $betaLabel" } else modifier,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1), verticalAlignment = Alignment.CenterVertically) {
+            // GH #558: the BETA label moves to its own line in a button too narrow for both, never letter by letter.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s1), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(label)
                 if (beta) {
                     BetaLabel(betaLabel, LocalContentColor.current, MaterialTheme.typography.labelMedium, Modifier.testTag("$tag:beta"))

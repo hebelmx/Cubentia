@@ -614,7 +614,7 @@ class ScanReviewScreenTest {
         review = ScanReview(colors, 7)
         launch(large = true)
         rule.onNodeWithTag("review:problem:0").performScrollTo().assertTextEquals("This corner shows two whites.")
-        rule.onNodeWithTag("review:selected").assertTextEquals("Up face, position 8, needs a color")
+        rule.onNodeWithTag("review:selected").assertTextEquals("Selected: Up face, position 8, needs a color")
         rule.assertNoMidWordBreaks()
         rule.assertNoTextOverflow("scan review at 200 percent")
         rule.assertClickablesAtLeast48dp("scan review")
@@ -835,11 +835,11 @@ class ScanReviewScreenTest {
     @Config(qualifiers = "w360dp-h640dp")
     fun `switching faces never lets the palette paint a hidden sticker`() {
         launch()
-        rule.onNodeWithTag("review:selected").assertTextEquals("Up face, position 8, needs a color")
+        rule.onNodeWithTag("review:selected").assertTextEquals("Selected: Up face, position 8, needs a color")
         // A face with a blank moves the selection to that blank, and the change is announced.
         rule.onNodeWithTag("editor:face:2").performClick()
         rule.onNodeWithTag("sticker:20").assertIsSelected()
-        rule.onNodeWithTag("review:selected").assertTextEquals("Front face, position 3, needs a color")
+        rule.onNodeWithTag("review:selected").assertTextEquals("Selected: Front face, position 3, needs a color")
         // A face with nothing to correct is shown with nothing selected, so the palette paints nothing (GH #545).
         rule.onNodeWithTag("editor:face:3").performClick()
         rule.onNodeWithTag("sticker:27").assertIsNotSelected()
@@ -911,7 +911,7 @@ class ScanReviewScreenTest {
             LiveRegionMode.Polite,
             rule.onNodeWithTag("review:updated").fetchSemanticsNode().config[SemanticsProperties.LiveRegion],
         )
-        rule.onNodeWithTag("review:selected").assertTextEquals("Front face, position 3, needs a color")
+        rule.onNodeWithTag("review:selected").assertTextEquals("Selected: Front face, position 3, needs a color")
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithTag("sticker:7:cue", useUnmergedTree = true).assertDoesNotExist()
     }
@@ -2018,7 +2018,7 @@ class ScanReviewScreenTest {
         rule.onNodeWithTag("review:instruction").assertTextEquals(instruction)
         rule.onNodeWithTag("sticker:7").assertIsSelected()
         assertEquals(true, rule.onNodeWithTag("sticker:7").fetchSemanticsNode().config[StickerPulsingKey])
-        rule.onNodeWithTag("review:selected").assertTextEquals("Up face, position 8, needs a color")
+        rule.onNodeWithTag("review:selected").assertTextEquals("Selected: Up face, position 8, needs a color")
         assertNull(review.stickers[7])
         rule.onNodeWithTag("swatch:WHITE").performScrollTo().performClick()
         assertEquals(Color.WHITE, review.stickers[7])
@@ -2116,7 +2116,7 @@ class ScanReviewScreenTest {
         assertEquals(20, review.selected)
         tapToStop("swatch:WHITE")
         rule.onNodeWithTag("sticker:20").assertIsSelected()
-        rule.onNodeWithTag("review:selected").assertTextEquals("Front face, position 3, needs a color")
+        rule.onNodeWithTag("review:selected").assertTextEquals("Selected: Front face, position 3, needs a color")
     }
 
     @Test

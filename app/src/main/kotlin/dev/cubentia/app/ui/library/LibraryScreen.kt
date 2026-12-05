@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +49,7 @@ import dev.cubentia.app.ui.components.TitleWithTrailing
 import dev.cubentia.app.ui.shell.WindowWidthClass
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.SecondaryButton
+import dev.cubentia.app.ui.theme.secondaryBorderColor
 import dev.cubentia.domain.content.AlgorithmId
 import dev.cubentia.domain.content.AlgorithmLibrary
 import dev.cubentia.domain.content.AlgorithmStatus
@@ -131,9 +133,10 @@ fun LibraryScreen(
                                             if (beta != null) contentDescription = "$label, $beta"
                                         },
                                 ) {
-                                    Row(
+                                    // GH #558: the BETA label moves below a label that leaves it no room.
+                                    FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                        itemVerticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(label)
                                         if (beta != null) {
@@ -267,6 +270,14 @@ internal fun LibraryChip(
         onClick = onClick,
         label = { Text(label, color = CubentiaTheme.tokens.inkPrimary) },
         modifier = Modifier.testTag(tag),
+        border =
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected,
+                borderColor = secondaryBorderColor(CubentiaTheme.tokens, enabled = true),
+                selectedBorderColor = secondaryBorderColor(CubentiaTheme.tokens, enabled = true),
+                selectedBorderWidth = 1.dp,
+            ),
         leadingIcon =
             if (selected) {
                 {

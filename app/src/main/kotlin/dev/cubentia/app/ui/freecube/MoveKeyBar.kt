@@ -42,6 +42,7 @@ import dev.cubentia.app.R
 import dev.cubentia.app.preferences.LocalHaptics
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.app.ui.theme.secondaryBorderColor
 import dev.cubentia.domain.cube.Axis
 import dev.cubentia.domain.cube.CubeRotation
 import dev.cubentia.domain.cube.Face
@@ -176,7 +177,7 @@ private fun Key(
                 .sizeIn(minWidth = Spacing.touchMin, minHeight = Spacing.touchMin)
                 .clip(shape)
                 .background(if (pressed) tokens.inkPrimary else tokens.surfaceRaised)
-                .border(1.dp, tokens.hairline, shape)
+                .border(1.dp, secondaryBorderColor(tokens, enabled = true), shape)
                 .semantics { contentDescription = description }
                 .combinedClickable(
                     interactionSource = interaction,

@@ -41,6 +41,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.scan.QuickCheckCapture
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.app.ui.theme.secondaryBorderColor
 import dev.cubentia.application.session.SessionEvent
 import dev.cubentia.application.session.SessionState
 import kotlinx.coroutines.launch
@@ -227,7 +228,7 @@ private fun StyleChip(
         shape = shape,
         color = if (selected) tokens.accent else tokens.surfaceRaised,
         contentColor = content,
-        border = BorderStroke(1.dp, if (selected) tokens.accent else tokens.hairline),
+        border = BorderStroke(1.dp, if (selected) tokens.accent else secondaryBorderColor(tokens, enabled)),
         modifier =
             Modifier
                 .heightIn(min = Spacing.touchMin)
@@ -235,9 +236,11 @@ private fun StyleChip(
                 .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
                 .testTag("solutionStyle:${style.name}"),
     ) {
-        Row(
+        // GH #558: the Suggested badge moves to its own line in a chip too narrow for both, never letter by letter.
+        FlowRow(
             Modifier.padding(horizontal = Spacing.s3),
-            verticalAlignment = Alignment.CenterVertically,
+            itemVerticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.Center,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
         ) {
             if (state.building == style) {

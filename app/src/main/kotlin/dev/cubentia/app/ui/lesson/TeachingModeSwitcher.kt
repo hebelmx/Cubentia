@@ -33,6 +33,7 @@ import dev.cubentia.app.R
 import dev.cubentia.app.ui.beta.BetaLabel
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.app.ui.theme.secondaryBorderColor
 import dev.cubentia.domain.tutor.TeachingMode
 
 /** The label of each [TeachingMode] segment; exhaustive, so a new mode cannot be left out of the switcher. */
@@ -81,7 +82,7 @@ fun TeachingModeSwitcher(
             modifier
                 .testTag("lesson:modeSwitcher")
                 .clip(shape)
-                .border(1.dp, tokens.hairline, shape)
+                .border(1.dp, secondaryBorderColor(tokens, enabled = true), shape)
                 .selectableGroup()
                 .semantics { contentDescription = description },
     ) {

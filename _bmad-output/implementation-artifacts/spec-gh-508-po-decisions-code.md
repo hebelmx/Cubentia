@@ -11,20 +11,6 @@ context:
 warnings: [multiple-goals, oversized]
 deferred:
   - summary: >-
-      Outlined secondary buttons do not all take DESIGN.md's button-secondary text colour (ink-primary) and md radius.
-    evidence: |-
-      SecondaryButton keeps ButtonDefaults.outlinedButtonColors() and outlinedShape; only ReviewButton, the FirstSolveMilestone buttons and a few call sites override them, as before this change.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/theme/SecondaryButton.kt
-    severity: low
-  - summary: >-
-      Hand-drawn interactive outlines still use hairline, about 1.3:1: Solution style chips, Move keys, Teaching Mode switcher and Library filter chips.
-    evidence: |-
-      SolvePlaybackScreen.kt style chip border, MoveKeyBar.kt, TeachingModeSwitcher.kt use tokens.hairline; FilterChip inherits colorScheme.outline = hairline. The decision covers the secondary button only.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolvePlaybackScreen.kt
-    severity: low
-  - summary: >-
       After an Unknown check that follows a mismatch, a later matching but unverified Partial offers adopt or re-solve from the older Full observation again.
     evidence: |-
       quickObserved keeps syncState and observed for such a Partial and clears unknownAfterMismatch; the same offer follows a mismatch without any Unknown check.
@@ -171,3 +157,5 @@ All paths from the repo root; line numbers at baseline.
 - Decision 1 as written also covers a fresh unexplained full scan that follows a mismatch (for example after *Scan all 6 faces*): it cannot be adopted or re-solved. The product owner may want only the unreadable kind hidden.
 - A build cancelled before it completes records nothing, so the discard record covers only a result that arrives stale.
 - Welcome, Recognize and Placement outlined buttons got the darker border with all others; their behaviour and wording are unchanged.
+
+**Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the two secondary-button and hand-drawn outline deferrals are closed.
