@@ -3,12 +3,14 @@ package dev.cubentia.buildlogic
 import dev.cubentia.buildlogic.tasks.CheckFixtureSizeTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.Exec
 import org.gradle.kotlin.dsl.register
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 
 /**
  * Root-project fixture gates (Story 10.34): applies `base` so the root has `check`/`build`, and wires
- * `:checkFixtureSize` (15,000,000 B per continuous session, 60,000,000 B for `Fixtures/continuous/`, no LFS) into `check`.
+ * `:checkFixtureSize` (15,000,000 B per continuous session, 60,000,000 B for `Fixtures/continuous/`, no LFS) and
+ * `:checkContinuousFrames` (GH #498: committed session images blanked outside the camera preview) into `check`.
  */
 class FixtureConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) =
@@ -23,7 +25,15 @@ class FixtureConventionPlugin : Plugin<Project> {
                     fixtureFiles.from(root.asFileTree)
                     report.set(layout.buildDirectory.file("reports/cubentia/fixture-size.txt"))
                 }
-            tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) { dependsOn(sizeCheck) }
+            // GH #498: no committed session image keeps the area outside the camera preview (stdlib Python only).
+            val framesCheck =
+                tasks.register<Exec>("checkContinuousFrames") {
+                    group = LifecycleBasePlugin.VERIFICATION_GROUP
+                    description = "Fails when a session image in the repository keeps pixels outside its recorded preview region."
+                    commandLine("python3", "tools/continuous-session-copy.py", "check")
+                    workingDir = layout.projectDirectory.asFile
+                }
+            tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) { dependsOn(sizeCheck, framesCheck) }
             Unit
         }
 }

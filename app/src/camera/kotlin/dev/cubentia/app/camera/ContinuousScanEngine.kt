@@ -6,6 +6,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 
 /**
  * Live tracked face quad projected to normalized `PreviewView` coordinates: `[0..1]` on the visible preview; GH #415: a
@@ -133,7 +134,10 @@ internal interface ContinuousFrameTap {
      */
     fun modelInputBuffer(frameIndex: Int): ByteArray?
 
-    /** A read frame: its neutral [observations], the mapper's [snapshot], the [detection]; [modelInputFilled] when the buffer holds its input. */
+    /**
+     * A read frame: its neutral [observations], the mapper's [snapshot], the [detection]; [modelInputFilled] when the buffer
+     * holds its input, and then [preview] is the part of that input the camera preview showed (GH #498; null when unknown).
+     */
     fun onFrame(
         frameIndex: Int,
         observations: List<QuadObservation>,
@@ -141,6 +145,7 @@ internal interface ContinuousFrameTap {
         detection: StickerCenterDetection,
         modelInputFilled: Boolean,
         frameIntervalMs: Long? = null,
+        preview: SessionInputRegion? = null,
     )
 
     /** A frame the pipeline did not read: no observation, and the mapper was not called. */

@@ -11,6 +11,7 @@ import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -73,6 +74,7 @@ class ContinuousScanPipelineCubeRegionTest {
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
             frameIntervalMs: Long?,
+            preview: SessionInputRegion?,
         ) {
             this.observations += observations
         }

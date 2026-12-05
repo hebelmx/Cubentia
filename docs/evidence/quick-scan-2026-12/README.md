@@ -6,6 +6,8 @@ about 1 GB. They are kept off the repository; the cropped phone videos are in
 `docs/evidence/quick-scan-2026-12-videos/`. See
 `docs/handoff-quick-scan-wrapup-2026-12-01.md` for what the recordings showed.
 
+Any future copy of a session goes through `tools/continuous-session-copy.py` (GH #498).
+
 Replay a session with `:core:domain:replayContinuousSession` (see `Fixtures/continuous/README.md`).
 
 ## Folders

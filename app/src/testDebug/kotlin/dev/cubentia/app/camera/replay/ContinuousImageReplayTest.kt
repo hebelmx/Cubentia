@@ -3,7 +3,11 @@ package dev.cubentia.app.camera.replay
 import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
 import dev.cubentia.app.camera.continuous.StickerCenterInferenceSession
 import dev.cubentia.app.camera.continuous.StickerCenterModelContract
+import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionManifest
+import dev.cubentia.domain.recognition.continuous.session.SessionDevice
 import dev.cubentia.domain.recognition.continuous.session.SessionGeometry
+import dev.cubentia.domain.recognition.continuous.session.SessionModel
+import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -109,5 +113,28 @@ class ContinuousImageReplayTest {
         assertEquals(true, reason!!.contains("08d95086"))
         assertNull(ContinuousImageReplay.exclusionReason("b790ea569e6714810bdaf294d47cb4a3ca0238be"))
         assertNull(ContinuousImageReplay.exclusionReason("unknown"))
+    }
+
+    @Test
+    fun `a blanked repository copy is refused by name and the original recording is replayed`() {
+        val recorded =
+            ContinuousSessionManifest(
+                sessionId = "20261205-120000-tb128xu",
+                createdAt = "2026-12-05T12:00:00Z",
+                device = SessionDevice("TB128XU", "LENOVO"),
+                cube = "stla",
+                lighting = "studio",
+                model = SessionModel("model.tflite", "d18f", "2.3.2"),
+                buildCommit = "c".repeat(40),
+                frameCount = 1,
+                framesWithObservations = 1,
+                imageEvery = 3,
+                imageFrames = 1,
+                outcome = SessionOutcome.PARTIAL,
+            )
+
+        assertNull(ContinuousImageReplay.exclusionReason(recorded))
+        val reason = ContinuousImageReplay.exclusionReason(recorded.copy(imagesBlankedOutsidePreview = true))
+        assertEquals(true, checkNotNull(reason).contains("blanked outside the preview"))
     }
 }

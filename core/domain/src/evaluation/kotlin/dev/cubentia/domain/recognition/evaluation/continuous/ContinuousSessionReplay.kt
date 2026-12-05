@@ -249,6 +249,12 @@ object ContinuousSessionReplay {
                 appendLine(
                     "- Last cue: ${r.lastCue ?: "none"} · conflicts: ${r.lastConflicts.ifEmpty { listOf("none") }.joinToString(", ")}",
                 )
+                if (r.manifest.imagesBlankedOutsidePreview) {
+                    appendLine(
+                        "- **Images: a repository copy blanked outside the preview (GH #498), not the detector inputs; image " +
+                            "replay refuses it.** State replay reads no image and is unaffected.",
+                    )
+                }
                 appendLine("- Golden revision: ${r.manifest.goldenRevision ?: "as recorded"}")
                 appendLine("- Snapshot/cue diffs: ${r.diffs.size}")
                 r.diffs.forEach { appendLine("  - $it") }

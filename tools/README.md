@@ -2,6 +2,15 @@
 
 Helper scripts for the Cubentia repository. Run from the repository root.
 
+## Copy a recorded Quick Scan session into the repository (GH #498)
+
+- `continuous-session-copy.py copy SESSION_DIR DEST_PARENT [--without-images]`: blanks every stored image outside the
+  preview region its frame recorded, or refuses the images (e.g. an old recording without a region).
+- `continuous-session-copy.py check`: the repository gate (CI Tier 1 and `./gradlew check`).
+
+Standard library only; tests: `python3 tools/test_continuous_session_copy.py`. Rules and replay limits:
+`Fixtures/continuous/README.md`. Do not use the crop tools below on a session.
+
 ## Crop evidence and fixture images/videos (GH #482)
 
 Crop device screenshots/recordings and fixture images so they can be committed

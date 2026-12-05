@@ -6,6 +6,7 @@ import dev.cubentia.app.camera.ViewfinderGrid
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Quad2D
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -44,6 +45,9 @@ internal object StickerCenterModelTransform {
     private const val THREE_QUARTER_TURN = 270
     private const val FULL_TURN = 360
     private const val PEAK_EPS = 1e-6f
+
+    /** GH #498: upright pixels [previewInInput] keeps clear of the preview's edge. */
+    const val PREVIEW_INSET_PX = 3
 
     /** GH #407: margin added around the tracked faces' bounding box when forming the square detector ROI. */
     const val ROI_MARGIN_FRACTION = 0.35
@@ -238,6 +242,62 @@ internal object StickerCenterModelTransform {
         }
         if (!bestMedian.isFinite() || !(bestMedian > 0.0)) return null
         return bestMedian * StickerCenterModelContract.INPUT_SIZE.toDouble() / longSide
+    }
+
+    /**
+     * GH #498: the pixels of the model input [fillYuvInput] makes for [frame] (or for its [roi] sub-frame) that were made
+     * only from what the [viewWidth]×[viewHeight] preview shows, for the debug session recording. The shown region
+     * ([ViewfinderGrid.visibleInFrame] of [frame]'s view region) is shrunk by [PREVIEW_INSET_PX] upright pixels, which
+     * covers the bilinear luma and half-resolution chroma taps, and only whole input pixels inside it count. Null when the
+     * preview size or a region is unknown: nothing may then be taken as shown.
+     */
+    fun previewInInput(
+        frame: YuvFrame,
+        rotationDegrees: Int,
+        viewWidth: Int,
+        viewHeight: Int,
+        roi: UprightRoi?,
+    ): SessionInputRegion? {
+        if (viewWidth <= 0 || viewHeight <= 0 || frame.width <= 0 || frame.height <= 0) return null
+        if (frame.viewRight <= frame.viewLeft || frame.viewBottom <= frame.viewTop) return null
+        val shown =
+            ViewfinderGrid.visibleInFrame(
+                viewWidth.toDouble(),
+                viewHeight.toDouble(),
+                frame.viewLeft,
+                frame.viewTop,
+                frame.viewRight,
+                frame.viewBottom,
+                rotationDegrees,
+            )
+        val (x0, y0, x1, y1) = shown.toList()
+        // The inverse of [uprightToFrame] through the region read, as an upright rectangle (left, top, right, bottom).
+        val upright =
+            when (Math.floorMod(rotationDegrees, FULL_TURN)) {
+                QUARTER_TURN -> listOf(frame.bottom - y1, x0 - frame.left, frame.bottom - y0, x1 - frame.left)
+                HALF_TURN -> listOf(frame.right - x1, frame.bottom - y1, frame.right - x0, frame.bottom - y0)
+                THREE_QUARTER_TURN -> listOf(y0 - frame.top, frame.right - x1, y1 - frame.top, frame.right - x0)
+                else -> listOf(x0 - frame.left, y0 - frame.top, x1 - frame.left, y1 - frame.top)
+            }
+        val (width, height) = roi?.let { it.width to it.height } ?: uprightDimensions(frame.width, frame.height, rotationDegrees)
+        val box = letterbox(width, height) ?: return null
+
+        fun span(
+            from: Double,
+            to: Double,
+            origin: Int,
+            size: Int,
+            resized: Int,
+            pad: Int,
+        ): Pair<Int, Int> {
+            val step = resized.toDouble() / size
+            val start = ceil(pad + (from + PREVIEW_INSET_PX - origin) * step).toInt().coerceIn(pad, pad + resized)
+            val end = floor(pad + (to - PREVIEW_INSET_PX - origin) * step).toInt().coerceIn(pad, pad + resized)
+            return start to maxOf(start, end)
+        }
+        val (left, right) = span(upright[0], upright[2], roi?.left ?: 0, width, box.resizedWidth, box.padLeft)
+        val (top, bottom) = span(upright[1], upright[3], roi?.top ?: 0, height, box.resizedHeight, box.padTop)
+        return SessionInputRegion(left, top, right, bottom)
     }
 
     /** Compute upright dimensions after applying clockwise sensor [rotationDegrees] to crop `[width × height]`. */

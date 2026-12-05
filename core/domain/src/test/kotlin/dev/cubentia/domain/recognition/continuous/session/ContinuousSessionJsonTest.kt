@@ -235,6 +235,19 @@ class ContinuousSessionJsonTest {
         assertEquals(SessionOutcome.FAILED, SessionOutcome.derive(twisted))
     }
 
+    /** GH #498: recordings and fixtures made before the two fields read and re-encode unchanged. */
+    @Test
+    fun `the preview region and the blanked mark are optional and round-trip`() {
+        val plain = ContinuousSessionFrame(0, 1L, 1.0, observations = emptyList())
+        assertFalse(ContinuousSessionJson.encodeFrame(plain).contains("preview"))
+        assertFalse(ContinuousSessionJson.encodeManifest(manifest()).contains("imagesBlankedOutsidePreview"))
+        val frame = plain.copy(preview = SessionInputRegion(1, 2, 3, 4))
+        assertEquals(frame, ContinuousSessionJson.decodeFrame(ContinuousSessionJson.encodeFrame(frame)))
+        val copy = manifest().copy(imagesBlankedOutsidePreview = true)
+        assertEquals(copy, ContinuousSessionJson.decodeManifest(ContinuousSessionJson.encodeManifest(copy)))
+        assertThrows(IllegalArgumentException::class.java) { SessionInputRegion(5, 0, 4, 1) }
+    }
+
     @Test
     fun `only renamed directories with a manifest are complete sessions`() {
         val done = File(temp, "s1").apply { mkdirs() }

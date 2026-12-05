@@ -22,6 +22,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabels
 import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
@@ -111,6 +112,7 @@ internal class BaselineTimingTap(
         detection: StickerCenterDetection,
         modelInputFilled: Boolean,
         frameIntervalMs: Long?,
+        preview: SessionInputRegion?,
     ) = Unit
 
     override fun onSkippedFrame(frameIndex: Int) = Unit

@@ -18,6 +18,7 @@ import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabels
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
@@ -109,10 +110,11 @@ class ContinuousSessionWriterTest {
         tracked: Boolean = true,
         detected: StickerCenterDetection = detection,
         crop: Int = 640,
+        preview: SessionInputRegion? = null,
     ) {
         val buffer = modelInputBuffer(index)
         buffer?.let { image.copyInto(it) }
-        onFrame(index, observations, snapshot(index, tracked), detected, buffer != null)
+        onFrame(index, observations, snapshot(index, tracked), detected, buffer != null, preview = preview)
         frameDone(1_000_000_000L + index * 33_000_000L, (analyzerMs * 1_000_000).toLong(), 90, 640, 480, 0, 0, crop, 480)
     }
 
@@ -189,6 +191,25 @@ class ContinuousSessionWriterTest {
         }
         assertEquals(7, ContinuousSessionJson.readSnapshots(dir).size)
         assertEquals(listOf(dir), ContinuousSessionFormat.sessions(root))
+    }
+
+    /** GH #498: the recording keeps the exact input and, beside each stored image, what of it the preview showed. */
+    @Test
+    fun `each stored image keeps its preview region and the exact input`() {
+        val region = SessionInputRegion(40, 0, 200, 256)
+        val w = writer()
+        repeat(4) { w.frame(it, preview = region) }
+        w.skipped(4)
+        w.frame(6)
+        w.awaitWritten()
+        w.save(partial, tags, null)
+        val dir = File(root, setup.sessionId)
+        val frames = ContinuousSessionJson.readFrames(dir)
+        assertEquals(listOf(region, null, null, region, null, null), frames.map { it.preview })
+        assertFalse(ContinuousSessionJson.readManifest(dir).imagesBlankedOutsidePreview)
+        val png = ImageIO.read(File(dir, checkNotNull(frames[0].image)))
+        val at = (3 * 256 + 5) * 3
+        assertEquals(image[at].toInt() and 0xff, png.getRGB(5, 3) shr 16 and 0xff, "a pixel outside the region stays on the device")
     }
 
     @Test

@@ -73,9 +73,12 @@ class CiWorkflowTest {
     @Test
     fun `ci runs the fixture-writer guards and the fixture size gate`() {
         val gate = steps.single { it.contains("Verify build wires the gates") }
-        listOf(":app:checkReleaseFixtureWriter", ":app:checkBenchmarkFixtureWriter", ":checkFixtureSize").forEach { task ->
-            assertTrue(gate.contains(task), "dry-run gate list lacks $task")
-        }
+        listOf(":app:checkReleaseFixtureWriter", ":app:checkBenchmarkFixtureWriter", ":checkFixtureSize", ":checkContinuousFrames")
+            .forEach { task -> assertTrue(gate.contains(task), "dry-run gate list lacks $task") }
+        // GH #498: in Tier 1, since a change under docs/evidence/ alone skips Tier 3.
+        val tier1 = allJobs.single { it.first == "static-checks" }.second
+        assertTrue(tier1.contains("python3 tools/continuous-session-copy.py check"), tier1)
+        assertTrue(tier1.contains("python3 tools/test_continuous_session_copy.py"), tier1)
         assertTrue(
             runs.any { it.contains("-Pcubentia.cornerR8=true") && it.contains(":app:checkCornerR8FixtureWriter") },
             runs.toString(),
@@ -105,6 +108,7 @@ class CiWorkflowTest {
         listOf(
             ":app:compileDebugAndroidTestKotlin",
             "check-sh-eol.sh",
+            "continuous-session-copy.py check",
             ":app:assembleCornerR8AndroidTest",
             ":app:checkCornerR8FixtureWriter",
             ":app:checkRelease011FixtureWriter",

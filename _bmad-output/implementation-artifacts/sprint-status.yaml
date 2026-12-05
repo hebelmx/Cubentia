@@ -3867,9 +3867,18 @@ action_items:
       committing them to Fixtures/continuous (low; accepted by the PO 2026-11-28;
       deferred from #415)"
     owner: "PO (BMad)"
-    status: open
-    resolution: "Not fixed (GitHub #498, 2026-12-05): the product owner decided to fix it, but removing the area outside the preview conflicts with AD-9 and Story 10.34 image replay, which need the exact detector input, and the detector reads the full frame (GH #415); needs a product-owner choice (docs/evidence/gh-498/README.md)"
+    status: done
+    resolution: "Resolved (GitHub #498, PO decision 2026-12-05, SCP po-protect-repo-frames): the recording keeps the exact input and records the preview region; tools/continuous-session-copy.py blanks or refuses repository copies and its check gate runs in CI Tier 1 and ./gradlew check; no committed session holds an image (docs/evidence/gh-498/README.md)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
+  - id: "issue-498-device-protected-copy"
+    epic: 10
+    action: "Record a debug Quick Scan session on a device, copy it with tools/continuous-session-copy.py
+      and confirm each blanked image keeps no area the preview did not show, in portrait
+      and landscape, with a full and a tracked-cube frame; confirm image replay passes
+      on the original and excludes the copy (low; GH #498, not run on a device)"
+    owner: "PO (BMad)"
+    status: open
+    ref: "docs/evidence/gh-498/README.md"
   - id: "issue-415-deferred-stale-frame-after-rebind"
     epic: 10
     action: "An analyzer frame still in flight when the preview is rebound after a

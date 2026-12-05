@@ -23,6 +23,17 @@ internal object ContinuousImageReplay {
     /** Why a session recorded by [buildCommit] is left out of the image replay, or null when it is replayed. */
     fun exclusionReason(buildCommit: String): String? = EXCLUDED_BUILDS.entries.firstOrNull { buildCommit.startsWith(it.key) }?.value
 
+    /**
+     * Why the session of [manifest] is left out of the image replay, or null when it is replayed: its images are a blanked
+     * repository copy (GH #498), not the detector's inputs, or its recording build is one [exclusionReason] names.
+     */
+    fun exclusionReason(manifest: ContinuousSessionManifest): String? =
+        if (manifest.imagesBlankedOutsidePreview) BLANKED_COPY else exclusionReason(manifest.buildCommit)
+
+    private const val BLANKED_COPY =
+        "its images were blanked outside the preview for the repository (GH #498): they are not the detector inputs, " +
+            "so replay the original recording"
+
     /** The session geometry in force at [frameIndex]: the latest change at or before it, else the manifest's first one. */
     fun geometryAt(
         manifest: ContinuousSessionManifest,
