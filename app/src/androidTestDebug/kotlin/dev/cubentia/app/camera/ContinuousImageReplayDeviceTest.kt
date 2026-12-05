@@ -8,7 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.cubentia.app.camera.continuous.ContinuousFaceSampler
 import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
 import dev.cubentia.app.camera.continuous.StickerCenterModelContract
-import dev.cubentia.app.camera.session.ContinuousImageReplay
+import dev.cubentia.app.camera.replay.ContinuousImageReplay
 import dev.cubentia.domain.recognition.continuous.FaceLatticeFitter
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D

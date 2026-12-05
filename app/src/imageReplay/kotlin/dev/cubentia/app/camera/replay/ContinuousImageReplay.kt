@@ -1,4 +1,4 @@
-package dev.cubentia.app.camera.session
+package dev.cubentia.app.camera.replay
 
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
