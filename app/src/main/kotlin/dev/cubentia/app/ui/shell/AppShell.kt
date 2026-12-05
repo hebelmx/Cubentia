@@ -171,6 +171,7 @@ fun AppShell(
             solutionStyles,
             solveDeadline,
         )
+        SkipCheckSaveFailedDialog(host, catalog, placementFlow)
     }
 }
 
@@ -351,7 +352,9 @@ private fun ShellContent(
             course,
             placementScan,
             flags,
-            session.kind,
+            session,
+            progressEvents,
+            attemptRecords,
             modifier,
         )
         return
@@ -435,7 +438,6 @@ private fun ShellContent(
             ready,
             skipCheckEntry,
             host,
-            scope,
             nav,
             practice,
             course,
@@ -452,7 +454,7 @@ private fun ShellContent(
                 practice.openSkipCheck != null,
     ) {
         if (practice.openSkipCheck != null) {
-            leaveSkipCheckByBack(ready, host, scope, nav, practice, course)
+            leaveSkipCheckByBack(nav, practice, course)
         } else if (practice.openPractice != null) {
             practice.closePractice(scope, host)
         } else if (nav.tab == Tab.LIBRARY && nav.openAlgorithm != null) {
