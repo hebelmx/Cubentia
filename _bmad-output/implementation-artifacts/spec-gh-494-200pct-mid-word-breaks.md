@@ -10,20 +10,6 @@ context: []
 warnings: []
 deferred:
   - summary: >-
-      Learn Stage list rows still break "Cube fundamentals" inside the word on a 384 dp portrait screen at 200% font.
-    evidence: |-
-      docs/evidence/gh-494/after-portrait-learn.png shows "fundame / ntals"; StageRow keeps a weight(1f) title beside StageStatusBadge. FasterLastLayerRow has the same shape (not observed breaking).
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/shell/LearnScreen.kt StageRow
-    severity: medium
-  - summary: >-
-      You tab Stage rows break "Cube fundamentals" inside the word on the Galaxy S24 FE in portrait at 200% font.
-    evidence: |-
-      docs/evidence/12-18/pass2/screens/sheet-galaxy-s24fe-font2.0.png, dark portrait row, You tab shows "fundamental / s"; YouScreen keeps a weight(1f) title beside StageStatusBadge.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/shell/YouScreen.kt
-    severity: medium
-  - summary: >-
       On a 320 dp portrait screen at 200% font the "Library" tab label breaks inside the word.
     evidence: |-
       GH #558 added the 320 dp runs of NarrowPortraitWordBreakTest and fixed the Stage header, Learn top bar and Recognize case breaks they found; the tab row is not asserted there. TalkBack order of the stacked header is not asserted.
@@ -142,3 +128,8 @@ Physical check after commit `9073f556` (benchmark APK, `adb install -r`): Galaxy
 **Residual risks:** the Learn list and You tab Stage rows still break the same title (deferred).
 
 **Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the 320 dp deferral is narrowed to the tab label and TalkBack order.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "Learn Stage list rows still break "Cube fundamentals" inside the word on a 384 dp portrait...": fixed in PR #560 (12.18 triage pass 3).
+- "You tab Stage rows break "Cube fundamentals" inside the word on the Galaxy S24 FE in portr...": fixed in PR #560 (12.18 triage pass 3).

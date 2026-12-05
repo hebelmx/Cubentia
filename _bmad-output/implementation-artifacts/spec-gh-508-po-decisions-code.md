@@ -9,14 +9,7 @@ followup_review_recommended: false
 context:
   - '{project-root}/AGENTS.md'
 warnings: [multiple-goals, oversized]
-deferred:
-  - summary: >-
-      After an Unknown check that follows a mismatch, a later matching but unverified Partial offers adopt or re-solve from the older Full observation again.
-    evidence: |-
-      quickObserved keeps syncState and observed for such a Partial and clears unknownAfterMismatch; the same offer follows a mismatch without any Unknown check.
-    location: >-
-      core/application/src/main/kotlin/dev/cubentia/application/session/Reduce.kt quickObserved
-    severity: low
+deferred: []
 ---
 
 <intent-contract>
@@ -159,3 +152,7 @@ All paths from the repo root; line numbers at baseline.
 - Welcome, Recognize and Placement outlined buttons got the darker border with all others; their behaviour and wording are unchanged.
 
 **Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the two secondary-button and hand-drawn outline deferrals are closed.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "After an Unknown check that follows a mismatch, a later matching but unverified Partial of...": not planned (product owner, 2026-12-05).

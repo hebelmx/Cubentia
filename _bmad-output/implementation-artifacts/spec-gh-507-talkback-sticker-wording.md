@@ -10,13 +10,6 @@ context: []
 warnings: []
 deferred:
   - summary: >-
-      With Color-blind glyphs on, TalkBack also speaks the glyph letter after a set sticker ("capital R") and reads the fixed centre as only "capital W".
-    evidence: |-
-      docs/evidence/gh-507-wording/speech/glyphs-on.txt (steps 11 and 13). The Code Map's "the set sticker glyph is already silent" holds only with glyphs off. Not changed: this spec excludes the set sticker.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/editor/StickerReviewNet.kt (StickerGlyph call sites)
-    severity: medium
-  - summary: >-
       Other color-blind glyph sites (editor palette swatches, paint mode, recognition diagram, 2D net) may speak their letter too.
     evidence: |-
       Unverified: ManualCubeEditor.kt Swatch draws StickerGlyph inside a clickable node. Settled by focusing each with TalkBack and Color-blind glyphs on.
@@ -143,3 +136,7 @@ Status: done (2026-12-03)
 **Residual risks:** with Color-blind glyphs on, glyph letters are still spoken; Scan review's blank was not captured with TalkBack; no physical device (Samsung TalkBack).
 
 **Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the two-shapes deferral and the "Selected:" shape of a Scan review blank are closed.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "With Color-blind glyphs on, TalkBack also speaks the glyph letter after a set sticker ("ca...": fixed in PR #560 (12.18 triage pass 3) for the review net; not heard with TalkBack.

@@ -10,39 +10,11 @@ context: []
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      The part (a) parity exporter still documents the unpinned uv command.
-    evidence: |-
-      pc_spike/export_parity_sessions.py docstring says unpinned; the file is a planning artifact this run may not edit. Fixtures/continuous/README.md pins both commands.
-    location: >-
-      _bmad-output/planning-artifacts/research/technical-continuous-facelet-scan-2026-11-24/pc_spike/export_parity_sessions.py
-    severity: low
-  - summary: >-
       Recorded real-phone sessions do not confirm the D2, D3, D4 and I401 keep verdicts and give no data for I402; a PO decision or new labelled clips are needed.
     evidence: |-
       docs/evidence/gh-498/README.md table: scored sessions better/same/worse D2 1/6/1, D3 3/7/4, D4 0/6/3, I401 2/5/1; I402 differs on none of 44; D1 has one scored session. No verdict was changed.
     location: >-
       docs/evidence/gh-498/real-session-deviations.md
-    severity: medium
-  - summary: >-
-      The D2 keep verdict has no synthetic evidence that D2 decides on its own since I405.
-    evidence: |-
-      MapperParityReplayTest "only D2 changes nothing when switched alone on its evidence sessions"; a new deciding session or a verdict change is needed.
-    location: >-
-      Fixtures/continuous/mapper-parity/expected-differences.json
-    severity: medium
-  - summary: >-
-      The regenerated recognition matrix no longer supports its hand-written release recommendations (guided all-device median 31.3 s MET to 60.2 s MISSED).
-    evidence: |-
-      commit 0df3a7e5 added logs without regenerating; the recommendations are hand-written and unchanged.
-    location: >-
-      docs/spikes/oq-8-recognition-matrix.md
-    severity: medium
-  - summary: >-
-      The regenerated Kotlin sticker reads are much worse since Story 10.21 and the evaluations built on them were not re-run.
-    evidence: |-
-      self correct 558 to 450 of 648; all 60 held-out corner faces fail the saved-calibration match. evaluation.md and evaluation-10-20.md were not re-evaluated.
-    location: >-
-      docs/evidence/10-23/kotlin-reads.json
     severity: medium
 ---
 
@@ -186,3 +158,10 @@ Status: done
 Product-owner decision, 2026-12-05: fix issue-409 (inlier cells, overlay types in release), issue-414 (double copy) and
 issue-415 (full frame); both issue-411 items are not planned. This supersedes the scope limits above. Issue-415 was
 stopped on a conflict with AD-9 and Story 10.34 and set back to open. Record: `docs/evidence/gh-498/README.md`.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "The part (a) parity exporter still documents the unpinned uv command.": fixed in PR #560 (12.18 triage pass 3).
+- "The D2 keep verdict has no synthetic evidence that D2 decides on its own since I405.": not planned (product owner, 2026-12-05).
+- "The regenerated recognition matrix no longer supports its hand-written release recommendat...": not planned (product owner, 2026-12-05).
+- "The regenerated Kotlin sticker reads are much worse since Story 10.21 and the evaluations...": not planned (product owner, 2026-12-05).

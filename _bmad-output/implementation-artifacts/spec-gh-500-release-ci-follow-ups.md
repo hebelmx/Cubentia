@@ -10,26 +10,12 @@ context: ['{project-root}/AGENTS.md']
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      AppShellTest 'last layer practice keeps its scramble and attempt across recreation' still waits only 5 s for the progress read, as do some later Stage-practice waits.
-    evidence: |-
-      With an 8 s injected progress delay it failed on that wait (docs/evidence/gh-500/flake-injected-8s-after-fix.xml.txt).
-    location: >-
-      app/src/test/kotlin/dev/cubentia/app/ui/shell/AppShellTest.kt:653
-    severity: low
-  - summary: >-
       The cornerR8 step of the release workflow (pinned Pillow venv, two-line emulator script) has not run on GitHub.
     evidence: |-
       A release tag or manual dispatch of release.yml settles it; a failure there blocks the Play upload. Locally the script passed, also with the debug APK pre-installed.
     location: >-
       .github/workflows/release.yml
     severity: medium (unverified)
-  - summary: >-
-      AGENTS.md (3-Tier CI Pipeline and pre-push guidance) does not mention release lint, release unit tests or the release and benchmark alignment checks.
-    evidence: |-
-      ./gradlew spotlessCheck build runs neither lintRelease nor the opt-in release unit tests, so such failures first show on the pull request.
-    location: >-
-      AGENTS.md
-    severity: low
   - summary: >-
       The R8 sticker-detector run uses cornerR8, whose test keep rules keep all app and Kotlin classes, so shrinking of the app's own detector code is not exercised.
     evidence: |-
@@ -173,3 +159,8 @@ Status: done
 - The own emulator was shut down.
 
 **Residual risks.** Nothing ran on GitHub Actions; CI job time is an estimate. The cause of the original CI flake is not proven: a late progress read reproduces its signature, but the CI log cannot show it happened.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "AppShellTest 'last layer practice keeps its scramble and attempt across recreation' still...": fixed in PR #560 (12.18 triage pass 3).
+- "AGENTS.md (3-Tier CI Pipeline and pre-push guidance) does not mention release lint, releas...": fixed in PR #560 (12.18 triage pass 3).

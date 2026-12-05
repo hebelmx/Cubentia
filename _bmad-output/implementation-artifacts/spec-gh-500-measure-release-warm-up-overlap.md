@@ -8,14 +8,7 @@ review_loop_iteration: 0
 followup_review_recommended: false
 context: ['{project-root}/AGENTS.md']
 warnings: []
-deferred:
-  - summary: >-
-      No automated test covers the harness joinWarmUp arm or its overlap arithmetic.
-    evidence: |-
-      No test references MethodSolveBenchmarkActivity; the harness is compiled into debug and benchmark only.
-    location: >-
-      app/src/corpusRunner/kotlin/dev/cubentia/app/solver/MethodSolveBenchmarkActivity.kt
-    severity: low
+deferred: []
 ---
 
 <intent-contract>
@@ -134,3 +127,7 @@ processes reached `done`; both devices got their previous APK back (matching SHA
 
 **Residual risks:** Galaxy Tab S7 FE unmeasured; synthetic load only; one session per condition; zero offset without a
 concurrent `SolveCube`; S24 FE load average about 18 without added load.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "No automated test covers the harness joinWarmUp arm or its overlap arithmetic.": not planned (product owner, 2026-12-05).
