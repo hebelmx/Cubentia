@@ -220,6 +220,40 @@ class Cube3DRendererTest {
         assertEquals(PresentedFrame(target, null), cube.presentedFrame)
     }
 
+    // GH #557: a Snap applied while more items wait does not keep the earlier turn over the snapped cube.
+    @Test fun aQueuedSnapNeverShowsWithTheEarlierTurn() {
+        val cube = Cube3DRenderer()
+        rule.setContent { cube.Content(RenderStyle(false), Modifier.size(300.dp)) }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        val first = CubeState.SOLVED.apply(allMoves[0])
+        val snapped = CubeState.SOLVED.apply(allMoves[3])
+        val last = snapped.apply(allMoves[6])
+        rule.runOnIdle {
+            cube.submit(
+                listOf(
+                    PresentationItem.Animate(allMoves[0], 1, first.toFacelets()),
+                    PresentationItem.Snap(2, snapped.toFacelets()),
+                    PresentationItem.Animate(allMoves[6], 3, last.toFacelets()),
+                ),
+            )
+        }
+        var sawSnapped = false
+        repeat(60) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.runOnIdle {
+                val frame = cube.presentedFrame
+                if (frame.facelets == snapped.toFacelets()) {
+                    sawSnapped = true
+                    assertEquals(3L, frame.revision)
+                }
+            }
+        }
+        assertTrue(sawSnapped)
+        assertEquals(PresentedFrame(last.toFacelets(), null), cube.presentedFrame)
+        rule.mainClock.autoAdvance = true
+    }
+
     @Test fun exposesLocalizedStateDerivedDescription() {
         val cube = Cube3DRenderer()
         rule.setContent { cube.Content(RenderStyle(false), Modifier.size(300.dp)) }

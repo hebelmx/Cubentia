@@ -1506,6 +1506,115 @@ class SolutionPlaybackTest {
         assertQuickCheckHighlighted(true)
     }
 
+    // GH #557: a *Done* the host does not apply keeps the after-mismatch highlight.
+    @Test
+    fun theAfterMismatchHighlightStaysUntilADoneIsApplied() {
+        val host = SessionHost(TickingClock(), Dispatchers.Unconfined)
+        val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
+        runBlocking {
+            host.dispatch { SessionEvent.SolvePlaybackStarted(scrambled, solution, it, bundle.tutorConfig) }
+            host.dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
+        }
+        var apply = true
+        rule.setContent {
+            val current by host.state.collectAsState()
+            CubentiaTheme {
+                PreferenceProvider(netPreferences()) {
+                    state =
+                        rememberSolutionPlaybackState(current, reduceMotion = true, onEvent = { event ->
+                            if (apply) runBlocking { host.dispatch { event } }
+                        })
+                    SolutionPlayback(
+                        state,
+                        strings,
+                        Modifier.fillMaxSize(),
+                        quickCheck =
+                            dev.cubentia.app.scan
+                                .QuickCheckCapture {},
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        fun observe(cube: CubeState) {
+            runBlocking {
+                val pending = host.dispatch { SessionEvent.QuickCheckRequested(at = it, fullScan = true) }.state.pendingQuickCheck!!
+                host.dispatch { SessionEvent.QuickCheckObserved(pending.effectId, pending.revision, PhysicalObservation.Full(cube), it) }
+            }
+            rule.waitForIdle()
+        }
+
+        val expected = host.state.value.expected
+        observe(expected.apply(u))
+        observe(expected)
+        assertQuickCheckHighlighted(true)
+        apply = false
+        click("done")
+        assertQuickCheckHighlighted(true)
+        apply = true
+        rule.runOnIdle { state.stepBack() }
+        rule.waitForIdle()
+        click("done")
+        assertQuickCheckHighlighted(false)
+    }
+
+    @Test
+    fun thePlaybackQuickCheckControlsAreDisabledWhileACaptureIsPending() {
+        val host = SessionHost(TickingClock(), Dispatchers.Unconfined)
+        val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
+        runBlocking {
+            host.dispatch { SessionEvent.SolvePlaybackStarted(scrambled, solution, it, bundle.tutorConfig) }
+            host.dispatch { SessionEvent.ModeSwitched(CubeMode.PHYSICAL, it) }
+        }
+        rule.setContent {
+            val current by host.state.collectAsState()
+            CubentiaTheme {
+                PreferenceProvider(netPreferences()) {
+                    state = rememberSolutionPlaybackState(current, reduceMotion = true)
+                    SolutionPlayback(
+                        state,
+                        strings,
+                        Modifier.fillMaxSize(),
+                        quickCheck =
+                            dev.cubentia.app.scan
+                                .QuickCheckCapture {},
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        fun request() =
+            runBlocking { host.dispatch { SessionEvent.QuickCheckRequested(at = it, fullScan = true) } }.state.pendingQuickCheck!!
+        // A mismatch seen on some faces offers *Scan all 6 faces*.
+        val first = request()
+        runBlocking {
+            host.dispatch {
+                SessionEvent.QuickCheckObserved(
+                    first.effectId,
+                    first.revision,
+                    quickCheckPartial(
+                        host.state.value.expected
+                            .apply(r),
+                    ),
+                    it,
+                )
+            }
+        }
+        rule.waitForIdle()
+        tag("quickCheck").assertIsEnabled()
+        tag("scanAll").assertIsEnabled()
+        val pending = request()
+        rule.waitForIdle()
+        tag("quickCheck").assertIsNotEnabled()
+        tag("scanAll").assertIsNotEnabled()
+        runBlocking { host.dispatch { SessionEvent.QuickCheckCancelled(pending.effectId, it) } }
+        rule.waitForIdle()
+        tag("quickCheck").assertIsEnabled()
+        tag("scanAll").assertIsEnabled()
+    }
+
     @Test
     fun shortestWithNoSegmentsHighlightsTheQuickCheckOnlyAtTheLastStep() {
         val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle

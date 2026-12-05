@@ -1011,6 +1011,51 @@ class AppShellSolveTest {
         rule.assertQuickCheckResult("VERIFIED", "Verified")
     }
 
+    @Test fun aQuickCheckRequestedDuringAStyleBuildIsAppliedBeforeTheBuiltStyleLoads() {
+        val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
+        val started = mutableListOf<dev.cubentia.application.session.Effect.QuickCheck>()
+        show(
+            cameraScan = FlagLevel.GA,
+            quickCheck =
+                dev.cubentia.app.scan
+                    .QuickCheckCapture { started += it },
+        )
+        startPlaybackFromTheEditor(cube, shortest)
+        click("playback:followOnMyCube")
+        rule.waitUntil(10000) { host.state.value.isPhysical }
+        rule.waitForIdle()
+        holdABeginnerBuild()
+        click("playback:quickCheck")
+        rule.waitUntil(10000) { started.isNotEmpty() }
+        val check = started.single()
+        rule.onNodeWithTag("playback:quickCheck").assertIsNotEnabled()
+
+        // The build completes while the capture is still awaited.
+        searchHeld.set(false)
+        Thread.sleep(500)
+        rule.waitForIdle()
+        assertEquals(check, host.state.value.pendingQuickCheck)
+        assertEquals(shortest, host.state.value.solution)
+        assertEquals(dev.cubentia.app.ui.solve.SolutionStyle.BEGINNER, styles.state.value.building)
+
+        runBlocking {
+            host.dispatch {
+                SessionEvent.QuickCheckObserved(
+                    check.effectId,
+                    check.revision,
+                    dev.cubentia.domain.recognition.PhysicalObservation
+                        .Full(cube),
+                    it,
+                )
+            }
+        }
+        rule.waitUntil(10000) { host.state.value.solution != shortest && host.state.value.isPhysical }
+        rule.waitForIdle()
+        assertEquals(SyncState.PHYSICAL_VERIFIED, host.state.value.syncState)
+        rule.assertQuickCheckResult("VERIFIED", "Verified")
+        rule.onNodeWithTag("playback:quickCheck").assertIsEnabled()
+    }
+
     @Test fun aStaleStyleBuildIsRecordedInTheSession() {
         val cube = CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE))
         show()

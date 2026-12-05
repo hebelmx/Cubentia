@@ -18,13 +18,6 @@ deferred:
       _bmad-output/planning-artifacts (EXPERIENCE.md, Sticker review net and Entry level)
     severity: low
   - summary: >-
-      Solve playback still clears the after-mismatch Quick Check highlight before its physical confirm is accepted.
-    evidence: |-
-      SolutionPlayback.confirmStep calls quickCheckSuggestion.done() before dispatching PhysicalConfirmed; GH #298's item names only the Lesson screen.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt:284
-    severity: low
-  - summary: >-
       The picker opened from the solved outcome of a Learn re-placement offers the scan without the keeps-progress note.
     evidence: |-
       The note follows the picker's caller "learn" only; whether that picker keeps its scan action awaits a product-owner decision (issue-324-deferred-picker-scan-loop-from-placement).
@@ -180,3 +173,5 @@ Status: done
 **Verification:** `./gradlew --no-daemon spotlessCheck build :app:assembleDebugAndroidTest` BUILD SUCCESSFUL (app 1860 tests, 0 failures, 7 skipped; core 526 + 1105 + 62, 0 failures); both `LiteRtCornerDetectorDeviceTest` tests pass on the emulator. After the code commit, the benchmark build was installed with `adb install -r` on the Lenovo and Galaxy and Settings was viewed; device settings read as recorded afterwards.
 
 **Residual risks:** *Enter colors instead* during the last capture's freeze still leaves for the Editor (pre-existing). The scan review, freeze and Placement give-up screens are shown by Robolectric tests only.
+
+> 2026-12-05: one deferral closed by GH #557 and pruned from the frontmatter; see `spec-gh-557-quick-check-and-playback.md`.

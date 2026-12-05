@@ -91,7 +91,8 @@ speed belong to the `PlaybackController`, never to the session, and are never ch
 A change of Solution style restarts the playback with `SolvePlaybackStarted(restyle = true)` (PO 2026-12-03,
 GH #508). When the session is a physical Solve Playback and `state` equals its Expected State, the start is a new
 Solution for the same real cube: it keeps `syncState`, `observed`, `quickCheck` (with `unknownAfterMismatch`)
-and `touchedSinceVerified`, drops the pending capture and the retry text, and resets history, the Solution and
+and `touchedSinceVerified`, drops the pending capture and the retry text (a dropped capture the Learner started
+sets the retry text `msg.quick-check.stale`, GH #557), and resets history, the Solution and
 everything else as any start does. In every other case (a virtual session, another kind, another `state`) the
 flag changes nothing.
 
