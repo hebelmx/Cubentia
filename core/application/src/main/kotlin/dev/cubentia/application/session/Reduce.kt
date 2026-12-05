@@ -441,7 +441,8 @@ private fun startPractice(
  * (PO 2026-11-17).
  * A [SessionEvent.SolvePlaybackStarted.restyle] of a physical playback whose Expected State is [start] is a new
  * Solution for the same real cube (PO 2026-12-03, GH #508): the Sync State and the evidence about that cube stay,
- * and only a pending capture and its re-offer are dropped.
+ * and only a pending capture and its re-offer are dropped. A dropped capture the Learner started is offered again
+ * (GH #557).
  */
 private fun startPlayback(
     state: SessionState,
@@ -491,7 +492,7 @@ private fun startPlayback(
                 observed = state.observed,
                 touchedSinceVerified = state.touchedSinceVerified,
                 pendingQuickCheck = null,
-                quickCheckRetry = null,
+                quickCheckRetry = state.pendingQuickCheck?.takeIf { it.byLearner }?.let { Text("msg.quick-check.stale") },
             )
         } else {
             next

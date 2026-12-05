@@ -2599,6 +2599,44 @@ class LessonScreenTest {
         rule.mainClock.autoAdvance = true
     }
 
+    // GH #557: with turns queued, the Show me step card describes the step the cube is turning, not the transport's.
+    @Test
+    fun `Show me step card follows the presented turn while the transport runs ahead`() {
+        val id = twoStepLesson().id.value
+        open(id)
+        switchTo(TeachingMode.SHOW_ME)
+        rule.mainClock.autoAdvance = false
+        // Step 1's Move is turning when the transport runs on to step 2's.
+        node("playback:forward").performClick()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        node("playback:forward").performClick()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        node("playback:counter").assertTextContains("2 / 2")
+        assertStepTexts(1, id)
+        node("lesson:notice").assertTextContains("Notice 1 of $id")
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertStepTexts(2, id)
+        node("lesson:notice").assertTextContains("Notice 2 of $id")
+    }
+
+    @Test
+    fun `Show me holds a step's Notice until the cube starts the step's last Move`() {
+        val id = oneLongStepLesson().id.value
+        open(id)
+        switchTo(TeachingMode.SHOW_ME)
+        rule.mainClock.autoAdvance = false
+        node("playback:forward").performClick()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        node("playback:forward").performClick()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        node("playback:counter").assertTextContains("2 / 2")
+        node("lesson:notice").assertDoesNotExist()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        node("lesson:notice").assertTextContains("Notice 1 of $id")
+    }
+
     @Test
     fun `a Learner Move's summary describes the drawn cube until its turn has finished`() {
         open(cornerLesson.id.value)

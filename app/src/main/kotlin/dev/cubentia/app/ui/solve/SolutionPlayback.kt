@@ -284,7 +284,6 @@ class SolutionPlaybackState private constructor(
     fun confirmStep() {
         if (!isPhysical || atEnd) return
         val move = currentMove ?: return
-        quickCheckSuggestion.done()
         playback.stepForward()
         dispatch(SessionEvent.PhysicalConfirmed(move, clock()))
     }
@@ -298,6 +297,11 @@ class SolutionPlaybackState private constructor(
             val oldSession = session
             session = newSession
             undoPendingFrom?.let { if (newSession.revision > it || !newSession.isPhysical) undoPendingFrom = null }
+            // The after-mismatch highlight goes only once a *Done* is applied: on the real cube only that adds a
+            // confirmed Move (GH #557).
+            if (oldSession.isPhysical && newSession.isPhysical && newSession.history.done.size > oldSession.history.done.size) {
+                quickCheckSuggestion.done()
+            }
             if (newSession.revision > oldSession.revision &&
                 !newSession.isPhysical &&
                 !oldSession.isPhysical &&
@@ -492,12 +496,15 @@ fun SolutionPlayback(
                         dev.cubentia.app.ui.lesson
                             .SeenStrip(state.session, strings)
                     }
+                    // A capture is awaited: another request would be ignored, so the controls show that (GH #557).
+                    val idle = state.session.pendingQuickCheck == null
                     // Offered at every physical step, highlighted only at the suggested points (#298).
                     QuickCheckButton(
                         highlighted = state.quickCheckHighlighted(segments),
                         label = strings.resolve(ContentText("btn.physical.quick-check")),
                         onClick = { requestQuickCheck(false) },
                         modifier = Modifier.testTag("playback:quickCheck"),
+                        enabled = idle,
                     )
                     QuickCheckResultCard(
                         state.session,
@@ -521,6 +528,7 @@ fun SolutionPlayback(
                                         QuickCheckResultAction(
                                             ContentText("btn.physical.scan-all-faces"),
                                             "playback:scanAll",
+                                            enabled = idle,
                                         ) { requestQuickCheck(true) },
                                     )
                                 }

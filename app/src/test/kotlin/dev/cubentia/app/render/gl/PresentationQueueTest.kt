@@ -7,6 +7,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -135,6 +136,26 @@ class PresentationQueueTest {
         q.onFrame(80_000_000)
         assertFalse(q.isBusy)
         assertEquals(target, q.model.facelets())
+    }
+
+    @Test fun theTurnBetweenItemsSkipsATurnThatASnapOvertook() {
+        val q = PresentationQueue()
+        val move = allMoves[0]
+        val solved = CubeState.SOLVED.toFacelets()
+        val first = PresentationItem.Animate(move, 1, CubeState.SOLVED.apply(move).toFacelets())
+        val after = PresentationItem.Animate(move, 4, CubeState.SOLVED.apply(move).toFacelets())
+        q.submit(listOf(first))
+        // Nothing presented yet and nothing snapped: no turn before it begins.
+        assertNull(q.turnBetweenItems(null))
+        q.onFrame(0)
+        q.onFrame(400_000_000)
+        assertNull(q.turnBetweenItems(first))
+        q.submit(listOf(PresentationItem.Snap(2, solved), PresentationItem.Snap(3, solved), after))
+        assertNull(q.turnBetweenItems(null))
+        q.onFrame(500_000_000)
+        assertNull(q.turnBetweenItems(first))
+        q.onFrame(516_000_000)
+        assertEquals(after, q.turnBetweenItems(null))
     }
 
     @Test fun cancellationMismatchAndSnapClearGhost() {

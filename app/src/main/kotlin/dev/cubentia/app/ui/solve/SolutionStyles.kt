@@ -239,6 +239,8 @@ class SolutionStyleViewModel
          * The Learner tapped [style]; [statuses] are the Learner's Algorithm Statuses. [revision] reads the session's
          * current revision and [expected] the cube it expects; [restart] starts the `SOLVE_PLAYBACK` session again on
          * the given Moves from [input]; [discarded] records in the session each completed result dropped as stale.
+         * [captureSettled] returns once no Quick Check capture is awaited: a completed build waits for it, still
+         * shown as building, because the restart would drop the capture (GH #557).
          */
         fun choose(
             style: SolutionStyle,
@@ -248,6 +250,7 @@ class SolutionStyleViewModel
             expected: () -> CubeState? = { null },
             discarded: suspend (Effect.MethodSolve) -> Unit = {},
             restart: suspend (List<Move>) -> Unit,
+            captureSettled: suspend () -> Unit = {},
         ) {
             val from = input ?: return
             val current = mutableState.value
@@ -270,7 +273,7 @@ class SolutionStyleViewModel
                 return
             }
             mutableState.value = current.copy(selected = style, building = style, message = null)
-            start(BuildRequest(style, method, from, bundle, statuses, revision, expected, discarded, restart))
+            start(BuildRequest(style, method, from, bundle, statuses, revision, expected, discarded, restart, captureSettled))
         }
 
         /** Runs [request]'s `Effect.MethodSolve`, issued once any restart in flight is done. */
@@ -284,6 +287,7 @@ class SolutionStyleViewModel
                     val effect = Effect.MethodSolve(++effectIds, request.revision(), request.from, request.method)
                     build.issued = effect
                     val completed = factory.create(request.bundle)(effect)
+                    request.captureSettled()
                     if (pending !== build) return@launch
                     pending = null
                     if (request.revision() != completed.revision) {
@@ -379,6 +383,7 @@ class SolutionStyleViewModel
             val expected: () -> CubeState?,
             val discarded: suspend (Effect.MethodSolve) -> Unit,
             val restart: suspend (List<Move>) -> Unit,
+            val captureSettled: suspend () -> Unit,
         )
 
         private class Build(

@@ -18,13 +18,6 @@ deferred:
       _bmad-output/planning-artifacts (EXPERIENCE.md, Sticker review net and Entry level)
     severity: low
   - summary: >-
-      Solve playback still clears the after-mismatch Quick Check highlight before its physical confirm is accepted.
-    evidence: |-
-      SolutionPlayback.confirmStep calls quickCheckSuggestion.done() before dispatching PhysicalConfirmed; GH #298's item names only the Lesson screen.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt:284
-    severity: low
-  - summary: >-
       The picker opened from the solved outcome of a Learn re-placement offers the scan without the keeps-progress note.
     evidence: |-
       The note follows the picker's caller "learn" only; whether that picker keeps its scan action awaits a product-owner decision (issue-324-deferred-picker-scan-loop-from-placement).
@@ -182,3 +175,5 @@ Status: done
 **Residual risks:** The scan review, freeze and Placement give-up screens are shown by Robolectric tests only.
 
 **Pruned 2026-12-05 (GH #556):** the residual-risk clause about *Enter colors instead* during the last capture freeze is pruned; fixed there (spec-gh-556-nothing-lost-without-warning.md). Review and triage logs are as written.
+
+> 2026-12-05: one deferral closed by GH #557 and pruned from the frontmatter; see `spec-gh-557-quick-check-and-playback.md`.
