@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.cubentia.app.BuildConfig
 import dev.cubentia.app.camera.continuous.ContinuousFaceSampler
 import dev.cubentia.app.camera.continuous.ContinuousScanPipeline
 import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
@@ -49,7 +50,7 @@ import kotlin.math.roundToInt
  *   ([TuningStillsPolicy]).
  * - Benchmarks full end-to-end per-frame latency (`YUV→RGB + LiteRT + decode + FaceLatticeFitter + ContinuousFaceSampler +
  *   ContinuousFaceletMapper`) across 60 steady-state frames at both `640×480` and `1280×960`:
- *   `p50 <= 50 ms` on Lenovo TB128XU, `p50 <= 20 ms` on Galaxy S24 FE; zero frames persisted; negative rejection;
+ *   on a non-debug build (cornerR8), `p50 <= 50 ms` on Lenovo TB128XU, `p50 <= 20 ms` on Galaxy S24 FE; zero frames persisted; negative rejection;
  *   `ViewfinderGrid.frameToViewFraction` inverse mapping.
  *
  * Notice: zero `org.tensorflow.lite.*` imports here (all `Interpreter` calls stay inside `app/src/camera/`).
@@ -261,7 +262,9 @@ class LiteRtStickerCenterDetectorDeviceTest {
                     report.negWithPeaks.isEmpty(),
                 )
 
-                if (!isEmulator()) {
+                // The budget is an R8 figure (cornerR8); an unshrunk debug build misses it by design (12.18 pass 3).
+                if (BuildConfig.DEBUG) Log.i("LiteRtStickerCenterDetectorDeviceTest", "latency budget not asserted on a debug build")
+                if (!isEmulator() && !BuildConfig.DEBUG) {
                     val budgetMs = if (isGalaxyS24Fe()) 20.0 else 50.0
                     assertTrue(
                         "[${width}x$height] Positive 5-stage E2E p50 ${"%.2f".format(report.posE2eP50Ms)} ms exceeds " +

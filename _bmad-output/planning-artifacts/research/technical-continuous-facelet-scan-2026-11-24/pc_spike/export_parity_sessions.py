@@ -8,11 +8,11 @@ whose snapshots.jsonl holds mapper.py's per-frame snapshots (Python predictions,
 The Kotlin test MapperParityReplayTest replays each session through a fresh ContinuousFaceletMapper and requires the
 per-frame differences on the compared fields to equal the committed expected-differences.json list exactly.
 
-The committed fixtures were exported with opencv-python-headless 5.1.0 and numpy 2.5.5 (unpinned: another version can
-change the cell samples; check with the same uv command and `python -c "import cv2, numpy"`).
+The committed fixtures were exported with opencv-python-headless 5.1.0 (PyPI package 5.1.0.95) and numpy 2.5.5; another
+version can change the cell samples, so the command below pins them.
 
 Usage (from pc_spike/; never install packages system-wide):
-    uv run --no-project --with opencv-python-headless --with numpy python export_parity_sessions.py [--out DIR]
+    uv run --no-project --with opencv-python-headless==5.1.0.95 --with numpy==2.5.5 python export_parity_sessions.py [--out DIR]
 """
 
 from __future__ import annotations

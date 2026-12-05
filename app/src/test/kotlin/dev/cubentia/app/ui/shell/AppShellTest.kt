@@ -140,7 +140,7 @@ class AppShellTest {
             )
         try {
             launch(ContentLoadResult.Loaded(bundle))
-            rule.waitUntil(5_000) { host.state.value.lesson != null }
+            rule.waitUntil(30_000) { host.state.value.lesson != null }
             rule
                 .onNodeWithTag(
                     "learn:continue",
@@ -166,7 +166,7 @@ class AppShellTest {
         rule.onNodeWithTag("nav:you").assertExists()
         rule.onNodeWithTag("learn:stage:stage-01-basics").performScrollTo().performClick()
         rule.onNodeWithTag("learn:lesson:lesson-01-01").performScrollTo().performClick()
-        rule.waitUntil(5_000) { host.state.value.lesson != null }
+        rule.waitUntil(30_000) { host.state.value.lesson != null }
         rule.runOnIdle { assertEquals(TeachingMode.LET_ME_TRY, host.state.value.teachingMode) }
         runBlocking { host.dispatch { SessionEvent.TeachingModeChanged(TeachingMode.SHOW_ME, it) } }
         assertEquals(TeachingMode.SHOW_ME, preferences.preferences.value.lastTeachingMode)
@@ -180,7 +180,7 @@ class AppShellTest {
         launch(testMe = false)
         rule.onNodeWithTag("learn:stage:stage-01-basics").performScrollTo().performClick()
         rule.onNodeWithTag("learn:lesson:lesson-01-01").performScrollTo().performClick()
-        rule.waitUntil(5_000) { host.state.value.lesson != null }
+        rule.waitUntil(30_000) { host.state.value.lesson != null }
         rule.runOnIdle { assertEquals(TeachingMode.DEFAULT, host.state.value.teachingMode) }
     }
 
@@ -230,7 +230,7 @@ class AppShellTest {
     private fun openWhiteCross() {
         rule.onNodeWithTag("learn:stage:stage-01-basics").performClick()
         rule.onNodeWithTag("learn:lesson:lesson-01-01").performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id == whiteCrossLesson().id
         }
@@ -306,7 +306,7 @@ class AppShellTest {
             assertTrue("$tag at least 48dp", bounds(tag).height >= 48.dp)
             val before = host.state.value.revision
             rule.onNodeWithTag(tag).performClick()
-            rule.waitUntil(5_000) { host.state.value.revision != before }
+            rule.waitUntil(30_000) { host.state.value.revision != before }
         }
     }
 
@@ -461,7 +461,7 @@ class AppShellTest {
         openWhiteCross()
         rule.onNodeWithTag("lesson:close").performClick()
         rule.onNodeWithTag("learn:lesson:lesson-01-03").performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id
                 ?.value == "lesson-01-03"
@@ -477,12 +477,12 @@ class AppShellTest {
             rule.onNodeWithTag("mode:${it.name}").assertExists()
         }
         rule.onNodeWithTag("moveKey:R").performScrollTo().performClick()
-        rule.waitUntil(5_000) { host.state.value.history.canUndo }
+        rule.waitUntil(30_000) { host.state.value.history.canUndo }
         rule.waitForIdle()
         val before = host.state.value
         listOf(TeachingMode.LET_ME_TRY, TeachingMode.SHOW_ME, TeachingMode.GUIDE_ME).forEach { mode ->
             rule.onNodeWithTag("mode:${mode.name}").performScrollTo().performClick()
-            rule.waitUntil(5_000) { host.state.value.teachingMode == mode }
+            rule.waitUntil(30_000) { host.state.value.teachingMode == mode }
             rule.waitForIdle()
             val now = host.state.value
             assertEquals("$mode virtual", before.virtual, now.virtual)
@@ -538,9 +538,9 @@ class AppShellTest {
             }
         host = SessionHost(TickingClock(), Dispatchers.Default.limitedParallelism(1), progress = repository, preferences = preferences)
         launch(ContentLoadResult.Loaded(bundle))
-        rule.waitUntil(5_000) { host.progressEvents.value == events }
+        rule.waitUntil(30_000) { host.progressEvents.value == events }
         rule.onNodeWithTag("learn:twoLookPractice").performScrollTo().performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id
                 ?.value == "practice-two-look"
@@ -583,7 +583,7 @@ class AppShellTest {
         runBlocking { host.dispatch { SessionEvent.MoveCommitted(FaceTurn(Face.D, Turn.CLOCKWISE), it) } }
         rule.onNodeWithTag("lesson:close").performClick()
         rule.onNodeWithTag("learn:twoLookPractice").performScrollTo().performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id
                 ?.value == "practice-two-look" &&
@@ -650,9 +650,9 @@ class AppShellTest {
         val events = finishedCourseHost(bundle)
         val restoration = StateRestorationTester(rule)
         launch(ContentLoadResult.Loaded(bundle), restoration = restoration)
-        rule.waitUntil(5_000) { host.progressEvents.value == events }
+        rule.waitUntil(30_000) { host.progressEvents.value == events }
         rule.onNodeWithTag("learn:twoLookPractice").performScrollTo().performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id == dev.cubentia.domain.tutor.TwoLookMastery.PRACTICE_ID
         }
@@ -707,7 +707,7 @@ class AppShellTest {
         val restoration = StateRestorationTester(rule)
         launch(ContentLoadResult.Loaded(bundle), restoration = restoration, showWelcome = showWelcome)
         val first = stageTag ?: open
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag(first).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag(first).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         if (stageTag != null) rule.onNodeWithTag(stageTag).performScrollTo().performClick()
         // GH #500: a Stage button stays disabled until the progress read arrives, and a click on it does nothing.
@@ -768,7 +768,7 @@ class AppShellTest {
                 .of(played, "killed", bundle.contentRevision)!!
         val events = finishedCourseHost(bundle, snapshot)
         launch(ContentLoadResult.Loaded(bundle))
-        rule.waitUntil(5_000) { host.progressEvents.value == events && host.state.value.kind == SessionKind.PRACTICE }
+        rule.waitUntil(30_000) { host.progressEvents.value == events && host.state.value.kind == SessionKind.PRACTICE }
         assertEquals(
             lesson.entryState,
             host.state.value.lesson
@@ -791,11 +791,11 @@ class AppShellTest {
         )
         assertEquals(played.history, host.state.value.history)
         rule.onNodeWithTag("lesson:close").performClick()
-        rule.waitUntil(5000) { !host.state.value.isActive }
+        rule.waitUntil(30_000) { !host.state.value.isActive }
         rule.onNodeWithTag("learn:continue").assertDoesNotExist()
         rule.onNodeWithTag("learn:stage:stage-01-fundamentals").performScrollTo().performClick()
         rule.onNodeWithTag("learn:lesson:lesson-01-01").performScrollTo().performClick()
-        rule.waitUntil(5000) { host.state.value.kind == SessionKind.LESSON }
+        rule.waitUntil(30_000) { host.state.value.kind == SessionKind.LESSON }
         rule.onNodeWithTag("lesson:modeSwitcher").assertExists()
     }
 
@@ -834,7 +834,7 @@ class AppShellTest {
                 preferences = preferences,
             )
         launch(ContentLoadResult.Loaded(bundle))
-        rule.waitUntil(5000) { host.progressEvents.value.isNotEmpty() }
+        rule.waitUntil(30_000) { host.progressEvents.value.isNotEmpty() }
         if (restored) {
             val practice =
                 dev.cubentia.application.usecase
@@ -865,9 +865,9 @@ class AppShellTest {
         } else {
             rule.onNodeWithTag("learn:twoLookPractice").performScrollTo().performClick()
         }
-        rule.waitUntil(5000) { host.state.value.kind == SessionKind.PRACTICE }
+        rule.waitUntil(30_000) { host.state.value.kind == SessionKind.PRACTICE }
         if (systemBack) rule.runOnIdle { back.onBackPressed() } else rule.onNodeWithTag("lesson:close").performClick()
-        rule.waitUntil(5000) { !host.state.value.isActive }
+        rule.waitUntil(30_000) { !host.state.value.isActive }
         if (stagePractice) rule.runOnIdle { back.onBackPressed() }
         openCourseAndComplete(bundle, events)
     }
@@ -876,13 +876,13 @@ class AppShellTest {
         val bundle = testBundle()
         launch(ContentLoadResult.Loaded(bundle))
         runBlocking { host.dispatch { SessionEvent.LessonStarted(whiteCrossLesson(), bundle.tutorConfig, it) } }
-        rule.waitUntil(5000) { host.state.value.kind == SessionKind.LESSON }
+        rule.waitUntil(30_000) { host.state.value.kind == SessionKind.LESSON }
         rule.onNodeWithTag("learn:continue").assertExists()
         rule.onNodeWithTag("nav:you").performClick()
         rule.onNodeWithTag("you:settings").performClick()
         rule.onNodeWithTag("settings:resetProgress").performScrollTo().performClick()
         rule.onNodeWithTag("settings:resetProgress:confirm").performClick()
-        rule.waitUntil(5000) { !host.state.value.isActive }
+        rule.waitUntil(30_000) { !host.state.value.isActive }
         rule.onNodeWithTag("settings:close").performClick()
         rule.onNodeWithTag("welcome:imNew").performClick()
         rule.onNodeWithTag("stageDetail:back").performClick()
@@ -922,7 +922,7 @@ class AppShellTest {
         rule.onNodeWithTag("you:settings").performClick()
         rule.onNodeWithTag("settings:resetProgress").performScrollTo().performClick()
         rule.onNodeWithTag("settings:resetProgress:confirm").performClick()
-        rule.waitUntil(5000) { rule.onAllNodesWithTag("settings:resetProgress:error").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag("settings:resetProgress:error").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("settings:resetProgress:confirm").assertExists()
         rule.onNodeWithTag("settings:resetProgress:cancel").performClick()
         rule.onNodeWithTag("settings:close").performClick()
@@ -934,10 +934,10 @@ class AppShellTest {
         rule.onNodeWithTag("settings:resetProgress").performScrollTo().performClick()
         rule.onNodeWithTag("settings:resetProgress:error").assertDoesNotExist()
         rule.onNodeWithTag("settings:resetProgress:confirm").performClick()
-        rule.waitUntil(5000) { rule.onAllNodesWithTag("settings:resetProgress:error").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag("settings:resetProgress:error").fetchSemanticsNodes().isNotEmpty() }
         // Retry from the same dialog re-invokes the reset; this attempt succeeds.
         rule.onNodeWithTag("settings:resetProgress:confirm").performClick()
-        rule.waitUntil(5000) { rule.onAllNodesWithTag("settings:resetProgress:confirm").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag("settings:resetProgress:confirm").fetchSemanticsNodes().isEmpty() }
         assertTrue(host.progressEvents.value.any { it is ProgressEvent.ProgressReset })
         rule.onNodeWithTag("settings:close").performClick()
         rule.onNodeWithTag("welcome:imNew").assertExists()
@@ -971,12 +971,12 @@ class AppShellTest {
                 preferences = preferences,
             )
         launch(ContentLoadResult.Loaded(bundle))
-        rule.waitUntil(5000) { host.progressEvents.value.isNotEmpty() }
+        rule.waitUntil(30_000) { host.progressEvents.value.isNotEmpty() }
         val stage = bundle.twoLookStages.first()
         val lesson = stage.lessons.first()
         rule.onNodeWithTag("learn:stage:${stage.id.value}").performScrollTo().performClick()
         rule.onNodeWithTag("learn:lesson:${lesson.id.value}").performScrollTo().performClick()
-        rule.waitUntil(5000) { host.state.value.kind == SessionKind.TWO_LOOK }
+        rule.waitUntil(30_000) { host.state.value.kind == SessionKind.TWO_LOOK }
         runBlocking {
             (Notation.parse(lesson.demonstration) as dev.cubentia.domain.cube.NotationResult.Parsed).moves.forEach { move ->
                 host.dispatch { SessionEvent.MoveCommitted(move, it) }
@@ -1005,7 +1005,7 @@ class AppShellTest {
         val before = events.size
         rule.onNodeWithTag("learn:stage:stage-01-fundamentals").performScrollTo().performClick()
         rule.onNodeWithTag("learn:lesson:lesson-01-01").performScrollTo().performClick()
-        rule.waitUntil(5000) { host.state.value.kind == SessionKind.LESSON }
+        rule.waitUntil(30_000) { host.state.value.kind == SessionKind.LESSON }
         rule.onNodeWithTag("lesson:modeSwitcher").assertExists()
         val lesson =
             bundle.stages
@@ -1014,7 +1014,7 @@ class AppShellTest {
                 .first()
         val moves = (Notation.parse(lesson.demonstration) as dev.cubentia.domain.cube.NotationResult.Parsed).moves
         runBlocking { moves.forEach { move -> host.dispatch { SessionEvent.MoveCommitted(move, it) } } }
-        rule.waitUntil(5000) { events.size > before }
+        rule.waitUntil(30_000) { events.size > before }
         assertTrue(events.drop(before).any { it is ProgressEvent.LessonCompleted && it.lessonId == lesson.id })
     }
 
@@ -1406,7 +1406,7 @@ class AppShellTest {
             .assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Locked"))
         rule.onNodeWithTag("learn:lesson:lesson-01-01").performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id
                 ?.value == "lesson-01-01"
@@ -1498,7 +1498,7 @@ class AppShellTest {
             .assertExists()
             .assertIsEnabled()
             .performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.kind == SessionKind.PRACTICE
         }
         rule.onNodeWithTag("lesson:goal").assertExists()
@@ -1508,7 +1508,7 @@ class AppShellTest {
         rule.onNodeWithTag("stageDetail").assertExists()
         val previousState = host.state.value.virtual
         rule.onNodeWithTag("stageDetail:practice").performScrollTo().performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.kind == SessionKind.PRACTICE
         }
         rule.onNodeWithTag("lesson:goal").assertExists()
@@ -1584,7 +1584,7 @@ class AppShellTest {
         rule.onNodeWithTag("learn:lesson:lesson-02-05").performScrollTo().performClick()
         val stage2 = shipped.stages.first { it.id == StageId("stage-02-first-cross") }
         val lastLesson = stage2.lessons.last()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id == lastLesson.id
         }
@@ -1670,7 +1670,7 @@ class AppShellTest {
         rule.onNodeWithTag("learn:lesson:lesson-02-05").performScrollTo().performClick()
         val stage2 = shipped.stages.first { it.id == StageId("stage-02-first-cross") }
         val lastLesson = stage2.lessons.last()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.lesson
                 ?.id == lastLesson.id
         }
@@ -1692,7 +1692,7 @@ class AppShellTest {
 
         // Click Practice on a new scramble
         rule.onNodeWithTag("milestone:practice").assertExists().performClick()
-        rule.waitUntil(5_000) {
+        rule.waitUntil(30_000) {
             host.state.value.kind == SessionKind.PRACTICE
         }
         rule.waitForIdle()

@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-05-2026 11:40'
+last_updated: '12-05-2026 12:13'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -3998,14 +3998,16 @@ action_items:
     epic: 12
     action: "EXPERIENCE.md:141, epics.md and UX-DR16 still say the invalid-piece ring is red (status-invalid); the shipped ring is violet per DESIGN.md:273 and the PO decision of 2026-11-16. Fix the wording through bmad-ux or bmad-correct-course (medium; deferred from #504 acceptance gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-504-3d-cube-gesture-tests.md"
+    resolution: "2026-12-05, triage pass 3: EXPERIENCE.md and epics.md now name the violet sticker-highlight ring."
   - id: "issue-494-deferred-learn-you-stage-rows-mid-word"
     epic: 12
     action: "The Learn Stage list row and the You tab Stage row still break \"Cube fundamentals\" mid-word at 200% font in portrait on the Galaxy S24 FE (medium; deferred from #494)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-494-200pct-mid-word-breaks.md"
+    resolution: "2026-12-05, triage pass 3: Learn and You Stage rows use TitleWithTrailing; NarrowPortraitWordBreakTest covers both at 384 dp, 200 percent. Not checked on a device."
   - id: "issue-494-deferred-very-narrow-200pct-widths"
     epic: 12
     action: "Portrait widths well below 384 dp at 200% font may not fit the longest Stage title word; add a 320 dp test run, and optionally assert TalkBack order for the stacked header (low; deferred from #494)"
@@ -4016,8 +4018,9 @@ action_items:
     epic: 12
     action: "A sticker update-cue check mark can stay half-faded when the cue is replaced or its face is left during the fade (StickerReviewNet.kt, ReviewSticker cue effect); predates #502, read from code (medium)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-502-editor-solve-follow-ups.md"
+    resolution: "2026-12-05, triage pass 3: A cleared cue resets the check and scale; StickerReviewNetCueTest fails without the fix."
   - id: "issue-502-deferred-taps-during-turn-search"
     epic: 12
     action: "Palette or paint-mode taps while the off-main turn search is pending land on the unturned grid and abandon the pending turn; consider ignoring paint input until it settles (low; #502 acceptance gate)"
@@ -4034,8 +4037,9 @@ action_items:
     epic: 12
     action: "EXPERIENCE.md lacks the suspect-sticker review wording and the keeps-progress note on the picker opened from Learn; amend through bmad-ux or bmad-correct-course (low; deferred from #501)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: EXPERIENCE.md records the likely-misread wording and the keeps-progress note."
   - id: "issue-501-deferred-playback-mismatch-flag"
     epic: 12
     action: "Solve playback still clears the after-mismatch highlight before its physical confirm is accepted (SolutionPlayback.kt) (low; deferred from #501)"
@@ -4046,8 +4050,9 @@ action_items:
     epic: 12
     action: "The picker opened from the solved outcome of a Learn re-placement has no keeps-progress note, and no test gives up the check from it or restores after process death while that check is open (low; #501)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: The picker from a Learn re-placement's solved outcome shows the note; AppShellPlacementTest covers giving up the check and restoring after process death."
   - id: "issue-501-deferred-enter-colors-during-freeze"
     epic: 12
     action: "Enter colors instead tapped during the last capture freeze still leaves for the Editor and skips the held review; predates #501 (low)"
@@ -4058,8 +4063,9 @@ action_items:
     epic: 12
     action: "LessonScreenTest \"test me tells how each Move did\" failed once in CI at line 1640 (mode:TEST_ME assertIsSelected right after the click) and passed on rerun (PR #526 run 47038588729) (low)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-501-scan-review-picker.md"
+    resolution: "2026-12-05, triage pass 3: switchTo now waits for the mode node to be selected (LessonScreenTest). The single CI flake was not reproduced."
   - id: "issue-505-deferred-placement-matcher-main-thread"
     epic: 12
     action: "The Placement matcher (AppShell.kt placementMatcher) is still built on the main thread in composition for every loaded catalog, whatever the flags (low; deferred from #505)"
@@ -4070,8 +4076,9 @@ action_items:
     epic: 12
     action: "The first Recognize result of a loaded catalog is not timed on a device (recognize run elapsedMs in debug); it waits for the matcher build (low; #505). Fixed in Story 11.4, before CASE_RECOGNITION was raised: a working line shows while it waits (RecognizePhase.Evaluating), and opening the editor drops the waiting input so a late result never replaces it (RecognizeFlowViewModelTest)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
+    resolution: "2026-12-05, triage pass 3: Already done: the working line is tested (RecognizeFlowViewModelTest, AppShellRecognizeTest) and the Lenovo debug run timed the first recognize at 489 ms (docs/evidence/11-4/README.md). Release-build checks stay under story-11.4-device-check-and-release-steps."
   - id: "issue-505-deferred-chooser-2look-heading"
     epic: 12
     action: "The Placement chooser now numbers 2-look OLL and PLL 1 and 2 with no Faster last layer group heading as Learn has; optional UX decision (low; #505)"
@@ -4095,8 +4102,9 @@ action_items:
     epic: 12
     action: "SolutionStyles onCleared writes memory.open even when input is null, so destroying a second Activity with no playback would erase a kept playback; no test through AppShell recreation (low; #507 gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "docs/evidence/gh-507/README.md"
+    resolution: "2026-12-05, triage pass 3: onCleared leaves the kept playback when the ViewModel has none (SolutionStyleViewModelTest)."
   - id: "issue-507-deferred-suggested-badge-wrap-200dp"
     epic: 12
     action: "At 200 dp width and 200% font the Suggested badge breaks letter by letter in Solution Playback (low; #507 gate)"
@@ -4155,7 +4163,7 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-gh-503-practice-and-styles.md"
   - id: "issue-507-deferred-talkback-glyph-letters"
     epic: 10
-    action: "With Color-blind glyphs on, TalkBack speaks the glyph letter after a set sticker (\"capital R\") and reads the fixed centre sticker as only \"capital W\"; other StickerGlyph sites (editor palette swatches, paint mode, recognition diagram, 2D net) were not checked with TalkBack, and there is no glyphs-off capture of the centre sticker as a control (medium; #507 wording)"
+    action: "Color-blind glyph sites outside the review net (editor palette swatches, paint mode, recognition diagram, 2D net, scan screens) were not checked for spoken glyph letters, and no TalkBack run confirmed the review net fix of 2026-12-05 (low; remainder of #507 wording)."
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"
@@ -4169,14 +4177,16 @@ action_items:
     epic: 12
     action: "The release-tag instrumentation run pushes no PNG tuning stills, so the detector parity test is always skipped there."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+    resolution: "2026-12-05, triage pass 3: Already done: GH #500 added the cornerR8 parity step to release.yml, which fails on a skipped case (docs/evidence/gh-500/). Its first GitHub run is tracked by issue-500-deferred-release-cornerr8-step-unproven."
   - id: "issue-506-deferred-agents-ci-tier-text"
     epic: 12
     action: "The AGENTS.md 3-Tier CI text does not list the camera size check, the widened release011 gates or the center-model tests."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
+    resolution: "2026-12-05, triage pass 3: AGENTS.md CI section lists checkCameraSize, the release011 gates and the center-model tests."
   - id: "issue-506-deferred-planned-recovery-harmful-feedback"
     epic: 12
     action: "A planned recovery Move judged Harmful still shows Harmful feedback in Test me, and a planned half turn entered as two quarter turns leaves the plan (needs a product decision)."
@@ -4191,7 +4201,7 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
   - id: "issue-506-deferred-lenovo-debug-latency-test"
     epic: 12
-    action: "The end-to-end latency test in LiteRtStickerCenterDetectorDeviceTest failed on the Lenovo debug build (p50 about 86 ms against the 50 ms R8 budget); run it on R8 or limit it to that build."
+    action: "The detector latency budget is asserted only on a non-debug build on a physical device since 2026-12-05; run LiteRtStickerCenterDetectorDeviceTest on cornerR8 on the Lenovo to confirm the 50 ms figure (low; remainder of #506)."
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
@@ -4211,8 +4221,9 @@ action_items:
     epic: 12
     action: "Recorded real-phone sessions do not confirm the D2, D3, D4 or I401 keep verdicts (D3 off scores better on 4 sessions, D4 off on 3) and give no I402 data; needs a product-owner decision or new labelled clips."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+    resolution: "2026-12-05, triage pass 3: Closed as decided: the product owner kept the current mapper behaviour (GH #498, 2026-12-03). New labelled clips stay tracked as issue-411-deferred-real-clip-confirmation on #498."
   - id: "issue-498-deferred-d2-no-deciding-evidence"
     epic: 12
     action: "The D2 keep verdict has no synthetic evidence that D2 decides on its own since I405."
@@ -4235,8 +4246,9 @@ action_items:
     epic: 12
     action: "The part (a) parity exporter docstring under planning artifacts still documents the unpinned uv command."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-498-quickscan-debug-tooling.md"
+    resolution: "2026-12-05, triage pass 3: The exporter docstring pins opencv-python-headless 5.1.0.95 and numpy 2.5.5."
   - id: "issue-500-deferred-release-cornerr8-step-unproven"
     epic: 12
     action: "The release.yml cornerR8 emulator step has not run on GitHub; watch the instrumentation job on the next release tag or manual dispatch."
@@ -4247,14 +4259,16 @@ action_items:
     epic: 12
     action: "AppShellTest last-layer practice (and some later Stage-practice waits) still wait only 5 s for the progress read and fail under an injected 8 s delay."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+    resolution: "2026-12-05, triage pass 3: The last-layer practice progress and lesson waits are 30 s (AppShellTest). The injected-delay run was not repeated."
   - id: "issue-500-deferred-agents-ci-text"
     epic: 12
     action: "The AGENTS.md 3-Tier CI section and pre-push guidance omit release lint, release unit tests and release/benchmark alignment."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
+    resolution: "2026-12-05, triage pass 3: AGENTS.md CI section and pre-push rule list release lint, ELF alignment and release unit tests."
   - id: "issue-500-deferred-release-unit-test-opt-in-packaging"
     epic: 12
     action: "A hand-run unsigned release packaging with -Pcubentia.releaseUnitTests=true would include the test activity and schemas; only signed packaging refuses the property."

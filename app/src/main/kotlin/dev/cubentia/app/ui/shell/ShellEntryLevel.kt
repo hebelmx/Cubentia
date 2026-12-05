@@ -249,7 +249,8 @@ internal fun EntryLevelRoute(
                 }
             },
         scanBeta = flags.showsBeta(FeatureFlag.PLACEMENT),
-        scanKeepsProgress = fromLearn,
+        // Also for the picker opened from the solved outcome of a Learn re-placement (12.18 pass 3).
+        scanKeepsProgress = fromLearn || (entryLevel.fromPlacement && placement.fromLearn),
         // The check restores a Course Lesson from its Checkpoint; a 2-look Lesson has none (GH #503).
         checkEndsLesson = sessionKind == SessionKind.TWO_LOOK,
         saving = entryLevel.saving,

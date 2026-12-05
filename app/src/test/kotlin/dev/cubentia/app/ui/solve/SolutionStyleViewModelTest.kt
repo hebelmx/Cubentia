@@ -469,6 +469,16 @@ class SolutionStyleViewModelTest {
         assertNull(viewModelIn(ViewModelStore()).input)
     }
 
+    @Test fun destroyingAViewModelWithNoPlaybackKeepsWhatAnotherOneKept() {
+        val idleStore = ViewModelStore()
+        viewModelIn(idleStore)
+        val store = ViewModelStore()
+        viewModelIn(store).opened(input, shortest, fromAcceptedScan = true)
+        store.clear()
+        idleStore.clear()
+        assertEquals(input, viewModelIn(ViewModelStore()).input)
+    }
+
     @Test fun theSuggestionFollowsProgress() {
         assertEquals(SolutionStyle.BEGINNER, suggestedStyle(bundle, emptyList(), emptyList()))
         // Every Course Stage finished: Lessons completed, and a Stage with no Lessons (independent practice) passed by its check.

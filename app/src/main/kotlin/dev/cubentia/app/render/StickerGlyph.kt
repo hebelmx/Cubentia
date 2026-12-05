@@ -31,8 +31,9 @@ internal fun StickerGlyph(
     cell: Dp,
     modifier: Modifier = Modifier,
     maxSize: Dp = Dp.Unspecified,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
-    StickerLabel(appearance.glyph.toString(), Color(appearance.glyphInk), cell, modifier, maxSize)
+    StickerLabel(appearance.glyph.toString(), Color(appearance.glyphInk), cell, modifier, maxSize, onTextLayout)
 }
 
 /** A [maxSize] (the room left beside a problem tag) caps the size further, below the floor only when the room is smaller. */

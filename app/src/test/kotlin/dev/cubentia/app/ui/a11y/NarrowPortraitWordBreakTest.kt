@@ -30,11 +30,13 @@ import dev.cubentia.app.ui.shell.AppShell
 import dev.cubentia.app.ui.shell.LearnScreen
 import dev.cubentia.app.ui.shell.StageDetailScreen
 import dev.cubentia.app.ui.shell.WindowWidthClass
+import dev.cubentia.app.ui.shell.YouScreen
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
 import dev.cubentia.domain.content.LibraryFilter
+import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -151,6 +153,20 @@ class NarrowPortraitWordBreakTest {
         val badge = bounds("stageDetail:status")
         assertTrue("badge below title: $title $badge", badge.top >= title.bottom)
         assertEquals(title.left, badge.left, 1f)
+    }
+
+    @Test fun `the Learn and You Stage rows keep their words whole at 200 percent`() {
+        start(largeType = true)
+        show { LearnScreen(ready, {}) }
+        loaded.bundle.stages.forEach { assertWholeWords("learn:stage:title:${it.id.value}", "Learn row ${it.id.value}") }
+        show { YouScreen(onSettings = {}, catalog = ready) }
+        loaded.bundle.stages.forEach { assertWholeWords("you:stage:title:${it.id.value}", "You row ${it.id.value}") }
+        // The longest badges leave the titles the least room.
+        val skipped = loaded.bundle.stages.map { ProgressEvent.StageSkippedByCheck(it.id) }
+        show { LearnScreen(ready, {}, progressEvents = skipped) }
+        loaded.bundle.stages.forEach { assertWholeWords("learn:stage:title:${it.id.value}", "skipped Learn row ${it.id.value}") }
+        show { YouScreen(onSettings = {}, catalog = ready, progressEvents = skipped) }
+        loaded.bundle.stages.forEach { assertWholeWords("you:stage:title:${it.id.value}", "skipped You row ${it.id.value}") }
     }
 
     @Test fun `the locked 2-look header keeps its words whole at 200 percent`() {

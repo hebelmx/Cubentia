@@ -183,9 +183,10 @@ class SolutionStyleViewModel
 
         override fun onCleared() {
             // A build dies with this ViewModel's scope, so what is kept shows the style playing, with nothing pending.
+            // With no playback of its own, this ViewModel leaves what another one kept.
+            val kept = input ?: return
             val state = mutableState.value
-            memory.open =
-                input?.let { OpenPlayback(it, shortest, fromAcceptedScan, state.copy(selected = state.playing, building = null)) }
+            memory.open = OpenPlayback(kept, shortest, fromAcceptedScan, state.copy(selected = state.playing, building = null))
         }
 
         /** A new playback of [shortest] from [input] (a Solve tab solve or a *Use my cube* re-solve): back to *Shortest*. */
