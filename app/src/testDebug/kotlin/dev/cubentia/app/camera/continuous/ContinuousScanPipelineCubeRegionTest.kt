@@ -7,6 +7,7 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
+import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
@@ -110,7 +111,7 @@ class ContinuousScanPipelineCubeRegionTest {
         )
 
     private fun pipeline(detector: StickerCenterDetector) =
-        ContinuousScanPipeline(detector, timings = null, debugView = { false }, fullFrameInterval = 1)
+        ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }), fullFrameInterval = 1)
 
     private fun assertRegion(
         expected: CubeRegion,

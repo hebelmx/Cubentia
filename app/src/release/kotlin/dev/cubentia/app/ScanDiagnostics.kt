@@ -18,12 +18,6 @@ object ScanDiagnostics {
     /** GH #406: release creates no continuous stage-timing accumulator. */
     const val QUICK_SCAN_TIMINGS = false
 
-    /** GH #409: release builds no peaks-and-lattice debug overlay, whatever the runtime toggle says. */
-    const val QUICK_SCAN_DEBUG_VIEW = false
-
-    /** GH #480: release draws no detector peak points. */
-    const val QUICK_SCAN_PEAK_POINTS = false
-
     /** GH #473: release has no exposure offset. */
     const val QUICK_SCAN_EXPOSURE_OFFSET = false
 

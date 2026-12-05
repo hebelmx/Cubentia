@@ -238,31 +238,61 @@ internal class LiteRtStickerCenterDetector
                     StickerCenterModelTransform.fillRgbArrayInput(rgb, width, height, inputBytes) ?: return StickerCenterDetection.EMPTY
                 val dtMs = runInference(active) ?: return StickerCenterDetection.EMPTY
                 inputValid = true
-                val peaks =
+                return decodeUpright(params, dtMs, threshold, maxPeaks)
+            }
+        }
+
+        /**
+         * GH #497: inference on an already letterboxed model input (a recorded session's stored frame), decoded with
+         * [letterbox] as [detect] decodes a live frame: a peak outside the letterboxed image is dropped before it counts
+         * toward [maxPeaks]. Peaks are in [letterbox]'s upright pixels.
+         */
+        internal fun detectModelInput(
+            modelInput: ByteArray,
+            letterbox: StickerCenterModelTransform.LetterboxParams,
+            threshold: Float,
+            maxPeaks: Int,
+        ): StickerCenterDetection {
+            if (modelInput.size != StickerCenterModelContract.INPUT_BYTES) return StickerCenterDetection.EMPTY
+            synchronized(lock) {
+                inputValid = false
+                val active = ensureSession() ?: return StickerCenterDetection.EMPTY
+                modelInput.copyInto(inputBytes)
+                val dtMs = runInference(active) ?: return StickerCenterDetection.EMPTY
+                inputValid = true
+                return decodeUpright(letterbox, dtMs, threshold, maxPeaks)
+            }
+        }
+
+        /** Caller holds [lock]. Decodes the last inference for an upright image that is its own crop and view. */
+        private fun decodeUpright(
+            params: StickerCenterModelTransform.LetterboxParams,
+            inferenceMs: Double,
+            threshold: Float,
+            maxPeaks: Int,
+        ): StickerCenterDetection =
+            StickerCenterDetection(
+                peaks =
                     StickerCenterModelTransform.decodePeaks(
                         output = outputFloats,
                         params = params,
                         cropLeft = 0,
                         cropTop = 0,
-                        cropRight = width,
-                        cropBottom = height,
+                        cropRight = params.uprightWidth,
+                        cropBottom = params.uprightHeight,
                         rotationDegrees = 0,
-                        viewWidth = width,
-                        viewHeight = height,
+                        viewWidth = params.uprightWidth,
+                        viewHeight = params.uprightHeight,
                         threshold = threshold,
                         maxPeaks = maxPeaks,
-                    )
-                return StickerCenterDetection(
-                    peaks = peaks,
-                    uprightWidth = params.uprightWidth,
-                    uprightHeight = params.uprightHeight,
-                    inferenceMs = dtMs,
-                    inputScale = params.scale,
-                    inputPadLeft = params.padLeft,
-                    inputPadTop = params.padTop,
-                )
-            }
-        }
+                    ),
+                uprightWidth = params.uprightWidth,
+                uprightHeight = params.uprightHeight,
+                inferenceMs = inferenceMs,
+                inputScale = params.scale,
+                inputPadLeft = params.padLeft,
+                inputPadTop = params.padTop,
+            )
 
         private fun runInference(active: StickerCenterInferenceSession): Double? =
             try {

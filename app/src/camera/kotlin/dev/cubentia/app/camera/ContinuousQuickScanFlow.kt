@@ -38,8 +38,8 @@ internal data class ContinuousQuickScanFlow(
     val outlines: Map<OutlineKey, TrackedOutline> = emptyMap(),
     val announcement: CountAnnouncement? = null,
     val reviewAtMs: Long? = null,
-    /** GH #409: the latest frame's debug overlay; null unless the debug view is on (never in release). */
-    val debugOverlay: ContinuousDebugOverlay? = null,
+    /** GH #409 / GH #498: the latest frame's probe layer; null in every build without a probe (release). */
+    val layer: ContinuousFrameLayer? = null,
     /** GH #415: whether "Move the cube into the frame." is on (see [cueText]); it changes only after [FRAMING_CUE_FRAMES]. */
     val framingShown: Boolean = false,
     /** GH #415: consecutive analysed frames whose mostly-out-of-view reading differs from [framingShown]. */
@@ -109,7 +109,7 @@ internal data class ContinuousQuickScanFlow(
     /**
      * The state after [frame], read at [nowMs]. [viewCurrent] is false when the preview was resized, replaced or stopped
      * after the frame's analysis began (GH #499): everything from the mapper still applies, but what was placed on the old
-     * preview (outlines, the framing cues' counts, the debug overlay) stays as it was.
+     * preview (outlines, the framing cues' counts, the probe layer) stays as it was.
      */
     fun next(
         frame: ContinuousFrame,
@@ -183,7 +183,7 @@ internal data class ContinuousQuickScanFlow(
             copy(
                 snapshot = snap,
                 outlines = tracked,
-                debugOverlay = if (viewCurrent) frame.debug else debugOverlay,
+                layer = if (viewCurrent) frame.layer else layer,
                 reviewAtMs = if (snap is ContinuousScanSnapshot.Complete) reviewAtMs ?: (nowMs + 1000L) else null,
                 framingShown = shown,
                 framingRun = run,

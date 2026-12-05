@@ -20,11 +20,8 @@ internal data class ContinuousOverlayQuad(
 internal data class ContinuousFrame(
     val snapshot: ContinuousScanSnapshot,
     val viewOverlays: List<ContinuousOverlayQuad>,
-    /**
-     * GH #409: the debug overlay of this frame: the full view while [QuickScanDebugView.enabled], else the peak points
-     * alone where the build's compile switch is on (GH #480); null in release.
-     */
-    val debug: ContinuousDebugOverlay? = null,
+    /** GH #409 / GH #498: what the build's [ContinuousFrameProbe] made of this frame; null without one (release). */
+    val layer: ContinuousFrameLayer? = null,
     /**
      * GH #415: false for a frame the pipeline did not read (detector skipped or unavailable, sampler failure); such a
      * frame neither advances nor resets the framing cue's count.
@@ -40,54 +37,6 @@ internal data class ContinuousFrame(
      * when no face was fitted, or the box lies outside the frame.
      */
     val cubeRegion: CubeRegion? = null,
-)
-
-/** GH #409: one detector peak in normalized `[0..1]` `PreviewView` coordinates, with its detector [score]. */
-internal data class DebugPeak(
-    val viewX: Double,
-    val viewY: Double,
-    val score: Float,
-)
-
-/**
- * GH #409: one fitted face's nine projected lattice cells (row-major) in `PreviewView` fractions; [inliers]`[i]` is true
- * when an inlier peak of the fit lies nearest cell i, false for a projected cell no peak matched.
- */
-internal data class DebugLattice(
-    val centers: List<Point2D>,
-    val inliers: List<Boolean>,
-)
-
-/**
- * GH #409 (debug only): what one frame's detector and lattice fitter saw: every peak, each fitted face's lattice, and a
- * [counts] line of numbers and fixed words (`peaks= fitted= sampled= kept= tracked=`, plus stage timings when timed).
- * GH #480: with the peak points alone, [peaks] holds only those inside a drawn face outline, [lattices] is empty and
- * [counts] and [thumbnail] are null.
- */
-internal data class ContinuousDebugOverlay(
-    val peaks: List<DebugPeak>,
-    val lattices: List<DebugLattice>,
-    val counts: String?,
-    /** GH #414: the exact model input of this frame; null when the detector exposes none. */
-    val thumbnail: ModelInputThumbnail? = null,
-) {
-    companion object {
-        /** A frame the pipeline did not read (detector skipped or unavailable, bad crop, sampler failure). */
-        val SKIPPED = ContinuousDebugOverlay(emptyList(), emptyList(), "skipped")
-    }
-}
-
-/**
- * GH #414 (debug only): the exact [size]x[size] model input of one frame, letterbox bars included. [pixels]`[i]` is
- * `0xFF000000 | r << 16 | g << 8 | b` of model-input bytes `3i..3i+2`; [peaks] are the frame's detector peaks in
- * model-input pixels; [info] is numbers and fixed words only (`input=WxH crop=WxH spacing=S`, AD-13). Drawn on screen
- * only, never stored, logged or exported. A plain class: it holds an array.
- */
-internal class ModelInputThumbnail(
-    val size: Int,
-    val pixels: IntArray,
-    val peaks: List<Point2D>,
-    val info: String,
 )
 
 /** Session-scoped mapper. Frame processing, reset and export belong to the scan's single analyzer executor. */
