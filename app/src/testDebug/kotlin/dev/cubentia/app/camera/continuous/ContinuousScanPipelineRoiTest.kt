@@ -5,6 +5,8 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
+import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
+import dev.cubentia.app.camera.debugview.overlay
 import dev.cubentia.domain.recognition.continuous.Point2D
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -149,7 +151,8 @@ class ContinuousScanPipelineRoiTest {
         assertEquals(15, ContinuousScanPipeline.FULL_FRAME_INTERVAL)
         val face = facePeaks(originX = 240.0, originY = 160.0, pitch = 40.0)
         val detector = RegionAwareDetector(exposeModelInput = true) { _, _ -> face }
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { true }, fullFrameInterval = 4)
+        val pipeline =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { true }), fullFrameInterval = 4)
         val frame = solidFrame()
 
         val results = (0..9).map { i -> pipeline.processFrame(i, frame, rotationDegrees = 0, viewWidth = W, viewHeight = H) }
@@ -169,7 +172,7 @@ class ContinuousScanPipelineRoiTest {
                 assertEquals(read.left, results[i].detection.inputOriginX)
                 assertEquals(read.top, results[i].detection.inputOriginY)
                 // Model-input thumbnail reports the actual square ROI resized dimensions (256x256) and aligned peaks.
-                val thumb = checkNotNull(results[i].debug?.thumbnail)
+                val thumb = checkNotNull(results[i].overlay?.thumbnail)
                 assertTrue(thumb.info.startsWith("input=256x256 crop=${read.width}x${read.height}"), thumb.info)
                 assertTrue(thumb.peaks.all { it.x in 0.0..256.0 && it.y in 0.0..256.0 })
             }
@@ -180,13 +183,29 @@ class ContinuousScanPipelineRoiTest {
 
         // Small cube (< 12.0 px): pitch 25 px on 640x480 -> 25 * 256 / 640 = 10.0 px.
         val smallFace = facePeaks(originX = 260.0, originY = 180.0, pitch = 25.0)
-        val smallPipeline = ContinuousScanPipeline(RegionAwareDetector { _, _ -> smallFace }, timings = null, debugView = { false })
+        val smallPipeline =
+            ContinuousScanPipeline(
+                RegionAwareDetector {
+                    _,
+                    _,
+                    ->
+                    smallFace
+                },
+                timings = null,
+                probe = QuickScanDebugProbe(debugView = { false }),
+            )
         val smallResult = smallPipeline.processFrame(0, frame, 0, W, H)
         assertEquals(10.0, assertNotNullAndReturn(smallResult.cubeSpacingPx), 0.25)
 
         // fullFrameInterval <= 1 always reads full frame.
         val alwaysFullDetector = RegionAwareDetector { _, _ -> face }
-        val alwaysFull = ContinuousScanPipeline(alwaysFullDetector, timings = null, debugView = { false }, fullFrameInterval = 1)
+        val alwaysFull =
+            ContinuousScanPipeline(
+                alwaysFullDetector,
+                timings = null,
+                probe = QuickScanDebugProbe(debugView = { false }),
+                fullFrameInterval = 1,
+            )
         repeat(5) { i -> alwaysFull.processFrame(i, frame, 0, W, H) }
         assertTrue(alwaysFullDetector.reads.all(::isFull))
     }
@@ -195,7 +214,8 @@ class ContinuousScanPipelineRoiTest {
     fun `falls back to full frame on rotation or crop geometry change and resets periodic cadence after fallback`() {
         val face = facePeaks(originX = 240.0, originY = 160.0, pitch = 40.0)
         val detector = RegionAwareDetector { _, _ -> face }
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false }, fullFrameInterval = 4)
+        val pipeline =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }), fullFrameInterval = 4)
         val frame = solidFrame()
         val shiftedCrop =
             YuvFrame(
@@ -244,7 +264,8 @@ class ContinuousScanPipelineRoiTest {
             RegionAwareDetector { idx, _ ->
                 if (idx == 3) emptyList() else face
             }
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false }, fullFrameInterval = 15)
+        val pipeline =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }), fullFrameInterval = 15)
         val frame = solidFrame()
 
         val f0 = pipeline.processFrame(0, frame, 0, W, H)
@@ -290,7 +311,8 @@ class ContinuousScanPipelineRoiTest {
             RegionAwareDetector { idx, _ ->
                 if (idx == dropFaceBOnCall) faceA else faceA + faceB
             }
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false }, fullFrameInterval = 15)
+        val pipeline =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }), fullFrameInterval = 15)
         val frame = solidFrame()
 
         val r0 = pipeline.processFrame(0, frame, 0, W, H)
@@ -336,7 +358,8 @@ class ContinuousScanPipelineRoiTest {
             RegionAwareDetector { idx, _ ->
                 if (idx == 2) null else face
             }
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false }, fullFrameInterval = 4)
+        val pipeline =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }), fullFrameInterval = 4)
         val good = solidFrame()
         val badSampler = shortYFrame()
 

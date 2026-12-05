@@ -204,6 +204,7 @@ object FaceLatticeFitter {
         val meanErr: Double,
         val quad: Quad2D,
         val inliers: List<Int>,
+        val cells: List<Int>,
         val gridCenters: List<Point2D>,
         val trackingOnly: Boolean = false,
     ) {
@@ -342,6 +343,7 @@ object FaceLatticeFitter {
                 val tolFinal = 0.28 * dLoc
                 val usedF = BooleanArray(n)
                 val fOrigIndices = ArrayList<Int>(9)
+                val fCells = ArrayList<Int>(9)
                 var fRows = 0
                 var fCols = 0
                 var errSum = 0.0
@@ -365,6 +367,7 @@ object FaceLatticeFitter {
                     if (minIdx >= 0 && distV <= tolFinal && !usedF[minIdx]) {
                         usedF[minIdx] = true
                         fOrigIndices.add(availIdx[minIdx])
+                        fCells.add(gi)
                         errSum += distV
                         scoreSum += ptScores[minIdx]
                         if (ptScores[minIdx] >= SEED_SCORE_THRESHOLD) seedCount++
@@ -392,6 +395,7 @@ object FaceLatticeFitter {
                         meanErr = meanErr,
                         quad = refinedQuad,
                         inliers = fOrigIndices,
+                        cells = fCells,
                         gridCenters = projGrid,
                         trackingOnly = isTrackingOnly,
                     )
@@ -538,6 +542,7 @@ object FaceLatticeFitter {
 
                         val usedF = BooleanArray(n)
                         val fOrigIndices = ArrayList<Int>(9)
+                        val fCells = ArrayList<Int>(9)
                         var fRows = 0
                         var fCols = 0
                         var errSum = 0.0
@@ -561,6 +566,7 @@ object FaceLatticeFitter {
                             if (minIdx >= 0 && distV <= tolFinal && !usedF[minIdx]) {
                                 usedF[minIdx] = true
                                 fOrigIndices.add(availIdx[minIdx])
+                                fCells.add(gi)
                                 errSum += distV
                                 scoreSum += ptScores[minIdx]
                                 if (ptScores[minIdx] >= SEED_SCORE_THRESHOLD) seedCount++
@@ -584,6 +590,7 @@ object FaceLatticeFitter {
                                 meanErr = meanErr,
                                 quad = projQuad,
                                 inliers = fOrigIndices,
+                                cells = fCells,
                                 gridCenters = projGrid,
                                 trackingOnly = false,
                             )
@@ -743,6 +750,7 @@ object FaceLatticeFitter {
 
                             usedF.fill(false)
                             val fOrigIndices = ArrayList<Int>(9)
+                            val fCells = ArrayList<Int>(9)
                             var fRows = 0
                             var fCols = 0
                             var errSum = 0.0
@@ -767,6 +775,7 @@ object FaceLatticeFitter {
                                 if (distV <= tolFinal && !usedF[minIdx]) {
                                     usedF[minIdx] = true
                                     fOrigIndices.add(availIdx[minIdx])
+                                    fCells.add(gi)
                                     errSum += distV
                                     scoreSum += ptScores[minIdx]
                                     if (ptScores[minIdx] >= SEED_SCORE_THRESHOLD) seedCount++
@@ -793,6 +802,7 @@ object FaceLatticeFitter {
                                     meanErr = meanErr,
                                     quad = projQuad,
                                     inliers = fOrigIndices,
+                                    cells = fCells,
                                     gridCenters = projGrid,
                                     trackingOnly = false,
                                 )
@@ -824,6 +834,7 @@ object FaceLatticeFitter {
             quad = quad,
             score = inlierCount.toDouble() / 9.0,
             inlierIndices = inliers,
+            inlierCells = cells,
             gridCenters = gridCenters,
             meanError = meanErr,
             trackingOnly = trackingOnly,

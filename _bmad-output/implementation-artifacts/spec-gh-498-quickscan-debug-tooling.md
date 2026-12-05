@@ -180,3 +180,9 @@ Status: done
 **Verification:** after the review patches, `./gradlew --no-daemon spotlessCheck build` BUILD SUCCESSFUL; `MapperParityReplayTest` (16) and `MapperMergeAwbSwitchTest` (1) pass with `--rerun-tasks`; `evaluateMatrix`, `exportKotlinStickerReads` and `reportMapperDeviations` rerun leave the tree clean. Main-versus-branch replay identity and the pinned regeneration check were run by the implementer (docs/evidence/gh-498/README.md). No source set was added or moved, so cornerR8/release011 were not run. No devices.
 
 **Residual risks:** real-session truth covers 20 of 44 sessions; the fps pause threshold is untested on a device.
+
+## Second batch (2026-12-05)
+
+Product-owner decision, 2026-12-05: fix issue-409 (inlier cells, overlay types in release), issue-414 (double copy) and
+issue-415 (full frame); both issue-411 items are not planned. This supersedes the scope limits above. Issue-415 was
+stopped on a conflict with AD-9 and Story 10.34 and set back to open. Record: `docs/evidence/gh-498/README.md`.

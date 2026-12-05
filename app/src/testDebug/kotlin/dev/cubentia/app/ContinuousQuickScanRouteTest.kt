@@ -97,6 +97,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.time.Duration
+import java.util.Optional
 import java.util.concurrent.ExecutorService
 import javax.inject.Inject
 
@@ -848,7 +849,7 @@ class ContinuousQuickScanRouteTest {
     /** GH #390 (PO decision 2026-12-03): the real detector, over a fake inference session, behind the real engine factory. */
     @Test fun quickScanOpenedAgainAfterTheCardForThirtyFailedFramesRunsTheLiveScan() {
         val session = CountingStickerCenterSession()
-        realEngines = ContinuousScanEngineModule.factory(session.detector)
+        realEngines = ContinuousScanEngineModule.factory(session.detector, Optional.empty())
         val valid = makeBlankYuv(64, 48)
         // Fails conversion inside the detector.
         val short = makeBlankYuv(64, 48).apply { y.buffer.limit(1) }

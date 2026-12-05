@@ -1,14 +1,11 @@
 package dev.cubentia.app.camera.continuous
 
-import dev.cubentia.app.ScanDiagnostics
-import dev.cubentia.app.camera.ContinuousDebugOverlay
+import dev.cubentia.app.camera.ContinuousFrameLayer
+import dev.cubentia.app.camera.ContinuousFrameProbe
 import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.ContinuousOverlayQuad
 import dev.cubentia.app.camera.CubeRegion
-import dev.cubentia.app.camera.DebugLattice
-import dev.cubentia.app.camera.DebugPeak
-import dev.cubentia.app.camera.ModelInputThumbnail
-import dev.cubentia.app.camera.QuickScanDebugView
+import dev.cubentia.app.camera.ProbedContinuousFrame
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
@@ -24,8 +21,6 @@ import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.ScoredPeak
 import dev.cubentia.domain.recognition.continuous.UnreadSlot
-import java.util.Locale
-import kotlin.math.hypot
 
 /** Per-frame result of the continuous Quick Scan pipeline (detector -> lattice -> sampler -> mapper). */
 internal data class ContinuousPipelineFrame(
@@ -33,8 +28,8 @@ internal data class ContinuousPipelineFrame(
     val detection: StickerCenterDetection,
     val fittedFaces: List<FittedFace>,
     val viewOverlays: List<ContinuousOverlayQuad>,
-    /** GH #409: the debug overlay; null unless the pipeline's debug view is on. */
-    val debug: ContinuousDebugOverlay? = null,
+    /** GH #409 / GH #498: what the pipeline's probe made of the frame; null without one. */
+    val layer: ContinuousFrameLayer? = null,
     /** GH #415: a frame the pipeline did not read ([ContinuousScanPipeline] skipped it); it neither advances nor resets the framing cue. */
     val skipped: Boolean = false,
     /** GH #407: largest per-face median sticker spacing scaled to the full frame's 256-pixel input; null when no face was fitted. */
@@ -57,10 +52,8 @@ internal class ContinuousScanPipeline(
     internal val mapper: ContinuousFaceletMapper = ContinuousFaceletMapper(),
     /** GH #406: per-stage timings (debug only); with null no clock is read. */
     private val timings: ContinuousStageTimings? = ContinuousStageTimings.forBuild(),
-    /** GH #409: whether to build the debug overlay of each frame; false in release by the const gate. */
-    private val debugView: () -> Boolean = QuickScanDebugView::enabled,
-    /** GH #480: whether to attach the peak points alone while the debug view is off; false in release by the const gate. */
-    private val peakPoints: () -> Boolean = { ScanDiagnostics.QUICK_SCAN_PEAK_POINTS },
+    /** GH #409 / GH #498: the debug build's view of each frame; null in every other build. */
+    private val probe: ContinuousFrameProbe? = null,
     /** GH #407: fall back to a full upright frame read every this many analysed frames (`<= 1` always reads full frame). */
     private val fullFrameInterval: Int = FULL_FRAME_INTERVAL,
 ) {
@@ -91,9 +84,6 @@ internal class ContinuousScanPipeline(
     private var lastCropTop = Int.MIN_VALUE
     private var lastFullUprightW = 0
     private var lastFullUprightH = 0
-
-    // GH #414: the debug view's own copy of the model input, allocated on its first use (never with the view off).
-    private var debugInput: ByteArray? = null
 
     // GH #406: the clock at [analyzerStart], -1 when no analyzer interval is open.
     private var analyzerStartNs = -1L
@@ -270,10 +260,13 @@ internal class ContinuousScanPipeline(
             forceFullFrameNext = fittedFaces.size < lastFullFrameFittedCount
         }
         val cubeSpacingPx = StickerCenterModelTransform.maxFaceMedianSpacingPx(fittedFaces, fullUprightW, fullUprightH)
+        var recordedInput: ByteArray? = null
         tap?.let { t ->
             // One copy, straight into the tap's preallocated buffer; no allocation on the analyzer thread.
             val buffer = t.modelInputBuffer(frameIndex)
             val filled = buffer != null && copyModelInput(buffer)
+            // GH #498: the probe reads that copy, valid until the tap's next modelInputBuffer, instead of making its own.
+            if (filled) recordedInput = buffer
             t.onFrame(frameIndex, observations, snapshot, detection, filled, frameIntervalMs)
         }
         val overlays =
@@ -303,9 +296,9 @@ internal class ContinuousScanPipeline(
                         },
                 )
             }
-        val debug =
-            if (debugView()) {
-                debugOverlay(
+        val layer =
+            probe?.read(
+                ProbedContinuousFrame(
                     frame = frame,
                     detectorFrame = detectorFrame,
                     rotationDegrees = rotationDegrees,
@@ -314,20 +307,25 @@ internal class ContinuousScanPipeline(
                     detection = detection,
                     fittedFaces = fittedFaces,
                     sampled = observations.size,
+                    kept = mapper.lastPlausibleQuadCount,
                     snapshot = snapshot,
-                )
-            } else if (peakPoints()) {
-                ContinuousDebugOverlay(peaksOnCube(detection, overlays), emptyList(), counts = null)
-            } else {
-                null
-            }
+                    outlines = overlays,
+                    timed = timings != null,
+                    detectorNs = detectorNs,
+                    fitNs = fitNs,
+                    sampleNs = sampleNs,
+                    mapNs = mapNs,
+                    recordedInput = recordedInput,
+                    copyModelInput = ::copyModelInput,
+                ),
+            )
         val result =
             ContinuousPipelineFrame(
                 snapshot = snapshot,
                 detection = detection,
                 fittedFaces = fittedFaces,
                 viewOverlays = overlays,
-                debug = debug,
+                layer = layer,
                 cubeSpacingPx = cubeSpacingPx,
                 cubeRegion = cubeRegion(fittedFaces, frame, rotationDegrees),
             )
@@ -365,154 +363,6 @@ internal class ContinuousScanPipeline(
             frame.bottom,
         )
 
-    private fun debugPeaks(detection: StickerCenterDetection) = detection.peaks.map { DebugPeak(it.viewX, it.viewY, it.score) }
-
-    /** GH #480: the peaks inside a drawn face outline; the stray peaks around the cube are not shown, nor any with no outline. */
-    private fun peaksOnCube(
-        detection: StickerCenterDetection,
-        outlines: List<ContinuousOverlayQuad>,
-    ) = debugPeaks(detection).filter { peak -> outlines.any { insidePolygon(peak.viewX, peak.viewY, it.viewCorners) } }
-
-    /** Even-odd ray cast: whether ([x], [y]) lies inside the polygon [corners], given in order around it. */
-    private fun insidePolygon(
-        x: Double,
-        y: Double,
-        corners: List<Point2D>,
-    ): Boolean {
-        var inside = false
-        var previous = corners.lastOrNull() ?: return false
-        for (corner in corners) {
-            if ((corner.y > y) != (previous.y > y) &&
-                x < (previous.x - corner.x) * (y - corner.y) / (previous.y - corner.y) + corner.x
-            ) {
-                inside = !inside
-            }
-            previous = corner
-        }
-        return inside
-    }
-
-    /**
-     * GH #409: every peak with its score, each fitted face's nine cells mapped upright → view as the outlines are, and the
-     * counts line. A cell is an inlier when an inlier peak of the fit lies nearest it ([FittedFace] keeps no cell index).
-     */
-    private fun debugOverlay(
-        frame: YuvFrame,
-        detectorFrame: YuvFrame,
-        rotationDegrees: Int,
-        viewWidth: Int,
-        viewHeight: Int,
-        detection: StickerCenterDetection,
-        fittedFaces: List<FittedFace>,
-        sampled: Int,
-        snapshot: ContinuousScanSnapshot,
-    ): ContinuousDebugOverlay {
-        val peaks = debugPeaks(detection)
-        val lattices =
-            fittedFaces.map { face ->
-                val inliers = BooleanArray(face.gridCenters.size)
-                for (index in face.inlierIndices) {
-                    val peak = detection.peaks.getOrNull(index) ?: continue
-                    val nearest =
-                        face.gridCenters.indices.minByOrNull { i ->
-                            val dx = face.gridCenters[i].x - peak.x
-                            val dy = face.gridCenters[i].y - peak.y
-                            dx * dx + dy * dy
-                        } ?: continue
-                    inliers[nearest] = true
-                }
-                DebugLattice(
-                    centers =
-                        face.gridCenters.map { c ->
-                            val (vx, vy) =
-                                StickerCenterModelTransform.uprightToViewFraction(
-                                    ux = c.x,
-                                    uy = c.y,
-                                    viewWidth = viewWidth,
-                                    viewHeight = viewHeight,
-                                    cropLeft = frame.left,
-                                    cropTop = frame.top,
-                                    cropRight = frame.right,
-                                    cropBottom = frame.bottom,
-                                    rotationDegrees = rotationDegrees,
-                                    viewLeft = frame.viewLeft,
-                                    viewTop = frame.viewTop,
-                                    viewRight = frame.viewRight,
-                                    viewBottom = frame.viewBottom,
-                                )
-                            Point2D(vx, vy)
-                        },
-                    inliers = inliers.toList(),
-                )
-            }
-        val counts =
-            buildList {
-                add("peaks=${detection.peaks.size}")
-                add("fitted=${fittedFaces.size}")
-                add("sampled=$sampled")
-                add("kept=${mapper.lastPlausibleQuadCount}")
-                add("tracked=${snapshot.trackedQuads.size}")
-                if (timings != null) {
-                    add("detectMs=${ms(detectorNs)}")
-                    add("fitMs=${ms(fitNs)}")
-                    add("sampleMs=${ms(sampleNs)}")
-                    add("mapMs=${ms(mapNs)}")
-                }
-            }.joinToString(" ")
-        return ContinuousDebugOverlay(peaks, lattices, counts, modelInputThumbnail(detectorFrame, detection))
-    }
-
-    /**
-     * GH #414 / GH #407: the detector's last model input (the exact interpreter bytes) as an ARGB thumbnail, with the
-     * peaks mapped upright → model input (`(upright - origin) × inputScale + pad`) and the info line; null when the
-     * detector exposes no input.
-     */
-    private fun modelInputThumbnail(
-        detectorFrame: YuvFrame,
-        detection: StickerCenterDetection,
-    ): ModelInputThumbnail? {
-        val buffer = debugInput ?: ByteArray(StickerCenterModelContract.INPUT_BYTES).also { debugInput = it }
-        if (!copyModelInput(buffer)) return null
-        val size = StickerCenterModelContract.INPUT_SIZE
-        val pixels =
-            IntArray(size * size) { i ->
-                val o = i * 3
-                OPAQUE or
-                    ((buffer[o].toInt() and BYTE_MASK) shl RED_SHIFT) or
-                    ((buffer[o + 1].toInt() and BYTE_MASK) shl GREEN_SHIFT) or
-                    (buffer[o + 2].toInt() and BYTE_MASK)
-            }
-        val scale = detection.inputScale
-        val peaks =
-            detection.peaks.map {
-                Point2D(
-                    (it.x - detection.inputOriginX) * scale + detection.inputPadLeft,
-                    (it.y - detection.inputOriginY) * scale + detection.inputPadTop,
-                )
-            }
-        val resized =
-            StickerCenterModelTransform
-                .letterbox(detection.uprightWidth, detection.uprightHeight)
-                ?.let { "${it.resizedWidth}x${it.resizedHeight}" } ?: "-"
-        val info = "input=$resized crop=${detectorFrame.width}x${detectorFrame.height} spacing=${spacing(peaks)}"
-        return ModelInputThumbnail(size, pixels, peaks, info)
-    }
-
-    /** GH #414: the median nearest-peak distance of model-input [peaks], in heatmap cells; `-` below two peaks. */
-    private fun spacing(peaks: List<Point2D>): String {
-        if (peaks.size < 2) return "-"
-        val nearest =
-            peaks
-                .mapIndexed { i, p ->
-                    peaks.indices.filter { it != i }.minOf { j -> hypot(peaks[j].x - p.x, peaks[j].y - p.y) }
-                }.sorted()
-        val n = nearest.size
-        val median = if (n % 2 == 1) nearest[n / 2] else (nearest[n / 2 - 1] + nearest[n / 2]) / 2.0
-        return String.format(Locale.ROOT, "%.1f", median / StickerCenterModelContract.HEATMAP_STRIDE)
-    }
-
-    private fun ms(ns: Long): String = if (ns < 0L) "-" else String.format(Locale.ROOT, "%.1f", ns / NANOS_PER_MS)
-
     /**
      * A frame that is not read (an invalid crop, the detector unavailable, a frame the detector could not read, GH #403,
      * or a frame the sampler cannot read, GH #397): the last snapshot again, the mapper untouched.
@@ -538,7 +388,7 @@ internal class ContinuousScanPipeline(
             detection = StickerCenterDetection.EMPTY,
             fittedFaces = emptyList(),
             viewOverlays = emptyList(),
-            debug = if (debugView()) ContinuousDebugOverlay.SKIPPED else null,
+            layer = probe?.skipped(),
             skipped = true,
         )
     }
@@ -578,9 +428,5 @@ internal class ContinuousScanPipeline(
         private const val NANOS_PER_MS = 1_000_000.0
         private const val NANOS_PER_MS_LONG = 1_000_000L
         private const val HALF_MS_NS = 500_000L
-        private const val OPAQUE = -0x1000000
-        private const val BYTE_MASK = 0xFF
-        private const val RED_SHIFT = 16
-        private const val GREEN_SHIFT = 8
     }
 }
