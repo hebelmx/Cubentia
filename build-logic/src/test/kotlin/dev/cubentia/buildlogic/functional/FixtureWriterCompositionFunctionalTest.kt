@@ -39,6 +39,17 @@ class FixtureWriterCompositionFunctionalTest {
     }
 
     @Test
+    fun `a debug-view class planted in shared code fails release`() {
+        val f = fixture("debugview")
+        f.write(
+            "src/main/java/dev/cubentia/app/camera/DebugPeak.java",
+            "package dev.cubentia.app.camera;\npublic class DebugPeak {}\n",
+        )
+        val output = f.buildAndFail("checkReleaseFixtureWriter").output
+        assertTrue("debug-view class dev/cubentia/app/camera/DebugPeak.class" in output, output)
+    }
+
+    @Test
     fun `a writer-package class planted in shared code fails release, benchmark, release011 and cornerR8`() {
         val f = fixture("shared")
         f.write(

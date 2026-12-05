@@ -1,17 +1,22 @@
 package dev.cubentia.app.camera.continuous
 
 import dev.cubentia.app.ScanDiagnostics
-import dev.cubentia.app.camera.ContinuousDebugOverlay
 import dev.cubentia.app.camera.ContinuousOverlayQuad
-import dev.cubentia.app.camera.DebugLattice
-import dev.cubentia.app.camera.DebugPeak
-import dev.cubentia.app.camera.QuickScanDebugView
+import dev.cubentia.app.camera.ProbedContinuousFrame
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
+import dev.cubentia.app.camera.debugview.ContinuousDebugOverlay
+import dev.cubentia.app.camera.debugview.DebugLattice
+import dev.cubentia.app.camera.debugview.DebugPeak
+import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
+import dev.cubentia.app.camera.debugview.QuickScanDebugView
+import dev.cubentia.app.camera.debugview.overlay
+import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
+import dev.cubentia.domain.recognition.continuous.Quad2D
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -67,9 +72,9 @@ class ContinuousScanPipelineDebugViewTest {
         val cells = grid(FACE_LEFT, FACE_TOP)
         // Cell 8 has no peak; one outlier peak far from the face.
         val points = cells.take(8) + Point2D(60.0, 60.0)
-        val pipeline = ContinuousScanPipeline(ScriptedDetector(points), timings = null, debugView = { true })
+        val pipeline = ContinuousScanPipeline(ScriptedDetector(points), timings = null, probe = QuickScanDebugProbe(debugView = { true }))
         val result = pipeline.processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H)
-        val debug = checkNotNull(result.debug)
+        val debug = checkNotNull(result.overlay)
         assertEquals(
             result.detection.peaks.map { Triple(it.viewX, it.viewY, it.score) },
             debug.peaks.map { Triple(it.viewX, it.viewY, it.score) },
@@ -98,14 +103,54 @@ class ContinuousScanPipelineDebugViewTest {
     }
 
     @Test
+    fun `an inlier cell is the cell the fitter matched, not the one nearest the peak`() {
+        val frame = goodFrame()
+        val centres = grid(FACE_LEFT, FACE_TOP)
+        // One inlier peak, matched to cell 0 by the fit but lying nearest the projected cell 1.
+        val peak = Point2D(centres[1].x - 1.0, centres[1].y)
+        val face =
+            FittedFace(
+                quad = Quad2D(listOf(centres[0], centres[2], centres[8], centres[6])),
+                score = 1.0 / 9.0,
+                inlierIndices = listOf(0),
+                gridCenters = centres,
+                meanError = 0.0,
+                inlierCells = listOf(0),
+            )
+        val probed =
+            ProbedContinuousFrame(
+                frame = frame,
+                detectorFrame = frame,
+                rotationDegrees = 0,
+                viewWidth = VIEW_W,
+                viewHeight = VIEW_H,
+                detection = StickerCenterDetection(listOf(StickerCenterPeak(peak.x, peak.y, 0.9f, 0.5, 0.5)), WIDTH, HEIGHT),
+                fittedFaces = listOf(face),
+                sampled = 0,
+                kept = 0,
+                snapshot = ContinuousScanPipeline(ScriptedDetector(emptyList()), timings = null).processFrame(0, frame, 0).snapshot,
+                outlines = emptyList(),
+                timed = false,
+                detectorNs = -1L,
+                fitNs = -1L,
+                sampleNs = -1L,
+                mapNs = -1L,
+                recordedInput = null,
+                copyModelInput = { false },
+            )
+        val overlay = QuickScanDebugProbe(debugView = { true }).read(probed) as ContinuousDebugOverlay
+        assertEquals(List(9) { it == 0 }, overlay.lattices.single().inliers)
+    }
+
+    @Test
     fun `a timed pipeline adds this frame's stage timings to the counts line`() {
         val pipeline =
             ContinuousScanPipeline(
                 ScriptedDetector(grid(FACE_LEFT, FACE_TOP)),
                 timings = ContinuousStageTimings(StepClock(), {}),
-                debugView = { true },
+                probe = QuickScanDebugProbe(debugView = { true }),
             )
-        val line = checkNotNull(pipeline.processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H).debug?.counts)
+        val line = checkNotNull(pipeline.processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H).overlay?.counts)
         assertEquals("1.0", field(line, "detectMs"))
         assertEquals("1.0", field(line, "fitMs"))
         assertEquals("1.0", field(line, "sampleMs"))
@@ -116,12 +161,23 @@ class ContinuousScanPipelineDebugViewTest {
     @Test
     fun `with the view and the peak points off no overlay leaves the pipeline`() {
         val cells = grid(FACE_LEFT, FACE_TOP)
-        val off = ContinuousScanPipeline(ScriptedDetector(cells), timings = null, debugView = { false }, peakPoints = { false })
+        val off =
+            ContinuousScanPipeline(
+                ScriptedDetector(cells),
+                timings = null,
+                probe = QuickScanDebugProbe(debugView = { false }, peakPoints = { false }),
+            )
         val frame = off.processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H)
         assertEquals(1, frame.fittedFaces.size)
-        assertNull(frame.debug)
+        assertNull(frame.overlay)
         // A skipped frame has no peaks to show, so the peak points alone attach nothing.
-        assertNull(ContinuousScanPipeline(ScriptedDetector(cells, skip = true), timings = null).processFrame(0, goodFrame(), 0).debug)
+        assertNull(
+            ContinuousScanPipeline(
+                ScriptedDetector(cells, skip = true),
+                timings = null,
+                probe = QuickScanDebugProbe(),
+            ).processFrame(0, goodFrame(), 0).overlay,
+        )
     }
 
     @Test
@@ -129,14 +185,15 @@ class ContinuousScanPipelineDebugViewTest {
         val cells = grid(FACE_LEFT, FACE_TOP)
         val strays = listOf(Point2D(60.0, 60.0), Point2D(1200.0, 900.0))
         // The adb toggle of the full view is off until its receiver turns it on; the compile switch is on in debug.
-        assertFalse(QuickScanDebugView.toggled)
+        assertFalse(QuickScanDebugView.enabled)
         assertTrue(ScanDiagnostics.QUICK_SCAN_PEAK_POINTS)
         // The scripted peaks are full-frame points, so every frame reads the full frame (no tracked-cube crop, GH #407).
-        val pipeline = ContinuousScanPipeline(ScriptedDetector(cells + strays), timings = null, fullFrameInterval = 1)
+        val pipeline =
+            ContinuousScanPipeline(ScriptedDetector(cells + strays), timings = null, probe = QuickScanDebugProbe(), fullFrameInterval = 1)
         val frame = (0..2).map { pipeline.processFrame(it, goodFrame(), 0, VIEW_W, VIEW_H) }.last()
         assertEquals(1, frame.viewOverlays.size)
         assertEquals(cells.size + strays.size, frame.detection.peaks.size)
-        val debug = checkNotNull(frame.debug)
+        val debug = checkNotNull(frame.overlay)
         assertEquals(
             frame.detection.peaks
                 .take(cells.size)
@@ -151,27 +208,38 @@ class ContinuousScanPipelineDebugViewTest {
     @Test
     fun `with no face outline the peak points alone show nothing`() {
         val strays = listOf(Point2D(60.0, 60.0), Point2D(1200.0, 900.0))
-        val frame = ContinuousScanPipeline(ScriptedDetector(strays), timings = null).processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H)
+        val frame =
+            ContinuousScanPipeline(
+                ScriptedDetector(strays),
+                timings = null,
+                probe = QuickScanDebugProbe(),
+            ).processFrame(0, goodFrame(), 0, VIEW_W, VIEW_H)
         assertEquals(emptyList<ContinuousOverlayQuad>(), frame.viewOverlays)
-        assertEquals(emptyList<DebugPeak>(), checkNotNull(frame.debug).peaks)
+        assertEquals(emptyList<DebugPeak>(), checkNotNull(frame.overlay).peaks)
     }
 
     @Test
     fun `a frame the pipeline does not read gets the skipped overlay`() {
         val cells = grid(FACE_LEFT, FACE_TOP)
-        val skipped = ContinuousScanPipeline(ScriptedDetector(cells, skip = true), timings = null, debugView = { true })
-        assertEquals(ContinuousDebugOverlay.SKIPPED, skipped.processFrame(0, goodFrame(), 0).debug)
-        val unavailable = ContinuousScanPipeline(ScriptedDetector(cells, unavailable = true), timings = null, debugView = { true })
-        assertEquals(ContinuousDebugOverlay.SKIPPED, unavailable.processFrame(0, goodFrame(), 0).debug)
-        val badCrop = ContinuousScanPipeline(ScriptedDetector(cells), timings = null, debugView = { true })
-        assertEquals(ContinuousDebugOverlay.SKIPPED, badCrop.processFrame(0, goodFrame(left = -1), 0).debug)
+        val skipped =
+            ContinuousScanPipeline(ScriptedDetector(cells, skip = true), timings = null, probe = QuickScanDebugProbe(debugView = { true }))
+        assertEquals(ContinuousDebugOverlay.SKIPPED, skipped.processFrame(0, goodFrame(), 0).overlay)
+        val unavailable =
+            ContinuousScanPipeline(
+                ScriptedDetector(cells, unavailable = true),
+                timings = null,
+                probe = QuickScanDebugProbe(debugView = { true }),
+            )
+        assertEquals(ContinuousDebugOverlay.SKIPPED, unavailable.processFrame(0, goodFrame(), 0).overlay)
+        val badCrop = ContinuousScanPipeline(ScriptedDetector(cells), timings = null, probe = QuickScanDebugProbe(debugView = { true }))
+        assertEquals(ContinuousDebugOverlay.SKIPPED, badCrop.processFrame(0, goodFrame(left = -1), 0).overlay)
         // GH #397: the Y plane ends inside the face, so the sampler throws.
         val short = goodFrame().apply { y.buffer.limit((FACE_TOP.toInt() + FACE_SIZE / 2) * WIDTH) }
-        val sampler = ContinuousScanPipeline(ScriptedDetector(cells), timings = null, debugView = { true })
+        val sampler = ContinuousScanPipeline(ScriptedDetector(cells), timings = null, probe = QuickScanDebugProbe(debugView = { true }))
         val result = sampler.processFrame(0, short, 0)
-        assertEquals(ContinuousDebugOverlay.SKIPPED, result.debug)
-        assertEquals("skipped", result.debug?.counts)
-        val skippedDebug = checkNotNull(result.debug)
+        assertEquals(ContinuousDebugOverlay.SKIPPED, result.overlay)
+        assertEquals("skipped", result.overlay?.counts)
+        val skippedDebug = checkNotNull(result.overlay)
         assertTrue(skippedDebug.peaks.isEmpty() && skippedDebug.lattices.isEmpty())
     }
 
@@ -182,10 +250,15 @@ class ContinuousScanPipelineDebugViewTest {
             // A view of the upright aspect: an upright fraction is the same view fraction.
             val vw = uw / 2
             val vh = uh / 2
-            val pipeline = ContinuousScanPipeline(ScriptedDetector(grid(FACE_LEFT, FACE_TOP)), timings = null, debugView = { true })
+            val pipeline =
+                ContinuousScanPipeline(
+                    ScriptedDetector(grid(FACE_LEFT, FACE_TOP)),
+                    timings = null,
+                    probe = QuickScanDebugProbe(debugView = { true }),
+                )
             val result = pipeline.processFrame(0, goodFrame(), rotation, vw, vh)
             val face = result.fittedFaces.single()
-            val lattice = checkNotNull(result.debug).lattices.single()
+            val lattice = checkNotNull(result.overlay).lattices.single()
             face.gridCenters.zip(lattice.centers).forEach { (upright, view) ->
                 assertEquals(upright.x / uw, view.x, 1e-9, "rotation $rotation x")
                 assertEquals(upright.y / uh, view.y, 1e-9, "rotation $rotation y")

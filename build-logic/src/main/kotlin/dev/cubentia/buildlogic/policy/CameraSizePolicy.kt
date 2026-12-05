@@ -3,9 +3,11 @@ package dev.cubentia.buildlogic.policy
 object CameraSizePolicy {
     /**
      * Debug-only camera developer tools that never ship, so they stay out of the projected camera class sum: the retired
-     * shadow sticker reader package guard (Story 10.23 / 10.31) and the Quick Scan session recording (Story 10.34).
+     * shadow sticker reader package guard (Story 10.23 / 10.31), the Quick Scan session recording (Story 10.34) and the
+     * Quick Scan debug views (GH #498).
      */
-    val debugOnlyClassGlobs: List<String> = listOf("dev/cubentia/app/camera/sticker/**", "dev/cubentia/app/camera/session/**")
+    val debugOnlyClassGlobs: List<String> =
+        listOf("dev/cubentia/app/camera/sticker/**", "dev/cubentia/app/camera/session/**", "dev/cubentia/app/camera/debugview/**")
 
     /**
      * Legacy 7-keypoint corner detector (composed only into `debug` and `cornerR8`, never a build that ships; Stories

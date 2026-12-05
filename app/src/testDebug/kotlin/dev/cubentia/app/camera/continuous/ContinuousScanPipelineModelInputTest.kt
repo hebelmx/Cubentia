@@ -1,10 +1,15 @@
 package dev.cubentia.app.camera.continuous
 
-import dev.cubentia.app.camera.ContinuousDebugOverlay
-import dev.cubentia.app.camera.ModelInputThumbnail
+import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
+import dev.cubentia.app.camera.debugview.ContinuousDebugOverlay
+import dev.cubentia.app.camera.debugview.ModelInputThumbnail
+import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
+import dev.cubentia.app.camera.debugview.overlay
+import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
+import dev.cubentia.domain.recognition.continuous.QuadObservation
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -61,10 +66,10 @@ class ContinuousScanPipelineModelInputTest {
     fun `at two rotations the thumbnail is the fillYuvInput output byte for byte with zero letterbox bars`() {
         for (rotation in listOf(0, 90)) {
             val session = HeatmapSession().apply { cells = listOf(10 to 20, 20 to 20, 10 to 40) }
-            val pipeline = ContinuousScanPipeline(session.detector, timings = null, debugView = { true })
+            val pipeline = ContinuousScanPipeline(session.detector, timings = null, probe = QuickScanDebugProbe(debugView = { true }))
             val frame = patterned(1)
             val result = pipeline.processFrame(0, frame, rotation)
-            val thumbnail = checkNotNull(checkNotNull(result.debug).thumbnail) { "rotation $rotation" }
+            val thumbnail = checkNotNull(checkNotNull(result.overlay).thumbnail) { "rotation $rotation" }
             assertEquals(StickerCenterModelContract.INPUT_SIZE, thumbnail.size)
             assertArrayEquals(expectedPixels(frame, rotation), thumbnail.pixels, "rotation $rotation")
             // The bytes the interpreter session itself was given.
@@ -95,11 +100,11 @@ class ContinuousScanPipelineModelInputTest {
     @Test
     fun `each read frame carries a thumbnail of its own bytes and peaks`() {
         val session = HeatmapSession()
-        val pipeline = ContinuousScanPipeline(session.detector, timings = null, debugView = { true })
+        val pipeline = ContinuousScanPipeline(session.detector, timings = null, probe = QuickScanDebugProbe(debugView = { true }))
         session.cells = listOf(10 to 20, 20 to 20, 10 to 40)
-        val first = checkNotNull(checkNotNull(pipeline.processFrame(0, patterned(1), 0).debug).thumbnail)
+        val first = checkNotNull(checkNotNull(pipeline.processFrame(0, patterned(1), 0).overlay).thumbnail)
         session.cells = listOf(30 to 30)
-        val second = checkNotNull(checkNotNull(pipeline.processFrame(1, patterned(7), 0).debug).thumbnail)
+        val second = checkNotNull(checkNotNull(pipeline.processFrame(1, patterned(7), 0).overlay).thumbnail)
         assertArrayEquals(expectedPixels(patterned(1), 0), first.pixels)
         assertArrayEquals(expectedPixels(patterned(7), 0), second.pixels)
         assertFalse(first.pixels.contentEquals(second.pixels))
@@ -109,11 +114,33 @@ class ContinuousScanPipelineModelInputTest {
         assertTrue(second.info.endsWith(" spacing=-"), second.info)
     }
 
+    /** GH #498: while a session records with the view on, the detector input is copied once per frame, not twice. */
+    @Test
+    fun `a recorded frame's input is copied once, into the tap's buffer, and the thumbnail reads it there`() {
+        val detector = CountingDetector(HeatmapSession().detector)
+        val tap = ImageTap(imageOn = { it == 0 })
+        val pipeline = ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { true }))
+        pipeline.tap = tap
+
+        val recorded = checkNotNull(checkNotNull(pipeline.processFrame(0, patterned(1), 0).overlay).thumbnail)
+        assertEquals(1, detector.copies)
+        assertEquals(listOf(true), tap.filled)
+        assertArrayEquals(expectedPixels(patterned(1), 0), recorded.pixels)
+        assertArrayEquals(argb(tap.buffer), recorded.pixels)
+
+        // A frame the tap wants no image of: the view makes its own single copy, and the tap's buffer stays as it was.
+        val kept = tap.buffer.copyOf()
+        val unrecorded = checkNotNull(checkNotNull(pipeline.processFrame(1, patterned(7), 0).overlay).thumbnail)
+        assertEquals(2, detector.copies)
+        assertArrayEquals(expectedPixels(patterned(7), 0), unrecorded.pixels)
+        assertArrayEquals(kept, tap.buffer)
+    }
+
     @Test
     fun `no peak gives spacing dash`() {
         val session = HeatmapSession()
-        val pipeline = ContinuousScanPipeline(session.detector, timings = null, debugView = { true })
-        val thumbnail = checkNotNull(checkNotNull(pipeline.processFrame(0, patterned(3), 0).debug).thumbnail)
+        val pipeline = ContinuousScanPipeline(session.detector, timings = null, probe = QuickScanDebugProbe(debugView = { true }))
+        val thumbnail = checkNotNull(checkNotNull(pipeline.processFrame(0, patterned(3), 0).overlay).thumbnail)
         assertTrue(thumbnail.peaks.isEmpty())
         assertEquals("input=256x192 crop=64x48 spacing=-", thumbnail.info)
     }
@@ -123,8 +150,8 @@ class ContinuousScanPipelineModelInputTest {
         val refusing = CountingDetector(HeatmapSession().detector, copy = { false })
         val throwing = CountingDetector(HeatmapSession().detector, copy = { throw IllegalStateException("no input") })
         for (detector in listOf(refusing, throwing)) {
-            val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { true })
-            val debug = checkNotNull(pipeline.processFrame(0, patterned(1), 0).debug)
+            val pipeline = ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { true }))
+            val debug = checkNotNull(pipeline.processFrame(0, patterned(1), 0).overlay)
             assertNotEquals(ContinuousDebugOverlay.SKIPPED, debug)
             assertNull(debug.thumbnail)
             assertEquals(1, detector.copies)
@@ -134,9 +161,9 @@ class ContinuousScanPipelineModelInputTest {
     @Test
     fun `a skipped frame gets the skipped overlay with no thumbnail`() {
         val session = HeatmapSession()
-        val pipeline = ContinuousScanPipeline(session.detector, timings = null, debugView = { true })
+        val pipeline = ContinuousScanPipeline(session.detector, timings = null, probe = QuickScanDebugProbe(debugView = { true }))
         val short = makeBlankYuv(64, 48).apply { y.buffer.limit(1) }
-        val debug = pipeline.processFrame(0, short, 0).debug
+        val debug = pipeline.processFrame(0, short, 0).overlay
         assertEquals(ContinuousDebugOverlay.SKIPPED, debug)
         assertNull(checkNotNull(debug).thumbnail)
     }
@@ -144,15 +171,61 @@ class ContinuousScanPipelineModelInputTest {
     @Test
     fun `with the view off the detector is never asked for its input, with or without the peak points`() {
         val detector = CountingDetector(HeatmapSession().detector)
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false }, peakPoints = { false })
-        repeat(3) { assertNull(pipeline.processFrame(it, patterned(it), 0).debug) }
+        val pipeline =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }, peakPoints = { false }))
+        repeat(3) { assertNull(pipeline.processFrame(it, patterned(it), 0).overlay) }
         // GH #480: the peak points alone carry no thumbnail, so they copy no model input either.
-        val points = ContinuousScanPipeline(detector, timings = null, debugView = { false }, peakPoints = { true })
-        repeat(3) { assertNull(checkNotNull(points.processFrame(it, patterned(it), 0).debug).thumbnail) }
+        val points =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }, peakPoints = { true }))
+        repeat(3) { assertNull(checkNotNull(points.processFrame(it, patterned(it), 0).overlay).thumbnail) }
         assertEquals(0, detector.copies)
         val on = CountingDetector(HeatmapSession().detector)
-        assertNotNull(ContinuousScanPipeline(on, timings = null, debugView = { true }).processFrame(0, patterned(1), 0).debug?.thumbnail)
+        assertNotNull(
+            ContinuousScanPipeline(
+                on,
+                timings = null,
+                probe =
+                    QuickScanDebugProbe(debugView = {
+                        true
+                    }),
+            ).processFrame(0, patterned(1), 0).overlay?.thumbnail,
+        )
         assertEquals(1, on.copies)
+    }
+
+    /** A recording tap that asks for the model input on the frames [imageOn] picks. */
+    private class ImageTap(
+        private val imageOn: (Int) -> Boolean,
+    ) : ContinuousFrameTap {
+        val buffer = ByteArray(StickerCenterModelContract.INPUT_BYTES)
+        val filled = mutableListOf<Boolean>()
+
+        override fun modelInputBuffer(frameIndex: Int) = buffer.takeIf { imageOn(frameIndex) }
+
+        override fun onFrame(
+            frameIndex: Int,
+            observations: List<QuadObservation>,
+            snapshot: ContinuousScanSnapshot,
+            detection: StickerCenterDetection,
+            modelInputFilled: Boolean,
+            frameIntervalMs: Long?,
+        ) {
+            if (frameIndex == 0) filled += modelInputFilled
+        }
+
+        override fun onSkippedFrame(frameIndex: Int) = Unit
+
+        override fun frameDone(
+            sensorTimestampNs: Long,
+            analyzerNs: Long,
+            rotation: Int,
+            imageWidth: Int,
+            imageHeight: Int,
+            cropLeft: Int,
+            cropTop: Int,
+            cropRight: Int,
+            cropBottom: Int,
+        ) = Unit
     }
 
     private companion object {

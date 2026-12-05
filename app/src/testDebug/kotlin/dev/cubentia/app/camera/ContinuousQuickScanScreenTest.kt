@@ -44,6 +44,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import dev.cubentia.app.camera.debugview.ContinuousDebugOverlay
+import dev.cubentia.app.camera.debugview.DEBUG_LATTICE_COLOR
+import dev.cubentia.app.camera.debugview.DEBUG_PEAK_COLOR
+import dev.cubentia.app.camera.debugview.DebugLattice
+import dev.cubentia.app.camera.debugview.DebugPeak
+import dev.cubentia.app.camera.debugview.ModelInputThumbnail
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalHaptics
 import dev.cubentia.app.ui.theme.CubeTokens
@@ -441,7 +447,7 @@ class ContinuousQuickScanScreenTest {
                     GuidedScanPhase.Continuous,
                     strings,
                     GuidedScanActions(),
-                    continuous = ContinuousQuickScanFlow(debugOverlay = debug),
+                    continuous = ContinuousQuickScanFlow(layer = debug),
                 ) {
                     Box(Modifier.fillMaxSize().background(Color.Black).testTag("preview"))
                 }
@@ -480,7 +486,7 @@ class ContinuousQuickScanScreenTest {
                     GuidedScanPhase.Continuous,
                     strings,
                     GuidedScanActions(),
-                    continuous = ContinuousQuickScanFlow(debugOverlay = debug),
+                    continuous = ContinuousQuickScanFlow(layer = debug),
                 ) {
                     Box(Modifier.fillMaxSize().background(Color.Black).testTag("preview"))
                 }
@@ -578,7 +584,7 @@ class ContinuousQuickScanScreenTest {
                     GuidedScanPhase.Continuous,
                     strings,
                     GuidedScanActions(),
-                    continuous = ContinuousQuickScanFlow(debugOverlay = debug),
+                    continuous = ContinuousQuickScanFlow(layer = debug),
                 ) {
                     Box(Modifier.fillMaxSize().background(Color.Black).testTag("preview"))
                 }
@@ -804,7 +810,7 @@ class ContinuousQuickScanScreenTest {
         val state =
             ContinuousQuickScanFlow(
                 outlines = mapOf(OutlineKey(Face.F, anchored = false) to TrackedOutline(corners)),
-                debugOverlay = ContinuousDebugOverlay(listOf(DebugPeak(0.5, 1.2, 1f)), emptyList(), "peaks=1"),
+                layer = ContinuousDebugOverlay(listOf(DebugPeak(0.5, 1.2, 1f)), emptyList(), "peaks=1"),
             )
         rule.setContent {
             CubentiaTheme {

@@ -1,13 +1,16 @@
 package dev.cubentia.app.camera.continuous
 
-import dev.cubentia.app.camera.ContinuousDebugOverlay
-import dev.cubentia.app.camera.DebugPeak
-import dev.cubentia.app.camera.QuickScanDebugView
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
+import dev.cubentia.app.camera.debugview.ContinuousDebugOverlay
+import dev.cubentia.app.camera.debugview.DebugPeak
+import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
+import dev.cubentia.app.camera.debugview.QuickScanDebugView
+import dev.cubentia.app.camera.debugview.QuickScanDebugViewModule
+import dev.cubentia.app.camera.debugview.overlay
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.Lab
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.ByteBuffer
+import java.util.Optional
 
 /** Story 10.32: the production engine the module provides, run over a fake detector (route tests fake the engine). */
 class ContinuousScanEngineModuleTest {
@@ -42,7 +46,7 @@ class ContinuousScanEngineModuleTest {
                 override fun close() = Unit
             }
         val detector = LiteRtStickerCenterDetector(loadModel = { ByteBuffer.allocateDirect(1) }, openSession = { session })
-        val factory = ContinuousScanEngineModule.factory(detector)
+        val factory = ContinuousScanEngineModule.factory(detector, Optional.empty())
         val engine = factory.create()
         assertFalse(engine.detectorUnavailable)
         val previous = engine.processFrame(frame, 90, 1080, 1920)
@@ -70,7 +74,7 @@ class ContinuousScanEngineModuleTest {
                     viewHeight: Int,
                 ): StickerCenterDetection = StickerCenterDetection.EMPTY
             }
-        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
         val mapper = (engine as PipelineEngine).pipeline.mapper
         val saved = CalibrationCenters(Color.entries.associateWith { Lab(50.0, it.ordinal * 10.0, 0.0) }, torchOn = true)
         engine.processFrame(frame, 90, 1080, 1920, saved, true)
@@ -98,7 +102,7 @@ class ContinuousScanEngineModuleTest {
                     return StickerCenterDetection.EMPTY
                 }
             }
-        val factory = ContinuousScanEngineModule.factory(detector)
+        val factory = ContinuousScanEngineModule.factory(detector, Optional.empty())
         val engine = factory.create()
         assertTrue(engine.detectorUnavailable)
         val second = factory.create()
@@ -129,20 +133,27 @@ class ContinuousScanEngineModuleTest {
             }
         try {
             QuickScanDebugView.set(false)
-            val engine = ContinuousScanEngineModule.factory(detector).create()
+            val engine = ContinuousScanEngineModule.factory(detector, Optional.of(QuickScanDebugViewModule.probeFactory())).create()
             // One peak fits no face, so no outline is drawn and the peak points alone hold none.
             val pointsOnly = ContinuousDebugOverlay(emptyList(), emptyList(), counts = null)
-            assertEquals(pointsOnly, engine.processFrame(frame, 90, 1080, 1920).debug)
+            assertEquals(pointsOnly, engine.processFrame(frame, 90, 1080, 1920).overlay)
             QuickScanDebugView.set(true)
-            val debug = checkNotNull(engine.processFrame(frame, 90, 1080, 1920).debug)
-            val expected = checkNotNull(ContinuousScanPipeline(detector, timings = null).processFrame(0, frame, 90, 1080, 1920).debug)
+            val debug = checkNotNull(engine.processFrame(frame, 90, 1080, 1920).overlay)
+            val expected =
+                checkNotNull(
+                    ContinuousScanPipeline(
+                        detector,
+                        timings = null,
+                        probe = QuickScanDebugProbe(),
+                    ).processFrame(0, frame, 90, 1080, 1920).overlay,
+                )
             assertEquals(listOf(DebugPeak(0.25, 0.5, 0.75f)), debug.peaks)
             assertEquals(expected.peaks, debug.peaks)
             assertEquals(expected.lattices, debug.lattices)
             // The engine's pipeline is timed in debug builds, so its line adds the stage timings after the same counts.
             assertTrue(checkNotNull(debug.counts).startsWith(checkNotNull(expected.counts)), debug.counts)
             QuickScanDebugView.set(false)
-            assertEquals(pointsOnly, engine.processFrame(frame, 90, 1080, 1920).debug)
+            assertEquals(pointsOnly, engine.processFrame(frame, 90, 1080, 1920).overlay)
         } finally {
             QuickScanDebugView.set(false)
         }
@@ -165,7 +176,7 @@ class ContinuousScanEngineModuleTest {
                     return StickerCenterDetection.EMPTY
                 }
             }
-        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
 
         assertEquals(listOf(0, 1, 2), List(3) { engine.processFrame(frame, 90, 1080, 1920).snapshot.frameIndex })
         assertEquals(3, detections)
@@ -219,7 +230,7 @@ class ContinuousScanEngineModuleTest {
                     return StickerCenterDetection(peaks, frame.width, frame.height)
                 }
             }
-        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
         val withFace = engine.processFrame(bigFrame, 0, w, h)
         assertEquals(16.0, checkNotNull(withFace.cubeSpacingPx), 0.25)
 
@@ -246,7 +257,7 @@ class ContinuousScanEngineModuleTest {
                     failedCount++
                 }
             }
-        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
         engine.countFailedFrame()
         assertEquals(1, failedCount)
     }

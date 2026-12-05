@@ -34,6 +34,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.Optional
 import java.util.concurrent.Executors
 
 /**
@@ -159,7 +160,7 @@ class QuickScanRecGeometryTest {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val executor = Executors.newSingleThreadExecutor()
         val source = CameraXFrameSource()
-        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
         val model = ContinuousModelIdentity("m", "s", 256, "XNNPACK", 2)
         val writer =
             ContinuousSessionWriter(temp.root, ContinuousSessionSetup("geometry", "TB128XU", "LENOVO", model), "c".repeat(40), "2.3.2")

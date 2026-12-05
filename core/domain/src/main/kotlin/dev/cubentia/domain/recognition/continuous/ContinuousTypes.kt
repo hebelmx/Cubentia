@@ -51,6 +51,11 @@ data class FittedFace(
     val gridCenters: List<Point2D>,
     val meanError: Double,
     val trackingOnly: Boolean = false,
+    /**
+     * GH #498: the grid cells (row-major, ascending) that took an inlier peak, as the fitter matched them: one per
+     * [inlierIndices] entry for a fitted face. The matched cell is not always the cell nearest the peak.
+     */
+    val inlierCells: List<Int> = emptyList(),
 )
 
 /** Neutral sRGB triplet with channel values in `[0.0, 255.0]`. */
