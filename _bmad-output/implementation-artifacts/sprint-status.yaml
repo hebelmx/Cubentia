@@ -4447,3 +4447,9 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "docs/evidence/10-34/image-replay-emulator.md"
+  - id: "issue-498-deferred-copy-gate-limits"
+    epic: 10
+    action: "The continuous-session image gate trusts the recorded preview region (a hand-edited full-frame region passes) and does not recognise a session image renamed or moved outside a session and Fixtures/continuous; check also needs python3 with no friendly message, and its rglob fallback can read ignored raw pulls (medium; #498 acceptance gate)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/gh-498/README.md"
