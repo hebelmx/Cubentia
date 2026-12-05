@@ -26,6 +26,7 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionManif
 import dev.cubentia.domain.recognition.continuous.session.SessionDevice
 import dev.cubentia.domain.recognition.continuous.session.SessionGeometry
 import dev.cubentia.domain.recognition.continuous.session.SessionGeometryChange
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import dev.cubentia.domain.recognition.continuous.session.SessionModel
 import dev.cubentia.domain.recognition.continuous.session.SessionObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
@@ -90,6 +91,9 @@ internal class ContinuousSessionWriter(
         var skipped = false
         var frameIntervalMs: Long? = null
         var hasImage = false
+
+        /** GH #498: what of [image] the preview showed. */
+        var preview: SessionInputRegion? = null
         var observations: List<QuadObservation> = emptyList()
         var snapshot: ContinuousScanSnapshot? = null
         var detection: StickerCenterDetection = StickerCenterDetection.EMPTY
@@ -108,6 +112,7 @@ internal class ContinuousSessionWriter(
             observations = emptyList()
             snapshot = null
             detection = StickerCenterDetection.EMPTY
+            preview = null
         }
     }
 
@@ -214,6 +219,7 @@ internal class ContinuousSessionWriter(
         detection: StickerCenterDetection,
         modelInputFilled: Boolean,
         frameIntervalMs: Long?,
+        preview: SessionInputRegion?,
     ) {
         if (!capturing) return
         lastSnapshot = snapshot
@@ -222,6 +228,7 @@ internal class ContinuousSessionWriter(
         slot.skipped = false
         slot.frameIntervalMs = frameIntervalMs
         slot.hasImage = modelInputFilled && imageFrame(frameIndex)
+        slot.preview = preview
         slot.observations = observations
         slot.snapshot = snapshot
         slot.detection = detection
@@ -234,6 +241,7 @@ internal class ContinuousSessionWriter(
         slot.skipped = true
         slot.frameIntervalMs = null
         slot.hasImage = false
+        slot.preview = null
         slot.observations = emptyList()
         slot.snapshot = null
         slot.detection = StickerCenterDetection.EMPTY
@@ -465,6 +473,7 @@ internal class ContinuousSessionWriter(
                     }
                 },
             image = imageName,
+            preview = slot.preview.takeIf { imageName != null },
             skipped = slot.skipped,
             frameIntervalMs = slot.frameIntervalMs,
         )

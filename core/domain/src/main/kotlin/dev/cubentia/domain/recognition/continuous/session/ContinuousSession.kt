@@ -19,6 +19,8 @@ import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.RgbColor
 import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -138,6 +140,7 @@ data class SessionTiming(
 )
 
 /** `manifest.json`, written last: a session directory without it is never complete. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ContinuousSessionManifest(
     val schemaVersion: Int = ContinuousSessionFormat.SCHEMA_VERSION,
@@ -175,6 +178,12 @@ data class ContinuousSessionManifest(
     val bytes: Long = 0,
     /** The full revision whose mapper produced `snapshots.jsonl`, set by `--refresh-golden`; null as recorded. */
     val goldenRevision: String? = null,
+    /**
+     * GH #498: true only for a repository copy whose images were blanked outside each frame's [ContinuousSessionFrame.preview].
+     * Its images are not the detector's inputs, so image replay refuses it; state replay is unaffected. Never set on a device.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val imagesBlankedOutsidePreview: Boolean = false,
 )
 
 /** One detected sticker centre in model-input pixels (`0..inputSize`). */
@@ -222,10 +231,27 @@ data class SessionObservation(
 }
 
 /**
+ * GH #498: a pixel rectangle of one stored model input, `[left, right) × [top, bottom)`; it may be empty. Everything inside
+ * it was made only from pixels the camera preview showed.
+ */
+@Serializable
+data class SessionInputRegion(
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+) {
+    init {
+        require(left in 0..right && top in 0..bottom) { "bad input region $left,$top..$right,$bottom" }
+    }
+}
+
+/**
  * One `frames.jsonl` line: what the analyzer saw on one frame. Frames without observations are kept. A [skipped] frame
  * is one the pipeline did not read (an invalid crop, or the detector unavailable): it has no observation, the mapper was
  * not called for it, so it has no `snapshots.jsonl` line, and replay neither feeds it to the mapper nor counts it as a gap.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ContinuousSessionFrame(
     val frameIndex: Int,
@@ -239,6 +265,13 @@ data class ContinuousSessionFrame(
     val skipped: Boolean = false,
     /** Elapsed interval passed to the live mapper, if available. Older recordings use fixed frame rules. */
     val frameIntervalMs: Long? = null,
+    /**
+     * GH #498: the part of this frame's stored model input that the camera preview showed; null for a frame without an
+     * image, when the preview size was unknown, and in recordings made before it was recorded. A copy of a session into the
+     * repository blanks everything outside it, and refuses images without it (`tools/continuous-session-copy.py`).
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val preview: SessionInputRegion? = null,
 )
 
 /** A [ContinuousScanCue]: [type] is the cue's class name, [count] or [face] its argument when it has one. */

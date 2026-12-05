@@ -111,7 +111,7 @@ One neutral format (`core/domain/.../continuous/session/ContinuousSession.kt`) i
 | File | Contents |
 | --- | --- |
 | `manifest.json` | Written **last**. `sessionId` (`<yyyyMMdd-HHmmss>-<device>[-<label>]`, `[a-z0-9-]`), `synthetic`, `createdAt`, `device` (model, manufacturer), `cube`, `lighting`, `partition` (`TUNING` \| `HELDOUT` \| `UNASSIGNED`, for the whole directory and everything derived from it), `model` (file, SHA-256, LiteRT version, delegate `XNNPACK`, threads 2), `buildCommit` (full hash), `frameCount`, `framesWithObservations`, `imageEvery` (N = 3), `imageFrames`, `geometry` (rotation, analysis size, crop rect, upright size, letterbox scale and pads into the 256 × 256 model input, as the detector used them on the first frame it read), `geometryChanges` (`[{frameIndex, geometry}]`, e.g. after a rotation; empty when every frame had `geometry`), `timing` (first/last sensor timestamp, duration, mean interval), `captureSkips`, `droppedFrames` (estimated from sensor-timestamp gaps), `stopReason` (`OPERATOR` \| `COMPLETE` \| `RESET` \| `FRAME_CAP` \| `SIZE_CAP`), `outcome` (`COMPLETE` \| `PARTIAL` \| `FAILED` \| `LOST_TRACKING`, derived, never chosen), `latencyP50Ms`/`latencyP95Ms`, `latencyBaselineP50Ms` (null when the device had no baseline yet), `defective` + `defectReasons`, `bytes` (frame lines, snapshot lines and PNGs), `goldenRevision` (set by `--refresh-golden`). |
-| `frames.jsonl` | One line per frame the engine returned: `frameIndex`, `timestampMs` (sensor), `analyzerMs`, `inferenceMs`, `observations` (neutral `QuadObservation`s: quad, 9 cell RGBs and qualities, sharpness, glare, score; `[]` when no face was fitted), `peaks` (detected centres in model-input pixels), `image` (or null), `skipped` (true for a frame the pipeline did not read: an invalid crop or the detector unavailable; no observations and no snapshot line). |
+| `frames.jsonl` | One line per frame the engine returned (`preview` with an image, see *Repository copies*): `frameIndex`, `timestampMs` (sensor), `analyzerMs`, `inferenceMs`, `observations` (neutral `QuadObservation`s: quad, 9 cell RGBs and qualities, sharpness, glare, score; `[]` when no face was fitted), `peaks` (detected centres in model-input pixels), `image` (or null), `skipped` (true for a frame the pipeline did not read: an invalid crop or the detector unavailable; no observations and no snapshot line). |
 | `snapshots.jsonl` | One line per read frame: the mapper's snapshot (kind, net as 54 URFDLB characters `W Y G B R O` / `.`, complete state, conflicts, tracked quads, anchoring, cue, counts). These are **predictions**. |
 | `labels.json` | Optional operator **truth**, kept apart from predictions: 54 stickers URFDLB row-major, each `color` (null = explicit unknown) + `source` + `reviewed`, and `countCheck` (`PASSED` \| `OVERRIDDEN` + `overrideReason` \| `REFUSED`) from `StickerTruthCheck` (the Story 10.28 rule). |
 | `images/frame-<idx>.png` | Every 3rd frame's detector model input: 256 × 256 RGB, lossless. |
@@ -177,12 +177,38 @@ no-capture baseline and the capture p50 is more than 1.10 × the baseline p50. A
 9. Pull: `tools/cube-session.sh session lenovo pull` copies `files/continuous-sessions/` (via `run-as`) into
    `build/continuous-sessions/<device>/`.
 10. Curate: copy only the chosen complete session directories (never `.tmp-*`, never `.baseline-*.json`) into
-    `Fixtures/continuous/`, keep or set their partition (a session and everything derived from it stay in one partition;
+    `Fixtures/continuous/` with the copy tool, never by hand (see *Repository copies* below):
+    `python3 tools/continuous-session-copy.py copy build/continuous-sessions/<device>/continuous-sessions/<id> Fixtures/continuous`.
+    Then keep or set their partition (a session and everything derived from it stay in one partition;
     held-out sessions are never used for tuning), then run `./gradlew :checkFixtureSize`. A checked-in session must stay
     ≤ 15,000,000 B; a full 600-frame capture with a PNG every 3rd frame (~200 KB each) can exceed it, so record a shorter
     session (about 200 frames or less) for check-in rather than deleting files from one.
 11. Replay the curated session **plainly first** and archive its report before any golden refresh:
     `./gradlew :core:domain:replayContinuousSession --args='--session Fixtures/continuous/<id> --report docs/evidence/10-34/replay-<id>.md'`.
+
+## Repository copies: only what the preview showed (GH #498)
+
+The detector reads the whole analysis frame (GH #415), so a recorded model input can hold area the Learner's preview never
+showed. The recording on the device keeps that exact input, and each frame with an image records in `preview`
+(`{left, top, right, bottom}`, model-input pixels, right and bottom exclusive) the part made only from what the preview
+showed (3 upright pixels inside its edge). Nothing is recorded when the preview size is unknown.
+
+```sh
+python3 tools/continuous-session-copy.py copy <session-dir> <dest-parent>                    # images blanked
+python3 tools/continuous-session-copy.py copy <session-dir> <dest-parent> --without-images   # numbers only
+python3 tools/continuous-session-copy.py check                                               # the repository gate
+```
+
+`copy` blanks every pixel outside `preview` and sets `imagesBlankedOutsidePreview` in the manifest; the source is not
+changed. It refuses the images, and writes nothing, when an image has no recorded region (any recording made before
+GH #498), is missing or is not the recorder's 256 × 256 RGB PNG. `check` fails a committed session (here,
+`docs/evidence/` or anywhere else in the repository) holding an image without a region, with a pixel outside it, without
+the mark, or any file that is neither JSON, Markdown nor an image its frames name. It runs in CI Tier 1 and in
+`./gradlew check`.
+
+**A blanked copy is not an exact replay.** State replay reads only the numbers and is unaffected. Its images are not the
+detector's inputs: the image replay refuses it (`EXCLUDED <id>: ...`), so run image replay on the original recording. The
+`observations` and `peaks` of a copy still describe the whole frame the detector read; they are numbers, not pixels.
 
 ## Replay
 
@@ -214,7 +240,7 @@ and commit the diff.
 Image replay (instrumented debug test; LiteRT is Android-only):
 
 ```sh
-adb push Fixtures/continuous/<id> /data/local/tmp/cubentia-10-34-sessions/<id>
+adb push build/continuous-sessions/<device>/continuous-sessions/<id> /data/local/tmp/cubentia-10-34-sessions/<id>  # the original, not a blanked copy
 adb push candidate.tflite /data/local/tmp/cubentia-10-34-candidate.tflite        # optional
 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.cubentia.app.camera.ContinuousImageReplayDeviceTest
 ```

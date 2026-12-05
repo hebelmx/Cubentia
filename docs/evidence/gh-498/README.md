@@ -112,7 +112,7 @@ Product-owner decision 2026-12-05: fix the four items left from #409, #414 and #
 | `issue-409-deferred-inlier-flags-nearest-cell` | Fixed. The fitter reports the matched cells (`FittedFace.inlierCells`) in all three of its matching paths; the overlay marks those. The fit itself is unchanged. | `FaceLatticeFitterTest` (90 parity faces, the temporal prior, one missing sticker); `ContinuousScanPipelineDebugViewTest`: an inlier peak lying nearest cell 1 but matched to cell 0 marks cell 0. |
 | `issue-409-deferred-overlay-types-in-release` | Fixed. See below. | Class listing, `DebugViewPolicyTest`, `FixtureWriterCompositionFunctionalTest`, `ContinuousSessionWriterBindingTest`. |
 | `issue-414-deferred-double-copy-while-recording` | Fixed. The recording tap's buffer is filled once; the debug view reads it on the analyzer thread before the frame ends (the tap reuses it no earlier than its next `modelInputBuffer`). | `ContinuousScanPipelineModelInputTest`: one copy on a recorded frame with the view on, same bytes in the file buffer and the thumbnail; one copy on a frame with no recorded image. |
-| `issue-415-deferred-debug-recording-full-frame` | **Not fixed; needs a product-owner choice.** See below. | |
+| `issue-415-deferred-debug-recording-full-frame` | Not fixed in this batch; decided and fixed in the third batch below. | |
 
 ### Debug views out of release
 
@@ -172,3 +172,40 @@ All on this change, `--no-daemon`, JDK 25.
 Release proof: the compiled classes of `release`, `benchmark`, `cornerR8` and `release011` hold no debug view class (the
 `debug` build holds 11), and the `dex` files of the release, benchmark and `cornerR8` APKs hold no
 `camera/debugview` or `quickScan:debug` string (the debug APK holds 41 lines).
+
+## Third batch (2026-12-05): repository copies keep only the preview
+
+Product-owner decision 2026-12-05, option 1 above ("protect the repo"):
+`sprint-change-proposal-2026-12-05-po-protect-repo-frames.md`. Baseline: `main` at `0a21147b`. JVM, Robolectric and
+Python on the Linux development host; **no device or emulator run**.
+
+| Requirement | How | Proof |
+| --- | --- | --- |
+| The device recording keeps the exact detector input | The writer stores the same bytes as before. | `ContinuousSessionWriterTest`: a pixel outside the region is in the stored PNG. |
+| The session records the preview region | `frames.jsonl` `preview`, per stored image, since the tracked-cube square changes the input from frame to frame. Computed from the viewport crop, the preview's size and the input's letterbox, 3 upright pixels inside the edge; absent when the preview size is unknown. | `StickerCenterPreviewRegionTest`: at four rotations, three pane shapes, full and tracked-square reads, two frames that differ only outside the shown area give identical input bytes everywhere inside the region. `ContinuousScanPipelineModelInputTest`, `ContinuousSessionWriterTest`. |
+| A repository copy is blanked, or its images refused | `tools/continuous-session-copy.py copy`; all images are read and blanked before anything is written. | `tools/test_continuous_session_copy.py`. |
+| A gate for committed images | `continuous-session-copy.py check`: CI Tier 1 (a `docs/evidence` change skips Tier 3) and `:checkContinuousFrames` in `check`. | Same tests; `CiWorkflowTest`, `CheckFixtureSizeTaskTest`. |
+| A blanked copy claims no exact replay | Manifest `imagesBlankedOutsidePreview`; image replay excludes it by name; the state replay report says so. | `ContinuousImageReplayTest`, `ContinuousSessionJsonTest`. |
+
+Committed sessions at this change: 56 (12 under `Fixtures/continuous/`, 44 under `docs/evidence/quick-scan-2026-12/`),
+all numbers only; **0 image files, 0 gate failures**. Nothing was deleted or rewritten. Their `frames.jsonl` still name
+images that are not committed, as before; the originals, which have no recorded region, can only be copied without images.
+
+Limits: the gate sees files, not intent. A session image renamed and moved out of its session outside
+`Fixtures/continuous/`, or packed in an archive or a video, is not recognised. The region is trusted as recorded.
+
+### Verification
+
+All on this change, `--no-daemon`, JDK 25.
+
+| Command | Outcome |
+| --- | --- |
+| `./gradlew spotlessCheck build` (includes `:checkContinuousFrames`) | BUILD SUCCESSFUL; `:app:testDebugUnitTest` 2,135 tests, 0 failures, 7 skipped; `:core:domain:test` 1,142, 0 failures |
+| `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| `./gradlew -Pcubentia.cornerR8=true :app:assembleCornerR8 :app:assembleCornerR8AndroidTest :app:checkCornerR8ShadowReader :app:checkCornerR8FixtureWriter` | BUILD SUCCESSFUL |
+| `release011` gates, as the CI job "R8 and release011 guards" runs them | BUILD SUCCESSFUL |
+| `./gradlew -p build-logic test` | BUILD SUCCESSFUL, 227 tests, 0 failures |
+| `python3 tools/test_continuous_session_copy.py`; `continuous-session-copy.py check` | 8 tests OK; 56 sessions, 0 image files, 0 problems |
+
+Not run: any device or emulator test, including `ContinuousImageReplayDeviceTest` (compiled only). Open action item
+`issue-498-device-protected-copy`.

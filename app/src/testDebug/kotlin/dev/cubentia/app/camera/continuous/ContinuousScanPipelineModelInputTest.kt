@@ -10,6 +10,7 @@ import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.app.camera.debugview.overlay
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.QuadObservation
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -136,6 +137,22 @@ class ContinuousScanPipelineModelInputTest {
         assertArrayEquals(kept, tap.buffer)
     }
 
+    /** GH #498: the preview region goes to the tap with each input it holds, and only then. */
+    @Test
+    fun `a recorded input carries the region the preview showed`() {
+        val tap = ImageTap(imageOn = { it == 0 })
+        val pipeline = ContinuousScanPipeline(HeatmapSession().detector, timings = null)
+        pipeline.tap = tap
+        pipeline.processFrame(0, patterned(1), 0, viewWidth = 100, viewHeight = 100)
+        pipeline.processFrame(1, patterned(1), 0, viewWidth = 100, viewHeight = 100)
+        pipeline.reset()
+        pipeline.processFrame(0, patterned(1), 0)
+
+        val expected = StickerCenterModelTransform.previewInInput(patterned(1), 0, 100, 100, null)
+        assertNotNull(expected)
+        assertEquals(listOf(expected, null, null), tap.previews)
+    }
+
     @Test
     fun `no peak gives spacing dash`() {
         val session = HeatmapSession()
@@ -199,6 +216,7 @@ class ContinuousScanPipelineModelInputTest {
     ) : ContinuousFrameTap {
         val buffer = ByteArray(StickerCenterModelContract.INPUT_BYTES)
         val filled = mutableListOf<Boolean>()
+        val previews = mutableListOf<SessionInputRegion?>()
 
         override fun modelInputBuffer(frameIndex: Int) = buffer.takeIf { imageOn(frameIndex) }
 
@@ -209,7 +227,9 @@ class ContinuousScanPipelineModelInputTest {
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
             frameIntervalMs: Long?,
+            preview: SessionInputRegion?,
         ) {
+            previews += preview
             if (frameIndex == 0) filled += modelInputFilled
         }
 

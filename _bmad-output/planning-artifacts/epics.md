@@ -3086,6 +3086,8 @@ So that I can reproduce where a continuous scan went wrong on exactly the camera
 **When** `./gradlew check` runs
 **Then** `:checkFixtureSize` fails above 15 MB per session or 60 MB for `Fixtures/continuous/` (`Fixtures/` is 343 MB today with no LFS)
 
+*(SCP 2026-12-05 po-protect-repo-frames:)* a session goes into the repository (`Fixtures/continuous/` or `docs/evidence/`) through `tools/continuous-session-copy.py`: images are blanked outside the preview region their frames recorded, or refused without one, and a CI gate fails any other committed session image. The image replay below needs the original recording on the operator's machine; it refuses a blanked copy.
+
 **Given** a recorded session
 **When** `:core:domain:replayContinuousSession` runs (a JavaExec task in the evaluation source set, not wired into `check`)
 **Then** it replays the ordered observations through a fresh mapper per session and reports per-frame differences between the recorded snapshots and cue stream and those produced at HEAD; a complete example yields the recorded net in canonical face order compared against operator truth; a partial or failed example yields its last confirmed net and cue or conflict without filling unknowns; the report names the replay starting stage, observed coverage and label mismatches; and screen timing such as the completion hold is out of scope

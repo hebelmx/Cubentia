@@ -43,8 +43,8 @@ import kotlin.math.hypot
  * cells sampled from the same PNG, each classified to the nearest of that frame's centre-cell colours). Then a
  * candidate model pushed to [CANDIDATE_MODEL] runs the same frames and its differences are logged, never failed.
  *
- * A session recorded by a build in [ContinuousImageReplay.exclusionReason] is not replayed; each is logged as
- * `EXCLUDED <id>: <reason>`.
+ * A session [ContinuousImageReplay.exclusionReason] names (a recording build the decoder cannot reproduce, or a
+ * repository copy with blanked images, GH #498) is not replayed; each is logged as `EXCLUDED <id>: <reason>`.
  *
  * Push: `adb push Fixtures/continuous/<id> /data/local/tmp/cubentia-10-34-sessions/<id>`. Skipped when nothing is pushed.
  */
@@ -145,7 +145,7 @@ class ContinuousImageReplayDeviceTest {
         val sessions =
             pushed.filter { dir ->
                 val manifest = ContinuousSessionJson.readManifest(dir)
-                val reason = ContinuousImageReplay.exclusionReason(manifest.buildCommit) ?: return@filter true
+                val reason = ContinuousImageReplay.exclusionReason(manifest) ?: return@filter true
                 val line = "EXCLUDED ${manifest.sessionId}: $reason"
                 Log.w(TAG, line)
                 excluded += line

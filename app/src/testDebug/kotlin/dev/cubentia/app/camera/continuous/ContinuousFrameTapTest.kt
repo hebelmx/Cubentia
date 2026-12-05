@@ -7,6 +7,7 @@ import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.QuadObservation
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -51,6 +52,7 @@ class ContinuousFrameTapTest {
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
             frameIntervalMs: Long?,
+            preview: SessionInputRegion?,
         ) {
             events += "frame $frameIndex"
             filled += modelInputFilled

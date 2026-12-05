@@ -29,6 +29,8 @@ class CheckFixtureSizeTaskTest {
         val check = project.tasks.getByName("check")
         val task = project.tasks.getByName("checkFixtureSize") as CheckFixtureSizeTask
         assertTrue(check.taskDependencies.getDependencies(check).contains(task))
+        // GH #498: the committed-image gate is in `check` too.
+        assertTrue(check.taskDependencies.getDependencies(check).any { it.name == "checkContinuousFrames" })
         return task
     }
 

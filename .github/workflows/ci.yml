@@ -42,6 +42,12 @@ jobs:
       - name: Shell scripts keep LF
         run: bash .github/scripts/check-sh-eol.sh
 
+      # GH #498: here, not only in Gradle, because a change under docs/evidence/ skips Tier 3.
+      - name: Committed session images keep only the camera preview
+        run: |
+          python3 tools/test_continuous_session_copy.py
+          python3 tools/continuous-session-copy.py check
+
       - name: Classify changed files
         id: classify
         run: |
@@ -111,7 +117,7 @@ jobs:
                       :macrobenchmark:checkModuleBoundaries :macrobenchmark:assembleBenchmark \
                       :app:checkBenchmarkMergedManifest :app:checkBenchmarkSdkDenylist \
                       :app:checkReleaseShadowReader :app:checkBenchmarkShadowReader \
-                      :app:checkReleaseFixtureWriter :app:checkBenchmarkFixtureWriter :checkFixtureSize \
+                      :app:checkReleaseFixtureWriter :app:checkBenchmarkFixtureWriter :checkFixtureSize :checkContinuousFrames \
                       :core:solver:compileBenchmarkKotlin :app:checkReleaseElfAlignment :app:checkBenchmarkElfAlignment; do
             # Match the whole task path at line start, so one module's task cannot stand in for another's.
             if ! grep -qE -- "^${task} " <<<"$plan"; then

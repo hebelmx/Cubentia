@@ -267,7 +267,14 @@ internal class ContinuousScanPipeline(
             val filled = buffer != null && copyModelInput(buffer)
             // GH #498: the probe reads that copy, valid until the tap's next modelInputBuffer, instead of making its own.
             if (filled) recordedInput = buffer
-            t.onFrame(frameIndex, observations, snapshot, detection, filled, frameIntervalMs)
+            // GH #498: what of that input the preview showed, so a repository copy can blank the rest.
+            val preview =
+                if (filled) {
+                    StickerCenterModelTransform.previewInInput(frame, rotationDegrees, viewWidth, viewHeight, activeRoi)
+                } else {
+                    null
+                }
+            t.onFrame(frameIndex, observations, snapshot, detection, filled, frameIntervalMs, preview)
         }
         val overlays =
             snapshot.trackedQuads.map { tracked ->

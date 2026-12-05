@@ -113,4 +113,5 @@ optional operator `labels.json` (truth, separate from predictions) and every thi
 `./gradlew :core:domain:replayContinuousSession`, the replacement for the Quick Scan use of `exportKotlinStickerReads`;
 the format, operator procedure (Rec, sheet, baseline, notice, labeller, adb), partition rule, golden refresh and image
 replay are in [`continuous/README.md`](continuous/README.md). The two checked-in `synthetic-*-v1` sessions are generated
-from `SyntheticCubeStream` and flagged `synthetic: true`.
+from `SyntheticCubeStream` and flagged `synthetic: true`. A recording enters the repository only through
+`tools/continuous-session-copy.py`, which blanks its images outside the camera preview (GH #498).

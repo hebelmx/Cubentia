@@ -69,6 +69,32 @@ internal object ViewfinderGrid {
         return GridSquare(centerX - side / 2, centerY - side / 2, side)
     }
 
+    /**
+     * GH #498: the part of the crop rectangle the [viewWidth]×[viewHeight] preview shows under FILL_CENTER, in frame
+     * pixels as `left, top, right, bottom`. A view whose aspect is not the crop's upright one shows less than the crop.
+     */
+    fun visibleInFrame(
+        viewWidth: Double,
+        viewHeight: Double,
+        cropLeft: Int,
+        cropTop: Int,
+        cropRight: Int,
+        cropBottom: Int,
+        rotationDegrees: Int,
+    ): DoubleArray {
+        val cropWidth = (cropRight - cropLeft).toDouble()
+        val cropHeight = (cropBottom - cropTop).toDouble()
+        val quarterTurn = Math.floorMod(rotationDegrees, HALF_TURN) == QUARTER_TURN
+        val uprightWidth = if (quarterTurn) cropHeight else cropWidth
+        val uprightHeight = if (quarterTurn) cropWidth else cropHeight
+        val scale = max(viewWidth / uprightWidth, viewHeight / uprightHeight)
+        val shownWidth = (if (quarterTurn) viewHeight else viewWidth) / scale
+        val shownHeight = (if (quarterTurn) viewWidth else viewHeight) / scale
+        val left = cropLeft + (cropWidth - shownWidth) / 2
+        val top = cropTop + (cropHeight - shownHeight) / 2
+        return doubleArrayOf(left, top, left + shownWidth, top + shownHeight)
+    }
+
     /** Inverse of [inFrame]: maps a frame-pixel point ([x], [y]) to normalized [0..1] view coordinates under FILL_CENTER. */
     fun frameToViewFraction(
         x: Double,

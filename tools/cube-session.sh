@@ -83,7 +83,7 @@ case "$cmd" in
         mkdir -p "$DEST"
         # App-specific storage (AD-9): the debug build is debuggable, so run-as can read files/continuous-sessions.
         adb -s "$S" exec-out run-as "$PKG" tar -C files -cf - continuous-sessions | tar -C "$DEST" -xf -
-        echo "  pulled to ${DEST#$ROOT/}/continuous-sessions (never copy .tmp-* or .baseline-*.json into Fixtures/continuous/)" ;;
+        echo "  pulled to ${DEST#$ROOT/}/continuous-sessions (copy into the repository only with tools/continuous-session-copy.py)" ;;
       *) echo "session command must be start, stop, save, discard, baseline or pull" >&2; exit 2 ;;
     esac
     ;;

@@ -13,6 +13,7 @@ import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.RgbColor
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -781,6 +782,7 @@ class ContinuousFaceSamplerTest {
                     detection: StickerCenterDetection,
                     modelInputFilled: Boolean,
                     frameIntervalMs: Long?,
+                    preview: SessionInputRegion?,
                 ) {
                     qualities.add(observations.single().cellQualities)
                 }
