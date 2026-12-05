@@ -1732,15 +1732,17 @@ class ScanReviewScreenTest {
         rule.onNodeWithTag("review:problem:0").performScrollTo().assertIsNotSelected()
     }
 
-    @Test fun `a problem line's tap target is its first conflicting sticker, else its piece's first`() {
+    @Test fun `a problem line's tap target is the conflicting sticker to correct first, else its piece's first`() {
         val reason =
             dev.cubentia.domain.text
                 .Text("msg.validation.parity")
+        val solved: List<dev.cubentia.domain.cube.Color?> = CubeState.SOLVED.toFacelets().colors
         assertEquals(
             3,
             problemTapTarget(
                 dev.cubentia.domain.cube
                     .ReviewProblem(reason, emptyList(), piece = listOf(3, 5)),
+                solved,
             ),
         )
         assertEquals(
@@ -1748,8 +1750,40 @@ class ScanReviewScreenTest {
             problemTapTarget(
                 dev.cubentia.domain.cube
                     .ReviewProblem(reason, listOf(5), piece = listOf(3, 5)),
+                solved,
             ),
         )
+        // Sticker 12 repainted white: ten white, so the white one of the pair is the target.
+        assertEquals(
+            12,
+            problemTapTarget(
+                dev.cubentia.domain.cube
+                    .ReviewProblem(reason, listOf(14, 12), piece = listOf(14, 12)),
+                solved.toMutableList().also { it[12] = Color.WHITE },
+            ),
+        )
+    }
+
+    @Test fun `tapping a problem line selects its sticker of the color on more than nine (#545)`() {
+        val cube =
+            CubeState.SOLVED.apply(
+                (
+                    dev.cubentia.domain.cube.Notation
+                        .parse("R U F' L2 D") as dev.cubentia.domain.cube.NotationResult.Parsed
+                ).moves,
+            )
+        review =
+            ScanReview(
+                cube
+                    .toFacelets()
+                    .colors
+                    .toMutableList()
+                    .also { it[23] = Color.WHITE },
+                0,
+            )
+        launch()
+        rule.onNodeWithTag("review:problem:0").performScrollTo().performClick()
+        assertEquals(23, review.selected)
     }
 
     @Test fun `on the smallest full-net cell a problem tag and the glyph never overlap`() {

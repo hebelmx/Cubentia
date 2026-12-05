@@ -86,6 +86,7 @@ import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.ConflictingStickers
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.ReviewProblem
@@ -451,7 +452,7 @@ private fun ReviewMode(
             Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
                 problems.forEachIndexed { index, problem ->
                     ProblemLine(problem, problemNumbers[index], index == focused, strings, "review:problem:$index") {
-                        val sticker = problemTapTarget(problem)
+                        val sticker = problemTapTarget(problem, review.stickers)
                         focusedIndex = index
                         transition.cancel()
                         face = sticker / 9
@@ -692,8 +693,14 @@ private fun hasSuspects(problem: ReviewProblem): Boolean = problem.reason.key ==
 internal fun shownReason(problem: ReviewProblem): ContentText =
     if (hasSuspects(problem)) ContentText("msg.scan.wrong-color-counts-suspects") else problem.reason
 
-/** The sticker a problem line's tap selects: its first conflicting sticker, else the first of its piece. */
-internal fun problemTapTarget(problem: ReviewProblem): Int = problem.positions.firstOrNull() ?: problem.piece.first()
+/**
+ * The sticker a problem line's tap selects on a review of [stickers]: its conflicting sticker to correct first
+ * ([ConflictingStickers.firstToCorrect]), else the first of its piece.
+ */
+internal fun problemTapTarget(
+    problem: ReviewProblem,
+    stickers: List<Color?>,
+): Int = ConflictingStickers.firstToCorrect(problem.positions, stickers) ?: problem.piece.first()
 
 /** The linked wrong-counts line among [problems] led by [selected] (its top suspect), if any. */
 private fun countsLineLedBy(

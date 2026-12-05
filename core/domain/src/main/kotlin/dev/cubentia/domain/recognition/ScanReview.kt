@@ -1,6 +1,7 @@
 package dev.cubentia.domain.recognition
 
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.ConflictingStickers
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
@@ -67,8 +68,8 @@ class ScanReview(
 
     /**
      * The sticker that needs correction first, on [face] or in the whole review: a blank among [checkFirst], else a
-     * blank, else the best-ranked suspect, else the first conflicting sticker of the first problem naming one; null when
-     * none needs correction.
+     * blank, else the best-ranked suspect, else the conflicting sticker to correct first
+     * ([ConflictingStickers.firstToCorrect], over the problems in order); null when none needs correction.
      */
     fun needingCorrection(face: Face? = null): Int? {
         fun candidate(index: Int): Boolean = editable(index) && (face == null || index / 9 == face.ordinal)
@@ -76,7 +77,7 @@ class ScanReview(
         return open.firstOrNull { it in checkFirst }
             ?: open.firstOrNull()
             ?: suspects.map { it.index }.firstOrNull(::candidate)
-            ?: problems.asSequence().flatMap { it.positions }.firstOrNull(::candidate)
+            ?: ConflictingStickers.firstToCorrect(problems.flatMap { it.positions }.filter(::candidate), stickers)
     }
 
     /** This review on moving to [face]: its sticker [needingCorrection] selected, or nothing when it has none (GH #545). */
@@ -111,8 +112,7 @@ class ScanReview(
 
         /**
          * The review of [result]. With [centers] and a [ScanResult.Full] carrying Labs, the review keeps them as
-         * [evidence]. Pre-selects the first blank, else the top suspect, else the first sticker of the first problem
-         * that names stickers.
+         * [evidence]. Pre-selects the sticker [needingCorrection].
          */
         fun from(
             result: ScanResult,

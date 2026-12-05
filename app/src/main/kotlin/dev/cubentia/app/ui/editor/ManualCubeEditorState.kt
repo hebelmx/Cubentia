@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.ConflictingStickers
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
@@ -59,7 +60,7 @@ data class EditorResume(
  * A [seeded] editor (GH #321: a Solve-tab scan fell back to it) holds the scanned stickers as [set] and every other
  * non-center sticker [isUnset] (its color in [facelets] is only a placeholder, drawn as a blank well); a face counts as
  * entered only once all its stickers are set ([complete]), and it opens on the first unset sticker, else (all set but
- * invalid) the first conflicting one (GH #545).
+ * invalid) the conflicting one to correct first (GH #545, [conflicting]).
  */
 class ManualCubeEditorState(
     initial: Facelets = CubeState.SOLVED.toFacelets(),
@@ -77,8 +78,8 @@ class ManualCubeEditorState(
 
     /**
      * The sticker the next palette color paints (moved on by [paint]). A [fresh] or [seeded] editor is created on the
-     * first sticker in [StickerOrder] not yet [set] (when every sticker is set: on a [seeded] one the first conflicting
-     * one, else null), so reopening a draft does not start on an entered one; [restore] then puts back a saved
+     * first sticker in [StickerOrder] not yet [set] (when every sticker is set: on a [seeded] one the conflicting one to
+     * correct first, else null), so reopening a draft does not start on an entered one; [restore] then puts back a saved
      * selection.
      */
     var selected: Int? by mutableStateOf(if (fresh || seeded) StickerOrder.next(Facelets.SIZE - 1, wrap = true) { it !in set } else null)
@@ -220,8 +221,8 @@ class ManualCubeEditorState(
 
     /**
      * Moves to face [face] (the full-net status strip's tab tap). While the entry is valid its first editable sticker is
-     * selected; else only a sticker needing correction (GH #545): its first unset one, else its first conflicting one,
-     * else nothing. Out-of-range faces are ignored.
+     * selected; else only a sticker needing correction (GH #545): its first unset one, else its conflicting one to
+     * correct first, else nothing. Out-of-range faces are ignored.
      */
     fun selectFace(face: Int) {
         if (face !in 0 until FACES) return
@@ -239,16 +240,19 @@ class ManualCubeEditorState(
         if (selected == null && validState == null) selected = needingCorrection(face)
     }
 
-    /** The first unset sticker of [face], else its first conflicting one; null when it needs no correction. */
+    /** The first unset sticker of [face], else its [conflicting] one; null when it needs no correction. */
     private fun needingCorrection(face: Int): Int? =
         stickersOf(face).firstOrNull { (fresh || seeded) && isEditable(it) && it !in set } ?: conflicting(face)
 
-    /** The first conflicting sticker of the numbered problems, on [face] when given; null when none names one. */
+    /**
+     * The conflicting sticker of the numbered problems to correct first ([ConflictingStickers.firstToCorrect]), on
+     * [face] when given; null when none names one.
+     */
     private fun conflicting(face: Int? = null): Int? =
-        numbered
-            .asSequence()
-            .flatMap { it.positions }
-            .firstOrNull { isEditable(it) && (face == null || it / PER_FACE == face) }
+        ConflictingStickers.firstToCorrect(
+            numbered.flatMap { it.positions }.filter { isEditable(it) && (face == null || it / PER_FACE == face) },
+            facelets.colors,
+        )
 
     /**
      * Paints the selected sticker [color] and marks it [set], then advances the selection along [StickerOrder]

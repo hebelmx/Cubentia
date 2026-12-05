@@ -5,6 +5,8 @@ import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.Facelets
+import dev.cubentia.domain.cube.Notation
+import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.recognition.continuous.ContinuousFaceHandoff
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -65,7 +67,30 @@ class ScanReviewTest {
         assertEquals(review.checkFirst, review.showFace(Face.F).checkFirst)
     }
 
-    @Test fun `without a blank the sticker needing correction is the first conflicting one, else none`() {
+    @Test fun `with a color on more than nine stickers its conflicting sticker comes before an earlier one (#545)`() {
+        val cube = CubeState.SOLVED.apply((Notation.parse("R U F' L2 D") as NotationResult.Parsed).moves).toFacelets()
+        // Front's sixth sticker (green) read as white: the bad edge is Right 4 and Front 6.
+        val review = ScanReview(cube.colors.toMutableList().also { it[23] = Color.WHITE }, null)
+        assertEquals(listOf(12, 23), review.problems.flatMap { it.positions })
+        assertEquals(23, review.needingCorrection())
+        assertEquals(23, review.needingCorrection(Face.F))
+        // The Right tab still points at its half of the bad edge.
+        assertEquals(12, review.needingCorrection(Face.R))
+    }
+
+    @Test fun `a later problem's sticker of a color on more than nine comes before the first problem's`() {
+        // U1 and R1 swapped (right counts), and D's back edge sticker read green: green is on ten
+        // stickers, in the last bad piece.
+        val colors = solved.colors.toMutableList()
+        colors[0] = Color.RED
+        colors[9] = Color.WHITE
+        colors[34] = Color.GREEN
+        val review = ScanReview(colors, null)
+        assertTrue(34 !in review.problems.first().positions)
+        assertEquals(34, review.needingCorrection())
+    }
+
+    @Test fun `without a blank the sticker needing correction is a conflicting one, else none`() {
         val review = ScanReview(solved.colors.toMutableList().also { it[9] = Color.WHITE }, 27)
         val conflicting = review.problems.flatMap { it.positions }
         assertEquals(conflicting.first(), review.needingCorrection())
