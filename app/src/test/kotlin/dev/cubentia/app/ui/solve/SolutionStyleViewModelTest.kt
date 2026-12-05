@@ -258,9 +258,9 @@ class SolutionStyleViewModelTest {
     @Test fun aResultForAnOlderSessionRevisionIsDiscardedWithNoMessage() {
         held.set(true)
         val vm = viewModel()
-        vm.choose(SolutionStyle.BEGINNER, bundle, emptyMap(), { revision }, { CubeState.SOLVED }, { discarded += it }) {
+        vm.choose(SolutionStyle.BEGINNER, bundle, emptyMap(), { revision }, { CubeState.SOLVED }, { discarded += it }, {
             restarts += it
-        }
+        })
         awaitSearches(1)
         revision++
         held.set(false)
@@ -284,6 +284,56 @@ class SolutionStyleViewModelTest {
         held.set(false)
         Thread.sleep(100)
         assertTrue(discarded.isEmpty())
+    }
+
+    @Test fun aBuiltMethodWaitsForAPendingCaptureBeforeItRestartsPlayback() {
+        val waiting = CompletableDeferred<Unit>()
+        val captured = CompletableDeferred<Unit>()
+        val vm = viewModel()
+        vm.choose(
+            SolutionStyle.BEGINNER,
+            bundle,
+            emptyMap(),
+            { revision },
+            { input },
+            { discarded += it },
+            { restarts += it },
+            captureSettled = {
+                waiting.complete(Unit)
+                captured.await()
+            },
+        )
+        runBlocking { withTimeout(10_000) { waiting.await() } }
+        assertEquals(SolutionStyle.BEGINNER, vm.state.value.building)
+        assertTrue(restarts.isEmpty())
+        captured.complete(Unit)
+        vm.awaitPlaying(SolutionStyle.BEGINNER)
+        awaitRestarts(1)
+    }
+
+    @Test fun aSessionMoveWhileABuiltMethodWaitsForACaptureStillCancelsIt() {
+        val waiting = CompletableDeferred<Unit>()
+        val captured = CompletableDeferred<Unit>()
+        val vm = viewModel()
+        vm.choose(
+            SolutionStyle.BEGINNER,
+            bundle,
+            emptyMap(),
+            { revision },
+            { input },
+            { discarded += it },
+            { restarts += it },
+            captureSettled = {
+                waiting.complete(Unit)
+                captured.await()
+            },
+        )
+        runBlocking { withTimeout(10_000) { waiting.await() } }
+        vm.sessionMoved(revision + 1, CubeState.SOLVED)
+        captured.complete(Unit)
+        Thread.sleep(100)
+        assertEquals(SolutionStyleState(), vm.state.value)
+        assertTrue(restarts.isEmpty())
     }
 
     @Test fun aSessionMoveCancelsAPendingBuildAtOnce() {

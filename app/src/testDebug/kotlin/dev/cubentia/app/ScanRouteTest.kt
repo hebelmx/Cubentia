@@ -904,6 +904,11 @@ class ScanRouteTest {
 
         val running: Boolean get() = receiver != null
 
+        private var unavailable: () -> Unit = { error("the camera was not started") }
+
+        /** The camera fails, as the real source reports it (on main). */
+        fun fail() = unavailable()
+
         override fun preview(context: Context) = View(context)
 
         override fun start(
@@ -915,6 +920,7 @@ class ScanRouteTest {
             starts++
             this.executor = executor
             receiver = onFrame
+            unavailable = onUnavailable
         }
 
         override fun stop() {

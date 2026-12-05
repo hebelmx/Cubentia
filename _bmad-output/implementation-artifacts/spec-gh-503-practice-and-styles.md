@@ -9,39 +9,11 @@ context: ['{project-root}/AGENTS.md']
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      The Learn picker check and level choice give no warning when they replace a live practice or end a live 2-look Lesson.
-    evidence: |-
-      Practice replacement predates this change.
-    location: >-
-      AppShell.kt EntryLevelScreen wiring
-    severity: low
-  - summary: >-
-      Per-Stage skip checks do not restore the Lesson they replace, and check exit writes run in the composition scope.
-    evidence: |-
-      Both predate this change.
-    location: >-
-      AppShell.kt skip check exits
-    severity: low
-  - summary: >-
-      Solution Playback and Algorithm practice Quick Check controls stay tappable with no feedback while a capture is pending.
-    evidence: |-
-      Same defect as the Lesson item, outside its wording.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt:496
-    severity: low
-  - summary: >-
       The Faster last layer badge reads In progress when one 2-look Stage is completed and the other skipped.
     evidence: |-
       Needs a product choice of badge for the mixed state.
     location: >-
       core/domain/src/main/kotlin/dev/cubentia/domain/tutor/TwoLookMastery.kt
-    severity: low
-  - summary: >-
-      A failed save of a passed skip-ahead check is not shown to the Learner.
-    evidence: |-
-      The baseline also ignored the passSkipCheck result.
-    location: >-
-      SessionHost.endCheck
     severity: low
   - summary: >-
       Solution Playback and Algorithm practice have no I did something else control or mismatch ladder although retro item 226 and Story 14.2 AC2 mention them.
@@ -50,13 +22,6 @@ deferred:
     location: >-
       app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt
     severity: low
-  - summary: >-
-      A Quick Check requested during a solution style build does not cancel the build, and the playback restart on load drops the pending capture or its result.
-    evidence: |-
-      quickRequested does not bump the session revision.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionStyles.kt
-    severity: medium
 baseline_revision: '06125a1f5d0007413f078f0d01730023d43a915b'
 ---
 
@@ -213,3 +178,7 @@ Status: done
 **Verification:** after the patches, `./gradlew --no-daemon spotlessCheck build` and `-p build-logic test` succeeded (3850 tests, 0 failures, 7 skipped). Emulator run on port 5580: docs/evidence/gh-503/README.md.
 
 **Residual risks:** real-cube playback unproven; product owner should confirm the choices listed in Design Notes plus the two new Learner strings.
+
+> 2026-12-05: two deferrals closed by GH #557 and pruned from the frontmatter; see `spec-gh-557-quick-check-and-playback.md`.
+
+**Pruned 2026-12-05 (GH #556):** the `deferred` entries for the missing picker warnings, the per-Stage skip-check restore and composition-scope exit writes, and the silent failed save of a passed check are pruned; fixed there (spec-gh-556-nothing-lost-without-warning.md). Review and triage logs are as written.

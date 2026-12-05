@@ -12,12 +12,14 @@ import dev.cubentia.app.camera.CameraXFrameSource
 import dev.cubentia.app.camera.ContinuousFrame
 import dev.cubentia.app.camera.ContinuousQuickScanFlow
 import dev.cubentia.app.camera.FrameReader
-import dev.cubentia.app.camera.QuickScanDebugView
 import dev.cubentia.app.camera.ScanFrame
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
+import dev.cubentia.app.camera.debugview.QuickScanDebugView
+import dev.cubentia.app.camera.debugview.QuickScanDebugViewModule
+import dev.cubentia.app.camera.debugview.overlay
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,6 +29,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.nio.ByteBuffer
+import java.util.Optional
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -121,7 +124,7 @@ class ContinuousFullFrameReadTest {
         val executor = Executors.newSingleThreadExecutor()
         val source = CameraXFrameSource()
         val delivered = mutableListOf<ContinuousFrame>()
-        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.of(QuickScanDebugViewModule.probeFactory())).create()
         try {
             source.start(activity.get(), executor, { frame: ScanFrame -> frame.continuous?.let(delivered::add) }, {})
             source.continuousMode(engine) { true }
@@ -144,7 +147,7 @@ class ContinuousFullFrameReadTest {
                 )
                 assertEquals(listOf(CROP.left, CROP.top, CROP.right, CROP.bottom), bounds.subList(4, 8))
             }
-            val debug = checkNotNull(delivered.last().debug)
+            val debug = checkNotNull(delivered.last().overlay)
             assertEquals(9, debug.peaks.size)
             assertTrue("peaks right of the visible preview: " + debug.peaks, debug.peaks.all { it.viewX > 1.0 })
             assertEquals(1, debug.lattices.size)

@@ -51,7 +51,8 @@ import dev.cubentia.domain.text.Text as ContentText
  * [onScan], present only while `PLACEMENT` is above OFF (AD-18), runs the Placement flow; with [scanKeepsProgress]
  * (opened from Learn, so the scan is a re-placement, GH #501) it carries the keeps-progress note. Copy never depends on
  * the Learner's progress; with [checkEndsLesson] a line under the check warns that starting it ends the open Lesson
- * (GH #503). Back, from the top bar or the system, calls [onBack] and writes nothing.
+ * (GH #503), with [checkEndsPractice] that it ends the open practice, and a line under each of [levelsEndingLesson] that
+ * choosing it ends the open Lesson (GH #556). Back, from the top bar or the system, calls [onBack] and writes nothing.
  */
 @Composable
 internal fun EntryLevelScreen(
@@ -66,6 +67,8 @@ internal fun EntryLevelScreen(
     saving: Boolean = false,
     saveFailed: Boolean = false,
     checkEndsLesson: Boolean = false,
+    checkEndsPractice: Boolean = false,
+    levelsEndingLesson: Set<EntryLevel> = emptySet(),
 ) {
     val tokens = CubentiaTheme.tokens
 
@@ -121,6 +124,14 @@ internal fun EntryLevelScreen(
                 ) {
                     Text(text(key))
                 }
+                if (level in levelsEndingLesson) {
+                    Text(
+                        text("msg.entry-level.choice-ends-lesson"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.inkSecondary,
+                        modifier = Modifier.testTag("$tag:endsLesson"),
+                    )
+                }
             }
             TextButton(
                 onClick = onCheck,
@@ -129,9 +140,9 @@ internal fun EntryLevelScreen(
             ) {
                 Text(text("btn.entry-level.check"))
             }
-            if (checkEndsLesson) {
+            if (checkEndsLesson || checkEndsPractice) {
                 Text(
-                    text("msg.entry-level.check-ends-lesson"),
+                    text(if (checkEndsLesson) "msg.entry-level.check-ends-lesson" else "msg.entry-level.check-ends-practice"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.inkSecondary,
                     modifier = Modifier.testTag("entryLevel:checkEndsLesson"),

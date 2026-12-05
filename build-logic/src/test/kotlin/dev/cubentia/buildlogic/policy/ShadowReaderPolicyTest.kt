@@ -34,7 +34,11 @@ class ShadowReaderPolicyTest {
     @Test
     fun `the camera size sum leaves out debug-only tools and legacy corner classes`() {
         assertEquals(
-            listOf("dev/cubentia/app/camera/sticker/**", "dev/cubentia/app/camera/session/**"),
+            listOf(
+                "dev/cubentia/app/camera/sticker/**",
+                "dev/cubentia/app/camera/session/**",
+                "dev/cubentia/app/camera/debugview/**",
+            ),
             CameraSizePolicy.debugOnlyClassGlobs,
         )
         assertEquals(

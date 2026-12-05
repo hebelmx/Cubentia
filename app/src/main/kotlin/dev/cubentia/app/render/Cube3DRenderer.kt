@@ -427,7 +427,7 @@ class Cube3DRenderer(
                     density,
                 )
             geometryRevision++
-            presentedFrame = PresentedFrame(model.facelets(), queue.active ?: presentedFrame.turn?.takeIf { queue.isBusy })
+            presentedFrame = PresentedFrame(model.facelets(), queue.active ?: queue.turnBetweenItems(presentedFrame.turn))
             traceTurn()
             view.requestRender()
         }

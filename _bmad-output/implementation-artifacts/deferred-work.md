@@ -59,3 +59,19 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-558-large-font-and-small-windows.md`
   summary: At 320 dp and 200% font the "Library" tab label breaks inside the word.
   evidence: A 320 dp run of the NarrowPortraitWordBreakTest tab row assertion fails with "Mid-word break in 'Library'".
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-556-nothing-lost-without-warning.md`
+  summary: Enter colors instead on the camera-unavailable card after the live continuous Quick Scan camera fails still opens a blank Editor.
+  evidence: The replaced phase is Continuous; its stickers exist only in an engine export that fallBackToEditor does not run (GuidedScanActivity.kt).
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-556-nothing-lost-without-warning.md`
+  summary: Close or Back on the camera-unavailable card drops captured or kept faces without the discard question.
+  evidence: closeOrConfirm asks only for viewfinder and Quick Scan phases (GuidedScanActivity.kt).
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-556-nothing-lost-without-warning.md`
+  summary: A level choice that skips the Stage of a live Course Lesson ends it with no line under that level.
+  evidence: GH #556 names the 2-look Lesson only (ShellEntryLevel.kt levelsEndingLesson).
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-556-nothing-lost-without-warning.md`
+  summary: A Stage-detail skip check over a live practice or 2-look Lesson ends it without a warning.
+  evidence: Only a Course Lesson has a Checkpoint to reopen (SessionHost.endCheck); the warnings exist only on the entry-level picker.
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-556-nothing-lost-without-warning.md`
+  summary: A passed skip check whose save failed is lost if the process dies before Try again.
+  evidence: PlacementFlowViewModel.unsavedCheckPass is in memory only.

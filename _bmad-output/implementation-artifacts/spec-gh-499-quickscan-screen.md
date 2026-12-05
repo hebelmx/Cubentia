@@ -10,13 +10,6 @@ context: []
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      Enter colors instead on the camera-unavailable card reached during a Quick Scan hand-over opens a blank Editor.
-    evidence: |-
-      GuidedScanFlow.fallbackStickers returns null for GuidedScanPhase.Unavailable although the hand-over's reading is still held.
-    location: >-
-      app/src/camera/kotlin/dev/cubentia/app/camera/GuidedScanActivity.kt
-    severity: low
-  - summary: >-
       The calibration panel offered from a review still scrolls, although it is a scan screen.
     evidence: |-
       Unchanged from base; found while removing this story's scrolling (docs/evidence/gh-499/README.md, Deferred).
@@ -159,3 +152,5 @@ Status: done
 **Pruned 2026-12-03 (SCP 2026-12-03 po-torch-readers):** the residual-risk clause about the net not being drawn under the longest cues in short landscape is removed; the product owner accepted it, and it is recorded as an exception in the Quick Scan capture row of `EXPERIENCE.md`.
 
 **Pruned 2026-12-05 (GitHub issue 558, branch fix/558-large-font-and-small-windows):** the outlines-after-resize deferral is closed (ContinuousQuickScanFlow.outlinesStale).
+
+**Pruned 2026-12-05 (GH #556):** the `deferred` entry for the blank Editor on the camera-unavailable card during a hand-over is pruned; fixed there (spec-gh-556-nothing-lost-without-warning.md). Review and triage logs are as written.

@@ -39,6 +39,7 @@ import dev.cubentia.domain.playback.AlgorithmPracticeResult
 import dev.cubentia.domain.recognition.PhysicalObservation
 import dev.cubentia.domain.tutor.ProgressEvent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What the Solve tab does with a solved cube: opens Solution Playback on it. */
@@ -166,6 +167,8 @@ internal fun SolvePlaybackRoute(
                     { host.state.value.expected },
                     { effect -> host.dispatch { SessionEvent.MethodSolveDiscarded(effect.effectId, effect.revision, it) } },
                     restartPlayback,
+                    // A built style loads only once a pending Quick Check is answered or cancelled (GH #557).
+                    captureSettled = { host.state.first { it.pendingQuickCheck == null } },
                 )
             },
             segments = practiceSegments ?: segmentLabels,

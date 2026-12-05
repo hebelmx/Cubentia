@@ -17,7 +17,7 @@ data class PresentedFrame(
     val facelets: Facelets,
     /**
      * The item the queue is presenting: the animating one, kept across the gap to the next waiting
-     * item; null once the queue is idle.
+     * item, or, after a Snap in that gap, the turn waiting next (GH #557); null once the queue is idle.
      */
     val turn: PresentationItem.Animate?,
 ) {

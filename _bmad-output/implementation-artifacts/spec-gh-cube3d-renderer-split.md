@@ -10,20 +10,6 @@ context: ['{project-root}/AGENTS.md']
 warnings: []
 deferred:
   - summary: >-
-      A queued Snap applied while more items wait keeps the previous turn in the presented frame for one frame.
-    evidence: |-
-      Cube3DRenderer publish() retains the earlier turn whenever the queue is busy with nothing animating, so that frame pairs the old arrow and Move label with the snapped facelets. The retention expression is unchanged from before this refactor.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/render/Cube3DRenderer.kt publish()
-    severity: low
-  - summary: >-
-      The Show me step card still takes its step from the transport position, so with turns queued it can describe a later step than the cube.
-    evidence: |-
-      LessonScreen's step card derives its step index from player.position. It is not one of the four readers the criterion names (arrow, emphasis, Move label, summary) and its source is unchanged.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/lesson/LessonScreen.kt stepCard
-    severity: low
-  - summary: >-
       Solution Playback's 3D arrow and Move label read the transport (or the physical step), not the presented frame.
     evidence: |-
       SolutionPlaybackState.currentMove is playback.currentMove. The two agree with each other, the stage has no emphasis and no generated summary, and spec 12-14 recorded the choice. Moving it would change behaviour during Step Back and queued steps.
@@ -153,3 +139,5 @@ Status: done
 **Observable differences (required by the one source):** while a turn is presenting, the cube's spoken summary describes the drawn cube; a demonstration that starts while an earlier turn is still presenting points its arrow at that turn first.
 
 **Residual risks:** TalkBack timing and the arrow are verified on the JVM only. Two new Lesson tests wait in wall time for the session, which is reduced off the main thread.
+
+> 2026-12-05: two deferrals closed by GH #557 and pruned from the frontmatter; see `spec-gh-557-quick-check-and-playback.md`.

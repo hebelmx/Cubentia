@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.camera.ContinuousFrame
+import dev.cubentia.app.camera.ContinuousFrameProbeFactory
 import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.ContinuousModelIdentity
 import dev.cubentia.app.camera.ContinuousScanEngine
@@ -16,6 +17,7 @@ import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
+import java.util.Optional
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -30,10 +32,15 @@ internal object ContinuousScanEngineModule {
             threads = StickerCenterModelContract.NUM_THREADS,
         )
 
+    /** GH #498: [probes] is bound only in the debug build ([ContinuousFrameProbeFactory]). */
     @Provides
-    fun factory(detector: StickerCenterDetector): ContinuousScanEngineFactory =
+    fun factory(
+        detector: StickerCenterDetector,
+        probes: Optional<ContinuousFrameProbeFactory>,
+    ): ContinuousScanEngineFactory =
         object : ContinuousScanEngineFactory {
-            override fun create(): ContinuousScanEngine = PipelineEngine(ContinuousScanPipeline(detector))
+            override fun create(): ContinuousScanEngine =
+                PipelineEngine(ContinuousScanPipeline(detector, probe = probes.map { it.create() }.orElse(null)))
 
             override val modelIdentity: ContinuousModelIdentity get() = MODEL_IDENTITY
         }
@@ -90,7 +97,7 @@ internal class PipelineEngine(
         return ContinuousFrame(
             result.snapshot,
             result.viewOverlays,
-            result.debug,
+            result.layer,
             analysed = !result.skipped,
             cubeSpacingPx = result.cubeSpacingPx,
             cubeRegion = result.cubeRegion,

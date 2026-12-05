@@ -291,7 +291,11 @@ class CameraXFrameSourceTest {
         val executor = Executors.newSingleThreadExecutor()
         val delivered = mutableListOf<ScanFrame>()
         val engine =
-            ContinuousScanEngineModule.factory(LiteRtStickerCenterDetector { error("never loaded: no frame gets that far") }).create()
+            ContinuousScanEngineModule
+                .factory(
+                    LiteRtStickerCenterDetector { error("never loaded: no frame gets that far") },
+                    Optional.empty(),
+                ).create()
         val recycledImage =
             object : ImageProxy by dimFace() {
                 override fun getPlanes(): Array<ImageProxy.PlaneProxy> = throw IllegalStateException("Image is already closed")

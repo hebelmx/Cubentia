@@ -932,7 +932,7 @@ internal fun physicalObjectiveMetCopy(
 }
 
 /**
- * The step card's content for [mode]: Show me follows the Demonstration's focused step; Guide me,
+ * The step card's content for [mode]: Show me follows the Demonstration's presented step; Guide me,
  * Test me and Let me try follow the session's step, with its Hint Ladder line at the shown rung and
  * the Assistance line, and only Guide me offers "Show the Move".
  */
@@ -957,9 +957,12 @@ private fun stepCard(
     var offPath = false
     when (mode) {
         TeachingMode.SHOW_ME -> {
-            index = demonstration.stepIndexAt(maxOf(player.position - 1, 0))
+            // The card follows the presented frame, as the cube's arrow and emphasis do, not the transport (GH #557).
+            index = demonstration.stepIndexAt(player.shownMoveIndex)
             val shown = demonstration.steps.getOrNull(index)
-            notice = shown != null && player.position > 0 && player.position >= shown.firstMove + shown.moves.size
+            // The Notice comes with the presented turn that is the step's last Move.
+            val end = shown?.let { it.firstMove + it.moves.size } ?: 0
+            notice = shown != null && player.position > 0 && player.position >= end && player.shownMoveIndex >= end - 1
             moves = if (decision.reveal) shown?.moves.orEmpty() else null
         }
 

@@ -97,6 +97,18 @@ class ChooseEntryLevelTest {
         }
 
     @Test
+    fun `only the 2-look level would skip an unfinished 2-look Stage`() {
+        val unlocked = listOf<ProgressEvent>(ProgressEvent.StageUnlocked(oll, t0))
+
+        fun skipping(events: List<ProgressEvent>) =
+            EntryLevel.entries.filter { oll in ChooseEntryLevel.wouldSkip(it, course, twoLook, events, emptyList(), thresholds) }
+
+        assertEquals(listOf(EntryLevel.TWO_LOOK), skipping(unlocked))
+        // A Stage already skipped is not skipped again, so choosing ends nothing there.
+        assertEquals(emptyList<EntryLevel>(), skipping(unlocked + skipped(listOf(oll))))
+    }
+
+    @Test
     fun `a failed attempt load reports Failed and writes nothing`() =
         runBlocking {
             val repo = Repo()

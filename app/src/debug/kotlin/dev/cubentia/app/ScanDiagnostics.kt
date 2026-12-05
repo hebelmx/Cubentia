@@ -59,14 +59,9 @@ object ScanDiagnostics {
     const val QUICK_SCAN_TIMINGS = true
 
     /**
-     * GH #409: debug builds may draw the continuous Quick Scan's detector peaks and fitted lattices over the preview
-     * (`QuickScanDebugView`, off until an adb broadcast turns it on); release builds no overlay.
-     */
-    const val QUICK_SCAN_DEBUG_VIEW = true
-
-    /**
      * GH #480: the compile switch of the detector's peak points over the continuous Quick Scan preview, drawn for the
-     * whole scan with no adb broadcast. The full debug view ([QUICK_SCAN_DEBUG_VIEW]) replaces them while it is on.
+     * whole scan with no adb broadcast. The full debug view (`QuickScanDebugView`, GH #409) replaces them while it is on.
+     * Only the debug camera source set reads it; release compiles no overlay at all (GH #498).
      */
     const val QUICK_SCAN_PEAK_POINTS = true
 

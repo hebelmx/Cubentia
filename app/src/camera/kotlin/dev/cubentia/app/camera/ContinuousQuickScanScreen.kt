@@ -1,6 +1,5 @@
 package dev.cubentia.app.camera
 
-import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -40,12 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
@@ -64,7 +60,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import dev.cubentia.app.content.ContentStrings
@@ -81,12 +76,6 @@ import dev.cubentia.domain.recognition.continuous.FaceSlot
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import dev.cubentia.domain.text.Text as ContentText
-
-/** GH #409: the debug overlay's detector peaks (filled dots sized by score); distinct from the outline highlight. */
-internal val DEBUG_PEAK_COLOR = Color(0xFF00E5FF)
-
-/** GH #409: the debug overlay's lattice cells (inlier filled, no peak a ring). */
-internal val DEBUG_LATTICE_COLOR = Color(0xFFFFEA00)
 
 /** Below this height (the compact window height class, AD-17) the two-pane panel pairs *Review and Correct* with *Enter colors instead*. */
 private val SHORT_PANEL_HEIGHT = WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
@@ -122,44 +111,9 @@ internal fun ContinuousQuickScanScreen(
                     path.close()
                     drawPath(path, highlight, style = Stroke(2.dp.toPx()))
                 }
-                state.debugOverlay?.let { debug ->
-                    // GH #409 (debug only): the fitted lattices, then the detector peaks over them.
-                    val cell = 4.dp.toPx()
-                    debug.lattices.forEach { lattice ->
-                        lattice.centers.forEachIndexed { i, c ->
-                            if (!c.x.inView() || !c.y.inView()) return@forEachIndexed
-                            val at = Offset(c.x.toFloat() * size.width, c.y.toFloat() * size.height)
-                            if (lattice.inliers.getOrElse(i) { false }) {
-                                drawCircle(DEBUG_LATTICE_COLOR, cell, at)
-                            } else {
-                                drawCircle(DEBUG_LATTICE_COLOR, cell, at, style = Stroke(1.5.dp.toPx()))
-                            }
-                        }
-                    }
-                    debug.peaks.forEach { peak ->
-                        if (!peak.viewX.inView() || !peak.viewY.inView()) return@forEach
-                        val radius = (1.5f + 2.5f * peak.score.coerceIn(0f, 1f)).dp.toPx()
-                        drawCircle(DEBUG_PEAK_COLOR, radius, Offset(peak.viewX.toFloat() * size.width, peak.viewY.toFloat() * size.height))
-                    }
-                }
             }
-            state.debugOverlay?.let { debug ->
-                // Numbers and fixed words only (AD-13); above the session recording's Rec control in the same corner.
-                debug.counts?.let { counts ->
-                    Text(
-                        counts,
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 4.dp, bottom = 56.dp)
-                            .background(Color.Black.copy(alpha = 0.6f))
-                            .padding(horizontal = 4.dp)
-                            .testTag("quickScan:debugCounts"),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-                debug.thumbnail?.let { thumbnail -> ModelInputThumbnailView(thumbnail, Modifier.align(Alignment.BottomEnd).padding(4.dp)) }
-            }
+            // GH #409 / GH #498: the debug build's frame views, above the outlines; nothing in any other build.
+            state.layer?.Draw(this)
             SecondaryButton(
                 actions.onClose,
                 Modifier
@@ -654,9 +608,6 @@ private val STACKED_NET_MIN_HEIGHT = 72.dp
 /** GH #415: the stacked preview's least height: *Close* and the torch at 48 dp with their 4 dp padding. */
 private val STACKED_CAMERA_MIN_HEIGHT = 56.dp
 
-/** Whether a view fraction lies on the visible preview. */
-private fun Double.inView() = this in 0.0..1.0
-
 /** GH #415: the stacked camera pane's height on a phone (below 600 dp wide), a share of the window height (unchanged). */
 private const val PHONE_CAMERA_HEIGHT_FRACTION = 0.34f
 
@@ -690,42 +641,6 @@ internal fun quickScanCameraHeight(
     } else {
         minOf(width * CAMERA_WIDTH_FRACTION, height * TABLET_CAMERA_HEIGHT_FRACTION)
     }
-
-/** GH #414: the thumbnail's side on screen. */
-private val DEBUG_INPUT_SIDE = 96.dp
-
-/**
- * GH #414 (debug only): the exact model input, drawn unsmoothed (nearest neighbour) so aliasing shows, its peaks as
- * dots, and its info line above it. Numbers and fixed words only (AD-13).
- */
-@Composable
-private fun ModelInputThumbnailView(
-    thumbnail: ModelInputThumbnail,
-    modifier: Modifier,
-) {
-    val image =
-        remember(thumbnail) {
-            Bitmap.createBitmap(thumbnail.pixels, thumbnail.size, thumbnail.size, Bitmap.Config.ARGB_8888).asImageBitmap()
-        }
-    Column(modifier, horizontalAlignment = Alignment.End) {
-        Text(
-            thumbnail.info,
-            Modifier
-                .background(Color.Black.copy(alpha = 0.6f))
-                .padding(horizontal = 4.dp)
-                .testTag("quickScan:debugInputInfo"),
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-        )
-        Canvas(Modifier.size(DEBUG_INPUT_SIDE).testTag("quickScan:debugInput")) {
-            val side = size.width.toInt()
-            drawImage(image, dstSize = IntSize(side, side), filterQuality = FilterQuality.None)
-            val scale = size.width / thumbnail.size
-            val radius = 1.5.dp.toPx()
-            thumbnail.peaks.forEach { p -> drawCircle(DEBUG_PEAK_COLOR, radius, Offset(p.x.toFloat() * scale, p.y.toFloat() * scale)) }
-        }
-    }
-}
 
 /**
  * The haptic of a Quick Scan [pulse] on Android [sdk]: a light tick, a confirm and a reject. `Confirm` and `Reject` do

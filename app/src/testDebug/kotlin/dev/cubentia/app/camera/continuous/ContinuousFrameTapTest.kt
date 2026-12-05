@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.ByteBuffer
+import java.util.Optional
 
 /**
  * Story 10.34: the neutral frame tap of the engine the module provides. [ContinuousScanEngine.record] attaches it; it then
@@ -98,7 +99,7 @@ class ContinuousFrameTapTest {
     @Test
     fun `a recording tap sees every frame, with the model input filled into its own buffer on the frames it asks for`() {
         val tap = RecordingTap()
-        val engine = ContinuousScanEngineModule.factory(detector(copies = true)).create()
+        val engine = ContinuousScanEngineModule.factory(detector(copies = true), Optional.empty()).create()
         engine.processFrame(frame(), 0, 0, 0)
         engine.record(tap)
         repeat(4) {
@@ -116,7 +117,7 @@ class ContinuousFrameTapTest {
     @Test
     fun `a frame the pipeline does not read is a skipped frame, never a stale snapshot`() {
         val tap = RecordingTap()
-        val engine = ContinuousScanEngineModule.factory(detector(copies = false)).create()
+        val engine = ContinuousScanEngineModule.factory(detector(copies = false), Optional.empty()).create()
         engine.record(tap)
         engine.processFrame(frame(), 0, 0, 0)
         engine.processFrame(frame(right = 0), 0, 0, 0)
@@ -129,7 +130,7 @@ class ContinuousFrameTapTest {
     @Test
     fun `reset detaches the tap and the default engine passes none`() {
         val tap = RecordingTap()
-        val factory = ContinuousScanEngineModule.factory(detector(copies = true))
+        val factory = ContinuousScanEngineModule.factory(detector(copies = true), Optional.empty())
         val engine = factory.create()
         engine.record(tap)
         engine.processFrame(frame(), 0, 0, 0)
@@ -146,7 +147,7 @@ class ContinuousFrameTapTest {
     @Test
     fun `the debug engine reports its per-stage timings over the frames it analysed`() {
         // GH #406: the module's engine takes the debug build's accumulator (forBuild) and delegates its run line.
-        val engine = ContinuousScanEngineModule.factory(detector(copies = false)).create()
+        val engine = ContinuousScanEngineModule.factory(detector(copies = false), Optional.empty()).create()
         engine.analyzerStart()
         engine.processFrame(frame(), 0, 0, 0)
         engine.analyzerEnd()
@@ -157,7 +158,7 @@ class ContinuousFrameTapTest {
 
     @Test
     fun `the module names the bundled model`() {
-        val factory = ContinuousScanEngineModule.factory(detector(copies = true))
+        val factory = ContinuousScanEngineModule.factory(detector(copies = true), Optional.empty())
         assertEquals(StickerCenterModelContract.MODEL_SHA256, factory.modelIdentity?.sha256)
         assertEquals(StickerCenterModelContract.MODEL_ASSET, factory.modelIdentity?.file)
         assertSame(ContinuousScanEngineModule.MODEL_IDENTITY, factory.modelIdentity)

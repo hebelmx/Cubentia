@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.FileNotFoundException
 import java.nio.ByteBuffer
+import java.util.Optional
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -107,7 +108,7 @@ class DetectorFailedRunAndCloseTest {
     @Test
     fun `the next scan after a failed run gets a new session and a new run of 30`() {
         val session = CountingStickerCenterSession()
-        val factory = ContinuousScanEngineModule.factory(session.detector)
+        val factory = ContinuousScanEngineModule.factory(session.detector, Optional.empty())
         // Closed first, and also opened before the old screen has closed its engine.
         listOf(true, false).forEach { closedFirst ->
             val old = factory.create()
@@ -133,7 +134,7 @@ class DetectorFailedRunAndCloseTest {
 
     @Test
     fun `a scan opened before the last engine closed does not inherit its run of failed frames`() {
-        val factory = ContinuousScanEngineModule.factory(CountingStickerCenterSession().detector)
+        val factory = ContinuousScanEngineModule.factory(CountingStickerCenterSession().detector, Optional.empty())
         val old = factory.create()
         repeat(limit - 1) { old.countFailedFrame() }
         val next = factory.create()
@@ -152,7 +153,7 @@ class DetectorFailedRunAndCloseTest {
                 loads++
                 throw FileNotFoundException(StickerCenterModelContract.MODEL_ASSET)
             }
-        val factory = ContinuousScanEngineModule.factory(detector)
+        val factory = ContinuousScanEngineModule.factory(detector, Optional.empty())
         val first = factory.create()
         // Every frame fails before the detector, so the model is first loaded in the next scan.
         repeat(limit) { first.countFailedFrame() }
@@ -184,7 +185,7 @@ class DetectorFailedRunAndCloseTest {
                     }
                 },
             )
-        val factory = ContinuousScanEngineModule.factory(detector)
+        val factory = ContinuousScanEngineModule.factory(detector, Optional.empty())
         val engine = factory.create()
         engine.processFrame(valid, 0, 0, 0)
         assertTrue(engine.detectorUnavailable)
@@ -201,7 +202,7 @@ class DetectorFailedRunAndCloseTest {
                 loads++
                 ByteBuffer.allocateDirect(16)
             }
-        val engine = ContinuousScanEngineModule.factory(detector).create()
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
         repeat(limit - 1) { engine.countFailedFrame() }
         assertFalse(engine.detectorUnavailable)
         engine.countFailedFrame()
@@ -227,7 +228,7 @@ class DetectorFailedRunAndCloseTest {
     @Test
     fun `the last engine's close closes the session and the next engine opens a new one`() {
         val session = CountingStickerCenterSession()
-        val factory = ContinuousScanEngineModule.factory(session.detector)
+        val factory = ContinuousScanEngineModule.factory(session.detector, Optional.empty())
         val first = factory.create()
         val second = factory.create()
         first.processFrame(valid, 0, 0, 0)
@@ -261,7 +262,7 @@ class DetectorFailedRunAndCloseTest {
     @Test
     fun `a reopened detector starts a new run of failed frames`() {
         val detector = CountingStickerCenterSession().detector
-        val factory = ContinuousScanEngineModule.factory(detector)
+        val factory = ContinuousScanEngineModule.factory(detector, Optional.empty())
         val first = factory.create()
         repeat(limit - 1) { first.countFailedFrame() }
         first.close()
@@ -283,7 +284,7 @@ class DetectorFailedRunAndCloseTest {
                 loads++
                 throw FileNotFoundException(StickerCenterModelContract.MODEL_ASSET)
             }
-        val factory = ContinuousScanEngineModule.factory(detector)
+        val factory = ContinuousScanEngineModule.factory(detector, Optional.empty())
         val engine = factory.create()
         engine.processFrame(valid, 0, 0, 0)
         engine.close()

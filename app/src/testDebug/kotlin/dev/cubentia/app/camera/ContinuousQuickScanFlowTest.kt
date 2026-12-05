@@ -1,6 +1,9 @@
 package dev.cubentia.app.camera
 
 import dev.cubentia.app.ScanRouteTest
+import dev.cubentia.app.camera.debugview.ContinuousDebugOverlay
+import dev.cubentia.app.camera.debugview.DebugLattice
+import dev.cubentia.app.camera.debugview.DebugPeak
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
@@ -434,13 +437,13 @@ class ContinuousQuickScanFlowTest {
                 "peaks=1 fitted=1 sampled=1 kept=1 tracked=1",
             )
         val shown = ContinuousQuickScanFlow().next(ContinuousFrame(snap, emptyList(), debug), 0)
-        assertEquals(debug, shown.debugOverlay)
+        assertEquals(debug, shown.layer)
         assertEquals(
             ContinuousDebugOverlay.SKIPPED,
-            shown.next(ContinuousFrame(snap, emptyList(), ContinuousDebugOverlay.SKIPPED), 0).debugOverlay,
+            shown.next(ContinuousFrame(snap, emptyList(), ContinuousDebugOverlay.SKIPPED), 0).layer,
         )
-        assertNull(shown.next(ContinuousFrame(snap, emptyList()), 0).debugOverlay)
-        assertNull(ContinuousQuickScanFlow().next(ContinuousFrame(snap, emptyList()), 0).debugOverlay)
+        assertNull(shown.next(ContinuousFrame(snap, emptyList()), 0).layer)
+        assertNull(ContinuousQuickScanFlow().next(ContinuousFrame(snap, emptyList()), 0).layer)
     }
 
     @Test fun conflictAndTwistKeepTheMapAndPulseOnlyOnTransition() {
@@ -521,7 +524,7 @@ class ContinuousQuickScanFlowTest {
         var after = before
         repeat(4) { after = after.next(ContinuousFrame(three, listOf(rect(0.5, 0.5)), null, cubeSpacingPx = 10.0), 5_000, false) }
         assertEquals(before.outlines, after.outlines)
-        assertEquals(before.debugOverlay, after.debugOverlay)
+        assertEquals(before.layer, after.layer)
         assertEquals(before.framingShown to before.framingRun, after.framingShown to after.framingRun)
         assertEquals(before.moveCloserShown to before.moveCloserRun, after.moveCloserShown to after.moveCloserRun)
         assertEquals(three, after.snapshot)

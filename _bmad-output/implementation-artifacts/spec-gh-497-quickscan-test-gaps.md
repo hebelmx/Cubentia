@@ -150,6 +150,10 @@ Patches below that concern the two-face colour rule were later removed with that
 2026-12-03: two items stay open (partial-anchor off-REF turn; image replay, which fails on 27 of 35 recorded sessions). The
 others are met. Records: `docs/evidence/gh-497/README.md`, `docs/evidence/10-34/image-replay-emulator.md`.
 
+Update 2026-12-05: the image replay is resolved (`docs/evidence/10-34/image-replay-emulator.md`); the partial-anchor
+off-REF turn was closed as not planned by the product owner on 2026-12-03, and the 402, 401 (two) and 405 synthetic
+items on 2026-12-05 (GH #497 comments).
+
 ## Auto Run Result
 
 **Summary.** Nine in-scope items of GH #497 are met by code, tests or recorded evidence (for the std-cube guard, its JVM

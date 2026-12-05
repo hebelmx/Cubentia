@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class QuickCheckSessionTest {
@@ -618,12 +619,17 @@ class QuickCheckSessionTest {
         assertNull(restyle(undone).observed)
     }
 
-    @Test fun `a style change drops a pending capture and its re-offer`() {
+    @Test fun `a style change drops a pending capture and offers a Learner's one again`() {
         val pending = requested(physicalPlayback())
         val effect = pending.pendingQuickCheck!!
+        assertTrue(effect.byLearner)
         val after = restyle(pending)
         assertNull(after.pendingQuickCheck)
-        assertNull(restyle(pending.copy(quickCheckRetry = Text("msg.quick-check.stale"))).quickCheckRetry)
+        assertEquals(Text("msg.quick-check.stale"), after.quickCheckRetry)
+        assertNull(restyle(pending.copy(pendingQuickCheck = effect.copy(byLearner = false))).quickCheckRetry)
+        // A re-offer with no capture behind it goes with the old Solution.
+        val offered = pending.copy(pendingQuickCheck = null, quickCheckRetry = Text("msg.quick-check.stale"))
+        assertNull(restyle(offered).quickCheckRetry)
         val late =
             after.after(SessionEvent.QuickCheckObserved(effect.effectId, effect.revision, PhysicalObservation.Full(PLAYBACK_START), T0))
         assertEquals(after.copy(lastDiscarded = late.lastDiscarded), late)
