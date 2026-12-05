@@ -18,6 +18,8 @@ import dev.cubentia.domain.tutor.ProgressEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -158,6 +160,34 @@ class PlacementFlowViewModel private constructor(
         if (write == EntryLevelWrite.Idle || write == EntryLevelWrite.Saving) return null
         mutableEntryLevelWrite.value = EntryLevelWrite.Idle
         return write
+    }
+
+    private val mutableUnsavedCheckPass = MutableStateFlow<List<StageId>>(emptyList())
+
+    /** The Stages of passed skip-ahead checks whose write failed (GH #556); empty when none. Kept by [reset]. */
+    val unsavedCheckPass = mutableUnsavedCheckPass.asStateFlow()
+
+    /**
+     * Runs the write [save] that ends a skip-ahead check in this view model's scope, so recreating the Activity never
+     * cancels it (GH #556); a false result keeps the [passed] Stages in [unsavedCheckPass].
+     */
+    fun endCheck(
+        passed: List<StageId>,
+        save: suspend () -> Boolean,
+    ) {
+        viewModelScope.launch {
+            if (!succeeded(save)) mutableUnsavedCheckPass.update { (it + passed).distinct() }
+        }
+    }
+
+    /** Runs [save] for the [unsavedCheckPass] Stages, which leave it unless the write fails again. */
+    fun retryCheckPass(save: suspend (List<StageId>) -> Boolean) {
+        val passed = mutableUnsavedCheckPass.getAndUpdate { emptyList() }
+        if (passed.isNotEmpty()) endCheck(passed) { save(passed) }
+    }
+
+    fun dismissUnsavedCheckPass() {
+        mutableUnsavedCheckPass.value = emptyList()
     }
 
     private suspend fun succeeded(save: suspend () -> Boolean): Boolean =

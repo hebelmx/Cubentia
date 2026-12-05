@@ -56,6 +56,7 @@ import dev.cubentia.application.session.SessionEvent
 import dev.cubentia.application.session.SessionKind
 import dev.cubentia.application.session.SyncState
 import dev.cubentia.application.usecase.StagePractice
+import dev.cubentia.application.usecase.TwoLookPractice
 import dev.cubentia.domain.content.CaseSet
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
@@ -64,6 +65,7 @@ import dev.cubentia.domain.content.FaceletString
 import dev.cubentia.domain.content.FaceletStringResult
 import dev.cubentia.domain.content.Lesson
 import dev.cubentia.domain.content.LessonId
+import dev.cubentia.domain.content.StageId
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
@@ -179,6 +181,11 @@ class AppShellEntryLevelTest {
             override fun courseSkipCheckLesson(): Lesson {
                 val scrambled = CubeState.SOLVED.apply(FaceTurn(Face.U, Turn.CLOCKWISE))
                 return super.courseSkipCheckLesson().copy(entryState = FaceletString.encode(scrambled.toFacelets()))
+            }
+
+            override fun skipCheckLesson(stageId: StageId): Lesson {
+                val scrambled = CubeState.SOLVED.apply(FaceTurn(Face.U, Turn.CLOCKWISE))
+                return super.skipCheckLesson(stageId).copy(entryState = FaceletString.encode(scrambled.toFacelets()))
             }
         }
 
@@ -1184,7 +1191,128 @@ class AppShellEntryLevelTest {
         rule.waitUntil(5_000) { host.state.value.kind == null }
     }
 
+    // GH #556: a Stage's own check, over a live Lesson.
+
+    private fun openStageCheckOverALiveLesson(stage: Int): Lesson {
+        val lesson = openLiveLesson()
+        show(welcome = false)
+        rule.onNodeWithTag("learn:stage:${bundle.stages[stage].id.value}").performScrollTo().performClick()
+        rule.onNodeWithTag("stageDetail:skipCheck").performScrollTo().performClick()
+        waitForTag("lesson")
+        rule.waitUntil(5_000) { host.state.value.kind == SessionKind.PRACTICE }
+        return lesson
+    }
+
+    @Test
+    fun `closing a Stage check resumes the live Lesson from its Checkpoint`() {
+        val lesson = openStageCheckOverALiveLesson(1)
+        rule.onNodeWithTag("lesson:close").performClick()
+        waitForTag("stageDetail")
+        assertResumed(lesson)
+    }
+
+    @Test
+    fun `system Back from a Stage check resumes the live Lesson`() {
+        val lesson = openStageCheckOverALiveLesson(1)
+        rule.runOnIdle { back.onBackPressed() }
+        waitForTag("stageDetail")
+        assertResumed(lesson)
+    }
+
+    private fun passTheStageCheck() {
+        rule.onNodeWithTag("moveKey:U'").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("lesson:next").performClick()
+        waitForTag("stageDetail")
+    }
+
+    @Test
+    fun `passing another Stage's check resumes the live Lesson`() {
+        val lesson = openStageCheckOverALiveLesson(1)
+        passTheStageCheck()
+        rule.waitUntil(5_000) { events.any { it is ProgressEvent.StageSkippedByCheck } }
+        assertResumed(lesson)
+    }
+
+    @Test
+    fun `passing the live Lesson's own Stage check does not resume it`() {
+        openStageCheckOverALiveLesson(0)
+        passTheStageCheck()
+        rule.waitUntil(5_000) { events.any { it is ProgressEvent.StageSkippedByCheck } }
+        rule.waitForIdle()
+        assertNull(host.state.value.kind)
+    }
+
+    @Test
+    fun `a passed check that cannot be saved says so and Try again saves it`() {
+        openStageCheckOverALiveLesson(0)
+        failWrite = true
+        passTheStageCheck()
+        waitForTag("skipCheck:saveFailed")
+        assertTrue(events.none { it is ProgressEvent.StageSkippedByCheck })
+        // The Lesson the check replaced is back while the pass is unsaved.
+        rule.waitUntil(5_000) { host.state.value.kind == SessionKind.LESSON }
+        failWrite = false
+        rule.onNodeWithTag("skipCheck:retry").performClick()
+        rule.waitUntil(5_000) { events.any { it is ProgressEvent.StageSkippedByCheck } }
+        waitGone("skipCheck:saveFailed")
+        // As if the first write had succeeded: the skipped Stage's Lesson does not stay live.
+        rule.waitUntil(5_000) { host.state.value.kind == null }
+    }
+
+    @Test
+    fun `a passed whole-Course check that cannot be saved can be given up`() {
+        failWrite = true
+        show()
+        openPickerFromWelcome()
+        rule.onNodeWithTag("entryLevel:check").performClick()
+        waitForTag("lesson")
+        rule.onNodeWithTag("moveKey:U'").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("lesson:next").performClick()
+        waitForTag("skipCheck:saveFailed")
+        rule.onNodeWithTag("skipCheck:dismiss").performClick()
+        waitGone("skipCheck:saveFailed")
+        assertTrue(events.isEmpty())
+    }
+
+    // GH #556: what the picker ends without the check's 2-look line.
+
+    @Test
+    fun `with a live 2-look Lesson only the 2-look level says it ends it`() {
+        openLiveLesson(SessionKind.TWO_LOOK)
+        show(welcome = false)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:twoLook:endsLesson").assertTextEquals("Choosing this ends your open lesson.")
+        rule.onNodeWithTag("entryLevel:beginner:endsLesson").assertDoesNotExist()
+        rule.onNodeWithTag("entryLevel:firstTwoLayers:endsLesson").assertDoesNotExist()
+    }
+
+    @Test
+    fun `with a live Course Lesson no level or practice line shows`() {
+        openLiveLesson()
+        show(welcome = false)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:twoLook:endsLesson").assertDoesNotExist()
+        rule.onNodeWithTag("entryLevel:checkEndsLesson").assertDoesNotExist()
+    }
+
+    @Test
+    fun `with a live practice the picker says the check ends it`() {
+        val practice = TwoLookPractice.lessonAt(SCRAMBLE_STATE)
+        onMain {
+            host.restore(bundle)
+            host.dispatch { SessionEvent.PracticeStarted(practice, bundle.tutorConfig, it) }
+        }
+        show(welcome = false)
+        openPickerFromLearn()
+        rule.onNodeWithTag("entryLevel:checkEndsLesson").assertTextEquals("Starting the check ends your open practice.")
+        rule.onNodeWithTag("entryLevel:twoLook:endsLesson").assertDoesNotExist()
+    }
+
     private companion object {
+        val SCRAMBLE_STATE = FaceletString.encode(CubeState.SOLVED.apply(FaceTurn(Face.R, Turn.CLOCKWISE)).toFacelets())
+
         const val SCRAMBLE = "R2 U' F L2 D B' R U2 B2 D' L F2 U' R2 D2 L' B U2"
     }
 }

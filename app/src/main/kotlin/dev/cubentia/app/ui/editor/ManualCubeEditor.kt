@@ -158,8 +158,8 @@ internal val LocalTurnSearchDispatcher = staticCompositionLocalOf<CoroutineDispa
  * As a fallback, a wider class still gets one-face mode whenever the available width cannot give
  * every net sticker a [Spacing.touchMin] cell.
  *
- * The turn search runs on [LocalTurnSearchDispatcher]; while a paint waits for it nothing turns, no problem shows and
- * **Accept** is disabled, and a turn is reported to [onChange] again. [resume] puts a reopened editor back where
+ * The turn search runs on [LocalTurnSearchDispatcher]; while a paint waits for it nothing turns, no problem shows,
+ * further paints are ignored (a tap may still select a sticker) and **Accept** is disabled, and a turn is reported to [onChange] again. [resume] puts a reopened editor back where
  * [onResume] last said it was. A new [initial], [initialSet], [fresh] or [seeded] starts the editor over.
  *
  * A [seeded] entry (GH #321: a Solve-tab scan fell back here) draws every sticker not in [initialSet] as the review
@@ -238,6 +238,9 @@ fun ManualCubeEditor(
 
             // Palette and sticker taps are ignored while the transition runs.
             fun inTransition() = onePerFace && transition.running(state.face)
+
+            // A paint on a grid that may still turn would land unturned and drop the pending turn (GH #556).
+            fun paintHeld() = inTransition() || state.awaitingTurn
             // [face] is the one face to draw (null: the full net); an [outgoing] face fades out and takes no taps.
             val net: @Composable (Modifier, Int?, Boolean) -> Unit = { netModifier, face, outgoing ->
                 StickerReviewNet(
@@ -256,7 +259,7 @@ fun ManualCubeEditor(
                                 state.select(index)
                             }
 
-                            ManualCubeEditorState.isEditable(index) -> {
+                            !paintHeld() && ManualCubeEditorState.isEditable(index) -> {
                                 state.paintAt(index, locked)
                                 report()
                                 if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
@@ -293,7 +296,7 @@ fun ManualCubeEditor(
             FaceDoneLine(state.faceDone, faceNames, strings, "editor:faceDone")
             // Wraps onto more rows when a narrow window cannot fit all six touch-sized swatches (AD-17).
             PaintPalette(paint, style, strings, Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally)) { color ->
-                if (state.selected != null && !inTransition()) {
+                if (state.selected != null && !paintHeld()) {
                     val from = state.face
                     state.paint(color)
                     if (onePerFace) transition.start(from, state.face)

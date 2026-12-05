@@ -22,6 +22,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.cubentia.app.camera.CameraModule
 import dev.cubentia.app.camera.GuidedScanActivity
+import dev.cubentia.app.camera.GuidedScanFlow
 import dev.cubentia.app.camera.GuidedScanPhase
 import dev.cubentia.app.camera.GuidedScanViewModel
 import dev.cubentia.app.camera.ScanFrameSource
@@ -268,6 +269,30 @@ class GuidedScanCloseRouteTest {
         }
 
     @Test fun backDuringTheLastFaceFreezeIsIgnoredAndTheReviewShows() = ignoredInTheLastFreeze { back(it) }
+
+    // GH #556: nor does *Enter colors instead* leave for the Editor past the held review.
+    @Test fun enterColorsDuringTheLastFaceFreezeIsIgnoredAndTheReviewShows() =
+        ignoredInTheLastFreeze { rule.onNodeWithTag("scanEnterColors").performClick() }
+
+    // GH #556: the camera failing under a viewfinder never costs the faces already captured.
+    @Test fun enterColorsOnTheCameraUnavailableCardCarriesTheCapturedFaces() =
+        withMain(Caller.SOLVE) { main ->
+            val started = launch(Caller.SOLVE, main)
+            withScan(started) { scan ->
+                captureFaces(scan, 2)
+                val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+                val expected = checkNotNull(GuidedScanFlow.fallbackStickers(vm.phase, vm.saved))
+                rule.runOnIdle { camera.fail() }
+                rule.waitForIdle()
+                rule.onNodeWithTag("scanUnavailable").assertIsDisplayed()
+                rule.onNodeWithTag("scanEnterColors").assertDoesNotExist()
+                rule.onNodeWithText("Enter colors instead").performClick()
+                rule.waitForIdle()
+                val result = shadowOf(scan.get())
+                val outcome = ScanFlowContract.decode(result.resultCode, result.resultIntent)
+                assertEquals(ScanOutcome.FellBackToEditor(expected), outcome)
+            }
+        }
 
     private fun ignoredInTheLastFreeze(leave: (ActivityController<GuidedScanActivity>) -> Unit) =
         withMain(Caller.SOLVE) { main ->

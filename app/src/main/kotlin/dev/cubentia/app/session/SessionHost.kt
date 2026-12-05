@@ -329,20 +329,36 @@ class SessionHost internal constructor(
     }
 
     /**
-     * Ends the whole-Course skip-ahead check (GH #503): records the [passed] Stages, if any, then reopens the Lesson
-     * the check replaced from its Checkpoint, unless the pass skipped that Lesson's Stage.
+     * Ends a skip-ahead check, of one Stage or of the whole Course (GH #503, #556): records the [passed] Stages, if any,
+     * then reopens the Lesson the check replaced from its Checkpoint, unless the pass skipped that Lesson's Stage. False
+     * when the pass could not be saved; the Lesson then reopens, and [retryCheckPass] writes the pass again.
      */
     suspend fun endCheck(
         bundle: ContentBundle,
         passed: List<StageId> = emptyList(),
-    ) {
+    ): Boolean {
         withContext(confined) {
             contentRevision = bundle.contentRevision
             stages = bundle.stages
         }
         endSession()
-        if (passed.isNotEmpty()) passSkipCheck(passed, bundle.stages)
+        val saved = passed.isEmpty() || passSkipCheck(passed, bundle.stages)
         if (!state.value.isActive) resumeCheckpoint(bundle)
+        return saved
+    }
+
+    /**
+     * Writes a pass [endCheck] could not save (GH #556). Once saved, a live Lesson in a [passed] Stage (the one the
+     * failed check reopened) ends, as it would not have reopened had the first write succeeded.
+     */
+    suspend fun retryCheckPass(
+        bundle: ContentBundle,
+        passed: List<StageId>,
+    ): Boolean {
+        if (!passSkipCheck(passed, bundle.stages)) return false
+        val live = state.value
+        if (live.kind?.isTaught == true && live.lesson?.stageId in passed) endSession()
+        return true
     }
 
     /** Whether the current epoch skips [stageId] at or after [savedAt] (epoch milliseconds). */
