@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-05-2026 13:15'
+last_updated: '12-05-2026 14:35'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -3453,7 +3453,7 @@ action_items:
       ContinuousImageReplayDeviceTest.kt:116)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Resolved 2026-12-05 (GitHub #497): image replay passes on all 42 replayed sessions on the emulator; 11 sessions of build b7db0fe5 are excluded with the reason; evidence docs/evidence/10-34/image-replay-emulator.md"
     ref: "_bmad-output/implementation-artifacts/spec-10-34-record-and-replay-a-continuous-quick-scan-session-in-the-dev.md"
   - id: "issue-404-deferred-close-stale-model-input"
     epic: 10
@@ -3523,7 +3523,7 @@ action_items:
       deferred from #402, ContinuousFaceletMapper.kt:139)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-05; GitHub #497): was deferred after the release (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-402-bound-mapper-per-frame-cost.md"
   - id: "issue-403-deferred-null-fill-path-untested"
     epic: 10
@@ -3575,7 +3575,7 @@ action_items:
       (low, device-only; ContinuousFaceletMapper.kt)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-05; GitHub #497): was deferred after the release (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-std-cube-offref-guard-off"
     epic: 10
@@ -3587,7 +3587,7 @@ action_items:
       (low, device-only; ContinuousFaceletMapper.kt)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-05; GitHub #497): was deferred after the release (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-offref-turn"
     epic: 10
@@ -3599,7 +3599,7 @@ action_items:
       twistStickerPrototypes)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-03; GitHub #497): the fix tried was riskier than the miss"
     ref: "_bmad-output/implementation-artifacts/spec-gh-401-edge-row-finger-false-twist.md"
   - id: "issue-401-deferred-partial-anchor-untested"
     epic: 10
@@ -3628,7 +3628,7 @@ action_items:
       (low; deferred from #405, UnreadSlotDiagnosticsTest.kt)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #497 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-05; GitHub #497): was deferred after the release (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-405-unread-slot-diagnostics.md"
   - id: "issue-411-deferred-parity-sessions-miss-d1-d4"
     epic: 10
@@ -4432,3 +4432,9 @@ action_items:
     status: done
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-04-recognize-case-grid-scan.md"
     resolution: "2026-12-05, triage pass 3: deferred to GitHub #559; tracked there."
+  - id: "issue-497-deferred-lattice-snap-device-scan"
+    epic: 10
+    action: "No physical-device Quick Scan has run with the 2^-20 px peak snapping in FaceLatticeFitter; 35 refitted frames with a different face set and 61 unreproduced frames were not compared through the mapper (medium, unverified)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/10-34/image-replay-emulator.md"

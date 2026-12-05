@@ -29,6 +29,11 @@ object FaceLatticeFitter {
             Point2D(-0.5, 2.5),
         )
 
+    /** GH #497: peak coordinates are fitted on a grid of this many steps per pixel; see [snapped]. */
+    private const val SNAP_STEPS_PER_PX = 1_048_576.0
+
+    /** GH #497: puts the borders between grid steps away from the binary fractions a quantised decoder emits. */
+    private const val SNAP_OFFSET = 1.0 / 3.0
     private const val FULL_SPAN_MASK = 7
     private const val SEED_SCORE_THRESHOLD = 0.45
 
@@ -74,7 +79,7 @@ object FaceLatticeFitter {
         if (priorQuads.isNotEmpty() && validPriors.size != priorQuads.size) return emptyList()
 
         val n = peaks.size
-        val points = peaks.map { it.point }
+        val points = peaks.map { snapped(it.point) }
         val scores = DoubleArray(n) { peaks[it].score }
 
         // Scale estimation strictly over seed peaks (score >= 0.45)
@@ -179,6 +184,18 @@ object FaceLatticeFitter {
         }
         return faces
     }
+
+    /**
+     * GH #497: peaks come from a quantised heatmap, so neighbour distances and the errors of a face's four quarter turns
+     * often tie exactly, and rounding then decides the search order and which sticker is cell 0. The same peaks after a
+     * coordinate round trip differ by about 1e-13 px, which broke those ties differently. Snapping them first makes such
+     * copies bit-identical, so the fit is the same.
+     */
+    private fun snapped(p: Point2D): Point2D =
+        Point2D(
+            floor(p.x * SNAP_STEPS_PER_PX + SNAP_OFFSET) / SNAP_STEPS_PER_PX,
+            floor(p.y * SNAP_STEPS_PER_PX + SNAP_OFFSET) / SNAP_STEPS_PER_PX,
+        )
 
     private data class Candidate(
         val primaryScore: Int,
