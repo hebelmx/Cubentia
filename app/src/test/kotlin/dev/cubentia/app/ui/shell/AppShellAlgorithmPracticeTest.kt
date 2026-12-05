@@ -184,7 +184,7 @@ class AppShellAlgorithmPracticeTest {
                     quickCheck = QuickCheckCapture { started += it },
                     solveFlow = solveFlow,
                     solutionStyles = styles,
-                    onRecognize = if (recognize) ({ _ -> }) else null,
+                    onRecognize = if (recognize) ({}) else null,
                     recognizeFlow = recognizeFlow,
                 )
             }

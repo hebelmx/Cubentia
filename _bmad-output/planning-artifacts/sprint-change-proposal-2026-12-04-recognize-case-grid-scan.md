@@ -62,6 +62,7 @@ No corner model is needed for this button. The button ships in the release build
 - Given unsolved first two layers or a solved last layer, then the app says so.
 - Given a live solve or lesson session, when a recognition runs, then the session is unchanged.
 - Given a cancelled scan, a denial or *Enter colors instead*, then the Library or the Manual Cube Editor shows, and a result still being computed never replaces the editor.
+- Given an accepted cube whose result is still being computed, then "Finding your case…" shows with *Close* (open item #505, due before the flag was raised).
 - Given release or benchmark, then no corner model or corner source set is composed, `CAMERA` stays the only runtime permission and the release stays below 30,000,000 bytes.
 
 ### Architecture

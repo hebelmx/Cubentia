@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cubentia.app.content.CatalogState
@@ -37,7 +39,7 @@ fun RecognizeScreen(
     phase: RecognizePhase,
     catalog: CatalogState.Ready,
     flow: RecognizeFlowViewModel,
-    onScan: (Int) -> Unit,
+    onScan: () -> Unit,
     onPlacement: (() -> Unit)?,
     placementBeta: Boolean,
     onOpen: (AlgorithmId, Boolean) -> Unit,
@@ -56,6 +58,10 @@ fun RecognizeScreen(
         when (phase) {
             RecognizePhase.Idle -> {
                 Unit
+            }
+
+            RecognizePhase.Evaluating -> {
+                Text(text("msg.recognize.working"), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
 
             is RecognizePhase.Editing -> {
@@ -96,7 +102,7 @@ fun RecognizeScreen(
                             text("msg.recognize.several", mapOf("n" to recognition.caseIds.size)),
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        Button(onClick = { onScan(1) }) { Text(text("btn.recognize.scan-another-angle")) }
+                        Button(onClick = onScan) { Text(text("btn.recognize.scan-another-angle")) }
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(cases.filter { it.id in recognition.caseIds }, key = { it.id.value }) { case ->
                                 primaries[case.id]?.let { algorithm ->
@@ -113,7 +119,7 @@ fun RecognizeScreen(
 
                     Recognition.NoFit -> {
                         Text(text("msg.recognize.no-fit"))
-                        Button(onClick = { onScan(2) }) { Text(text("btn.recognize.scan-another-angle")) }
+                        Button(onClick = onScan) { Text(text("btn.recognize.scan-another-angle")) }
                         SecondaryButton(onClick = flow::reset) { Text(text("btn.recognize.browse-library")) }
                     }
 

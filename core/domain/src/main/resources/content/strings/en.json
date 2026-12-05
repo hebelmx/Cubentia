@@ -9,6 +9,7 @@
   "msg.recognize.turn-yellow-up": "Turn the cube so yellow is on top.",
   "msg.recognize.keep-yellow-up": "Keep yellow on top.",
   "msg.recognize.same-corner": "That looks like the same corner — turn the cube halfway so the opposite corner faces you.",
+  "msg.recognize.working": "Finding your case…",
   "msg.recognize.match": "{case} · {family}",
   "msg.recognize.several": "This could be one of {n} cases",
   "msg.recognize.no-fit": "I couldn't match this to a case. Try another angle or better light.",

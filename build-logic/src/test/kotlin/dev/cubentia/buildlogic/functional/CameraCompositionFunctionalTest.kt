@@ -87,14 +87,16 @@ class CameraCompositionFunctionalTest {
     }
 
     @Test
-    fun `the real 0_11_0 release composes Guided camera and continuous Quick Scan without corner_keypoints`() {
+    fun `the real release composes Guided camera and continuous Quick Scan without corner_keypoints`() {
         val f = fixture("release-0-11-0")
         // The app's own camera manifest, so its uses-feature declarations are checked as merged.
         f.write("src/camera/AndroidManifest.xml", File("../app/src/camera/AndroidManifest.xml").readText())
         f.build(
             "mergeReleaseAssets",
+            "mergeBenchmarkAssets",
             "checkReleaseMergedManifest",
             "checkReleaseCameraClasspath",
+            "checkBenchmarkCameraClasspath",
             "writePrivacyFacts",
             "generateReleaseBuildConfig",
         )
@@ -118,13 +120,15 @@ class CameraCompositionFunctionalTest {
                 .single { it.name == "BuildConfig.java" }
                 .readText()
         assertTrue(
-            "QUICK_SCAN=BETA,PLACEMENT=BETA,CASE_RECOGNITION=OFF,TEST_ME=BETA,CAMERA_SCAN=GA,ADAPTIVE_ASSISTANCE=GA" in buildConfig,
+            "QUICK_SCAN=BETA,PLACEMENT=BETA,CASE_RECOGNITION=GA,TEST_ME=BETA,CAMERA_SCAN=GA,ADAPTIVE_ASSISTANCE=GA" in buildConfig,
             buildConfig,
         )
         assertTrue("DEBUG_CAMERA_MARKER" !in manifest && "FOREGROUND_SERVICE" !in manifest, manifest)
         val assets = mergedAssets(f, "release")
         assertTrue("sticker_centers_v2_int8.tflite" in assets, assets.toString())
         assertFalse("corner_keypoints.tflite" in assets, assets.toString())
+        val benchmark = mergedAssets(f, "benchmark")
+        assertFalse("corner_keypoints.tflite" in benchmark, benchmark.toString())
         val facts = f.projectDir.resolve("docs/privacy-facts.json").readText()
         assertTrue("\"schemaVersion\": 2," in facts && "\"cameraFramesLeaveDevice\": false," in facts, facts)
     }
@@ -234,15 +238,25 @@ class CameraCompositionFunctionalTest {
     }
 
     @Test
-    fun `CASE_RECOGNITION alone ships corner_keypoints without sticker_centers`() {
+    fun `CASE_RECOGNITION alone ships no model or LiteRT in release while debug keeps corner_keypoints`() {
         val f = fixture("case-only")
-        cameraOffRelease(f, raised = """+ ("CAMERA_SCAN" to "BETA") + ("CASE_RECOGNITION" to "BETA")""")
-        f.build("mergeReleaseAssets", "checkReleaseMergedManifest", "checkReleaseCameraClasspath", "checkReleaseShadowReader")
+        cameraOffRelease(f, raised = """+ ("CAMERA_SCAN" to "BETA") + ("CASE_RECOGNITION" to "GA")""")
+        f.build(
+            "mergeReleaseAssets",
+            "mergeDebugAssets",
+            "checkReleaseMergedManifest",
+            "checkReleaseCameraClasspath",
+            "checkReleaseShadowReader",
+            "checkDebugCameraClasspath",
+        )
         val deps = f.build("dependencies", "--configuration", "releaseRuntimeClasspath").output
-        assertTrue("com.google.ai.edge.litert:litert:1.0" in deps, deps)
+        assertTrue("androidx.camera:camera-camera2:1.0" in deps, deps)
+        assertTrue("com.google.ai.edge.litert:" !in deps, deps)
         val assets = mergedAssets(f, "release")
-        assertTrue("corner_keypoints.tflite" in assets, assets.toString())
+        assertFalse("corner_keypoints.tflite" in assets, assets.toString())
         assertFalse("sticker_centers_v2_int8.tflite" in assets, assets.toString())
+        val debug = mergedAssets(f, "debug")
+        assertTrue("corner_keypoints.tflite" in debug, debug.toString())
     }
 
     @Test

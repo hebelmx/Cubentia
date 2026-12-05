@@ -3524,7 +3524,7 @@ So that I can look up the right Algorithm in the released app.
 
 **Given** a cancelled scan, a camera denial or *Enter colors instead*
 **When** the scan returns
-**Then** the Library or the Manual Cube Editor shows, and an earlier input still being evaluated never replaces the editor
+**Then** the Library or the Manual Cube Editor shows, and an earlier input still being evaluated never replaces the editor; while an accepted cube is evaluated a working line shows (#505)
 
 **Given** release or benchmark
 **When** built

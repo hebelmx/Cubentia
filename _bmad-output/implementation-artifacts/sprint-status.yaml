@@ -168,11 +168,11 @@ development_status:
   10-23-a-shadow-sticker-reader-runs-beside-the-kotlin-reads: done
   epic-10-retrospective: optional
 
-  epic-11: in-progress
+  epic-11: done
   11-1-quick-scan-from-two-corners: done
   11-2-start-the-course-from-my-cube-placement: done
   11-3-recognize-an-oll-pll-case: done
-  11-4-recognize-case-from-the-guided-6-face-scan: ready-for-dev
+  11-4-recognize-case-from-the-guided-6-face-scan: done
   epic-11-retrospective: done
 
   epic-12: in-progress
@@ -1768,7 +1768,7 @@ action_items:
       (medium; deferred from 10.18, build-logic/src/main/kotlin/dev/cubentia/buildlogic/ReleaseConventionPlugin.kt:228)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): LiteRtCornerDetector compiles only when CASE_RECOGNITION is above OFF (FeatureFlagLevels.kt:17); it is OFF in 0.11.0; minified app code covered by the release011 profile and release-APK smoke test; docs/evidence/12-18/action-item-triage.md:202."
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): LiteRtCornerDetector compiles only when CASE_RECOGNITION is above OFF (FeatureFlagLevels.kt:17); it is OFF in 0.11.0; minified app code covered by the release011 profile and release-APK smoke test; docs/evidence/12-18/action-item-triage.md:202. Still holds after Story 11.4 (2026-12-04): CASE_RECOGNITION is GA, but LiteRtCornerDetector and corner_keypoints.tflite are composed only into debug and cornerR8, never release or benchmark (FeatureFlagLevels.cornerModelBuildTypes; CameraCompositionFunctionalTest)."
     ref: "_bmad-output/implementation-artifacts/spec-10-18-quick-scan-finds-the-cube-s-real-edges-and-corners.md"
   - id: "epic-10-deferred-10.18-litert-init-failure-silent"
     epic: 10
@@ -1778,7 +1778,7 @@ action_items:
       the app-lifetime Interpreter (low, Learner-visible; deferred from 10.18, app/src/camera/corner/kotlin/dev/cubentia/app/camera/corner/LiteRtCornerDetector.kt:60)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Targets retired two-corner Quick Scan; corner detector gated on CASE_RECOGNITION (OFF in 0.11.0); docs/evidence/12-18/action-item-triage.md:203."
+    resolution: "Obsolete (Story 12.18 pass 2b, 2026-12-02): Targets retired two-corner Quick Scan; corner detector gated on CASE_RECOGNITION (OFF in 0.11.0); docs/evidence/12-18/action-item-triage.md:203. Still holds after Story 11.4 (2026-12-04): CASE_RECOGNITION is GA, but LiteRtCornerDetector and corner_keypoints.tflite are composed only into debug and cornerR8, never release or benchmark (FeatureFlagLevels.cornerModelBuildTypes; CameraCompositionFunctionalTest)."
     ref: "_bmad-output/implementation-artifacts/spec-10-18-quick-scan-finds-the-cube-s-real-edges-and-corners.md"
   - id: "epic-10-deferred-10.17-freeze-tap-untested"
     epic: 10
@@ -4068,7 +4068,7 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"
   - id: "issue-505-deferred-recognize-matcher-build-window"
     epic: 12
-    action: "While the first Recognize matcher builds there is no busy state, a late result can overwrite a scanDenied or editor fallback, and the first result is not timed on a device; fix before CASE_RECOGNITION is raised (low; #505)"
+    action: "The first Recognize result of a loaded catalog is not timed on a device (recognize run elapsedMs in debug); it waits for the matcher build (low; #505). Fixed in Story 11.4, before CASE_RECOGNITION was raised: a working line shows while it waits (RecognizePhase.Evaluating), and opening the editor drops the waiting input so a late result never replaces it (RecognizeFlowViewModelTest)"
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/implementation-artifacts/spec-gh-505-recognize-followups.md"

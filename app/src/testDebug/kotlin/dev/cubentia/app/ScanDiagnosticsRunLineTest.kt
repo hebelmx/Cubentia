@@ -77,6 +77,17 @@ class ScanDiagnosticsRunLineTest {
         assertTrue(lines[3], lines[3].startsWith("recognize run elapsedMs=- outcome=EDITOR case=- candidates=- captures=- "))
     }
 
+    @Test fun `a cancelled Guided Scan and its editor fallback each log one recognize run line`() {
+        val flow = RecognizeFlowViewModel()
+        flow.onScanOutcome(ScanOutcome.Cancelled)
+        val cancelled = runs("recognize").single()
+        assertTrue(cancelled, cancelled.startsWith("recognize run elapsedMs=- outcome=CANCELLED case=- candidates=- captures=- "))
+        ShadowLog.clear()
+        flow.onScanOutcome(ScanOutcome.FellBackToEditor())
+        val editor = runs("recognize").single()
+        assertTrue(editor, editor.startsWith("recognize run elapsedMs=- outcome=EDITOR case=- candidates=- captures=- "))
+    }
+
     @Test fun `placement logs the suggestion kind and none when the Learner leaves`() {
         val flow = PlacementFlowViewModel()
         // R U R' keeps the yellow cross but breaks the white one, and is three turns from solved: a non-white cross at First cross.
