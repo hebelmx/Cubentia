@@ -343,7 +343,13 @@ private fun ReviewSticker(
     val cueScale = remember { Animatable(1f) }
     val checkAlpha = remember { Animatable(0f) }
     LaunchedEffect(cueSerial) {
-        if (cueSerial == null || !playedCues.add(cueSerial)) return@LaunchedEffect
+        if (cueSerial == null) {
+            // The cue was replaced or cleared mid-fade, which cancels the animations below (12.18 pass 3).
+            checkAlpha.snapTo(0f)
+            cueScale.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (!playedCues.add(cueSerial)) return@LaunchedEffect
         checkAlpha.snapTo(1f)
         if (!reduceMotion) {
             launch {
@@ -445,17 +451,12 @@ private fun ReviewSticker(
             BlankLabel(index, requireNotNull(strings), ink, cell)
         } else if (style.colorBlindGlyphs) {
             if (problemMark == null) {
-                StickerGlyph(appearance, cell, Modifier.testTag("sticker:$index:glyph"))
+                SilentGlyph(appearance, index, cell)
             } else {
                 // Beside a problem tag the glyph sits in the room below and right of it, so the two never overlap.
                 val tagDiameter = problemTagDiameter(cell)
                 Box(Modifier.matchParentSize().padding(start = tagDiameter, top = tagDiameter), contentAlignment = Alignment.Center) {
-                    StickerGlyph(
-                        appearance,
-                        cell,
-                        Modifier.testTag("sticker:$index:glyph"),
-                        maxSize = cell * (1f - 2f * STICKER_GAP_FRACTION) - tagDiameter,
-                    )
+                    SilentGlyph(appearance, index, cell, maxSize = cell * (1f - 2f * STICKER_GAP_FRACTION) - tagDiameter)
                 }
             }
         }
@@ -492,6 +493,28 @@ private fun ReviewSticker(
             }
         }
     }
+}
+
+/** A set sticker's color-blind glyph, drawn only like [BlankLabel]: TalkBack reads the sticker's own description. */
+@Composable
+private fun SilentGlyph(
+    appearance: StickerAppearance,
+    index: Int,
+    cell: Dp,
+    maxSize: Dp = Dp.Unspecified,
+) {
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
+    StickerGlyph(
+        appearance,
+        cell,
+        modifier =
+            Modifier.clearAndSetSemantics {
+                testTag = "sticker:$index:glyph"
+                getTextLayoutResult { results -> layout[0]?.let(results::add) == true }
+            },
+        maxSize = maxSize,
+        onTextLayout = { layout[0] = it },
+    )
 }
 
 /**

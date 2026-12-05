@@ -66,12 +66,7 @@ class ChooseEntryLevel(
                 AttemptLoad.Failed -> return ProgressWrite.Failed
             }
         val mastered = Mastery.masteredStages(courseStages + twoLookStages, records, existing, thresholds)
-        val skippedEvents =
-            plan.skipped
-                .filter { stage ->
-                    val status = StageProgress.status(stage, plan.stages, existing, mastered)
-                    status == StageStatus.LOCKED || status == StageStatus.IN_PROGRESS
-                }.map { stage -> ProgressEvent.StageSkippedByChoice(stage.id, at) }
+        val skippedEvents = newlySkipped(plan, existing, mastered).map { stage -> ProgressEvent.StageSkippedByChoice(stage.id, at) }
         val unlockedEvents =
             plan.target
                 ?.takeIf { target -> StageProgress.status(target, plan.stages, existing, mastered) == StageStatus.LOCKED }
@@ -101,40 +96,67 @@ class ChooseEntryLevel(
         ) : Plan
     }
 
-    private fun plan(
-        level: EntryLevel,
-        course: List<Stage>,
-        twoLook: List<Stage>,
-    ): Plan =
-        when (level) {
-            EntryLevel.FIRST_TWO_LAYERS -> {
-                val targetIndex = course.indexOfFirst { it.id == LAST_LAYER_ORIENTATION }
-                if (targetIndex < 0) {
-                    Plan.Missing(LAST_LAYER_ORIENTATION)
-                } else {
-                    Plan.Ready(course, course.subList(0, targetIndex), course[targetIndex])
-                }
-            }
-
-            EntryLevel.BEGINNER_METHOD -> {
-                val target = twoLook.firstOrNull()
-                if (target == null) {
-                    Plan.Missing(TWO_LOOK_PLACEHOLDER)
-                } else {
-                    Plan.Ready(course + target, course, target)
-                }
-            }
-
-            EntryLevel.TWO_LOOK -> {
-                if (twoLook.isEmpty()) {
-                    Plan.Missing(TWO_LOOK_PLACEHOLDER)
-                } else {
-                    Plan.Ready(course + twoLook, course + twoLook, null)
-                }
-            }
+    companion object {
+        /**
+         * The Stages choosing [level] would newly skip on [events] and [records]: the picker warns before it ends a live
+         * Lesson in one of them (GH #556). Empty when a Stage the level needs is missing.
+         */
+        fun wouldSkip(
+            level: EntryLevel,
+            courseStages: List<Stage>,
+            twoLookStages: List<Stage>,
+            events: List<ProgressEvent>,
+            records: List<AttemptRecord>,
+            thresholds: MasteryThresholds,
+        ): Set<StageId> {
+            val plan = plan(level, courseStages, twoLookStages) as? Plan.Ready ?: return emptySet()
+            val mastered = Mastery.masteredStages(courseStages + twoLookStages, records, events, thresholds)
+            return newlySkipped(plan, events, mastered).mapTo(mutableSetOf()) { it.id }
         }
 
-    companion object {
+        private fun newlySkipped(
+            plan: Plan.Ready,
+            events: List<ProgressEvent>,
+            mastered: Set<StageId>,
+        ): List<Stage> =
+            plan.skipped.filter { stage ->
+                val status = StageProgress.status(stage, plan.stages, events, mastered)
+                status == StageStatus.LOCKED || status == StageStatus.IN_PROGRESS
+            }
+
+        private fun plan(
+            level: EntryLevel,
+            course: List<Stage>,
+            twoLook: List<Stage>,
+        ): Plan =
+            when (level) {
+                EntryLevel.FIRST_TWO_LAYERS -> {
+                    val targetIndex = course.indexOfFirst { it.id == LAST_LAYER_ORIENTATION }
+                    if (targetIndex < 0) {
+                        Plan.Missing(LAST_LAYER_ORIENTATION)
+                    } else {
+                        Plan.Ready(course, course.subList(0, targetIndex), course[targetIndex])
+                    }
+                }
+
+                EntryLevel.BEGINNER_METHOD -> {
+                    val target = twoLook.firstOrNull()
+                    if (target == null) {
+                        Plan.Missing(TWO_LOOK_PLACEHOLDER)
+                    } else {
+                        Plan.Ready(course + target, course, target)
+                    }
+                }
+
+                EntryLevel.TWO_LOOK -> {
+                    if (twoLook.isEmpty()) {
+                        Plan.Missing(TWO_LOOK_PLACEHOLDER)
+                    } else {
+                        Plan.Ready(course + twoLook, course + twoLook, null)
+                    }
+                }
+            }
+
         /** The Stage *I can solve the first two layers* unlocks. */
         val LAST_LAYER_ORIENTATION = StageId("stage-05-last-layer-orientation")
 

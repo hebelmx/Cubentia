@@ -24,8 +24,13 @@ import dev.cubentia.application.port.FeatureFlag
 import dev.cubentia.application.port.FeatureFlags
 import dev.cubentia.application.port.showsBeta
 import dev.cubentia.application.preference.Preference
+import dev.cubentia.application.session.AttemptRecord
 import dev.cubentia.application.session.SessionKind
+import dev.cubentia.application.session.SessionState
+import dev.cubentia.application.usecase.ChooseEntryLevel
 import dev.cubentia.application.usecase.EntryLevel
+import dev.cubentia.domain.content.StageId
+import dev.cubentia.domain.tutor.ProgressEvent
 
 /** The `from` values of the entry-level picker: who opened it. */
 private const val FROM_WELCOME = "welcome"
@@ -137,6 +142,22 @@ internal class ShellCourse(
         entryLevel.close()
     }
 
+    /**
+     * Ends the open skip-ahead check, recording the [passed] Stages if any, in the view model's scope (GH #556): the
+     * Lesson it replaced reopens, and a pass that could not be saved is offered again.
+     */
+    fun endCheck(passed: List<StageId> = emptyList()) {
+        val bundle = ready?.bundle
+        placementFlow.endCheck(passed) {
+            if (bundle != null) {
+                host.endCheck(bundle, passed)
+            } else {
+                host.endSession()
+                true
+            }
+        }
+    }
+
     fun courseCheckPassed() {
         entryLevel.close()
         // Passing ends a Placement run kept under the check (GH #501), so its outcome does not show again.
@@ -217,7 +238,9 @@ internal fun EntryLevelRoute(
     course: ShellCourse,
     placementScan: (() -> Unit)?,
     flags: FeatureFlags,
-    sessionKind: SessionKind?,
+    session: SessionState,
+    progressEvents: List<ProgressEvent>,
+    attemptRecords: List<AttemptRecord>,
     modifier: Modifier,
 ) {
     val fromLearn = entryLevel.fromLearn
@@ -249,13 +272,38 @@ internal fun EntryLevelRoute(
                 }
             },
         scanBeta = flags.showsBeta(FeatureFlag.PLACEMENT),
-        scanKeepsProgress = fromLearn,
-        // The check restores a Course Lesson from its Checkpoint; a 2-look Lesson has none (GH #503).
-        checkEndsLesson = sessionKind == SessionKind.TWO_LOOK,
+        // Also for the picker opened from the solved outcome of a Learn re-placement (12.18 pass 3).
+        scanKeepsProgress = fromLearn || (entryLevel.fromPlacement && placement.fromLearn),
+        // The check restores a Course Lesson from its Checkpoint; a 2-look Lesson (GH #503) and a practice have none.
+        checkEndsLesson = session.kind == SessionKind.TWO_LOOK,
+        checkEndsPractice = session.kind == SessionKind.PRACTICE && !session.objectiveMet,
+        levelsEndingLesson = levelsEndingLesson(ready, session, progressEvents, attemptRecords),
         saving = entryLevel.saving,
         saveFailed = entryLevel.failed,
         modifier = modifier,
     )
+}
+
+/** The entry levels that would end the live 2-look Lesson by skipping its Stage (GH #556). */
+private fun levelsEndingLesson(
+    ready: CatalogState.Ready,
+    session: SessionState,
+    progressEvents: List<ProgressEvent>,
+    attemptRecords: List<AttemptRecord>,
+): Set<EntryLevel> {
+    val stage = session.lesson?.stageId?.takeIf { session.kind == SessionKind.TWO_LOOK } ?: return emptySet()
+    val bundle = ready.bundle
+    return EntryLevel.entries.filterTo(mutableSetOf()) {
+        stage in
+            ChooseEntryLevel.wouldSkip(
+                it,
+                bundle.stages,
+                bundle.twoLookStages,
+                progressEvents,
+                attemptRecords,
+                bundle.tutorConfig.mastery,
+            )
+    }
 }
 
 /** The Learn *Find my place* sheet. */

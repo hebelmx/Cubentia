@@ -661,6 +661,58 @@ class AppShellPlacementTest {
         assertEquals(PlacementPhase.Idle, flow.phase.value)
     }
 
+    /** A Learn re-placement of a Learner with progress, up to the check opened from its solved outcome's picker. */
+    private fun openCheckFromLearnRePlacementPicker(restoration: StateRestorationTester? = null) {
+        records +=
+            ProgressRecord(
+                "seed",
+                1L,
+                ProgressEvent.LessonCompleted(
+                    bundle.stages
+                        .first()
+                        .lessons
+                        .first()
+                        .id,
+                ),
+            )
+        show(awaitWelcome = false, restoration = restoration)
+        waitForTag("learn:findMyPlace")
+        rule.onNodeWithTag("learn:findMyPlace").performClick()
+        waitForTag("findMyPlace:scan")
+        rule.onNodeWithTag("findMyPlace:scan").performClick()
+        deliver(ScanOutcome.Accepted(CubeState.SOLVED))
+        rule.onNodeWithTag("placement:canAlreadySolve").performClick()
+        waitForTag("entryLevel")
+        rule.onNodeWithTag("entryLevel:scan:keepsProgress").assertExists()
+        rule.onNodeWithTag("entryLevel:check").performClick()
+        waitForTag("lesson")
+    }
+
+    @Test
+    fun `giving up the check from a Learn re-placement's solved picker returns to that outcome`() {
+        openCheckFromLearnRePlacementPicker()
+        rule.onNodeWithTag("lesson:close").performClick()
+
+        waitForTag("placement:prompt")
+        rule.onNodeWithTag("lesson").assertDoesNotExist()
+        rule.onNodeWithTag("welcome").assertDoesNotExist()
+    }
+
+    @Test
+    fun `restored after process death with the check from a Learn re-placement open, closing it reaches Learn`() {
+        val restoration = StateRestorationTester(rule)
+        openCheckFromLearnRePlacementPicker(restoration)
+
+        shellFlow = PlacementFlowViewModel()
+        restoration.emulateSavedInstanceStateRestore()
+        waitForTag("lesson")
+        rule.onNodeWithTag("lesson:close").performClick()
+
+        waitForTag("learn:topBar")
+        rule.onNodeWithTag("entryLevel").assertDoesNotExist()
+        rule.onNodeWithTag("welcome").assertDoesNotExist()
+    }
+
     @Test
     fun `recreating on the solved outcome's picker keeps it and its Back to the outcome`() {
         val restoration = StateRestorationTester(rule)

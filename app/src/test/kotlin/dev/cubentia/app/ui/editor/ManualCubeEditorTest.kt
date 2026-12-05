@@ -316,9 +316,10 @@ class ManualCubeEditorTest {
         CubeColor.entries.forEach { assertEquals(Color(StickerAppearance.of(it).glyphInk), inkOf("swatch:${it.name}")) }
         CubeColor.entries.forEach { color ->
             val glyph = StickerAppearance.of(color).glyph.toString()
-            // Nine stickers and one swatch per color.
-            rule.onAllNodesWithText(glyph, useUnmergedTree = true).assertCountEquals(10)
+            // The swatch's glyph is text; the stickers' glyphs are drawn only (12.18 pass 3).
+            rule.onAllNodesWithText(glyph, useUnmergedTree = true).assertCountEquals(1)
         }
+        (0 until Facelets.SIZE).forEach { rule.onNodeWithTag("sticker:$it:glyph", useUnmergedTree = true).assertExists() }
 
         glyphs = false
         rule.waitForIdle()
@@ -895,26 +896,42 @@ class ManualCubeEditorTest {
     }
 
     @Test
-    fun `a turn search another paint overtakes is discarded`() {
+    fun `a palette tap while the turn search is pending is ignored and the turn still applies`() {
+        val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
+        val held = HeldDispatcher()
+        launch(entered, fresh = true, initialSet = editable - 53, search = held)
+        paint(53, scrambled.colors[53])
+        val reported = changes.size
+        paint(0, CubeColor.entries.first { it != entered.colors[0] })
+        assertEquals(fill(entered.colors[0]), drawnColor(0))
+        assertEquals(reported, changes.size)
+        rule.runOnIdle { held.release() }
+        rule.waitForIdle()
+        assertEquals("We turned the Up face to match the others.", text("editor:turned"))
+        assertEquals(scrambled, changes.last().first)
+        // The search settled: the palette paints again.
+        val other = CubeColor.entries.first { it != scrambled.colors[0] }
+        paint(0, other)
+        assertEquals(fill(other), drawnColor(0))
+    }
+
+    @Test
+    fun `a paint-mode tap while the turn search is pending is ignored and the turn still applies`() {
         val entered = EditorFixtures.turned(scrambled, mapOf(0 to 2))
         val held = HeldDispatcher()
         launch(entered, fresh = true, initialSet = editable - 53, search = held)
         paint(53, scrambled.colors[53])
         val other = CubeColor.entries.first { it != entered.colors[0] }
-        paint(0, other)
+        swatch(other).performTouchInput { longClick() }
+        sticker(0).performClick()
+        rule.waitForIdle()
+        assertEquals(fill(entered.colors[0]), drawnColor(0))
         rule.runOnIdle { held.release() }
         rule.waitForIdle()
-        rule.onNodeWithTag("editor:turned").assertDoesNotExist()
+        assertEquals(scrambled, changes.last().first)
+        sticker(0).performClick()
+        rule.waitForIdle()
         assertEquals(fill(other), drawnColor(0))
-        assertEquals(
-            entered.colors.drop(1).dropLast(1),
-            changes
-                .last()
-                .first.colors
-                .drop(1)
-                .dropLast(1),
-        )
-        assertTrue(problemLines().isNotEmpty())
     }
 
     @Test

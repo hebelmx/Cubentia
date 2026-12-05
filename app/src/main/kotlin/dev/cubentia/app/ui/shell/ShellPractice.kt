@@ -299,7 +299,6 @@ internal fun SkipCheckRoute(
     ready: CatalogState.Ready,
     entry: CatalogEntry,
     host: SessionHost,
-    scope: CoroutineScope,
     nav: ShellNavState,
     practice: ShellPracticeState,
     course: ShellCourse,
@@ -321,7 +320,7 @@ internal fun SkipCheckRoute(
                 host.state.value.decision
                     ?.satisfied == true
             practice.openSkipCheck = null
-            scope.launch { if (isCourse) host.endCheck(ready.bundle) else host.endSession() }
+            course.endCheck()
             if (!wasSatisfied) {
                 if (isCourse) {
                     course.giveUpCourseCheck()
@@ -342,7 +341,7 @@ internal fun SkipCheckRoute(
             practice.openSkipCheck = null
             if (isCourse) {
                 course.courseCheckPassed()
-                scope.launch { host.endCheck(ready.bundle, ready.bundle.stages.map { it.id }) }
+                course.endCheck(ready.bundle.stages.map { it.id })
             } else if (currentStageId != null) {
                 nav.stageAbandoned = null
                 val stageIndex = ready.bundle.stages.indexOfFirst { it.id == currentStageId }
@@ -350,10 +349,7 @@ internal fun SkipCheckRoute(
                     val nextStage = ready.bundle.stages.getOrNull(stageIndex + 1)
                     nav.selectedStage = nextStage?.id?.value
                 }
-                scope.launch {
-                    host.endSession()
-                    host.passSkipCheck(listOf(currentStageId), ready.bundle.stages)
-                }
+                course.endCheck(listOf(currentStageId))
             }
         },
     )
@@ -361,9 +357,6 @@ internal fun SkipCheckRoute(
 
 /** Back out of the open skip-ahead check: ends it and notes it as given up. */
 internal fun leaveSkipCheckByBack(
-    ready: CatalogState.Ready?,
-    host: SessionHost,
-    scope: CoroutineScope,
     nav: ShellNavState,
     practice: ShellPracticeState,
     course: ShellCourse,
@@ -371,10 +364,7 @@ internal fun leaveSkipCheckByBack(
     val isCourse = practice.openSkipCheck == COURSE_CHECK
     val stageId = practice.openSkipCheck
     practice.openSkipCheck = null
-    scope.launch {
-        val bundle = ready?.bundle
-        if (isCourse && bundle != null) host.endCheck(bundle) else host.endSession()
-    }
+    course.endCheck()
     if (isCourse) {
         course.giveUpCourseCheck()
     } else if (stageId != null) {

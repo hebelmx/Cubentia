@@ -40,6 +40,30 @@ class PlacementFlowViewModelTest {
         Dispatchers.resetMain()
     }
 
+    @Test fun aCheckPassThatFailsToSaveIsKeptUntilARetrySavesIt() {
+        vm.endCheck(listOf(stage)) { false }
+        vm.reset()
+        assertEquals(listOf(stage), vm.unsavedCheckPass.value)
+        vm.retryCheckPass { false }
+        assertEquals(listOf(stage), vm.unsavedCheckPass.value)
+        val retried = mutableListOf<List<StageId>>()
+        vm.retryCheckPass {
+            retried += it
+            true
+        }
+        assertEquals(listOf(listOf(stage)), retried)
+        assertEquals(emptyList<StageId>(), vm.unsavedCheckPass.value)
+    }
+
+    @Test fun aThrowingCheckPassWriteIsKeptAndAGivenUpCheckKeepsNothing() {
+        vm.endCheck(emptyList()) { false }
+        assertEquals(emptyList<StageId>(), vm.unsavedCheckPass.value)
+        vm.endCheck(listOf(stage)) { error("disk") }
+        assertEquals(listOf(stage), vm.unsavedCheckPass.value)
+        vm.dismissUnsavedCheckPass()
+        assertEquals(emptyList<StageId>(), vm.unsavedCheckPass.value)
+    }
+
     @Test fun aSecondAcceptWhileSavingDoesNotSaveAgain() {
         val gate = CompletableDeferred<Boolean>()
         var saves = 0

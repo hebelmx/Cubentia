@@ -84,6 +84,7 @@ import dev.cubentia.domain.recognition.continuous.FaceSlot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -1213,9 +1214,9 @@ class ContinuousQuickScanRouteTest {
     }
 
     /**
-     * *Enter colors instead* on the hand-over viewfinder during the last asked face's freeze, while the finished review
-     * is still held: the only moment there at which every captured face is placed, so the saved calibration shows. The
-     * compose clock is held so the freeze cannot end by itself.
+     * GH #556: *Enter colors instead* on the hand-over viewfinder during the last asked face's freeze is ignored, so the
+     * held review shows; its own *Enter colors instead* then carries every captured face. The compose clock is held so
+     * the freeze cannot end by itself.
      */
     private fun enterColorsDuringTheLastCapturesFreeze(): List<Color?> {
         var stickers: List<Color?> = emptyList()
@@ -1234,20 +1235,27 @@ class ContinuousQuickScanRouteTest {
             assertEquals(3, (model.phase as GuidedScanPhase.Viewfinder).captured.size)
             rule.onNodeWithTag("scanEnterColors").performClick()
             shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(scan.get().isFinishing)
+            assertTrue(model.resultHeld)
+            rule.runOnIdle { model.frozen?.let { model.endFreeze(it.id) } }
             rule.mainClock.autoAdvance = true
+            settle(model)
+            assertTrue("${model.phase}", model.phase is GuidedScanPhase.Review)
+            rule.onNodeWithTag("review:enterColors").performScrollTo().performClick()
+            settle(model)
             stickers = checkNotNull((outcome(scan.get()) as ScanOutcome.FellBackToEditor).stickers)
         }
         return stickers
     }
 
     /** The up face's first sticker was never read by Quick Scan, so only the hand-over's capture can fill it. */
-    @Test fun enterColorsOnTheHandOverViewfinderReadsTheCapturesWithTheKeptTorchOffCalibration() {
+    @Test fun enterColorsDuringTheHandOversLastFreezeWaitsForTheReviewReadWithTheKeptTorchOffCalibration() {
         storeCalibrations()
         assertEquals(Color.WHITE, enterColorsDuringTheLastCapturesFreeze()[Face.U.ordinal * 9])
     }
 
     /** With none kept, white is derived from the stickers themselves, never taken from the torch-on calibration. */
-    @Test fun enterColorsOnTheHandOverViewfinderWithOnlyATorchOnCalibrationSavedNeverReadsIt() {
+    @Test fun enterColorsDuringTheHandOversLastFreezeWithOnlyATorchOnCalibrationSavedNeverReadsIt() {
         storeCalibrations(torchless = false)
         assertEquals(Color.WHITE, enterColorsDuringTheLastCapturesFreeze()[Face.U.ordinal * 9])
     }
@@ -1786,6 +1794,46 @@ class ContinuousQuickScanRouteTest {
             val expected = testHandoff(faces, blanks = unread).toFallbackStickers()
             assertEquals(24, expected.count { it != null })
             assertEquals(ScanOutcome.FellBackToEditor(expected), outcome(scan.get()))
+        }
+    }
+
+    /** GH #556: the camera fails during the hand-over: the card's button still carries what was scanned. */
+    @Test fun enterColorsOnTheCameraUnavailableCardDuringAHandOverReturnsTheScannedStickers() {
+        quickScanActivity { scan, model ->
+            showThreeFullyReadFaces()
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            waitForCamera(continuous = false)
+            rule.runOnIdle { camera.fail() }
+            settle(model)
+            assertEquals(GuidedScanPhase.Unavailable, model.phase)
+            rule.onNodeWithText("Enter colors instead").performClick()
+            settle(model)
+            assertEquals(ScanOutcome.FellBackToEditor(threeFullyReadFacesHandoff().toFallbackStickers()), outcome(scan.get()))
+        }
+    }
+
+    /** GH #556: a face captured in the hand-over survives the camera failure too. */
+    @Test fun enterColorsOnTheCameraUnavailableCardAfterAGuidedCaptureReturnsThatFace() {
+        quickScanActivity { scan, model ->
+            showThreeFullyReadFaces()
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            waitForCamera(continuous = false)
+            camera.feed(ScanFrame(stats(Color.BLUE), 0))
+            shutter(model)
+            rule.onNodeWithTag("scanProgress").assertTextEquals("Face 2 of 3")
+            rule.runOnIdle { camera.fail() }
+            settle(model)
+            rule.onNodeWithText("Enter colors instead").performClick()
+            settle(model)
+            val stickers = checkNotNull((outcome(scan.get()) as ScanOutcome.FellBackToEditor).stickers)
+            assertEquals(Color.BLUE, stickers[Face.B.ordinal * 9 + 4])
+            val solved = CubeState.SOLVED.toFacelets().colors
+            listOf(Face.U, Face.F, Face.R).forEach { face ->
+                val from = face.ordinal * 9
+                assertEquals(solved.subList(from, from + 9), stickers.subList(from, from + 9))
+            }
         }
     }
 
@@ -2788,6 +2836,11 @@ class ContinuousQuickScanRouteTest {
         val meterCalls = mutableListOf<Boolean>()
         private lateinit var executor: ExecutorService
 
+        private var unavailable: () -> Unit = { error("the camera was not started") }
+
+        /** The camera fails, as the real source reports it (on main). */
+        fun fail() = unavailable()
+
         /** How many preview views were made (only a camera phase's screen makes one) and how often the camera was started. */
         var previews = 0
 
@@ -2828,6 +2881,7 @@ class ContinuousQuickScanRouteTest {
         ) {
             this.executor = executor
             receiver = onFrame
+            unavailable = onUnavailable
             starts++
         }
 

@@ -227,7 +227,8 @@ class GuidedScanActivity : ComponentActivity() {
                     scan.rationaleBefore = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
                     permission.launch(Manifest.permission.CAMERA)
                 },
-                // Like Close, never leave while a calibration write is in flight.
+                // Like Close, never leave while a calibration write is in flight, nor while a finished scan is held behind
+                // the last capture's freeze (GH #556).
                 onEnterColors = {
                     if (phase is GuidedScanPhase.QuickScan) {
                         if (scan.session?.onLeaving(QuickScanLeave.ENTER_COLORS) != true) {
@@ -235,7 +236,7 @@ class GuidedScanActivity : ComponentActivity() {
                                 scan.editorOutcome = ScanOutcome.FellBackToEditor(scan.continuous.fallback(exported.handoff))
                             }
                         }
-                    } else if (!scan.saving) {
+                    } else if (!scan.saving && !scan.resultHeld) {
                         finishWith(fallBackToEditor())
                     }
                 },
@@ -591,7 +592,7 @@ class GuidedScanActivity : ComponentActivity() {
 
     private fun fallBackToEditor(): ScanOutcome.FellBackToEditor {
         if (scan.caseCorners != null) return ScanOutcome.FellBackToEditor(null)
-        val current = phase
+        val current = phase.takeIf { it != GuidedScanPhase.Unavailable } ?: scan.replacedByUnavailable ?: phase
         val kept = scan.handoff
         if (current is GuidedScanPhase.Viewfinder && current.handOver && kept != null) {
             val scanned =
@@ -665,7 +666,13 @@ class GuidedScanActivity : ComponentActivity() {
         // Story 10.21: the torch may be lit in the calibration phase too.
         frameSource.calibrationMode(phase is GuidedScanPhase.Calibration)
         bindContinuous()
-        frameSource.start(this, analyzerExecutor, ::analyze) { if (cameraPhase()) phase = GuidedScanPhase.Unavailable }
+        frameSource.start(this, analyzerExecutor, ::analyze) {
+            if (cameraPhase()) {
+                // GH #556: *Enter colors instead* on the card still carries what the replaced screen had read.
+                scan.replacedByUnavailable = phase
+                phase = GuidedScanPhase.Unavailable
+            }
+        }
     }
 
     /** The continuous engine the camera feeds, and when it analyses; again after a session swaps engines (Story 10.34). */
@@ -1376,6 +1383,9 @@ internal class GuidedScanViewModel :
         torchOn = false
         phase = quickScanPhase()
     }
+
+    /** The phase a camera failure replaced with the camera-unavailable card (GH #556); main thread only. */
+    var replacedByUnavailable: GuidedScanPhase? = null
 
     /** Main thread: Close asked the discard question (Story 10.17, GH #325). */
     var confirmDiscard by mutableStateOf(false)
