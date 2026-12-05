@@ -3,8 +3,8 @@
 **Result: with a 60 ms schedule fuzz the scan route tests pass; the controls listed below fail when the protection they
 remove is gone.** There is no such control for the net drawing test, the wait guard source scan, the `captureEnded`
 camera predicate or the cap-stopped outcome.
-**Two items stay open:** the partly anchored off-reference turn (below), and the image replay, which was run on the
-emulator and fails as written on 27 of 35 sessions
+**One item stays open:** the partly anchored off-reference turn (below). The image replay, which failed on 27 of 35
+sessions on 2026-12-03, passes on every replayed session since 2026-12-05
 ([../10-34/image-replay-emulator.md](../10-34/image-replay-emulator.md)).
 
 All runs 2026-12-03 on the Linux development host (JVM and Robolectric).

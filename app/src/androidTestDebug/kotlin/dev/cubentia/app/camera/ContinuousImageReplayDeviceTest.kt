@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.cubentia.app.camera.continuous.ContinuousFaceSampler
 import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
 import dev.cubentia.app.camera.continuous.StickerCenterModelContract
+import dev.cubentia.app.camera.session.ContinuousImageReplay
 import dev.cubentia.domain.recognition.continuous.FaceLatticeFitter
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
@@ -15,6 +16,7 @@ import dev.cubentia.domain.recognition.continuous.ScoredPeak
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
+import dev.cubentia.domain.recognition.continuous.session.SessionGeometry
 import dev.cubentia.domain.recognition.continuous.session.readFrames
 import dev.cubentia.domain.recognition.continuous.session.readManifest
 import dev.cubentia.domain.recognition.continuous.session.sessions
@@ -34,11 +36,15 @@ import kotlin.math.hypot
 
 /**
  * Story 10.34 image replay (AD-9: instrumented debug test only, LiteRT is Android-only). For every session pushed to
- * [SESSIONS_DIR], each stored model-input PNG goes through [LiteRtStickerCenterDetector.detectRgb] with the recorded
- * model (its SHA-256 must match the manifest) and must give the recorded peaks: same count, each within [TOLERANCE_PX]
+ * [SESSIONS_DIR], each stored model-input PNG goes through [ContinuousImageReplay] (decoded like a live frame, so a peak
+ * in the letterbox padding is dropped, GH #497) with the recorded model (its SHA-256 must match the manifest) and must
+ * give the recorded peaks: same count, each within [TOLERANCE_PX]
  * model-input pixels after nearest matching, and the same per-sticker colour class (lattice fitted on both peak sets,
  * cells sampled from the same PNG, each classified to the nearest of that frame's centre-cell colours). Then a
  * candidate model pushed to [CANDIDATE_MODEL] runs the same frames and its differences are logged, never failed.
+ *
+ * A session recorded by a build in [ContinuousImageReplay.exclusionReason] is not replayed; each is logged as
+ * `EXCLUDED <id>: <reason>`.
  *
  * Push: `adb push Fixtures/continuous/<id> /data/local/tmp/cubentia-10-34-sessions/<id>`. Skipped when nothing is pushed.
  */
@@ -49,13 +55,13 @@ class ContinuousImageReplayDeviceTest {
         val frame: ContinuousSessionFrame,
         val rgb: ByteArray,
         val size: Int,
+        val geometry: SessionGeometry?,
         val peakThreshold: Float,
         val maxPeaks: Int,
     )
 
-    private fun imageFrames(): List<ImageFrame> {
-        val root = File(SESSIONS_DIR)
-        return ContinuousSessionFormat.sessions(root).flatMap { dir ->
+    private fun imageFrames(dirs: List<File>): List<ImageFrame> =
+        dirs.flatMap { dir ->
             val manifest = ContinuousSessionJson.readManifest(dir)
             ContinuousSessionJson.readFrames(dir).mapNotNull { frame ->
                 val name = frame.image ?: return@mapNotNull null
@@ -72,10 +78,20 @@ class ContinuousImageReplayDeviceTest {
                     rgb[i * 3 + 1] = (px shr 8 and 0xFF).toByte()
                     rgb[i * 3 + 2] = (px and 0xFF).toByte()
                 }
-                ImageFrame(manifest.sessionId, frame, rgb, side, manifest.model.peakThreshold, manifest.model.maxPeaks)
+                // The recorder stores the detector's model input itself.
+                assertEquals("${manifest.sessionId}: image $name width", StickerCenterModelContract.INPUT_SIZE, side)
+                assertEquals("${manifest.sessionId}: image $name pixels", StickerCenterModelContract.INPUT_BYTES, rgb.size)
+                ImageFrame(
+                    manifest.sessionId,
+                    frame,
+                    rgb,
+                    side,
+                    ContinuousImageReplay.geometryAt(manifest, frame.frameIndex),
+                    manifest.model.peakThreshold,
+                    manifest.model.maxPeaks,
+                )
             }
         }
-    }
 
     private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
@@ -123,8 +139,19 @@ class ContinuousImageReplayDeviceTest {
     @Test
     fun recordedModelReproducesTheRecordedDetectionsAndACandidateIsReported() {
         val root = File(SESSIONS_DIR)
-        val sessions = ContinuousSessionFormat.sessions(root)
-        assumeTrue("No continuous session pushed under $SESSIONS_DIR; skipping image replay", sessions.isNotEmpty())
+        val pushed = ContinuousSessionFormat.sessions(root)
+        assumeTrue("No continuous session pushed under $SESSIONS_DIR; skipping image replay", pushed.isNotEmpty())
+        val excluded = mutableListOf<String>()
+        val sessions =
+            pushed.filter { dir ->
+                val manifest = ContinuousSessionJson.readManifest(dir)
+                val reason = ContinuousImageReplay.exclusionReason(manifest.buildCommit) ?: return@filter true
+                val line = "EXCLUDED ${manifest.sessionId}: $reason"
+                Log.w(TAG, line)
+                excluded += line
+                false
+            }
+        assumeTrue("Every pushed session is excluded from the image replay: $excluded", sessions.isNotEmpty())
         val context = ApplicationProvider.getApplicationContext<Context>()
         val modelBytes = context.assets.open(StickerCenterModelContract.MODEL_ASSET).use { it.readBytes() }
         val bundledSha = sha256(modelBytes)
@@ -134,7 +161,7 @@ class ContinuousImageReplayDeviceTest {
                 assertEquals("${manifest.sessionId} was recorded with another model", manifest.model.sha256, bundledSha)
             }
         }
-        val frames = imageFrames()
+        val frames = imageFrames(sessions)
         sessions.forEach { dir ->
             val manifest = ContinuousSessionJson.readManifest(dir)
             // A session recorded with images must hold some: none means the model-input copy is broken, not a skip.
@@ -154,8 +181,8 @@ class ContinuousImageReplayDeviceTest {
                     var peaks = 0
                     var worstPx = 0.0
                     frames.forEach { f ->
-                        val replay = recorded.detectRgb(f.rgb, f.size, f.size, f.peakThreshold, f.maxPeaks)
-                        val replayed = replay.centers
+                        val replay = ContinuousImageReplay.peaks(recorded, f.rgb, f.geometry, f.peakThreshold, f.maxPeaks)
+                        val replayed = replay.map { it.toPoint2D() }
                         val expected = f.frame.peaks.map { Point2D(it.x, it.y) }
                         val id = "${f.sessionId} frame ${f.frame.frameIndex}"
                         assertEquals("$id center count", expected.size, replayed.size)
@@ -163,7 +190,7 @@ class ContinuousImageReplayDeviceTest {
                         assertTrue("$id peak moved $worst px (> $TOLERANCE_PX)", worst <= TOLERANCE_PX)
                         peaks += expected.size
                         worstPx = maxOf(worstPx, worst)
-                        val replayedPeaks = replay.peaks.map { ScoredPeak(it.toPoint2D(), it.score.toDouble()) }
+                        val replayedPeaks = replay.map { ScoredPeak(it.toPoint2D(), it.score.toDouble()) }
                         val recordedPeaks = f.frame.peaks.map { ScoredPeak(Point2D(it.x, it.y), it.score.toDouble()) }
                         val replayedClasses = colourClasses(FaceLatticeFitter.fitScored(replayedPeaks), f.rgb, f.size)
                         val recordedClasses = colourClasses(FaceLatticeFitter.fitScored(recordedPeaks), f.rgb, f.size)
@@ -171,7 +198,10 @@ class ContinuousImageReplayDeviceTest {
                     }
                     recorded.close()
                     val replayedSessions = frames.map { it.sessionId }.distinct().size
-                    Log.i(TAG, "RECORDED sessions=$replayedSessions frames=${frames.size} peaks=$peaks worst=$worstPx px")
+                    Log.i(
+                        TAG,
+                        "RECORDED sessions=$replayedSessions excluded=${excluded.size} frames=${frames.size} peaks=$peaks worst=$worstPx px",
+                    )
                     val candidateFile = File(CANDIDATE_MODEL)
                     if (!candidateFile.isFile) {
                         Log.i(TAG, "No candidate model at $CANDIDATE_MODEL; candidate replay skipped")
@@ -190,7 +220,10 @@ class ContinuousImageReplayDeviceTest {
                         })
                     var differing = 0
                     frames.forEach { f ->
-                        val got = candidate.detectRgb(f.rgb, f.size, f.size, f.peakThreshold, f.maxPeaks).centers
+                        val got =
+                            ContinuousImageReplay
+                                .peaks(candidate, f.rgb, f.geometry, f.peakThreshold, f.maxPeaks)
+                                .map { it.toPoint2D() }
                         val expected = f.frame.peaks.map { Point2D(it.x, it.y) }
                         val worst = maxNearest(expected, got)
                         if (got.size != expected.size || worst > TOLERANCE_PX) {
