@@ -146,8 +146,11 @@ class ManualCubeEditorState(
     /** The quarter-turn fit of [facelets] once searched; null while unsearched or when no search applies. */
     private val fit: FaceTurnFit? by derivedStateOf { searched?.takeIf { turnable && it.first == facelets }?.second }
 
-    /** Whether a paint is waiting for its turn search: its stickers may still turn, so no problem is shown yet. */
-    private val awaitingTurn: Boolean by derivedStateOf { pendingPaint != null && searchInput != null }
+    /**
+     * Whether a paint is waiting for its turn search: its stickers may still turn, so no problem is shown yet and the
+     * editor ignores palette and paint-mode paints (GH #556).
+     */
+    val awaitingTurn: Boolean by derivedStateOf { pendingPaint != null && searchInput != null }
 
     /**
      * The first face to check (Learner order) when the counts are right but no turning, or several, fit; null

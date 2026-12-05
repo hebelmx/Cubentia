@@ -6,7 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
 import androidx.core.content.ContextCompat
-import dev.cubentia.app.camera.QuickScanDebugView
+import dev.cubentia.app.camera.debugview.QuickScanDebugView
 
 /**
  * GH #409: the adb switch of the Quick Scan debug overlay (detector peaks and fitted lattices):

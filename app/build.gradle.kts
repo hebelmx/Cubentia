@@ -48,6 +48,8 @@ android {
     // GH #497: the continuous session directory readers, kept out of the shipped :core:domain jar.
     listOf("testDebug", "androidTestDebug").forEach {
         sourceSets.getByName(it).kotlin.directories += "../core/domain/src/sessionFiles/kotlin"
+        // GH #497: how the image replay decodes stored model inputs; test code shared by its JVM and device tests.
+        sourceSets.getByName(it).kotlin.directories += "src/imageReplay/kotlin"
     }
 
     // Robolectric reads debug assets; Android unit-test source-set assets are not merged by AGP.

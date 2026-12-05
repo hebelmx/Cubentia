@@ -6,6 +6,7 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
+import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
@@ -768,7 +769,7 @@ class ContinuousFaceSamplerTest {
                     )
             }
         val qualities = mutableListOf<List<Double>>()
-        val pipeline = ContinuousScanPipeline(detector, timings = null, debugView = { false })
+        val pipeline = ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }))
         pipeline.tap =
             object : ContinuousFrameTap {
                 override fun modelInputBuffer(frameIndex: Int): ByteArray? = null

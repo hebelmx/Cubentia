@@ -172,6 +172,8 @@ Status: done
 
 **Verification:** `./gradlew --no-daemon spotlessCheck build :app:assembleDebugAndroidTest` BUILD SUCCESSFUL (app 1860 tests, 0 failures, 7 skipped; core 526 + 1105 + 62, 0 failures); both `LiteRtCornerDetectorDeviceTest` tests pass on the emulator. After the code commit, the benchmark build was installed with `adb install -r` on the Lenovo and Galaxy and Settings was viewed; device settings read as recorded afterwards.
 
-**Residual risks:** *Enter colors instead* during the last capture's freeze still leaves for the Editor (pre-existing). The scan review, freeze and Placement give-up screens are shown by Robolectric tests only.
+**Residual risks:** The scan review, freeze and Placement give-up screens are shown by Robolectric tests only.
+
+**Pruned 2026-12-05 (GH #556):** the residual-risk clause about *Enter colors instead* during the last capture freeze is pruned; fixed there (spec-gh-556-nothing-lost-without-warning.md). Review and triage logs are as written.
 
 > 2026-12-05: one deferral closed by GH #557 and pruned from the frontmatter; see `spec-gh-557-quick-check-and-playback.md`.

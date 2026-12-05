@@ -1,5 +1,6 @@
 package dev.cubentia.buildlogic.tasks
 
+import dev.cubentia.buildlogic.policy.DebugViewPolicy
 import dev.cubentia.buildlogic.policy.FixtureWriterPolicy
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -19,7 +20,8 @@ import java.util.zip.ZipFile
 
 /**
  * Story 10.34: fails any non-debuggable variant whose compiled classes hold a continuous-session fixture-writer class
- * (`dev/cubentia/app/camera/session/`), naming each one (see [FixtureWriterPolicy]).
+ * (`dev/cubentia/app/camera/session/`), naming each one (see [FixtureWriterPolicy]). GH #498: it fails one holding a
+ * Quick Scan debug view class too (see [DebugViewPolicy]).
  */
 @CacheableTask
 abstract class CheckFixtureWriterTask : DefaultTask() {
@@ -62,7 +64,7 @@ abstract class CheckFixtureWriterTask : DefaultTask() {
                                 .toList()
                         }
                     }
-        val violations = FixtureWriterPolicy.violations(classes)
+        val violations = FixtureWriterPolicy.violations(classes) + DebugViewPolicy.violations(classes)
         report
             .get()
             .asFile
@@ -70,7 +72,7 @@ abstract class CheckFixtureWriterTask : DefaultTask() {
             .writeText(violations.joinToString("\n"))
         if (violations.isNotEmpty()) {
             throw GradleException(
-                "Story 10.34 fixture-writer guard failed for variant ${variantName.get()} (the session writer is debug-only):\n" +
+                "Story 10.34 fixture-writer guard failed for variant ${variantName.get()} (these tools are debug-only):\n" +
                     violations.joinToString("\n") { "  - $it" },
             )
         }
