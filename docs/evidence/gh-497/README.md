@@ -3,7 +3,8 @@
 **Result: with a 60 ms schedule fuzz the scan route tests pass; the controls listed below fail when the protection they
 remove is gone.** There is no such control for the net drawing test, the wait guard source scan, the `captureEnded`
 camera predicate or the cap-stopped outcome.
-**One item stays open:** the partly anchored off-reference turn (below). The image replay, which failed on 27 of 35
+**The partly anchored off-reference turn (below) is closed as not planned, not fixed** (product owner,
+2026-12-03). The image replay, which failed on 27 of 35
 sessions on 2026-12-03, passes on every replayed session since 2026-12-05
 ([../10-34/image-replay-emulator.md](../10-34/image-replay-emulator.md)).
 
@@ -55,9 +56,9 @@ stressed. The move to one synced wait is therefore a precaution for these waits,
 | Coach-mark read delayed 3 s, without the wait | `ScanRouteTest` assertion fails |
 | `PipelineEngine` given no unread slots | `ScanEngineUnreadWiringTest` fails |
 
-## Partly anchored cube (#401): item open
+## Partly anchored cube (#401): not planned
 
-**`issue-401-deferred-partial-anchor-offref-turn` is not fixed. It stays open for a product-owner decision.** The mapper
+**`issue-401-deferred-partial-anchor-offref-turn` is not fixed; the product owner closed it as not planned on 2026-12-03.** The mapper
 twists exactly as on `origin/main` (`cc634b31`): this branch does not change `ContinuousFaceletMapper.kt`.
 
 What was tried, and removed after the acceptance review:

@@ -160,7 +160,8 @@ class CalibrationViewModelTest {
                 vm.saveCalibration(UpdateCalibration(repository), torchApplied = applied)
                 withTimeout(5000) { while (vm.saving || repository.saved == null) delay(1) }
                 assertEquals("$state", expected, repository.saved?.torchOn)
-                // GH #501: these are saved from a Guided 6-face Scan's review, which reads on without a torch-on one.
+                // GH #501, PO 2026-12-03: saved from a review, so a torch-on one reaches the live fallback alone.
+                assertEquals("$state", repository.saved, vm.liveSaved)
                 if (expected) {
                     assertNull("$state", vm.saved)
                 } else {
