@@ -6,6 +6,8 @@
 
 ## Pass 3 (5 December 2026): the 69 open action items
 
+**Applied later on 2026-12-05 (product owner):** keep and fix drop candidates 1 to 5; drop 11 items as not planned (items 60, 66, 41, 42, 44, 61, 54, 51, 45, 46, 39); move 29 items to GitHub #556 (items 20, 29, 28, 15, 32, 58), #557 (items 33, 55, 30, 52, 18, 62, 63, 64), #558 (items 25, 53, 8, 7, 59, 27, 31, 24, 35, 57, 13), #559 (items 22, 69, 10, 65). 14 action items stay open: 1, 2, 3, 4, 5, 6, 9, 16, 68, 38, 48, 67, 34, 40. Item 56 was closed by PR #555.
+
 **Status: partly applied 2026-12-05.** On the product owner's instruction ("close what are done, implement the easy wins"), 14 items (marked ✓ in the `#` column) are `done` in `sprint-status.yaml` and 55 stay open. Items 34 (`issue-507-deferred-talkback-glyph-letters`) and 40 (`issue-506-deferred-lenovo-debug-latency-test`) were partly fixed and rewritten to what remains. No item is dropped. The tables below are the pre-change findings; "item N" refers to the `#` column. Checked against `origin/main` at `cc0ddec8` by four read-only agents; the items proposed for closing and a few others were spot-checked. Confidence is the agent's own rating. Nothing was built or run on a device.
 
 | Proposed outcome | Count |
