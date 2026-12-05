@@ -145,6 +145,7 @@ class FaceLatticeFitterTest {
                 assertTrue(maxOf(lens[1], lens[3]) / minOf(lens[1], lens[3]) <= 1.55)
                 assertEquals(9, face.gridCenters.size)
                 assertTrue(face.inlierIndices.size >= 6)
+                assertMatchedCells(face, centers)
                 assertTrue(
                     face.meanError.isFinite() && face.meanError >= 0.0 && face.meanError <= 0.12 * maxScale + 1e-6,
                     "meanError=${face.meanError} exceeded 0.12 * $maxScale on ${still.group}/${still.still}",
@@ -472,6 +473,7 @@ class FaceLatticeFitterTest {
         val fit = FaceLatticeFitter.fitScored(support, priorQuads = listOf(prior)).single()
 
         assertEquals(9, fit.inlierIndices.size)
+        assertEquals((0..8).toList(), fit.inlierCells)
         assertTrue(fit.trackingOnly)
     }
 
@@ -499,6 +501,8 @@ class FaceLatticeFitterTest {
         val fitted = FaceLatticeFitter.fitScored(blurredPeaks, maxFaces = 1, minInliers = 6, priorQuads = listOf(priorQuad))
         assertEquals(1, fitted.size, "Temporal prior should recover face with 5 inliers")
         assertTrue(fitted[0].trackingOnly, "Refined prior with 5 inliers must have trackingOnly = true")
+        assertMatchedCells(fitted[0], blurredPeaks.map { it.point })
+        assertEquals(listOf(0, 2, 4, 6, 8), fitted[0].inlierCells.sorted())
 
         // Subgrid shifted peaks failing displacement bound or span check should be rejected
         val shiftedPeaks =
@@ -510,5 +514,29 @@ class FaceLatticeFitterTest {
             ) // only 2 cols, fails FULL_SPAN_MASK = 7
         val shiftedFitted = FaceLatticeFitter.fitScored(shiftedPeaks, maxFaces = 1, minInliers = 6, priorQuads = listOf(priorQuad))
         assertTrue(shiftedFitted.isEmpty(), "Subgrid with incomplete row/col span must not fit")
+    }
+
+    /** GH #498: each inlier peak took one grid cell of its own, and [FittedFace.inlierCells] names those cells. */
+    private fun assertMatchedCells(
+        face: FittedFace,
+        peaks: List<Point2D>,
+    ) {
+        assertEquals(face.inlierIndices.size, face.inlierCells.size)
+        assertEquals(face.inlierCells.distinct().sorted(), face.inlierCells)
+        val grid = face.gridCenters
+        val reach = 0.5 * ProjectiveGeometry.distance(grid[0], grid[2]) / 2.0
+        face.inlierCells.forEach { cell ->
+            assertTrue(face.inlierIndices.any { ProjectiveGeometry.distance(peaks[it], grid[cell]) <= reach }, "cell $cell has no peak")
+        }
+    }
+
+    @Test
+    fun `the one grid cell with no peak is the one cell that is not an inlier`() {
+        val points = List(9) { Point2D(60.0 + (it % 3) * 40.0, 70.0 + (it / 3) * 40.0) }
+        val face = FaceLatticeFitter.fit(points.take(8)).single()
+        assertMatchedCells(face, points)
+        val missing = (0..8).single { it !in face.inlierCells }
+        assertEquals(points[8].x, face.gridCenters[missing].x, 1e-3)
+        assertEquals(points[8].y, face.gridCenters[missing].y, 1e-3)
     }
 }

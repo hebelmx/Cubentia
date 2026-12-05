@@ -5,8 +5,8 @@ import android.content.Intent
 import android.os.Looper
 import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.ContinuousModelIdentity
-import dev.cubentia.app.camera.QuickScanDebugView
 import dev.cubentia.app.camera.QuickScanSessionHost
+import dev.cubentia.app.camera.debugview.QuickScanDebugView
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import org.junit.After

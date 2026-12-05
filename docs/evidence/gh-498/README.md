@@ -100,3 +100,75 @@ Both were stale; neither drift comes from this change.
   `ContinuousFaceletMapper`, which takes only a threshold constant from `QuickScanClassification`. The `self` read
   changes because an unmatched saved calibration is no longer used to fill colors missing from the first hold
   (Story 10.21). `evaluation.md` and `evaluation-10-20.md` predate the regenerated reads and were not re-run.
+
+## Second batch (2026-12-05)
+
+Product-owner decision 2026-12-05: fix the four items left from #409, #414 and #415; the two #411 items
+(`issue-411-deferred-real-clip-confirmation`, `issue-411-deferred-i401-early-twist-variant`) are not planned. Baseline:
+`main` at `6d14e5a5`. JVM and Robolectric on the Linux development host; no device or emulator run.
+
+| Item | Outcome | Proof |
+| --- | --- | --- |
+| `issue-409-deferred-inlier-flags-nearest-cell` | Fixed. The fitter reports the matched cells (`FittedFace.inlierCells`) in all three of its matching paths; the overlay marks those. The fit itself is unchanged. | `FaceLatticeFitterTest` (90 parity faces, the temporal prior, one missing sticker); `ContinuousScanPipelineDebugViewTest`: an inlier peak lying nearest cell 1 but matched to cell 0 marks cell 0. |
+| `issue-409-deferred-overlay-types-in-release` | Fixed. See below. | Class listing, `DebugViewPolicyTest`, `FixtureWriterCompositionFunctionalTest`, `ContinuousSessionWriterBindingTest`. |
+| `issue-414-deferred-double-copy-while-recording` | Fixed. The recording tap's buffer is filled once; the debug view reads it on the analyzer thread before the frame ends (the tap reuses it no earlier than its next `modelInputBuffer`). | `ContinuousScanPipelineModelInputTest`: one copy on a recorded frame with the view on, same bytes in the file buffer and the thumbnail; one copy on a frame with no recorded image. |
+| `issue-415-deferred-debug-recording-full-frame` | **Not fixed; needs a product-owner choice.** See below. | |
+
+### Debug views out of release
+
+The overlay types, the model-input thumbnail, the runtime toggle, the code that builds and draws them and their Hilt
+binding moved to `app/src/camera/debug`, package `dev.cubentia.app.camera.debugview`. Shipped code keeps a data-free port
+(`ContinuousFrameProbe`, `ContinuousFrameLayer`), bound optionally as the Story 10.34 session recording is. The release
+constants `QUICK_SCAN_DEBUG_VIEW` and `QUICK_SCAN_PEAK_POINTS` are gone.
+
+`compileReleaseKotlin` on `6d14e5a5` emitted `ContinuousDebugOverlay` (and its `Companion`), `DebugLattice`, `DebugPeak`,
+`ModelInputThumbnail` and `QuickScanDebugView` under `dev/cubentia/app/camera/`. On this change it emits none of them.
+
+Gate: `check<Variant>FixtureWriter` (part of `check` for every non-debuggable variant; CI runs it for `cornerR8` and
+`release011`) now also applies `DebugViewPolicy`: no class in `dev/cubentia/app/camera/debugview/`, and none of the debug
+view class names in any other package. It reads compiled classes before R8, so it does not depend on shrinking.
+
+### Debug recording and the area outside the preview
+
+Not changed. Removing that area from what a recording keeps conflicts with:
+
+- AD-9 (Frames) and Story 10.34: the session keeps the ordered **detector inputs** of the same pipeline a Learner uses,
+  and `ContinuousImageReplayDeviceTest` requires the stored input to give the recorded sticker-center count, each center
+  within 2 px, and the same per-sticker colours.
+- GH #415: in continuous mode the detector reads the whole analysis frame (or a square around the tracked cube), not the
+  preview crop. `ContinuousFullFrameReadTest` reads and tracks a face lying wholly outside the preview.
+
+So a stored input with that area blanked would lose recorded peaks (and the network's output near the blanked border may
+change too), and image replay would fail or compare something the live scan did not see. Options, each a product-owner
+decision:
+
+1. **Recommended:** keep the exact input on the operator's device, record the preview region in the session manifest, and
+   have the step that copies a session into `Fixtures/continuous` blank the outside area or refuse the images. Replay of
+   the original stays exact; the repository never gets the area. It narrows the item to what is committed.
+2. Blank the area at recording time, and amend AD-9 and Story 10.34 so image replay compares only peaks well inside the
+   preview.
+3. Record no images when the preview crops the frame (state replay unaffected; image replay lost for those sessions).
+
+The product owner accepted the current behaviour on 2026-11-28; until the choice is made the earlier advice holds: check
+curated frames before committing them.
+
+### Behaviour
+
+Release, benchmark, `cornerR8` and `release011`: no visible change. Debug: the same overlay, peak points and thumbnail; a
+filled lattice dot now means the fitter matched a peak to that cell.
+
+### Verification
+
+All on this change, `--no-daemon`, JDK 25.
+
+| Command | Outcome |
+| --- | --- |
+| `./gradlew spotlessCheck build` | BUILD SUCCESSFUL; `:app:testDebugUnitTest` 2,129 tests, 0 failures, 7 skipped; `:core:domain:test` 1,141, 0 failures |
+| `./gradlew :app:assembleDebugAndroidTest` | BUILD SUCCESSFUL |
+| `./gradlew -Pcubentia.cornerR8=true :app:assembleCornerR8 :app:assembleCornerR8AndroidTest :app:checkCornerR8ShadowReader :app:checkCornerR8FixtureWriter` | BUILD SUCCESSFUL |
+| `release011` gates, as the CI job "R8 and release011 guards" runs them | BUILD SUCCESSFUL |
+| `./gradlew -p build-logic test` | BUILD SUCCESSFUL, 227 tests, 0 failures |
+
+Release proof: the compiled classes of `release`, `benchmark`, `cornerR8` and `release011` hold no debug view class (the
+`debug` build holds 11), and the `dex` files of the release, benchmark and `cornerR8` APKs hold no
+`camera/debugview` or `quickScan:debug` string (the debug APK holds 41 lines).

@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-05-2026 13:00'
+last_updated: '12-05-2026 14:22'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -3710,7 +3710,7 @@ action_items:
       during the #413 phone-clip comparison (low; deferred from #411)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-05; GitHub #498): was deferred after the release (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-411-deferred-i401-early-twist-variant"
     epic: 10
@@ -3719,7 +3719,7 @@ action_items:
       deferred from #411, ContinuousFaceletMapper.kt)"
     owner: "PO (hebelmx)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Not planned (product owner, 2026-12-05; GitHub #498): was deferred after the release (Story 12.18 pass 2, 2026-12-02)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-411-mapper-deviations-revert-or-keep.md"
   - id: "issue-409-deferred-device-alignment-screenshot"
     epic: 10
@@ -3748,7 +3748,7 @@ action_items:
       cells if device sorting needs it (low; deferred from #409)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Resolved (GitHub #498, 2026-12-05): FittedFace.inlierCells names the cells the fitter matched and the debug overlay marks those (docs/evidence/gh-498/README.md)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-409-deferred-overlay-types-in-release"
     epic: 10
@@ -3757,7 +3757,7 @@ action_items:
       it (low; deferred from #409)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Resolved (GitHub #498, 2026-12-05): the overlay types, toggle and probe compile only from the debug camera source set; check<Variant>FixtureWriter fails a non-debuggable variant that holds one (docs/evidence/gh-498/README.md)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-409-debug-peaks-lattice-overlay.md"
   - id: "issue-414-deferred-device-live-update"
     epic: 10
@@ -3788,7 +3788,7 @@ action_items:
       deferred from #414)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Resolved (GitHub #498, 2026-12-05): a recorded frame's model input is copied once, into the recording tap's buffer, and the debug view reads it there (docs/evidence/gh-498/README.md)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-414-debug-model-input-thumbnail.md"
   - id: "epic-15-deferred-15.4-appshelltest-recreation-ci-flake"
     epic: 15
@@ -3867,8 +3867,8 @@ action_items:
       committing them to Fixtures/continuous (low; accepted by the PO 2026-11-28;
       deferred from #415)"
     owner: "PO (BMad)"
-    status: done
-    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
+    status: open
+    resolution: "Not fixed (GitHub #498, 2026-12-05): the product owner decided to fix it, but removing the area outside the preview conflicts with AD-9 and Story 10.34 image replay, which need the exact detector input, and the detector reads the full frame (GH #415); needs a product-owner choice (docs/evidence/gh-498/README.md)"
     ref: "_bmad-output/implementation-artifacts/spec-gh-415-quick-scan-portrait-stack-full-frame.md"
   - id: "issue-415-deferred-stale-frame-after-rebind"
     epic: 10

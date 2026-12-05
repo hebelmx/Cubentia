@@ -3,9 +3,11 @@ package dev.cubentia.app.camera.session
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import dev.cubentia.app.camera.ContinuousFrameProbeFactory
 import dev.cubentia.app.camera.ContinuousScanEngineFactory
 import dev.cubentia.app.camera.ContinuousSessionWriterFactory
 import dev.cubentia.app.camera.QuickScanSessionFactory
+import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -31,6 +33,8 @@ class ContinuousSessionWriterBindingTest {
 
     @Inject internal lateinit var sessions: Optional<QuickScanSessionFactory>
 
+    @Inject internal lateinit var probes: Optional<ContinuousFrameProbeFactory>
+
     @Before
     fun setup() = hilt.inject()
 
@@ -44,6 +48,13 @@ class ContinuousSessionWriterBindingTest {
     fun debugGraphBindsTheQuickScanSessionRecording() {
         assertTrue("Optional<QuickScanSessionFactory> is empty in the debug graph", sessions.isPresent)
         assertTrue("Bound ${sessions.get()::class}", sessions.get() is DebugQuickScanSessionFactory)
+    }
+
+    /** GH #498: the debug views reach the shipped pipeline only through this binding of the debug camera source set. */
+    @Test
+    fun debugGraphBindsTheQuickScanDebugViews() {
+        assertTrue("Optional<ContinuousFrameProbeFactory> is empty in the debug graph", probes.isPresent)
+        assertTrue(probes.get().create() is QuickScanDebugProbe)
     }
 
     @Test
