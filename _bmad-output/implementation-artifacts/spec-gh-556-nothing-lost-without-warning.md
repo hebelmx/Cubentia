@@ -56,3 +56,7 @@ Blind Hunter layer, 2026-12-05.
 - Ignored input has no feedback: low, reject; same rule as the face transition (GH #546) and *Close* during the freeze (GH #501).
 - Picker warning recomputed per recomposition: low, reject; nine Stages, one screen.
 - `replacedByUnavailable` never cleared: false; the card offers only *Enter colors instead* and Close, so no later card can follow. Run line without the review after a camera failure: low, reject (debug log only).
+
+## Product owner decision (2026-12-05)
+
+The product owner accepted the new wording on 2026-12-05: the two level-picker lines and the failed-save dialog.
