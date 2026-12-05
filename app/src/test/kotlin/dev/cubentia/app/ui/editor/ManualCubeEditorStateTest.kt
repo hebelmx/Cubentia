@@ -596,6 +596,29 @@ class ManualCubeEditorStateTest {
         assertEquals(0, global.face)
     }
 
+    @Test
+    fun `a seeded editor opens on the conflicting sticker whose color is on more than nine (GH #545)`() {
+        val editable = (0 until Facelets.SIZE).filter(ManualCubeEditorState::isEditable).toSet()
+        val cube = CubeState.SOLVED.apply((Notation.parse("R U F' L2 D") as NotationResult.Parsed).moves).toFacelets()
+        // Front's sixth sticker (green) read as white: Right 4, the other half of the bad edge, is right.
+        val entered = Facelets(cube.colors.toMutableList().also { it[23] = Color.WHITE })
+        val state = ManualCubeEditorState(entered, initialSet = editable, seeded = true)
+        assertEquals(listOf(12, 23), state.numbered.flatMap { it.positions })
+        assertEquals(23, state.selected)
+        assertEquals(2, state.face)
+        state.selectFace(1)
+        assertEquals(12, state.selected)
+    }
+
+    @Test
+    fun `a later piece's sticker of a color on more than nine comes before the first piece's (GH #545)`() {
+        val editable = (0 until Facelets.SIZE).filter(ManualCubeEditorState::isEditable).toSet()
+        val colors = swappedCorners.colors.toMutableList().also { it[34] = Color.GREEN }
+        val state = ManualCubeEditorState(Facelets(colors), initialSet = editable, seeded = true)
+        assertTrue(34 !in state.numbered.first().positions)
+        assertEquals(34, state.selected)
+    }
+
     private val swappedCorners =
         Facelets(
             solved.toMutableList().also {
