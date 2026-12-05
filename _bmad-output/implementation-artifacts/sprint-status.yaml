@@ -4378,3 +4378,9 @@ action_items:
     owner: "Dev (Amelia)"
     status: open
     ref: "_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-04-recognize-case-grid-scan.md"
+  - id: "issue-497-deferred-lattice-snap-device-scan"
+    epic: 10
+    action: "No physical-device Quick Scan has run with the 2^-20 px peak snapping in FaceLatticeFitter; 35 refitted frames with a different face set and 61 unreproduced frames were not compared through the mapper (medium, unverified)"
+    owner: "Dev (Amelia)"
+    status: open
+    ref: "docs/evidence/10-34/image-replay-emulator.md"
