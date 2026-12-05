@@ -25,14 +25,14 @@ import org.junit.Test
 
 /** Story 10.2: the Activity's pure permission and effect mappings, and the mini net's upright order. */
 class GuidedScanFlowTest {
-    /** GH #501 (PO decision 2026-12-03): the Guided 6-face Scan never lights the torch, so a torch-on calibration is ignored. */
-    @Test fun `the Guided 6-face Scan ignores only a calibration tagged torch-on`() {
+    /** GH #501 (PO decision 2026-12-03): a classifying reader ignores a torch-on calibration. */
+    @Test fun `a classifying reader ignores only a calibration tagged torch-on`() {
         val centers = CalibrationCenters(Color.entries.associateWith { Lab(50.0, it.ordinal * 10.0, 0.0) })
-        assertNull(GuidedScanFlow.guidedCalibration(centers.copy(torchOn = true)))
+        assertNull(GuidedScanFlow.torchlessCalibration(centers.copy(torchOn = true)))
         listOf(centers.copy(torchOn = false), centers.copy(torchOn = null)).forEach {
-            assertTrue(GuidedScanFlow.guidedCalibration(it) === it)
+            assertTrue(GuidedScanFlow.torchlessCalibration(it) === it)
         }
-        assertNull(GuidedScanFlow.guidedCalibration(null))
+        assertNull(GuidedScanFlow.torchlessCalibration(null))
     }
 
     @Test fun `corrections overwrite only painted indices and select the first blank`() {

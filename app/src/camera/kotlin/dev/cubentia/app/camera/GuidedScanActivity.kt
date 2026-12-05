@@ -160,7 +160,6 @@ class GuidedScanActivity : ComponentActivity() {
             scan.engineFactory = continuousFactory.orElse(null)?.takeIf { featureFlags.isEnabled(FeatureFlag.QUICK_SCAN) }
             scan.engine = scan.engineFactory?.create()
             scan.quickStartedAt = ScanDiagnostics.startRun()
-            scan.torchOn = false
             // Story 10.34: one session per Quick Scan screen, kept by the view model across a rotation (debug only).
             if (scan.engine != null && scan.session == null) scan.session = sessionFactory.orElse(null)?.create(scan)
         }
@@ -181,10 +180,12 @@ class GuidedScanActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             if (!scan.calibrationLoaded) {
-                // GH #501: a Guided 6-face Scan and a Quick Check never light the torch, so they read the torch-less one.
-                val readsLatest = scan.quickScanMode || scan.calibrationMode || scan.caseCorners != null
-                val load = if (readsLatest) calibrationRepository.load() else calibrationRepository.loadTorchless()
+                // GH #501, PO decision 2026-12-03 (AD-10): whatever classifies stickers reads the torch-less calibration; only
+                // the calibration screen takes the latest one here.
+                val load = if (scan.calibrationMode) calibrationRepository.load() else calibrationRepository.loadTorchless()
                 scan.saved = (load as? CalibrationLoad.Loaded)?.calibration
+                // The continuous live fallback takes the latest too: its own rule matches the tag to the lit torch.
+                if (scan.quickScanMode) scan.liveSaved = (calibrationRepository.load() as? CalibrationLoad.Loaded)?.calibration
                 // A saved calibration always wins; otherwise a Quick Check may use the run's start-scan colors (GH #172).
                 if (scan.saved == null) scan.runScan = RunScanColorsExtra.get(intent)
                 val faces = intent.getStringArrayExtra(QuickCheckContract.EXTRA_FACES)
@@ -193,12 +194,7 @@ class GuidedScanActivity : ComponentActivity() {
                         .getOrNull()
                         ?.takeIf { it.isNotEmpty() && it.size < 6 && (scan.saved ?: scan.runScan) != null }
                 withContext(scan.analyzerExecutor.asCoroutineDispatcher()) { scan.controller = scan.newController() }
-                val corners = scan.caseCorners
-                val saved = scan.saved
-                // An unusable saved calibration could never capture a corner: calibration runs first, as without one (GH #505).
-                if (corners != null && saved != null && StickerClassifier.isValid(saved)) {
-                    scan.caseCapture = CaseCaptureController(saved, corners)
-                }
+                scan.caseCorners?.let { corners -> scan.caseCapture = scan.newCaseCapture(corners) }
                 scan.calibrationLoaded = true
                 // GH #499: *Scan face by face* tapped before this load ended stays on its hand-over viewfinder.
                 if ((phase is GuidedScanPhase.Viewfinder && !isHandOver(phase)) || phase is GuidedScanPhase.CornerViewfinder) {
@@ -412,9 +408,8 @@ class GuidedScanActivity : ComponentActivity() {
                                             // A Capture tap left over from an earlier calibration never samples this one.
                                             scan.captureCalibration = false
                                             scan.calibrationMeterColor = null
-                                            // Story 10.21: a calibration opened from the review starts with the torch on;
-                                            // GH #501: off from a Guided 6-face Scan's, which never lights it.
-                                            scan.torchOn = !scan.isGuidedRun
+                                            // PO decision 2026-12-05: calibration opens with the torch off, from every review.
+                                            scan.torchOn = false
                                             phase =
                                                 GuidedScanPhase.Calibration(
                                                     fromReview = reviewPhase,
@@ -675,8 +670,9 @@ class GuidedScanActivity : ComponentActivity() {
 
     /** The continuous engine the camera feeds, and when it analyses; again after a session swaps engines (Story 10.34). */
     private fun bindContinuous() {
-        // Story 10.37 E9: only the persisted calibration (never the run's start-scan colours), read per frame.
-        frameSource.savedCalibration { scan.saved }
+        // Story 10.37 E9: only the persisted calibration (never the run's start-scan colours), read per frame: the latest
+        // one, torch-on included.
+        frameSource.savedCalibration { scan.liveSaved }
         frameSource.continuousMode(scan.engine.takeIf { phase == GuidedScanPhase.Continuous }) {
             phase == GuidedScanPhase.Continuous && !scan.analysisHeld && !scan.busy && !scan.confirmDiscard &&
                 // captureEnded first: the session publishes the hold before it clears the ended capture (GH #497).
@@ -945,12 +941,25 @@ internal class GuidedScanViewModel :
     QuickScanSessionHost {
     val analyzerExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
+    /**
+     * The calibration this screen classifies with: the torch-less one (PO decision 2026-12-03), except on the
+     * calibration screen, which reads the latest.
+     */
     @Volatile var saved: CalibrationCenters? = null
+
+    /** The latest saved calibration, torch-on included; read only by the continuous Quick Scan's live fallback. */
+    @Volatile var liveSaved: CalibrationCenters? = null
     var calibrationLoaded by mutableStateOf(false)
     var quickResult by mutableStateOf<dev.cubentia.domain.recognition.PhysicalObservation.Partial?>(null)
     var calibrationMode = false
     var quickScanMode = false
-    var torchOn by mutableStateOf(true)
+
+    /**
+     * The Learner's torch choice in the calibration phase and the continuous Quick Scan. Off by default, and every
+     * calibration opens with it off, from Settings and from any review (PO decision 2026-12-05): the classifying readers
+     * ignore a calibration saved with it on.
+     */
+    var torchOn by mutableStateOf(false)
 
     /** Whether the bound camera has a flash unit; null until a camera reports it. */
     var hasFlash by mutableStateOf<Boolean?>(null)
@@ -1077,7 +1086,7 @@ internal class GuidedScanViewModel :
         analyzerExecutor.execute { retake = null }
     }
 
-    /** The calibration a review of [handoff] is read with: its own six centres when valid, else the saved calibration. */
+    /** The calibration a review of [handoff] is read with: its own six centres when valid, else [saved] (torch-less). */
     private fun reviewCalibration(handoff: ContinuousScanHandoff): CalibrationCenters? =
         handoff.calibration?.takeIf(dev.cubentia.domain.recognition.StickerClassifier::isValid) ?: saved
 
@@ -1211,6 +1220,13 @@ internal class GuidedScanViewModel :
         }
     }
 
+    /**
+     * Case capture's controller over [saved], or null when there is none it can use: an unusable one could never capture
+     * a corner, so calibration runs first, as without one (GH #505).
+     */
+    fun newCaseCapture(corners: Int): CaseCaptureController? =
+        saved?.takeIf(StickerClassifier::isValid)?.let { CaseCaptureController(it, corners) }
+
     /** Saves the calibration tagged with the torch lit now (Story 10.21): wanted, on a flash unit, and [torchApplied]. */
     fun saveCalibration(
         update: dev.cubentia.application.usecase.UpdateCalibration,
@@ -1224,12 +1240,19 @@ internal class GuidedScanViewModel :
         viewModelScope.launch {
             try {
                 if (update(centers) == CalibrationWrite.Saved) {
-                    // GH #501: stored as measured; a Guided 6-face Scan restarted from its review keeps its torch-less one
-                    // after a torch-on save.
-                    saved = if (isGuidedRun) GuidedScanFlow.guidedCalibration(centers) ?: saved else centers
+                    // GH #501, PO decision 2026-12-03: stored as measured. The live fallback takes it whatever its tag; after
+                    // a torch-on save every run but the calibration screen keeps classifying with its torch-less one.
+                    liveSaved = centers
+                    saved = if (calibrationMode) centers else GuidedScanFlow.torchlessCalibration(centers) ?: saved
                     val corners = caseCorners
                     if (corners != null) {
-                        caseCapture = CaseCaptureController(centers, corners)
+                        caseCapture = newCaseCapture(corners)
+                        // Nothing Case capture can read yet: calibration again, as first opened, with the torch off.
+                        if (caseCapture == null) {
+                            torchOn = false
+                            captureCalibration = false
+                            calibrationMeterColor = null
+                        }
                         phase = capturePhase()
                     } else if (calibration.fromReview == null) {
                         calibrationFinished = true
