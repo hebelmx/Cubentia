@@ -60,6 +60,3 @@
   summary: At 320 dp and 200% font the "Library" tab label breaks inside the word.
   evidence: A 320 dp run of the NarrowPortraitWordBreakTest tab row assertion fails with "Mid-word break in 'Library'".
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-gh-559-code-health.md`
-  summary: ARCHITECTURE-SPINE.md (AD-9, AD-18 and the source tree) still describes the removed corner source set, model and Case capture; it needs a bmad-architecture update.
-  evidence: GH #559 removed app/src/camera/corner/; the spine is not hand-edited.
