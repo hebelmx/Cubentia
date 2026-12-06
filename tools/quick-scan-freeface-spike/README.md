@@ -1,7 +1,10 @@
-# Quick Scan "free-order face scan" back end: PC spike (step 1)
+# Quick Scan "free-order face scan" back end: PC spike (steps 1 and 2)
 
 PC-only. Replays recorded Quick Scan sessions (the app's own face reads in `frames.jsonl`) through a back end with no
 tracking between frames. Nothing here runs on a phone and nothing in the app uses it.
+
+Step 1 is the Python in this folder. Step 2 is its Kotlin port in `:core:domain`
+(`dev.cubentia.domain.recognition.freeface`), see "Kotlin port" below.
 
 ## How it works (`freeface.py`)
 
@@ -77,6 +80,35 @@ and what fixed it:
   outer stickers. Fixed by the centre in step 3.
 - Correcting up to 2 stickers landed on other legal cubes. Removed; this also removes the costly search.
 - On two-colour patterns a misread pair can still be legal. Covered by the extra rule in step 7.
+
+## Kotlin port (step 2, 2026-12-06)
+
+`FreeFaceAssembler` (the decode) and `FreeFaceScan` (frame loop and acceptance rule) in
+`core/domain/src/main/kotlin/dev/cubentia/domain/recognition/freeface/`. No screen, view model or camera code calls
+them. The old mapper is untouched.
+
+- Parity: on all 65 recordings (56 in the repository, 9 outside it) the Kotlin gives the same result as the Python on
+  every one of 1,273 decodes: same frame, same kind, same net, same number of legal cubes, same faces fixed, same
+  accept decision, colour margin equal to 5 decimals. So the real-session table above holds for the Kotlin as is.
+- `FreeFaceParityTest` keeps that true in the build for the 56 sessions in the repository, against
+  `core/domain/src/test/resources/freeface/python-decodes.jsonl`.
+- Cost on the PC: about 6 s for all 1,088 decodes of the 56 sessions including reading the files, 5 to 10 ms per
+  decode at one decode a second. Not measured on a phone.
+
+To change the algorithm, change `freeface.py` and the Kotlin together, then:
+
+```sh
+python3 export_golden.py ../../core/domain/src/test/resources/freeface/python-decodes.jsonl ../.. \
+    docs/evidence/quick-scan-2026-12 Fixtures/continuous
+# any other folder of recordings, compared by hand:
+python3 export_golden.py /tmp/py.jsonl <root> <session folders, relative to root>
+./gradlew :core:domain:replayFreeFace --args='/tmp/kt.jsonl <root> <session folders, relative to root>'
+python3 compare_golden.py /tmp/py.jsonl /tmp/kt.jsonl
+```
+
+The port keeps the Python's arithmetic order and tie-breaks on purpose (first maximum, insertion order of votes,
+seconds as doubles for the decode timer). One oddity is kept too: when the second grouping finds fewer than six
+faces, no strong read counts as certain for the touch votes.
 
 ## Limits
 

@@ -26,6 +26,12 @@ tasks.test {
         .optional()
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("continuousSessions")
+    // Free-order face scan: FreeFaceParityTest replays the device recordings kept as evidence.
+    inputs
+        .dir(rootProject.layout.projectDirectory.dir("docs/evidence/quick-scan-2026-12"))
+        .optional()
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("quickScanEvidenceSessions")
     // GH #498: the parser side of the debug timing line, shared with :app's producer test.
     inputs
         .file(rootProject.layout.projectDirectory.file("Fixtures/diagnostics/quick-scan-timing-run-lines.txt"))
@@ -183,6 +189,16 @@ tasks.register<JavaExec>("replayContinuousSession") {
     mainClass.set("dev.cubentia.domain.recognition.evaluation.continuous.ContinuousSessionReplayMainKt")
     workingDir = rootDir
     args("Fixtures/continuous")
+}
+
+// Free-order face scan spike, step 2: replays recorded sessions through the Kotlin FreeFaceScan. On demand only.
+// Args: OUT.jsonl REPO_ROOT SESSION_ROOT... ; compare with tools/quick-scan-freeface-spike/compare_golden.py.
+tasks.register<JavaExec>("replayFreeFace") {
+    group = "verification"
+    description = "Replays recorded continuous sessions through the free-order face scan and writes its decodes."
+    classpath = evaluation.runtimeClasspath
+    mainClass.set("dev.cubentia.domain.recognition.evaluation.freeface.FreeFaceReplayMainKt")
+    workingDir = rootDir
 }
 
 // GH #498: replays the committed real-phone sessions with each mapper deviation switched off. On demand only, never in check.

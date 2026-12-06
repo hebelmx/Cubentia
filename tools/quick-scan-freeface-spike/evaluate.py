@@ -30,22 +30,14 @@ def truth_of(d):
     return None, None
 
 
-def run(d):
-    man = json.load(open(os.path.join(d, "manifest.json")))
-    frames = [json.loads(l) for l in open(os.path.join(d, "frames.jsonl"))]
-    snaps = {}
-    for l in open(os.path.join(d, "snapshots.jsonl")):
-        j = json.loads(l)
-        snaps[j["frameIndex"]] = j
+def decodes(frames):
+    """Yields (frame, seconds, result, accepted) for every decode of a session, in order (result may be None)."""
     t0 = frames[0]["timestampMs"]
     asm = FreeFaceAssembler(use_adjacency=ADJ, soft=SOFT, balanced=os.environ.get("BAL", "1") == "1",
                             anchor=os.environ.get("ANCHOR", "1") == "1")
-    hist, last_t, dirty, old_t54 = [], -9.0, False, None
+    last_t, dirty = -9.0, False
     for f in frames:
         t = (f["timestampMs"] - t0) / 1000.0
-        s = snaps.get(f["frameIndex"])
-        if old_t54 is None and s and s["committedCount"] >= 54:
-            old_t54 = t
         for o in f["observations"]:
             good = not (o.get("trackingOnly") or o.get("hasGlare") or min(o["cellQualities"]) < QMIN or o["sharpness"] < 0.5)
             if not good and min(o["cellQualities"]) <= 0.0:
@@ -55,13 +47,31 @@ def run(d):
         if dirty and t - last_t >= DT:
             dirty, last_t = False, t
             r = asm.decode()
-            ok = asm.accept(r)
-            if r is not None and r.net is not None:
-                hist.append({"t": round(t, 2), "kind": r.kind, "net": r.net, "changed": r.changed,
-                             "margin": None if r.margin == float("inf") else round(r.margin, 1),
-                             "support": r.support, "fixed": r.fixed_faces, "alt": r.alternatives,
-                             "lmargin": getattr(r, "lmargin", None),
-                             "ok": bool(ok)})
+            yield f, t, r, asm.accept(r)
+
+
+def run(d):
+    man = json.load(open(os.path.join(d, "manifest.json")))
+    frames = [json.loads(l) for l in open(os.path.join(d, "frames.jsonl"))]
+    snaps = {}
+    for l in open(os.path.join(d, "snapshots.jsonl")):
+        j = json.loads(l)
+        snaps[j["frameIndex"]] = j
+    t0 = frames[0]["timestampMs"]
+    old_t54 = None
+    for f in frames:
+        s = snaps.get(f["frameIndex"])
+        if s and s["committedCount"] >= 54:
+            old_t54 = (f["timestampMs"] - t0) / 1000.0
+            break
+    hist = []
+    for _, t, r, ok in decodes(frames):
+        if r is not None and r.net is not None:
+            hist.append({"t": round(t, 2), "kind": r.kind, "net": r.net, "changed": r.changed,
+                         "margin": None if r.margin == float("inf") else round(r.margin, 1),
+                         "support": r.support, "fixed": r.fixed_faces, "alt": r.alternatives,
+                         "lmargin": getattr(r, "lmargin", None),
+                         "ok": bool(ok)})
     last = snaps[max(snaps)] if snaps else None
     truth, src = truth_of(d)
     return {"session": man["sessionId"], "dir": d, "device": man["device"]["model"], "synthetic": man.get("synthetic", False),
