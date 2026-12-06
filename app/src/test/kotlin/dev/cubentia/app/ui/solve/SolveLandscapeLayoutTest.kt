@@ -141,6 +141,12 @@ class SolveLandscapeLayoutTest {
         rule.waitForIdle()
     }
 
+    /** Scrolls the narrow short window's whole page down to the Move keys. */
+    private fun scrollPageToKeys() {
+        node("freeCube:page").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        rule.waitForIdle()
+    }
+
     private fun assertTouchTarget(tag: String) {
         val target = bounds(tag)
         assertTrue("$tag $target is under 48dp", target.tall >= 48.dp && target.right - target.left >= 48.dp)
@@ -248,7 +254,9 @@ class SolveLandscapeLayoutTest {
     fun `a narrow short window stays stacked`() {
         show()
         assertStacked()
-        // The controls keep their floor: the first Move keys are on screen without scrolling.
+        // The stage takes the window's height; the Move keys are one scroll away.
+        assertTrue("canvas ${bounds("cube3d").tall}", bounds("cube3d").tall >= 150.dp)
+        scrollPageToKeys()
         node("moveKey:U").assertIsDisplayed()
         assertTouchTarget("moveKey:U")
     }
@@ -256,9 +264,12 @@ class SolveLandscapeLayoutTest {
     /** GH #558: the two-pane thresholds, 440 dp of width and under 480 dp of height. */
     @Test
     @Config(qualifiers = "w439dp-h360dp-land", fontScale = 2.0f)
-    fun `one dp under the two-pane width stays stacked`() {
+    fun `one dp under the two-pane width stays stacked with a readable cube`() {
         show()
         assertStacked()
+        assertTrue("canvas ${bounds("cube3d").tall}", bounds("cube3d").tall >= 150.dp)
+        scrollPageToKeys()
+        node("moveKey:U").assertIsDisplayed()
     }
 
     @Test
