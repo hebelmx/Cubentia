@@ -108,7 +108,7 @@ fun MoveStrip(
                             }.clip(shape)
                             .background(tokens.surfaceStage)
                             .border(
-                                if (current) 1.5.dp else 1.dp,
+                                if (current) 2.dp else 1.dp,
                                 when {
                                     current -> tokens.inkPrimary
 

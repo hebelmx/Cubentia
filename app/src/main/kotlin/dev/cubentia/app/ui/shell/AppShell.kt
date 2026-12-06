@@ -677,7 +677,7 @@ private fun ShellContent(
                             selected = nav.tab == item,
                             onClick = { nav.tab = item },
                             icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                            label = { Text(stringResource(item.label)) },
+                            label = { TabLabel(stringResource(item.label)) },
                             modifier = Modifier.testTag("nav:${item.name.lowercase()}"),
                         )
                     }
