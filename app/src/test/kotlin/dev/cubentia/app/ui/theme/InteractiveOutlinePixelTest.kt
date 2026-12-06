@@ -11,6 +11,9 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import dev.cubentia.app.content.ContentStrings
+import dev.cubentia.app.render.RenderStyle
+import dev.cubentia.app.ui.editor.FaceSelector
+import dev.cubentia.app.ui.editor.Swatch
 import dev.cubentia.app.ui.freecube.MoveKeyBar
 import dev.cubentia.app.ui.lesson.TeachingModeSwitcher
 import dev.cubentia.app.ui.library.LibraryChip
@@ -30,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import dev.cubentia.domain.cube.Color as CubeColor
 
 /** GH #558: the drawn control outlines read back from pixels; each is the 3:1 `ink-secondary`, not `hairline`. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,6 +66,12 @@ class InteractiveOutlinePixelTest {
         assertOutline("button") {
             SecondaryButton(onClick = {}, modifier = Modifier.testTag("button")) {}
         }
+
+    @Test fun `an unselected face tab outline is ink-secondary`() =
+        assertOutline("editor:face:1") { FaceSelector(current = 0, withProblems = emptySet(), onSelect = {}) }
+
+    @Test fun `an unlocked palette swatch outline is ink-secondary`() =
+        assertOutline("swatch:WHITE") { Swatch(CubeColor.WHITE, RenderStyle(), onClick = {}) }
 
     @Test fun `a selected Library filter chip keeps the ink-secondary outline`() =
         assertOutline("chip") {

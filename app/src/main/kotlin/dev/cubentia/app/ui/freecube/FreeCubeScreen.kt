@@ -291,32 +291,36 @@ private fun CubeStage(
                 ViewControls(viewModel.renderer)
             }
         }
-        viewModel.renderer.Content(
-            style = LocalRenderStyle.current,
-            onMoveIntent = onMoveIntent,
-            reduceMotion = rememberReduceMotion(),
-            strings = strings,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(Spacing.s2)
-                    .semantics {
-                        isTraversalGroup = true
-                        traversalIndex = 1f
-                    },
-        )
-        Box(Modifier.fillMaxWidth().heightIn(min = Spacing.s5), contentAlignment = Alignment.Center) {
-            if (caption != null) {
-                Text(
-                    text = caption,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.inkPrimary,
-                    modifier =
-                        Modifier
-                            .testTag("stage:caption")
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                )
+        // GH #558: a long Move name at large type floats up over the cube, so it never shrinks the canvas.
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            viewModel.renderer.Content(
+                style = LocalRenderStyle.current,
+                onMoveIntent = onMoveIntent,
+                reduceMotion = rememberReduceMotion(),
+                strings = strings,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(bottom = Spacing.s5)
+                        .padding(Spacing.s2)
+                        .semantics {
+                            isTraversalGroup = true
+                            traversalIndex = 1f
+                        },
+            )
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(min = Spacing.s5), contentAlignment = Alignment.Center) {
+                if (caption != null) {
+                    Text(
+                        text = caption,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.inkPrimary,
+                        modifier =
+                            Modifier
+                                .background(tokens.surfaceStage)
+                                .testTag("stage:caption")
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         }
     }

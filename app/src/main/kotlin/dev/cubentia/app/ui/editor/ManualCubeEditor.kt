@@ -80,6 +80,7 @@ import dev.cubentia.app.render.stickerGlyphInk
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Radii
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.app.ui.theme.secondaryBorderColor
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
@@ -623,7 +624,7 @@ internal fun Swatch(
             Modifier
                 .size(Spacing.touchMin)
                 .background(fill, shape)
-                .border(if (locked) LOCK_OUTLINE else 1.dp, if (locked) tokens.accent else tokens.hairline, shape)
+                .border(if (locked) LOCK_OUTLINE else 1.dp, if (locked) tokens.accent else secondaryBorderColor(tokens, true), shape)
                 .then(
                     if (onLongClick == null) {
                         Modifier.clickable(role = Role.Button, onClick = onClick)
@@ -733,7 +734,7 @@ private fun EditorFaceTab(
             Modifier
                 .widthIn(min = Spacing.touchMin)
                 .heightIn(min = Spacing.touchMin)
-                .border(if (isCurrent) 2.dp else 1.dp, if (isCurrent) tokens.accent else tokens.hairline, shape)
+                .border(if (isCurrent) 2.dp else 1.dp, if (isCurrent) tokens.accent else secondaryBorderColor(tokens, true), shape)
                 .selectable(selected = isCurrent, role = Role.Tab, onClick = onClick)
                 .testTag("editor:face:$face")
                 .semantics {
@@ -807,7 +808,7 @@ private fun FaceTab(
             Modifier
                 .widthIn(min = Spacing.touchMin)
                 .heightIn(min = Spacing.touchMin)
-                .border(if (isCurrent) 2.dp else 1.dp, if (isCurrent) tokens.accent else tokens.hairline, shape)
+                .border(if (isCurrent) 2.dp else 1.dp, if (isCurrent) tokens.accent else secondaryBorderColor(tokens, true), shape)
                 .selectable(selected = isCurrent, role = Role.Tab, onClick = onClick)
                 .testTag("editor:face:$face")
                 .semantics {

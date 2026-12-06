@@ -36,6 +36,7 @@ import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.lesson.rememberReduceMotion
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.app.ui.theme.secondaryBorderColor
 import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.playback.MovePicture
@@ -106,8 +107,18 @@ fun MoveStrip(
                                 }
                             }.clip(shape)
                             .background(tokens.surfaceStage)
-                            .border(if (current) 1.5.dp else 1.dp, if (current) tokens.inkPrimary else tokens.hairline, shape)
-                            .then(touch)
+                            .border(
+                                if (current) 1.5.dp else 1.dp,
+                                when {
+                                    current -> tokens.inkPrimary
+
+                                    // GH #558: a tappable chip takes the 3:1 control outline.
+                                    onSelect != null -> secondaryBorderColor(tokens, true)
+
+                                    else -> tokens.hairline
+                                },
+                                shape,
+                            ).then(touch)
                             .defaultMinSize(minWidth = Spacing.touchMin, minHeight = Spacing.touchMin)
                             .padding(Spacing.s2),
                     horizontalAlignment = Alignment.CenterHorizontally,

@@ -332,6 +332,16 @@ class FreeCubeScreenTest {
     }
 
     @Test
+    fun `a long press Move name never shrinks the cube`() {
+        launch()
+        val before = rule.onNodeWithTag("cube3d", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        key(move(Face.R, Turn.COUNTERCLOCKWISE)).performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("stage:caption").assertExists()
+        assertEquals(before, rule.onNodeWithTag("cube3d", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
     fun `every key and toolbar button is at least 48dp`() {
         launch()
         openMore()
