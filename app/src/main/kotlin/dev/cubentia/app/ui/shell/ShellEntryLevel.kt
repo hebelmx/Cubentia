@@ -274,9 +274,8 @@ internal fun EntryLevelRoute(
         scanBeta = flags.showsBeta(FeatureFlag.PLACEMENT),
         // Also for the picker opened from the solved outcome of a Learn re-placement (12.18 pass 3).
         scanKeepsProgress = fromLearn || (entryLevel.fromPlacement && placement.fromLearn),
-        // The check restores a Course Lesson from its Checkpoint; a 2-look Lesson (GH #503) and a practice have none.
-        checkEndsLesson = session.kind == SessionKind.TWO_LOOK,
-        checkEndsPractice = session.kind == SessionKind.PRACTICE && !session.objectiveMet,
+        checkEndsLesson = checkEndsLesson(session),
+        checkEndsPractice = checkEndsPractice(session),
         levelsEndingLesson = levelsEndingLesson(ready, session, progressEvents, attemptRecords),
         saving = entryLevel.saving,
         saveFailed = entryLevel.failed,
@@ -284,14 +283,27 @@ internal fun EntryLevelRoute(
     )
 }
 
-/** The entry levels that would end the live 2-look Lesson by skipping its Stage (GH #556). */
+/** The line under a skip-ahead check that cannot restore what it replaces (GH #503, GH #556); null when it can. */
+internal fun checkEndsKey(session: SessionState): String? =
+    when {
+        checkEndsLesson(session) -> "msg.entry-level.check-ends-lesson"
+        checkEndsPractice(session) -> "msg.entry-level.check-ends-practice"
+        else -> null
+    }
+
+/** A check restores a Course Lesson from its Checkpoint; a 2-look Lesson (GH #503) has none. */
+private fun checkEndsLesson(session: SessionState) = session.kind == SessionKind.TWO_LOOK
+
+private fun checkEndsPractice(session: SessionState) = session.kind == SessionKind.PRACTICE && !session.objectiveMet
+
+/** The entry levels that would end the live Course or 2-look Lesson by skipping its Stage (GH #556). */
 private fun levelsEndingLesson(
     ready: CatalogState.Ready,
     session: SessionState,
     progressEvents: List<ProgressEvent>,
     attemptRecords: List<AttemptRecord>,
 ): Set<EntryLevel> {
-    val stage = session.lesson?.stageId?.takeIf { session.kind == SessionKind.TWO_LOOK } ?: return emptySet()
+    val stage = session.lesson?.stageId?.takeIf { session.kind?.isTaught == true } ?: return emptySet()
     val bundle = ready.bundle
     return EntryLevel.entries.filterTo(mutableSetOf()) {
         stage in

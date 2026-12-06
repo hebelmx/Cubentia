@@ -204,8 +204,10 @@ class GuidedScanActivity : ComponentActivity() {
         val actions =
             GuidedScanActions(
                 onClose = {
-                    val calibration = phase as? GuidedScanPhase.Calibration
-                    val retakeFrom = (phase as? GuidedScanPhase.Viewfinder)?.fromReview
+                    // GH #556: the camera-unavailable card closes what the screen it replaced would have closed.
+                    val current = shownOrReplaced()
+                    val calibration = current as? GuidedScanPhase.Calibration
+                    val retakeFrom = (current as? GuidedScanPhase.Viewfinder)?.fromReview
                     if (!scan.saving) {
                         when {
                             // Backing out of a retake restores the review exactly (Story 10.16, all or nothing).
@@ -224,7 +226,12 @@ class GuidedScanActivity : ComponentActivity() {
                 // Like Close, never leave while a calibration write is in flight, nor while a finished scan is held behind
                 // the last capture's freeze (GH #556).
                 onEnterColors = {
-                    if (phase is GuidedScanPhase.QuickScan) {
+                    if (cameraFailedLive()) {
+                        // GH #556: the live scan's faces are only in the engine, so the card exports them first.
+                        scan.exportContinuous { exported ->
+                            scan.editorOutcome = ScanOutcome.FellBackToEditor(scan.continuous.fallback(exported.handoff))
+                        }
+                    } else if (phase is GuidedScanPhase.QuickScan) {
                         if (scan.session?.onLeaving(QuickScanLeave.ENTER_COLORS) != true) {
                             scan.exportContinuous { exported ->
                                 scan.editorOutcome = ScanOutcome.FellBackToEditor(scan.continuous.fallback(exported.handoff))
@@ -269,7 +276,10 @@ class GuidedScanActivity : ComponentActivity() {
                 onFreezeEnd = { id -> scan.endFreeze(id) },
                 // Story 10.34: a recording session stops first (or, during its baseline run, these are disabled).
                 onFaceByFace = { if (scan.session?.onLeaving(QuickScanLeave.FACE_BY_FACE) != true) scan.switchToFaceByFace() },
-                onReset = { if (scan.session?.onReset() != true) scan.resetContinuous() },
+                // GH #556: never from the camera-unavailable card (a tap left over from the live scan it replaced).
+                onReset = {
+                    if (phase != GuidedScanPhase.Unavailable && scan.session?.onReset() != true) scan.resetContinuous()
+                },
                 onReviewAndCorrect = { if (scan.session?.onLeaving(QuickScanLeave.REVIEW_AND_CORRECT) != true) scan.reviewAndCorrect() },
                 // Story 10.32: Quick Scan's torch choice survives a Reset and a rotation; hand-over and background turn it off.
                 // Story 10.21: locked in calibration from the first kept swatch until it is saved or left.
@@ -310,9 +320,17 @@ class GuidedScanActivity : ComponentActivity() {
                     }
                     androidx.activity.compose.BackHandler(enabled = phase !is GuidedScanPhase.Calibration) {
                         val viewfinder = phase as? GuidedScanPhase.Viewfinder
-                        val retakeFrom = viewfinder?.fromReview
+                        val replaced = shownOrReplaced()
+                        val retakeFrom = (replaced as? GuidedScanPhase.Viewfinder)?.fromReview
+                        val calibrationFrom = (replaced as? GuidedScanPhase.Calibration)?.fromReview
                         when {
                             retakeFrom != null -> scan.backOutOfRetake(retakeFrom)
+
+                            // GH #556: the camera failed under a calibration still being saved: nothing leaves it yet.
+                            scan.saving -> Unit
+
+                            // GH #556: the camera failed under a calibration opened from a review.
+                            calibrationFrom != null -> phase = calibrationFrom
 
                             // Back from Quick Scan's hand-over returns to Quick Scan with the map intact (Stories 10.17, 10.32).
                             viewfinder?.handOver == true -> scan.backOutOfHandOver()
@@ -439,7 +457,7 @@ class GuidedScanActivity : ComponentActivity() {
                             offerEnterColors = solveScan,
                             continuous = scan.continuous,
                             confirmDiscard = scan.confirmDiscard,
-                            discardKind = if (plainGuidedViewfinder(phase)) DiscardKind.GuidedFaces else DiscardKind.Scan,
+                            discardKind = if (plainGuidedViewfinder(shownOrReplaced())) DiscardKind.GuidedFaces else DiscardKind.Scan,
                             torch = GuidedScanFlow.torchControl(phase, scan.hasFlash, scan.torchOn),
                             keepEnabled = GuidedScanFlow.keepAllowed(phase, scan.hasFlash, scan.torchOn, scan.torchApplied),
                             sessionOverlay = scan.session?.let { session -> { session.Overlay(this) } },
@@ -531,9 +549,10 @@ class GuidedScanActivity : ComponentActivity() {
     private fun closeOrConfirm() {
         // GH #501: the finished scan is held behind the last capture's freeze: ignore Close, the review is about to show.
         if (scan.resultHeld) return
-        val current = phase
+        // GH #556: on the camera-unavailable card the faces at stake are those of the screen it replaced.
+        val current = shownOrReplaced()
         // Story 10.34: Close/Back stops a recording (or baseline run) first; the screen is left only if it ends here.
-        if (current == GuidedScanPhase.Continuous && scan.session?.onLeaving(QuickScanLeave.CLOSE) == true) return
+        if (phase == GuidedScanPhase.Continuous && scan.session?.onLeaving(QuickScanLeave.CLOSE) == true) return
         val faces =
             when {
                 plainGuidedViewfinder(current) -> {
@@ -571,8 +590,13 @@ class GuidedScanActivity : ComponentActivity() {
 
     private fun isHandOver(current: GuidedScanPhase) = current is GuidedScanPhase.Viewfinder && current.handOver
 
+    /** The shown phase, or on the camera-unavailable card the one it replaced (GH #556). */
+    private fun shownOrReplaced() = phase.takeIf { it != GuidedScanPhase.Unavailable } ?: scan.replacedByUnavailable ?: phase
+
+    private fun cameraFailedLive() = phase == GuidedScanPhase.Unavailable && scan.replacedByUnavailable == GuidedScanPhase.Continuous
+
     private fun fallBackToEditor(): ScanOutcome.FellBackToEditor {
-        val current = phase.takeIf { it != GuidedScanPhase.Unavailable } ?: scan.replacedByUnavailable ?: phase
+        val current = shownOrReplaced()
         val kept = scan.handoff
         if (current is GuidedScanPhase.Viewfinder && current.handOver && kept != null) {
             val scanned =
@@ -975,7 +999,9 @@ internal class GuidedScanViewModel :
     fun exportContinuous(consume: (ContinuousScanExport) -> Unit) {
         val active = engine ?: return
         val source = phase
-        if (busy || source !is GuidedScanPhase.QuickScan) return
+        // GH #556: also the camera-unavailable card that replaced the live scan.
+        val cameraFailed = source == GuidedScanPhase.Unavailable && replacedByUnavailable == GuidedScanPhase.Continuous
+        if (busy || (source !is GuidedScanPhase.QuickScan && !cameraFailed)) return
         busy = true
         val token = revision
         viewModelScope.launch {
@@ -1047,7 +1073,9 @@ internal class GuidedScanViewModel :
     var guidedFacesAsked = 0
     var quickLogged = false
 
-    fun switchToFaceByFace() =
+    fun switchToFaceByFace() {
+        // GH #556: a tap left over from the live scan a camera failure replaced.
+        if (phase !is GuidedScanPhase.QuickScan) return
         exportContinuous { exported ->
             torchOn = false
             val kept = continuous.keptForGuided(exported.handoff)
@@ -1064,6 +1092,7 @@ internal class GuidedScanViewModel :
                 phase = GuidedScanFlow.phaseOf(guided).copy(handOver = true, keptColors = kept.faces.mapValues { it.value.colors })
             }
         }
+    }
 
     @Volatile var guidedStartedAt: Long? = null
 

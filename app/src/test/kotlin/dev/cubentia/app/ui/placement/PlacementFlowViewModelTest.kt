@@ -1,5 +1,6 @@
 package dev.cubentia.app.ui.placement
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.domain.content.CaseId
@@ -65,6 +66,18 @@ class PlacementFlowViewModelTest {
         assertEquals(listOf(stage), vm.unsavedCheckPass.value)
         vm.dismissUnsavedCheckPass()
         assertEquals(emptyList<StageId>(), vm.unsavedCheckPass.value)
+    }
+
+    @Test fun anUnsavedCheckPassSurvivesAProcessDeathUntilItIsSavedOrGivenUp() {
+        val saved = SavedStateHandle()
+        PlacementFlowViewModel(saved).endCheck(listOf(stage)) { false }
+        val restored = PlacementFlowViewModel(saved)
+        assertEquals(listOf(stage), restored.unsavedCheckPass.value)
+        restored.retryCheckPass { true }
+        assertEquals(emptyList<StageId>(), PlacementFlowViewModel(saved).unsavedCheckPass.value)
+        restored.endCheck(listOf(stage)) { false }
+        restored.dismissUnsavedCheckPass()
+        assertEquals(emptyList<StageId>(), PlacementFlowViewModel(saved).unsavedCheckPass.value)
     }
 
     @Test fun aSecondAcceptWhileSavingDoesNotSaveAgain() {
