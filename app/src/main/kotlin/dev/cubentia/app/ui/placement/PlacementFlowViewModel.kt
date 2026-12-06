@@ -1,5 +1,6 @@
 package dev.cubentia.app.ui.placement
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,6 +54,8 @@ sealed interface PlacementAcceptance {
     ) : PlacementAcceptance
 }
 
+private const val UNSAVED_CHECK_PASS = "unsavedCheckPass"
+
 /** The entry-level write (Story 14.1); held like [PlacementAcceptance] so an Activity recreation mid-write keeps it. */
 sealed interface EntryLevelWrite {
     data object Idle : EntryLevelWrite
@@ -69,11 +72,12 @@ sealed interface EntryLevelWrite {
 @HiltViewModel
 class PlacementFlowViewModel private constructor(
     private val suggest: (CubeState, List<Stage>, LastLayerMatcher?) -> PlacementOutcome,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
     @Inject
-    constructor(placeFromScan: PlaceFromScan) : this(placeFromScan::suggest)
+    constructor(placeFromScan: PlaceFromScan, savedState: SavedStateHandle) : this(placeFromScan::suggest, savedState)
 
-    internal constructor() : this(Placement::evaluate)
+    internal constructor(savedState: SavedStateHandle = SavedStateHandle()) : this(Placement::evaluate, savedState)
 
     private val mutablePhase = MutableStateFlow<PlacementPhase>(PlacementPhase.Idle)
     val phase = mutablePhase.asStateFlow()
@@ -163,9 +167,13 @@ class PlacementFlowViewModel private constructor(
         return write
     }
 
-    private val mutableUnsavedCheckPass = MutableStateFlow<List<StageId>>(emptyList())
+    private val mutableUnsavedCheckPass =
+        MutableStateFlow(savedState.get<ArrayList<String>>(UNSAVED_CHECK_PASS).orEmpty().map(::StageId))
 
-    /** The Stages of passed skip-ahead checks whose write failed (GH #556); empty when none. Kept by [reset]. */
+    /**
+     * The Stages of passed skip-ahead checks whose write failed (GH #556); empty when none. Kept by [reset] and, in
+     * [savedState], across a process death by the system.
+     */
     val unsavedCheckPass = mutableUnsavedCheckPass.asStateFlow()
 
     /**
@@ -178,6 +186,7 @@ class PlacementFlowViewModel private constructor(
     ) {
         viewModelScope.launch {
             if (!succeeded(save)) mutableUnsavedCheckPass.update { (it + passed).distinct() }
+            keepUnsavedCheckPass()
         }
     }
 
@@ -189,6 +198,11 @@ class PlacementFlowViewModel private constructor(
 
     fun dismissUnsavedCheckPass() {
         mutableUnsavedCheckPass.value = emptyList()
+        keepUnsavedCheckPass()
+    }
+
+    private fun keepUnsavedCheckPass() {
+        savedState[UNSAVED_CHECK_PASS] = ArrayList(mutableUnsavedCheckPass.value.map { it.value })
     }
 
     private suspend fun succeeded(save: suspend () -> Boolean): Boolean =

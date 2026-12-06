@@ -542,6 +542,19 @@ class ScanRouteTest {
         }
     }
 
+    /** GH #556: the camera fails under a retake: *Close* on the card restores the review instead of ending the scan. */
+    @Test fun closeOnTheCameraUnavailableCardDuringARetakeRestoresTheReview() {
+        withScan { activity, vm ->
+            val review = startRetakeOfFront(vm)
+            rule.runOnIdle { source.fail() }
+            rule.waitForIdle()
+            rule.onNodeWithTag("scanClose").performClick()
+            rule.waitForIdle()
+            assertTrue(vm.phase === review)
+            assertFalse(activity.isFinishing)
+        }
+    }
+
     @Test fun finishedRetakeReturnsToAnEditedReviewWithOnlyTheRetakenFaceReplaced() {
         withScan { activity, vm ->
             val review = startRetakeOfFront(vm)

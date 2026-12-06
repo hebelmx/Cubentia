@@ -1837,6 +1837,51 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
+    /** GH #556: the camera fails during the live scan: the card's button carries what Quick Scan had read. */
+    @Test fun enterColorsOnTheCameraUnavailableCardAfterTheLiveScanReturnsWhatQuickScanRead() {
+        quickScanActivity { scan, model ->
+            showThreeFullyReadFaces()
+            rule.runOnIdle { camera.fail() }
+            settle(model)
+            assertEquals(GuidedScanPhase.Unavailable, model.phase)
+            rule.onNodeWithText("Enter colors instead").performClick()
+            settle(model)
+            val stickers = checkNotNull((outcome(scan.get()) as ScanOutcome.FellBackToEditor).stickers)
+            assertTrue(stickers.count { it != null } > 27)
+        }
+    }
+
+    /** GH #556: Close on that card asks before the mapped sides are dropped. */
+    @Test fun closeOnTheCameraUnavailableCardAfterTheLiveScanAsksFirst() {
+        quickScanActivity { scan, model ->
+            showThreeFullyReadFaces()
+            rule.runOnIdle { camera.fail() }
+            settle(model)
+            rule.onNodeWithTag("scanClose").performClick()
+            settle(model)
+            assertFalse(scan.get().isFinishing)
+            rule.onNodeWithTag("scan:discard:confirm").performClick()
+            settle(model)
+            assertEquals(ScanOutcome.Cancelled, outcome(scan.get()))
+        }
+    }
+
+    /** GH #556: the hand-over's faces are asked about too. */
+    @Test fun backOnTheCameraUnavailableCardDuringAHandOverAsksFirst() {
+        quickScanActivity { scan, model ->
+            showThreeFullyReadFaces()
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            waitForCamera(continuous = false)
+            rule.runOnIdle { camera.fail() }
+            settle(model)
+            rule.runOnIdle { scan.get().onBackPressedDispatcher.onBackPressed() }
+            settle(model)
+            assertFalse(scan.get().isFinishing)
+            rule.onNodeWithTag("scan:discard").assertExists()
+        }
+    }
+
     @Test fun enterColorsInAnEmptyHandOverOpensABlankEditor() {
         quickScanActivity { scan, model ->
             show(emptyList())

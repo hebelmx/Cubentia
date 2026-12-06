@@ -584,6 +584,7 @@ private fun ShellContent(
                         nav.stageAbandoned = null
                     },
                     abandonedSkipCheckStage = nav.stageAbandoned?.let(::StageId),
+                    skipCheckWarningKey = checkEndsKey(session),
                     twoLookProgress =
                         ready?.let {
                             TwoLookMastery.evaluate(
