@@ -15,7 +15,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The border color of a secondary button (DESIGN.md `button-secondary`) and of the other drawn control outlines
- * (Move keys, Teaching Mode switcher, Solution style and filter chips, GH #558): `ink-secondary`, at least 3:1 on
+ * (Move keys, Teaching Mode switcher, Solution style and filter chips, face tabs, swatches, tappable Move strip chips,
+ * the View rotated pill, GH #558): `ink-secondary`, at least 3:1 on
  * every surface of both themes (PO 2026-12-03, GH #508); a disabled control keeps the faint `hairline`.
  */
 fun secondaryBorderColor(

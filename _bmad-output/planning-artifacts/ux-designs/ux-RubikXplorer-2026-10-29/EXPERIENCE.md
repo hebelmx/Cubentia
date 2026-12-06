@@ -202,7 +202,7 @@ Behavioral rules here; visual contrast is in DESIGN.md.
   - camera transitions snap;
   - the scan review's pulsing next-sticker ring is static, and the update cue shows only its ✓.
 - **Dynamic type** up to 200%. The lesson panel reflows and scrolls, the cube stage keeps its minimum size, and no control truncates.
-  - *(2026-12-05, #558)* Where large type leaves no room: the Stage header number moves above the Stage name, *Find my place* moves below the *Learn* title, and a BETA label or the *Suggested* badge takes its own line inside its button or chip. No word breaks inside itself for these. Known exception: at 320 dp and 200% the "Library" tab label does not fit its tab.
+  - *(2026-12-05, #558)* Where large type leaves no room: the Stage header number moves above the Stage name, *Find my place* moves below the *Learn* title, and a BETA label or the *Suggested* badge takes its own line inside its button or chip. No word breaks inside itself for these. *(2026-12-05, #558 follow-up:)* a navigation bar or rail label stays on one line and shrinks only when it does not fit its tab, as "Library" at 320 dp and 200%. A long-pressed Move name floats over the bottom of the cube instead of shrinking it. In the stacked Solve layout the buttons and notes above the cube scroll within their share of the height, so large type does not squeeze the cube away.
 - **Touch targets:** at least 48dp, including move keys.
 - **Labels:** every interactive control has a content description, enforced by Android lint in CI (AD-14).
 - **Focus order:** the frame label, then the cube description, then the Move key bar, then the lesson panel, then the Teaching Mode switcher.

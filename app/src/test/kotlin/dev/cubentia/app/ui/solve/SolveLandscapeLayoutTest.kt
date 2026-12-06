@@ -321,6 +321,19 @@ class SolveLandscapeLayoutTest {
         }
     }
 
+    /** GH #558: the content area of a 320 dp phone at 200% font, where the header used to leave no cube at all. */
+    @Test
+    @Config(qualifiers = "w320dp-h590dp", fontScale = 2.0f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a narrow portrait window at 200 percent font keeps a cube and reaches the header`() {
+        show(pausesLesson = true)
+        assertStacked()
+        val canvas = bounds("cube3d")
+        assertTrue("canvas ${canvas.tall}", canvas.tall >= 60.dp)
+        node("solve:pauseNote").performScrollTo().assertIsDisplayed()
+        node("solve:scan").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun `the paused Lesson note is in the controls pane`() {
         show(pausesLesson = true)
         assertReachable("solve:pauseNote")
