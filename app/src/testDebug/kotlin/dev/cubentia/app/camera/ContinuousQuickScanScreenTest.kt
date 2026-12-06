@@ -94,7 +94,7 @@ class ContinuousQuickScanScreenTest {
                         onFaceByFace = { taps += "guided" },
                         onEnterColors = { taps += "editor" },
                     ),
-                    cornerTorch = true,
+                    torch = true,
                 )
             }
         }

@@ -298,7 +298,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
         // Warmup (lazy interpreter + XNNPACK delegate init + JIT warmup)
         repeat(5) {
             val guide = CornerGuide(ViewfinderGrid.inFrame(0.0, 0.0, 0, 0, longSide, shortSide, 90), 90)
-            val pts = CornerLocator.projectCube(guide.vertices().last(), guide.radius * 0.78, 90, 32.0, 0.0, 0.0, 0.20)
+            val pts = CubeProjection.projectCube(guide.vertices().last(), guide.radius * 0.78, 90, 32.0, 0.0, 0.0, 0.20)
             val warm = renderCubeYuv(longSide, shortSide, guide.quads(pts), scramble, 0, stickerless = false, bgRgb = 0xd8d6d0, noise = 2)
             pipeline.processFrame(frameIndex = it, frame = warm, rotationDegrees = 90, viewWidth = 1080, viewHeight = 1920)
         }
@@ -321,7 +321,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
             val h = if (rot % 180 == 0) longSide else shortSide
             val guide = CornerGuide(ViewfinderGrid.inFrame(0.0, 0.0, 0, 0, w, h, rot), rot)
             val pts =
-                CornerLocator.projectCube(
+                CubeProjection.projectCube(
                     guide.vertices().last(),
                     guide.radius * (0.68 + rng.nextDouble() * 0.22),
                     rot,

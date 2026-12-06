@@ -1,12 +1,14 @@
 package dev.cubentia.app.ui.placement
 
 import androidx.lifecycle.viewModelScope
+import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.domain.content.CaseId
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
 import dev.cubentia.domain.content.StageId
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.lastlayer.CaseStateResult
 import dev.cubentia.domain.lastlayer.LastLayerMatcher
 import dev.cubentia.domain.lastlayer.LastLayerMatcherResult
@@ -20,6 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertTrue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -139,10 +142,48 @@ class PlacementFlowViewModelTest {
         val primary = bundle.algorithms.single { it.isPrimary && it.caseId == id }
         val state = (LastLayerMatcher.caseState(primary, Color.YELLOW) as CaseStateResult.Derived).state
 
-        vm.editorAccepted(state, bundle.stages, matcher)
+        vm.editorAccepted(state)
+        vm.evaluateScan(bundle.stages, matcher)
         assertEquals(PlacementPhase.Result(PlacementOutcome.AtLastLayer(bundle.stages[4], oriented = false, case = id)), vm.phase.value)
-        vm.editorAccepted(state, bundle.stages)
+        vm.editorAccepted(state)
+        vm.evaluateScan(bundle.stages)
         assertEquals(PlacementPhase.Result(PlacementOutcome.AtLastLayer(bundle.stages[4], oriented = false, case = null)), vm.phase.value)
+    }
+
+    /** GH #559: an entered cube waits for the matcher, and whatever the Learner does meanwhile drops it. */
+    @Test fun anEnteredCubeWaitsForTheMatcherAndNeverReplacesWhatTheLearnerOpenedSince() {
+        val bundle = (ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle
+        vm.scanDenied()
+        val editor = vm.phase.value
+        vm.editorAccepted(CubeState.SOLVED)
+        assertEquals(editor, vm.phase.value)
+        assertEquals(CubeState.SOLVED, vm.acceptedScan.value)
+
+        val leaves =
+            listOf<(PlacementFlowViewModel) -> Unit>(
+                { it.back() },
+                { it.reset() },
+                { it.scanDenied() },
+                { it.onScanOutcome(ScanOutcome.FellBackToEditor()) },
+                { it.onScanOutcome(ScanOutcome.Cancelled) },
+                { it.accepted(stage) },
+                { it.accept(stage, faster = false) { true } },
+                {
+                    it.editorAccepted(CubeState.SOLVED)
+                    it.evaluateScan(bundle.stages)
+                    it.editorAccepted(CubeState.SOLVED)
+                    it.chooseAnother()
+                    assertTrue(it.phase.value is PlacementPhase.Choosing)
+                },
+            )
+        leaves.forEach { leave ->
+            vm.editorAccepted(CubeState.SOLVED)
+            leave(vm)
+            val shown = vm.phase.value
+            vm.evaluateScan(bundle.stages)
+            assertEquals(shown, vm.phase.value)
+            assertNull(vm.acceptedScan.value)
+        }
     }
 
     @Test fun aPhaseChangeClearsAShownFailure() {

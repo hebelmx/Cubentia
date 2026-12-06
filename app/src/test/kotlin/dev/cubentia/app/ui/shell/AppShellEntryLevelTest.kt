@@ -763,6 +763,8 @@ class AppShellEntryLevelTest {
         rule.onNodeWithTag("entryLevel:scan").performScrollTo().performClick()
         assertEquals(2, scanCount)
         rule.runOnIdle { flow.onScanOutcome(ScanOutcome.Accepted(entry("lesson-03-01"))) }
+        // The old solved outcome stays until the new cube is placed (GH #559).
+        rule.waitUntil(5_000) { flow.acceptedScan.value == null }
         waitForTag("placement:prompt")
         rule.onNodeWithTag("placement:prompt").assertTextContains("Start at First-layer corners?")
         rule.onNodeWithTag("entryLevel").assertDoesNotExist()

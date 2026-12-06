@@ -527,7 +527,7 @@ class CameraXFrameSourceTest {
     }
 
     /**
-     * GH #415: Guided and corner reads get exactly the viewport crop; only the continuous read gets the whole image, with
+     * GH #415: Guided and calibration reads get exactly the viewport crop; only the continuous read gets the whole image, with
      * the crop as its view region, and records the region it read.
      */
     @Test fun onlyTheContinuousReadReadsTheWholeFrame() {
@@ -546,7 +546,6 @@ class CameraXFrameSourceTest {
         assertEquals(listOf(0, 0, 120, 120), full.read())
         assertEquals(cropBounds, full.view())
 
-        val cornerFrames = mutableListOf<YuvFrame>()
         val continuousFrames = mutableListOf<YuvFrame>()
         val recorded = mutableListOf<List<Int>>()
         val snap = testSnapshot(testHandoff(emptyList()))
@@ -587,7 +586,7 @@ class CameraXFrameSourceTest {
             }
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val executor = Executors.newSingleThreadExecutor()
-        val source = CameraXFrameSource(Optional.of(CornerDetector { frame, _ -> null.also { cornerFrames += frame } }))
+        val source = CameraXFrameSource()
         val delivered = mutableListOf<ScanFrame>()
         try {
             source.start(activity.get(), executor, { delivered.add(it) }, { error("Camera unexpectedly unavailable") })
@@ -603,11 +602,6 @@ class CameraXFrameSourceTest {
             executor.submit { source.read(image()) }.get()
             assertEquals(expected.stats, delivered.last().stats)
             source.calibrationMode(false)
-            // Corner: the detector gets exactly the crop.
-            source.cornerMode(true)
-            executor.submit { source.read(image()) }.get()
-            assertEquals(cropBounds, cornerFrames.single().read())
-            source.cornerMode(false)
             // Continuous: the whole image, the crop kept as the view region, and the read bounds recorded.
             source.continuousMode(engine) { true }
             executor.submit { source.read(image()) }.get()
@@ -624,28 +618,6 @@ class CameraXFrameSourceTest {
     @Test fun meteringIncludesAfAeAndAwb() {
         val afAe = FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
         assertEquals(afAe or FocusMeteringAction.FLAG_AWB, CameraXFrameSource.meteringFlags())
-    }
-
-    @Test fun cornerFramesUseTheInjectedDetectorInsteadOfTheHeuristic() {
-        val guides = mutableListOf<CornerGuide>()
-        val recording = CornerDetector { _, guide -> null.also { guides += guide } }
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val executor = Executors.newSingleThreadExecutor()
-        val source = CameraXFrameSource(Optional.of(recording))
-        val delivered = mutableListOf<ScanFrame>()
-        try {
-            source.start(activity.get(), executor, { delivered.add(it) }, { error("Camera unexpectedly unavailable") })
-            source.cornerMode(true)
-            executor.submit { source.read(dimFace()) }.get()
-
-            assertEquals(1, guides.size)
-            assertEquals(90, guides.single().rotationDegrees)
-            assertEquals(false, delivered.single().corner?.detected)
-        } finally {
-            source.stop()
-            executor.shutdownNow()
-            activity.pause().stop().destroy()
-        }
     }
 
     @Test fun deliversLocatedStatsAndLogsTheLatticeForAReadableDimFace() {
@@ -705,10 +677,6 @@ class CameraXFrameSourceTest {
             assertEquals(located.lattice.square(grid), source.meteringSquare)
             assertEquals(located.stats, delivered.single().stats)
             assertNotEquals(fixed, delivered.single().stats)
-            // The corner view meters the drawn grid again, not the lattice the last Guided frame located.
-            source.cornerMode(true)
-            executor.submit { source.read(image) }.get()
-            assertEquals(grid, source.meteringSquare)
         } finally {
             source.stop()
             executor.shutdownNow()

@@ -10,12 +10,12 @@ context: []
 warnings: []
 deferred:
   - summary: >-
-      Solution Playback (and possibly Algorithm detail) keep the visible note as the live region inside a scrolling pane, so TalkBack may stay silent there too.
+      TalkBack speech of the MoveNote on Solution Playback and Algorithm detail has not been heard on an emulator or device since they got the outside announcer.
     evidence: |-
-      SolutionPlayback.kt puts its note live regions inside playbackControlsScroll(), the arrangement that silenced the Demonstration. Unverified: needs a TalkBack run on a 1080x2340, 450 dpi phone showing whether those notes scroll out of view.
+      GH #559 moved both screens to the MoveNoteAnnouncer outside the scrolling pane; JVM semantics tests cover it, no TalkBack run was made.
     location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/solve/SolutionPlayback.kt
-    severity: medium (unverified)
+      app/src/main/kotlin/dev/cubentia/app/ui/playback/MoveNoteAnnouncer.kt
+    severity: low
 ---
 
 <intent-contract>
@@ -122,3 +122,4 @@ Status: done
 **Pruned 2026-12-05 (deferred entries):**
 
 - "It is not shown that TalkBack speaks every note during Play at 2x, where the announcer hol...": not planned (product owner, 2026-12-05).
+- "Solution Playback (and possibly Algorithm detail) keep the visible note as the live region...": the arrangement is fixed by GH #559 (the commit that adds this line); rewritten above to what remains, a TalkBack run.

@@ -726,6 +726,29 @@ class ScanRouteTest {
         }
     }
 
+    /** The torch starts off once, when the screen opens: a recreation keeps what the Learner chose since. */
+    @Test fun theTorchTheLearnerTurnedOnInCalibrationSurvivesARecreation() {
+        source.flash = true
+        val intent =
+            Intent(RuntimeEnvironment.getApplication(), GuidedScanActivity::class.java)
+                .putExtra(GuidedScanActivity.CALIBRATION_MODE, true)
+        val scan = setupScan(intent)
+        try {
+            rule.waitForIdle()
+            awaitCameraStart { true }
+            rule.runOnIdle {
+                val vm = ViewModelProvider(scan.get())[GuidedScanViewModel::class.java]
+                assertEquals(false, vm.torchOn)
+                vm.torchOn = true
+            }
+            scan.recreate()
+            rule.waitForIdle()
+            assertEquals(true, ViewModelProvider(scan.get())[GuidedScanViewModel::class.java].torchOn)
+        } finally {
+            scan.pause().stop().destroy()
+        }
+    }
+
     /** GH #501 (PO decision 2026-12-03): a save with the torch turned on in Settings loses no torch-off calibration. */
     @Test fun aTorchOnCalibrationSavedFromSettingsLeavesTheTorchOffOneForTheNextGuidedScan() {
         val torchless = store(torchOn = false)

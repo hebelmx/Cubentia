@@ -29,17 +29,6 @@ abstract class StickerCenterDetectorOptionalModule {
 }
 
 /**
- * Separate from [CameraModule] so Hilt tests that `@UninstallModules(CameraModule::class)` to fake [ScanFrameSource]
- * still satisfy `@Inject Optional<CornerDetector>` bindings on camera activities.
- */
-@Module
-@InstallIn(SingletonComponent::class)
-abstract class CornerDetectorOptionalModule {
-    @BindsOptionalOf
-    internal abstract fun cornerDetector(): CornerDetector
-}
-
-/**
  * Story 10.34 (AD-9 Frames): the debug Quick Scan session recording (its continuous session writer and the Rec mode of
  * Quick Scan); both are bound only from the debug camera source set (`QuickScanSessionModule`), so every other variant
  * gets `Optional.empty()` and shows no Rec control. Separate from [CameraModule] like the optional detector modules.

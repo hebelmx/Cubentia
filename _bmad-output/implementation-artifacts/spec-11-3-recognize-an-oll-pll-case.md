@@ -10,14 +10,7 @@ context:
   - '{project-root}/AGENTS.md'
   - '{project-root}/_bmad-output/implementation-artifacts/epic-11-context.md'
 warnings: ['oversized']
-deferred:
-  - summary: >-
-      The corner-to-LastLayerView sticker mapping is proven only against synthetic CornerViews built from CubeState, not against the real 11.1 unwarp output.
-    evidence: |-
-      maybe-false. ScanAssembler.lastLayerView assumes CornerFrame.faces are [top, front-left, front-right] in net order with U8 the near corner (same assumption QuickScanPlan uses with orientation 0). Uniform-color route-test frames hide orientation. Settled by device session C (stickered cube, a known OLL/PLL Case named correctly from Library -> Recognize case).
-    location: >-
-      core/domain/src/main/kotlin/dev/cubentia/domain/recognition/ScanAssembler.kt (lastLayerView)
-    severity: high (unverified)
+deferred: []
 ---
 
 <intent-contract>
@@ -209,7 +202,7 @@ Status: done
 
 **Verification:** `./gradlew spotlessCheck build` BUILD SUCCESSFUL; `./gradlew -p build-logic test` BUILD SUCCESSFUL (after patches).
 
-**Residual risks:** device session C (human gate) still pending — capture acceptance with the stickered cube and the deferred sticker-order check; Library family chips/headings now read "P-shape/T-shape/C-shape/W-shape/L-shape" instead of "P/T/C/W/L shape".
+**Residual risks:** Library family chips/headings now read "P-shape/T-shape/C-shape/W-shape/L-shape" instead of "P/T/C/W/L shape".
 
 ### Follow-up review pass (2026-11-18)
 
@@ -223,6 +216,10 @@ Status: done
 
 **Verification:** `./gradlew :app:testDebugUnitTest --tests *AppShellRecognizeTest --tests *CaseRecognitionRouteTest --tests *QuickScanScreenTest` BUILD SUCCESSFUL (AppShellRecognizeTest 8/8, CaseRecognitionRouteTest 4/4); `./gradlew spotlessApply spotlessCheck build` BUILD SUCCESSFUL; `./gradlew -p build-logic test` BUILD SUCCESSFUL.
 
-**Residual risks:** device session C (human gate) still pending: sticker order against the real unwarp (deferred, high unverified).
 
 *Pruned 2026-12-03 (Epic 11 retro item 106, GitHub #508):* the Placement save-failure deferral and its residual-risk clause were removed from this spec because `cf8306a`, a fix commit made before the story merged, closed them. The review record above is left as written.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "The corner-to-LastLayerView sticker mapping is proven only against synthetic CornerViews b...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- The residual-risk lines about device session C and the sticker order were removed for the same reason.

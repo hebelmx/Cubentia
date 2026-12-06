@@ -292,7 +292,6 @@ enum class Coaching {
     MOVE_RIGHT,
     MOVE_UP,
     MOVE_DOWN,
-    PLAIN_LIGHT_SURFACE,
 }
 
 /** What the viewfinder must do after a controller call. */

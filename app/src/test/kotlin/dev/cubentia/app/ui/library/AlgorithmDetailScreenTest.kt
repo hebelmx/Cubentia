@@ -9,7 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -167,6 +170,79 @@ class AlgorithmDetailScreenTest {
         assertEquals(demo.moves[2], demo.moves[4])
         assertCurrent(4, false)
         rule.onNodeWithTag("playback:note").assertTextEquals(strings.resolve(MoveNote.of(demo.moves[2])))
+    }
+
+    /** What the announcer holds, in its polite live region; null when it is quiet, with neither. */
+    private fun announced(): String? {
+        val config = rule.onNodeWithTag("playback:announce").fetchSemanticsNode().config
+        val text = config.getOrNull(SemanticsProperties.ContentDescription)?.single()
+        assertEquals(text?.let { LiveRegionMode.Polite }, config.getOrNull(SemanticsProperties.LiveRegion))
+        return text
+    }
+
+    private fun clickAndAnnounce(tag: String): String? {
+        rule.onNodeWithTag(tag).performScrollTo().performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(null, announced())
+        rule.mainClock.advanceTimeBy(400)
+        return announced()
+    }
+
+    private fun noteLiveRegion() =
+        rule
+            .onNodeWithTag("playback:note")
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.LiveRegion)
+
+    /** GH #559: the platform tree keeps the announcement while the transport pane clips the visible note away. */
+    @Test
+    @Config(qualifiers = "w384dp-h280dp")
+    fun theAnnouncementStaysInThePlatformTreeWhileTheNoteIsClipped() {
+        show()
+        rule.waitForIdle()
+        val app =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<Application>()
+        org.robolectric.Shadows.shadowOf(app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).apply {
+            setEnabled(true)
+            setTouchExplorationEnabled(true)
+            setEnabledAccessibilityServiceList(listOf(android.accessibilityservice.AccessibilityServiceInfo()))
+        }
+
+        fun noteHeight() =
+            rule
+                .onNodeWithTag("playback:note")
+                .fetchSemanticsNode()
+                .boundsInRoot.height
+        assertEquals(0f, noteHeight())
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("playback:forward").performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(0f, noteHeight())
+        val id = rule.onNodeWithTag("playback:announce").fetchSemanticsNode().id
+        rule.runOnUiThread {
+            val info = checkNotNull(checkNotNull(accessibilityHost.accessibilityNodeProvider).createAccessibilityNodeInfo(id))
+            assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, info.liveRegion)
+            assertEquals(strings.resolve(MoveNote.of(demo.moves[0])), info.contentDescription.toString())
+            assertTrue(info.isVisibleToUser)
+        }
+    }
+
+    /** GH #559: the note scrolls with the controls, where TalkBack says nothing, so an announcer outside speaks it. */
+    @Test fun `the note is spoken by the announcer and is never a live region itself`() {
+        show()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(null, announced())
+        assertEquals(null, noteLiveRegion())
+        assertEquals(strings.resolve(MoveNote.of(demo.moves[0])), clickAndAnnounce("playback:forward"))
+        rule.mainClock.advanceTimeBy(2_000)
+        assertEquals(null, announced())
     }
 
     @Test fun `scrub cancels outstanding turns and agrees with its boundary before the clock advances`() {

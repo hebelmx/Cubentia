@@ -115,7 +115,7 @@ class ContinuousQuickScanLargeFontTest {
         val state = mutableStateOf(ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, wrapped)))
         rule.setContent {
             CubentiaTheme {
-                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, cornerTorch = false)
+                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, torch = false)
             }
         }
 
@@ -145,7 +145,7 @@ class ContinuousQuickScanLargeFontTest {
         val state = mutableStateOf(ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, wrapped)))
         rule.setContent {
             CubentiaTheme {
-                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, cornerTorch = false)
+                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, torch = false)
             }
         }
 
@@ -276,7 +276,7 @@ class ContinuousQuickScanLargeFontTest {
         rule.setContent {
             touch = with(LocalDensity.current) { 48.dp.toPx() }
             CubentiaTheme {
-                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, cornerTorch = true)
+                GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, torch = true)
             }
         }
         val buttons =
@@ -385,7 +385,7 @@ class ContinuousQuickScanLargeFontTest {
                     strings,
                     GuidedScanActions(),
                     continuous = state.value,
-                    cornerTorch = false,
+                    torch = false,
                 )
             }
         }
@@ -602,12 +602,12 @@ class ContinuousQuickScanLargeFontTest {
     private fun assertFits(
         phase: GuidedScanPhase,
         tags: List<String>,
-        cornerTorch: Boolean? = null,
+        torch: Boolean? = null,
     ) {
         var minTouch = 0f
         rule.setContent {
             minTouch = with(LocalDensity.current) { 48.dp.toPx() }
-            CubentiaTheme { GuidedScanScreen(phase, strings, GuidedScanActions(), offerEnterColors = true, cornerTorch = cornerTorch) }
+            CubentiaTheme { GuidedScanScreen(phase, strings, GuidedScanActions(), offerEnterColors = true, torch = torch) }
         }
         val camera = rule.onNodeWithTag("scanViewfinder").fetchSemanticsNode().boundsInRoot
         val screen = rule.onRoot().fetchSemanticsNode().boundsInRoot

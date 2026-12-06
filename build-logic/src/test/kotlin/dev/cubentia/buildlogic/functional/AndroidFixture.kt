@@ -67,13 +67,6 @@ internal class AndroidFixture(
         // The app's own manifest, not a copy: only this file strips LiteRT's permissions from a continuous-only release.
         write("src/camera/continuous/AndroidManifest.xml", File("../app/src/camera/continuous/AndroidManifest.xml").readText())
         write(
-            "src/camera/corner/AndroidManifest.xml",
-            """<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove"/>
-</manifest>""",
-        )
-        write(
             "src/camera/debug/AndroidManifest.xml",
             """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 <application><meta-data android:name="dev.cubentia.fixture.DEBUG_CAMERA_MARKER" android:value="debug-camera"/></application>

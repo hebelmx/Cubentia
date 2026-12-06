@@ -5,19 +5,17 @@ import org.junit.jupiter.api.Test
 
 class ShadowReaderPolicyTest {
     @Test
-    fun `names every offending asset and class and ignores continuous and corner models`() {
+    fun `names every offending asset and class and ignores continuous models and similar names`() {
         val violations =
             ShadowReaderPolicy.violations(
                 assets =
                     listOf(
-                        "corner_keypoints.tflite",
                         "sticker_centers_v2_int8.tflite",
                         "models/sticker_reader.tflite",
                         "sticker_reader.txt",
                     ),
                 classes =
                     listOf(
-                        "dev/cubentia/app/camera/CornerReader.class",
                         "dev/cubentia/app/camera/continuous/LiteRtStickerCenterDetector.class",
                         "dev/cubentia/app/camera/sticker/ShadowStickerReader.class",
                     ),
@@ -32,7 +30,7 @@ class ShadowReaderPolicyTest {
     }
 
     @Test
-    fun `the camera size sum leaves out debug-only tools and legacy corner classes`() {
+    fun `the camera size sum leaves out debug-only tools`() {
         assertEquals(
             listOf(
                 "dev/cubentia/app/camera/sticker/**",
@@ -40,10 +38,6 @@ class ShadowReaderPolicyTest {
                 "dev/cubentia/app/camera/debugview/**",
             ),
             CameraSizePolicy.debugOnlyClassGlobs,
-        )
-        assertEquals(
-            listOf("dev/cubentia/app/camera/corner/**"),
-            CameraSizePolicy.legacyCornerClassGlobs,
         )
     }
 }

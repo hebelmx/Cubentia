@@ -63,7 +63,7 @@ class ScanFrameSourcePolicyTest {
         for ((w, h) in listOf(1080 to 1440, 1440 to 1080, 800 to 800, 0 to 0, 640 to 203, 1600 to 1200)) {
             assertEquals(full, analysisTarget(w, h, continuous = true))
         }
-        // Guided, calibration and corner keep the pane rule.
+        // Guided and calibration keep the pane rule.
         assertEquals(Size(640, 480), analysisTarget(1080, 1440, continuous = false))
     }
 
@@ -82,19 +82,17 @@ class ScanFrameSourcePolicyTest {
             hasFlash: Boolean = true,
             wanted: Boolean = true,
             suspended: Boolean = false,
-            corner: Boolean = false,
             calibrating: Boolean = false,
             continuous: Boolean = false,
-        ) = CameraXFrameSource.torchLit(hasFlash, wanted, suspended, corner, calibrating, continuous)
+        ) = CameraXFrameSource.torchLit(hasFlash, wanted, suspended, calibrating, continuous)
         // Story 10.32: the continuous Quick Scan may light it; the Guided grid (no mode) never does.
         assertTrue(lit(continuous = true))
         assertFalse(lit(continuous = false))
-        assertTrue(lit(corner = true))
         assertTrue(lit(calibrating = true))
         assertFalse(lit(continuous = true, hasFlash = false))
         assertFalse(lit(continuous = true, wanted = false))
         assertFalse(lit(continuous = true, suspended = true))
-        assertFalse(lit(corner = true, calibrating = true, continuous = true, suspended = true))
+        assertFalse(lit(calibrating = true, continuous = true, suspended = true))
     }
 
     @Test

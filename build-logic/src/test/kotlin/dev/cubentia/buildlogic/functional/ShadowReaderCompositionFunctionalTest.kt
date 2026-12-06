@@ -20,7 +20,6 @@ class ShadowReaderCompositionFunctionalTest {
 </manifest>""",
             )
             it.write("src/camera/continuous/assets/sticker_centers_v2_int8.tflite", "continuous model")
-            it.write("src/camera/corner/assets/corner_keypoints.tflite", "corner model")
         }
 
     private fun manifest(

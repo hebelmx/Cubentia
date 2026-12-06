@@ -11,20 +11,6 @@ context:
 warnings: ['multiple-goals']
 deferred:
   - summary: >-
-      The shutter-feedback half of epic-11-deferred-11.3-silent-shutter is open: a manual shutter tap on an incomplete corner view still does nothing.
-    evidence: |-
-      No UX or planning document defines what a rejected tap shows (spec 11.1 limits corner coaching; Story 10.19 shows "Try a plain, light surface." only after about 3 s undetected). Recommendation: show that existing line at once on a rejected tap, pending a product owner decision.
-    location: >-
-      core/domain/src/main/kotlin/dev/cubentia/domain/recognition/CaseCapture.kt (onShutter)
-    severity: low
-  - summary: >-
-      The Placement matcher is still built in composition on the main thread for every loaded catalog, whatever the feature flags say.
-    evidence: |-
-      Pre-existing; AppShell.kt placementMatcher calls LastLayerMatcher.of inside remember(ready). The GH-505 item names the Recognize matcher only, and PLACEMENT is BETA in release.
-    location: >-
-      app/src/main/kotlin/dev/cubentia/app/ui/shell/AppShell.kt (placementMatcher)
-    severity: low
-  - summary: >-
       An invalid saved calibration is still treated as present outside Recognize capture (run start-scan colors and the Quick Check face selection).
     evidence: |-
       Pre-existing; GuidedScanActivity loads scan.saved unfiltered and both checks test only for null. It needs a corrupt stored row, since UpdateCalibration rejects implausible centers.
@@ -128,7 +114,7 @@ Silent shutter, shutter-feedback half: spec 11.1 limits corner coaching to glare
 
 Status: done
 
-**Summary:** The Placement Stage chooser numbers the 2-look Stages 1 and 2; the Recognize matcher is built only when an input waits, off the main thread; an unusable saved calibration opens Color Calibration; a solved last layer with unread stickers from a two-corner capture reads as solved. The shutter-feedback half of the silent-shutter item is a gap awaiting a product owner decision.
+**Summary:** The Placement Stage chooser numbers the 2-look Stages 1 and 2; the Recognize matcher is built only when an input waits, off the main thread; an unusable saved calibration opens Color Calibration; a solved last layer with unread stickers from a two-corner capture reads as solved.
 
 **Files changed:**
 - `PlacementScreen.kt` — Course and 2-look rows each numbered from 1.
@@ -145,3 +131,8 @@ Status: done
 **Verification:** `./gradlew --no-daemon spotlessCheck build` BUILD SUCCESSFUL after the review edits; the five touched test classes ran with 0 failures and 0 skips. No emulator or device used.
 
 **Residual risks:** the first Recognize result waits for the background build (not timed on a device). The chooser renumbering is visible in release, since `PLACEMENT` is BETA.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "The shutter-feedback half of epic-11-deferred-11.3-silent-shutter is open: a manual shutte...": removed with the two-corner Recognize code (GH #559, the commit that adds this line).
+- "The Placement matcher is still built in composition on the main thread for every loaded ca...": fixed by GH #559: the matcher is built only when an entered cube waits, off the main thread (the commit that adds this line).

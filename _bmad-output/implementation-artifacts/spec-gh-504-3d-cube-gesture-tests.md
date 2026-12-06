@@ -10,12 +10,12 @@ context: []
 warnings: ['multiple-goals', 'oversized']
 deferred:
   - summary: >-
-      Pull-request CI only compiles the new GL ghost-outline pixel test; it runs only in the release instrumentation gate or by hand on an emulator.
+      The PR CI job ghost-outline-pixels, which runs the GL ghost-outline pixel test on an emulator, has not run on GitHub yet.
     evidence: |-
-      ci.yml runs :app:compileDebugAndroidTestKotlin and no connected task; release.yml runs the instrumented suite through run-instrumentation.sh on tags or manual dispatch, so a ghost-outline regression can merge unnoticed until then.
+      GH #559 added the job and its CiWorkflowTest guard; the test passed earlier on a local API 34 SwiftShader emulator (docs/evidence/gh-504). The first pull-request run settles it.
     location: >-
       .github/workflows/ci.yml
-    severity: medium
+    severity: medium (unverified)
 ---
 
 <intent-contract>
@@ -142,3 +142,7 @@ Status: done
 **Verification:** `./gradlew --no-daemon spotlessCheck build` succeeded after the final patches. The GL test passed on headless `GalaxyS24FE_API36` (host GPU) and on `GalaxyTabS7FE_API34` (SwiftShader, density 160). Saved negative controls fail with `uPreview` forced to 0, with the gesture fix removed and with the invalid ring not drawn. Emulators were shut down; no physical device was targeted.
 
 **Residual risks:** The emulator GPU stands in for a device GPU. The issue calls the invalid-piece outline "red"; the shipped outline is `sticker-highlight` (violet) by the never-red cube rule, and the test asserts that color. The gesture test injects events into the production pointer node, so a Compose upgrade that changes it may require updating the test.
+
+**Rewritten 2026-12-05 (deferred entries):**
+
+- "Pull-request CI only compiles the new GL ghost-outline pixel test...": the missing PR run is added by GH #559 (the commit that adds this line); rewritten above to what remains, its first GitHub run.

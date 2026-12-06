@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -76,6 +77,7 @@ import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.input.ViewOrbit
+import dev.cubentia.domain.playback.MoveNote
 import dev.cubentia.domain.playback.PlaybackSpeed
 import dev.cubentia.domain.recognition.PhysicalObservation
 import kotlinx.coroutines.Dispatchers
@@ -173,6 +175,90 @@ class SolutionPlaybackTest {
     private fun click(name: String) {
         tag(name).performClick()
         rule.waitForIdle()
+    }
+
+    /** What the announcer holds, in its polite live region; null when it is quiet, with neither. */
+    private fun announced(): String? {
+        val config = rule.onNodeWithTag("playback:announce").fetchSemanticsNode().config
+        val text = config.getOrNull(SemanticsProperties.ContentDescription)?.single()
+        assertEquals(text?.let { LiveRegionMode.Polite }, config.getOrNull(SemanticsProperties.LiveRegion))
+        return text
+    }
+
+    private fun clickAndAnnounce(tag: String): String? {
+        rule.onNodeWithTag(tag).performScrollTo().performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(null, announced())
+        rule.mainClock.advanceTimeBy(400)
+        return announced()
+    }
+
+    private fun noteLiveRegion() =
+        rule
+            .onNodeWithTag("playback:note")
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.LiveRegion)
+
+    /** GH #559: the platform tree keeps the announcement while the transport pane clips the visible note away. */
+    @Test
+    @Config(qualifiers = "w384dp-h280dp")
+    fun theAnnouncementStaysInThePlatformTreeWhileTheNoteIsClipped() {
+        show(store = netPreferences())
+        rule.waitForIdle()
+        val app =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<Application>()
+        org.robolectric.Shadows.shadowOf(app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).apply {
+            setEnabled(true)
+            setTouchExplorationEnabled(true)
+            setEnabledAccessibilityServiceList(listOf(android.accessibilityservice.AccessibilityServiceInfo()))
+        }
+
+        fun noteHeight() =
+            rule
+                .onNodeWithTag("playback:note")
+                .fetchSemanticsNode()
+                .boundsInRoot.height
+        assertEquals(0f, noteHeight())
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("playback:forward").performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(0f, noteHeight())
+        val id = rule.onNodeWithTag("playback:announce").fetchSemanticsNode().id
+        rule.runOnUiThread {
+            val info = checkNotNull(checkNotNull(accessibilityHost.accessibilityNodeProvider).createAccessibilityNodeInfo(id))
+            assertEquals(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, info.liveRegion)
+            assertEquals(strings.resolve(MoveNote.of(solution[0])), info.contentDescription.toString())
+            assertTrue(info.isVisibleToUser)
+        }
+    }
+
+    /** GH #559: the note scrolls with the controls, where TalkBack says nothing, so an announcer outside speaks it. */
+    @Test
+    fun theNoteOfEitherModeIsSpokenByTheAnnouncerAndIsNeverALiveRegionItself() {
+        show(store = netPreferences())
+
+        fun noteOf(move: Move) = strings.resolve(MoveNote.of(move))
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(null, announced())
+        assertEquals(null, noteLiveRegion())
+        assertEquals(noteOf(solution[0]), clickAndAnnounce("playback:forward"))
+        rule.mainClock.advanceTimeBy(2_000)
+        assertEquals(null, announced())
+
+        rule.mainClock.autoAdvance = true
+        click("followOnMyCube")
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        assertEquals(null, noteLiveRegion())
+        rule.mainClock.autoAdvance = false
+        // *Done* moves to the next step, whose note is the next instruction.
+        assertEquals(noteOf(solution[state.position + 1]), clickAndAnnounce("playback:done"))
     }
 
     @Test
@@ -376,12 +462,6 @@ class SolutionPlaybackTest {
         assertTrue(state.isPlaying)
         tag("counter").assertTextEquals("1 / 3")
         assertEquals(scrambled.apply(solution.take(1)).toFacelets(), state.renderer.renderedFacelets())
-    }
-
-    @Test
-    fun `the note is a polite live region`() {
-        show()
-        tag("note").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
     @Test

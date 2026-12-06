@@ -2,12 +2,10 @@ package dev.cubentia.app.ui.recognize
 
 import androidx.lifecycle.ViewModel
 import dev.cubentia.app.ScanDiagnostics
-import dev.cubentia.app.scan.CaseCaptureOutcome
 import dev.cubentia.app.scan.ScanOutcome
 import dev.cubentia.application.usecase.Recognition
 import dev.cubentia.application.usecase.RecognizeCase
 import dev.cubentia.domain.cube.CubeState
-import dev.cubentia.domain.recognition.CornerView
 import dev.cubentia.domain.text.Text
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,10 +27,6 @@ sealed interface RecognizePhase {
 
 class RecognizeFlowViewModel : ViewModel() {
     private sealed interface Input {
-        data class Camera(
-            val views: List<CornerView>,
-        ) : Input
-
         /** An accepted Guided 6-face Scan. */
         data class Scan(
             val state: CubeState,
@@ -49,23 +43,6 @@ class RecognizeFlowViewModel : ViewModel() {
     private val mutablePending = MutableStateFlow(false)
     val pending = mutablePending.asStateFlow()
 
-    fun onCapture(outcome: CaseCaptureOutcome) {
-        when (outcome) {
-            is CaseCaptureOutcome.Captured -> {
-                queue(Input.Camera(outcome.views))
-            }
-
-            CaseCaptureOutcome.Cancelled -> {
-                ScanDiagnostics.onRecognizeRun(null, null, "CANCELLED")
-            }
-
-            CaseCaptureOutcome.FellBackToEditor -> {
-                ScanDiagnostics.onRecognizeRun(null, null, "EDITOR")
-                edit("msg.solve.scan-fell-back")
-            }
-        }
-    }
-
     /** The Guided 6-face Scan's result; only the accepted cube is recognized, and it goes nowhere else. */
     fun onScanOutcome(outcome: ScanOutcome) {
         when (outcome) {
@@ -75,11 +52,11 @@ class RecognizeFlowViewModel : ViewModel() {
             }
 
             ScanOutcome.Cancelled -> {
-                ScanDiagnostics.onRecognizeRun(null, null, "CANCELLED")
+                ScanDiagnostics.onRecognizeRun(null, "CANCELLED")
             }
 
             is ScanOutcome.FellBackToEditor -> {
-                ScanDiagnostics.onRecognizeRun(null, null, "EDITOR")
+                ScanDiagnostics.onRecognizeRun(null, "EDITOR")
                 edit("msg.solve.scan-fell-back")
             }
         }
@@ -91,26 +68,13 @@ class RecognizeFlowViewModel : ViewModel() {
 
     fun evaluate(recognizeCase: RecognizeCase?) {
         val input = pendingInput ?: return
-        val previous = (mutablePhase.value as? RecognizePhase.Result)?.recognition as? Recognition.Several
-        if (input is Input.Camera && input.views.size == 1 && previous == null) {
-            // An extra angle with no earlier candidates (e.g. after process death) never names a Case from one corner.
-            ScanDiagnostics.discardCaseCapture()
-            pendingInput = null
-            mutablePending.value = false
-            return
-        }
         val result =
             when (input) {
-                is Input.Camera -> recognizeCase?.fromCorners(input.views, previous?.caseIds.takeIf { input.views.size == 1 })
                 is Input.Scan -> recognizeCase?.fromCube(input.state)
                 is Input.Manual -> recognizeCase?.fromCube(input.state)
             }
         val recognition = result ?: Recognition.NoFit
-        when (input) {
-            is Input.Camera -> ScanDiagnostics.onRecognizeRun(recognition, input.views.size)
-            is Input.Scan -> ScanDiagnostics.onRecognizeRun(recognition, null)
-            is Input.Manual -> Unit
-        }
+        if (input is Input.Scan) ScanDiagnostics.onRecognizeRun(recognition)
         mutablePhase.value = RecognizePhase.Result(recognition)
         pendingInput = null
         mutablePending.value = false
@@ -123,8 +87,7 @@ class RecognizeFlowViewModel : ViewModel() {
     }
 
     private fun queue(input: Input) {
-        // A corner input keeps the phase: its extra angle narrows the candidates that phase still holds.
-        if (input !is Input.Camera) mutablePhase.value = RecognizePhase.Evaluating
+        mutablePhase.value = RecognizePhase.Evaluating
         pendingInput = input
         mutablePending.value = true
     }

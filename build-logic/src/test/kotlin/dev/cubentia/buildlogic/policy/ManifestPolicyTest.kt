@@ -122,7 +122,7 @@ class ManifestPolicyTest {
             "android.permission.WAKE_LOCK",
         ],
     )
-    fun `background download permissions fail in every variant, corner-flag debug included`(permission: String) {
+    fun `background download permissions fail in every variant`(permission: String) {
         listOf(release, debug, ManifestPolicy.allowedRuntimePermissions(false, cameraEnabled = true)).forEach { allowed ->
             val violations = ManifestPolicy.check(manifest(listOf(permission)), allowed)
             assertEquals(1, violations.size)

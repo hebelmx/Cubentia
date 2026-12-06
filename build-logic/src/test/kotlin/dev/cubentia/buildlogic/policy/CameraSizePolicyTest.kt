@@ -80,7 +80,7 @@ class CameraSizePolicyTest {
     }
 
     @Test
-    fun legacyCornerAndDebugOnlyGlobsAreExcludedFrom011Projection() {
+    fun debugOnlyGlobsAreExcludedFrom011Projection() {
         assertEquals(
             listOf(
                 "dev/cubentia/app/camera/sticker/**",
@@ -88,10 +88,6 @@ class CameraSizePolicyTest {
                 "dev/cubentia/app/camera/debugview/**",
             ),
             CameraSizePolicy.debugOnlyClassGlobs,
-        )
-        assertEquals(
-            listOf("dev/cubentia/app/camera/corner/**"),
-            CameraSizePolicy.legacyCornerClassGlobs,
         )
     }
 }

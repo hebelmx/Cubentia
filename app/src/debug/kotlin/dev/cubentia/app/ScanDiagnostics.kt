@@ -324,7 +324,6 @@ object ScanDiagnostics {
 
     fun onRecognizeRun(
         result: Recognition?,
-        captures: Int?,
         captureOutcome: String = "-",
     ) {
         val start = caseCapturedAt
@@ -351,7 +350,8 @@ object ScanDiagnostics {
             "outcome=$outcome",
             "case=$case",
             "candidates=$candidates",
-            "captures=${captures ?: "-"}",
+            // Always "-" since the two-corner capture was removed (GH #559); kept so run-line readers see every field.
+            "captures=-",
         )
     }
 

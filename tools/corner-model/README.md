@@ -1,6 +1,8 @@
 # Cubentia Quick Scan 7-Keypoint Corner Model (`tools/corner-model/`)
 
-Reproducible training and evaluation pipeline for `app/src/camera/corner/assets/corner_keypoints.tflite` (Story 10.18, AD-9 / SCP 2026-11-20).
+Reproducible training and evaluation pipeline for `tools/corner-model/corner_keypoints.tflite` (Story 10.18, AD-9 / SCP 2026-11-20).
+
+**Retired (2026-12-05, GH #559).** The app no longer carries this model, its source set or the two-corner capture, so the Kotlin classes and the `app/src/camera/corner/` source set named below exist only in git history. The model file moved here (`corner_keypoints.tflite`), since assembly in `tools/sticker-model` and the label audit still run it. The scripts stay: `tools/sticker-model` imports from this folder, and `:core:domain` tests still check the `Fixtures/corner/` records.
 
 ## Contract
 
@@ -17,7 +19,7 @@ Reproducible training and evaluation pipeline for `app/src/camera/corner/assets/
 
 ## Commands
 
-Train and export `app/src/camera/corner/assets/corner_keypoints.tflite`:
+Train and export `tools/corner-model/corner_keypoints.tflite`:
 
 ```bash
 uv run --project tools/corner-model python tools/corner-model/train_corner_model.py

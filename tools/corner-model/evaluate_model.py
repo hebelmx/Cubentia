@@ -31,7 +31,7 @@ from render_cube import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = REPO_ROOT / "app/src/camera/corner/assets/corner_keypoints.tflite"
+DEFAULT_MODEL = REPO_ROOT / "tools/corner-model/corner_keypoints.tflite"
 DEFAULT_FIXTURES_LIVE = REPO_ROOT / "Fixtures/live"
 DEFAULT_THRESHOLD = 0.55
 MAX_MODEL_BYTES = 450 * 1024

@@ -11,7 +11,7 @@ interface CalibrationRepository {
 
     /**
      * The calibration that classifies stickers everywhere else (GH #501, PO decision 2026-12-03, AD-10): Quick Scan's
-     * review and retakes when the scan's own six centres are not valid, its face-by-face hand-over, Case capture, the
+     * review and retakes when the scan's own six centres are not valid, its face-by-face hand-over, the
      * Guided 6-face Scan and the partial Quick Check. It is the latest one unless that is tagged torch-on, else the
      * torch-off (or untagged) one it was saved over; none when only torch-on ones were saved.
      */

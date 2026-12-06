@@ -9,12 +9,6 @@ object CameraSizePolicy {
     val debugOnlyClassGlobs: List<String> =
         listOf("dev/cubentia/app/camera/sticker/**", "dev/cubentia/app/camera/session/**", "dev/cubentia/app/camera/debugview/**")
 
-    /**
-     * Legacy 7-keypoint corner detector (composed only into `debug` and `cornerR8`, never a build that ships; Stories
-     * 10.31 and 11.4), excluded from `checkCameraSize`'s release projection.
-     */
-    val legacyCornerClassGlobs: List<String> = listOf("dev/cubentia/app/camera/corner/**")
-
     data class Verdict(
         val estimatedBytes: Long,
         val forbidden: List<String>,

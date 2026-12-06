@@ -5,10 +5,9 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# LiteRT (com.google.ai.edge.litert) JNI bridges used by continuous Quick Scan (QUICK_SCAN) and, in cornerR8, the
-# legacy corner detector. Kept inert in builds without either, where LiteRT is absent from
-# the classpath. Proven on a device by running LiteRtCornerDetectorDeviceTest and LiteRtStickerCenterDetectorDeviceTest
-# against the opt-in R8 build type: -Pcubentia.cornerR8=true :app:connectedCornerR8AndroidTest.
+# LiteRT (com.google.ai.edge.litert) JNI bridges used by continuous Quick Scan (QUICK_SCAN). Kept inert in builds
+# without it, where LiteRT is absent from the classpath. Proven on a device by running
+# LiteRtStickerCenterDetectorDeviceTest against the opt-in R8 build type: -Pcubentia.cornerR8=true :app:connectedCornerR8AndroidTest.
 -keepclasseswithmembernames,includedescriptorclasses class org.tensorflow.lite.** {
     native <methods>;
 }
