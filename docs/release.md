@@ -36,9 +36,62 @@ For any release whose privacy facts change (0.11.0 is the first), keep this orde
 
 For a release whose facts do not change, only steps 4 and 5 apply.
 
+## v1.0.0 tag checklist
+
+For the PO, who pushes the tag; Claude prepares and records. Facts come from `.github/workflows/release.yml`, `.github/scripts/`, `tools/run-keyflow-rotation.sh` and this runbook; the gate status is in [release-gates-v1.0.md](release-gates-v1.0.md). Tagging uploads to the **internal** track only (status `draft` unless `PLAY_RELEASE_STATUS` is `completed`); it does not publish. `1.0.0` is kept for the public launch (see [Build and first upload](#build-and-first-upload)), so tag it only when the build is meant to be the production candidate.
+
+**Preconditions**
+
+1. Everything that should ship is merged on `main`. On 2026-12-06 PRs #570 and #571 are open and not part of this refresh; decide to merge or leave them out before tagging, so the Key Flow run and the device checks use the final build.
+2. CI is green on the `main` head (job `Build and gates`): `gh run list --branch main -L 3`.
+3. `docs/privacy-facts.json` and `gradle/libs.versions.toml` are unchanged since `v0.11.1`, and the only manifest change is the deleted corner-variant manifest (#559), which held only `tools:node="remove"` lines (checked on 2026-12-06 with `git diff v0.11.1 HEAD`; `checkReleaseMergedManifest` also runs in CI), so only steps 4 and 5 of [Point the website at the release](#point-the-website-at-the-release) apply; re-check with the same command at tag time.
+4. [The store listing for 1.0.0](store/listing-1.0.0.md) is ready to paste, and its owner decisions are made.
+5. The gate gaps in [release-gates-v1.0.md](release-gates-v1.0.md) are closed or waived in writing by the PO. They gate promotion to production, not the tag push, but a tag that is not a candidate wastes a versionCode.
+
+**Before pushing the tag**
+
+```sh
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ANDROID_HOME=$HOME/Android/Sdk
+git switch main && git pull --ff-only
+./gradlew spotlessCheck build && ./gradlew -p build-logic test
+# Key Flow suite on an emulator (the CI emulator is API 34; GalaxyTabS7FE_API34 matches it, see docs/emulators.md)
+emulator -avd GalaxyTabS7FE_API34 -no-window -no-audio -no-snapshot-save &
+adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+OFFLINE=1 EVIDENCE_DIR=/tmp/keyflow-v1.0.0 bash tools/run-keyflow-rotation.sh emulator-5554 v1.0.0
+cat /tmp/keyflow-v1.0.0/v1.0.0/summary.txt   # every line must end in " pass"
+```
+
+The Key Flow run is required before the tag (step 4 of the website order above; action item `issue-519-deferred-keyflow-talkback-ux-doc`): flows 3 and 6 rotate the Solve tab. An absolute `EVIDENCE_DIR` keeps the logs out of the repository; a failing run blocks the tag. Never run it on a physical device. The release workflow runs the same suite on its own emulator (`.github/scripts/run-instrumentation.sh`), so a local pass is a pre-check, not a replacement.
+
+**Tag and push** (`validate-release-inputs.sh` accepts only a tag shaped `vX.Y.Z` and a status of `draft` or `completed`)
+
+```sh
+git tag -s v1.0.0 -m "Cubentia 1.0.0"
+git tag -v v1.0.0          # check the signature; the workflow does not
+git push origin v1.0.0
+```
+
+**What the run does and how to check it.** Workflow `Release pilot`: `validate`, then `instrumentation` (all androidTest classes except `KeyFlowRotationTest`, then the Key Flow suite offline, then `LiteRtStickerCenterDetectorDeviceTest` on the `cornerR8` build) and `build` (build-logic tests, `spotlessCheck build :app:bundleRelease :app:checkReleaseSize`, signing), then `smoke` (the signed release APK launches and shows "Welcome to Cubentia"), then `upload` to the internal track with the R8 mapping. The version comes from the run: **versionName = `1.0.0`** (the tag without `v`) and **versionCode = the workflow run number**. The Release pilot runs so far are numbers 1 to 5 (`v0.11.1` was 5), so the next is expected to be **6**; confirm with `gh run list --workflow "Release pilot" -L 3` before the push (the Gradle defaults, 1 and `0.1.0`, apply only to local builds). Check the run with `gh run list --workflow "Release pilot" -L 3` and `gh run watch <run-id>`; all of `instrumentation`, `build`, `smoke` and `upload` must be green. Link the green run in the Gate 3 table of [release-gates-v1.0.md](release-gates-v1.0.md) and confirm in Play Console that version 1.0.0 with that versionCode is on the internal track.
+
+**Watch the `cornerR8` step.** It is the second command of the emulator step in the `instrumentation` job (`.github/scripts/run-cornerr8-instrumentation.sh`, GH #500) and has never run on GitHub (action item `issue-500-deferred-release-cornerr8-step-unproven`). It needs the pinned Pillow venv the job installs and fails on any failed, skipped or missing case. If it fails for a reason that is not the app, the `upload` job is skipped, nothing reaches Play, and the fix goes through a PR as with the failed `v0.10.0` run (history in [release-gates-v1.0.md](release-gates-v1.0.md#the-v0100-release-run-history)).
+
+**After the run is green**
+
+1. `gh variable set APP_REF --body v1.0.0 -R hebelmx/cubentia-site`, then re-run the site's Pages workflow (website order step 5).
+2. In Play Console, roll out the internal draft by hand ([first-publish section 1](play-first-publish.md#1-roll-out-internal-testing)), install it on a reference device, then promote it to closed testing (section 4) and update the listing from [listing-1.0.0.md](store/listing-1.0.0.md). Re-confirm Data safety.
+3. Do the PO steps under [Before production](#before-production) for this versionCode (Android vitals, Data safety, offline on a device) and record them in [docs/evidence/12-3/README.md](evidence/12-3/README.md).
+4. Promote from closed testing to **production** by hand in Play Console, only after every gate in [release-gates-v1.0.md](release-gates-v1.0.md) is Pass or waived in writing. Nothing in CI promotes to production. *Not confirmed from the repository:* the Play Console menu path for production, and whether to use a staged rollout percentage (the repo documents neither; decide in Console).
+
+**Rollback**
+
+- Run fails before `upload`: nothing reached Play. Delete the tag (`git tag -d v1.0.0` and `git push origin :refs/tags/v1.0.0`, the way the failed `v0.10.0` tag was removed), fix through a PR, and push a fresh signed tag. Never move a tag; the failed run still used its run number, so the next versionCode is higher, which Play accepts.
+- Build already uploaded, not yet in production: do not promote it. Play never reuses a versionCode and a rerun of the same run keeps its code, so ship the fix as a new tag (for example `v1.0.1`, new run, new versionCode) and promote that one.
+- Already in production: the repository documents no rollback procedure. The path it supports is a new fixed tag and a new rollout; whether Play Console can halt or roll back a release is *not confirmed here*, check in Console.
+
 ## Case recognition in releases after 0.11.1
 
-Story 10.11 run 2 (PO decision 2026-12-04, "build it, but no beta label") raises `CASE_RECOGNITION` to GA for the next release after 0.11.1; its version and tag are not yet chosen. *Recognize case* in the Library opens the Guided 6-face Scan; no corner model ships. The privacy facts are unchanged (`CAMERA` only, no `INTERNET`), so only steps 4 and 5 of [Point the website at the release](#point-the-website-at-the-release) apply; check that the published privacy page's wording still covers it. Owed before open testing: a check of this entry point on a device with the release build (PRD gate 6: it is unproven there), [the listing draft](store/listing-next-recognize-case.md), and re-confirming Data safety.
+Story 10.11 run 2 (PO decision 2026-12-04, "build it, but no beta label") raises `CASE_RECOGNITION` to GA for the next release after 0.11.1; its version and tag are not yet chosen. *Recognize case* in the Library opens the Guided 6-face Scan; no corner model ships. The privacy facts are unchanged (`CAMERA` only, no `INTERNET`), so only steps 4 and 5 of [Point the website at the release](#point-the-website-at-the-release) apply; check that the published privacy page's wording still covers it. Owed before open testing: a check of this entry point on a device with the release build (PRD gate 6: it is unproven there), [the listing draft](store/listing-next-recognize-case.md) (folded into [the 1.0.0 listing](store/listing-1.0.0.md)), and re-confirming Data safety.
 
 ## Closed-testing pilot
 

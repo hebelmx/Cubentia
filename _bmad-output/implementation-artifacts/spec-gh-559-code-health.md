@@ -94,3 +94,7 @@ Paths under `app/src/` unless noted.
 - `./gradlew -p build-logic test` -- green
 - `./gradlew -Pcubentia.cornerR8=true :app:assembleCornerR8 :app:assembleCornerR8AndroidTest` and release011 gates -- green
 - Follow-up test and cleanup patches above are in the same commit. Full gate, build-logic tests, cornerR8 assemble and checks and the release011 gates passed after them.
+
+**Pruned 2026-12-05 (deferred entries):**
+
+- "ARCHITECTURE-SPINE.md (AD-9, AD-18 and the source tree) still describes the removed corner source set...": done by a bmad-architecture update of AD-9, AD-10, AD-18, the Stack row and the source tree (the commit that adds this line).
