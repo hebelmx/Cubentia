@@ -16,9 +16,9 @@ deferred:
       app/src/camera/kotlin/dev/cubentia/app/camera/ContinuousQuickScanScreen.kt
     severity: low
   - summary: >-
-      Landscape windows under 440 dp wide can still draw a small Solve cube, and a long-press Move name still shrinks the cube canvas.
+      Landscape windows under 440 dp wide can still draw a small Solve cube, or none when very short.
     evidence: |-
-      FreeCubeScreen SIDE_BY_SIDE_MIN_WIDTH; the caption box under the canvas grows with its text.
+      FreeCubeScreen SIDE_BY_SIDE_MIN_WIDTH.
     location: >-
       app/src/main/kotlin/dev/cubentia/app/ui/freecube/FreeCubeScreen.kt
     severity: low

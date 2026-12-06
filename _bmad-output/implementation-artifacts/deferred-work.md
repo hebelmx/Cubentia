@@ -53,10 +53,3 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-545-editor-advance-to-unset.md`
   summary: Paint mode can leave the selection on a sticker it just filled, so a plain tap after leaving paint mode repaints it.
   evidence: ManualCubeEditorState.paintAt keeps the selection (approved #249 behaviour) whether or not it filled it; pre-existing.
-- source_spec: `_bmad-output/implementation-artifacts/spec-gh-558-large-font-and-small-windows.md`
-  summary: Editor face tabs and palette swatches, move strip chips and the View rotated pill still use the faint hairline outline.
-  evidence: ManualCubeEditor.kt, playback/MoveStrip.kt and render/ViewRotatedBadge.kt use tokens.hairline on tappable controls; GitHub issue 558 lists other controls only.
-- source_spec: `_bmad-output/implementation-artifacts/spec-gh-558-large-font-and-small-windows.md`
-  summary: At 320 dp and 200% font the "Library" tab label breaks inside the word.
-  evidence: A 320 dp run of the NarrowPortraitWordBreakTest tab row assertion fails with "Mid-word break in 'Library'".
-

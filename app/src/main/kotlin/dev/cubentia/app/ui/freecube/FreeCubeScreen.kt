@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
@@ -195,8 +196,12 @@ fun FreeCubeScreen(
                 }
             }
         } else {
+            // GH #558: a header grown by large type scrolls within its share, so it never squeezes the cube away.
+            val headerMax = max(maxHeight / 3, maxHeight - STAGE_MIN - CONTROLS_MIN - Spacing.s4 * 2 - Spacing.s3)
             Column(Modifier.fillMaxSize()) {
-                header?.invoke(this)
+                if (header != null) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = headerMax).verticalScroll(rememberScrollState()), content = header)
+                }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(Spacing.s4)) {
                     // The controls take at most half the height (scrolling when they need more), and never so
                     // much that the stage drops below its minimum, e.g. at 200% font scale (AC2, story 12.1).
@@ -291,32 +296,38 @@ private fun CubeStage(
                 ViewControls(viewModel.renderer)
             }
         }
-        viewModel.renderer.Content(
-            style = LocalRenderStyle.current,
-            onMoveIntent = onMoveIntent,
-            reduceMotion = rememberReduceMotion(),
-            strings = strings,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(Spacing.s2)
-                    .semantics {
-                        isTraversalGroup = true
-                        traversalIndex = 1f
-                    },
-        )
-        Box(Modifier.fillMaxWidth().heightIn(min = Spacing.s5), contentAlignment = Alignment.Center) {
-            if (caption != null) {
-                Text(
-                    text = caption,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.inkPrimary,
-                    modifier =
-                        Modifier
-                            .testTag("stage:caption")
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                )
+        // GH #558: a long Move name at large type floats up over the cube, so it never shrinks the canvas.
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            viewModel.renderer.Content(
+                style = LocalRenderStyle.current,
+                onMoveIntent = onMoveIntent,
+                reduceMotion = rememberReduceMotion(),
+                strings = strings,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(bottom = Spacing.s5)
+                        .padding(Spacing.s2)
+                        .semantics {
+                            isTraversalGroup = true
+                            traversalIndex = 1f
+                        },
+            )
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(min = Spacing.s5), contentAlignment = Alignment.Center) {
+                if (caption != null) {
+                    Text(
+                        text = caption,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.inkPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier =
+                            Modifier
+                                .background(tokens.surfaceStage)
+                                .padding(horizontal = Spacing.s2)
+                                .testTag("stage:caption")
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         }
     }

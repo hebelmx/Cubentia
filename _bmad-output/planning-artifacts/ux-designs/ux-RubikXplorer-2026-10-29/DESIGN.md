@@ -169,7 +169,7 @@ The chrome is restrained so that the cube is the subject.
 - **Text:** `ink-primary` and `ink-secondary` meet 4.5:1 on every surface token, in both themes.
 - **Status tokens:** meet 3:1 as icons and 4.5:1 as chip text.
 - **Secondary button border:** every enabled outlined button has a 1dp `ink-secondary` border, at least 3:1 on every surface token in both themes; a disabled one keeps the faint `hairline`, which stays the color of dividers and surface edges (PO decision 2026-12-03, #508).
-- **Other control outlines (2026-12-05, #558):** Move keys, the Teaching Mode switcher, unselected Solution style chips and Library filter chips use the same 1dp `ink-secondary` outline; a locked (disabled) Solution style chip keeps `hairline`. This applies the #508 secondary-button contrast rule to them.
+- **Other control outlines (2026-12-05, #558):** Move keys, the Teaching Mode switcher, unselected Solution style chips and Library filter chips use the same 1dp `ink-secondary` outline; a locked (disabled) Solution style chip keeps `hairline`. *(2026-12-05, #558 follow-up:)* so do editor and Scan review face tabs, unlocked palette swatches, tappable Move strip chips (the current one takes a 2dp `ink-primary` outline) and the *View rotated* pill. This applies the #508 secondary-button contrast rule to them.
 - **Cube highlight:** about 7:1 against `cubie-body`.
 - **Scan grid:** `scan-grid` (#FFFFFF) is drawn at 70% opacity over the camera feed, with a 1dp dark halo. It does not change with the theme.
 

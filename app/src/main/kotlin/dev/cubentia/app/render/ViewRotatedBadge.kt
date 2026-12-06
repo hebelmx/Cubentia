@@ -24,6 +24,7 @@ import dev.cubentia.app.R
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.app.ui.theme.Spacing
+import dev.cubentia.app.ui.theme.secondaryBorderColor
 import dev.cubentia.domain.input.ViewOrbit
 import dev.cubentia.domain.text.Text as ContentText
 
@@ -76,7 +77,7 @@ internal fun ViewRotatedBadge(
                 Modifier
                     .clip(shape)
                     .background(tokens.surfaceRaised, shape)
-                    .border(1.dp, tokens.hairline, shape)
+                    .border(1.dp, secondaryBorderColor(tokens, true), shape)
                     .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
         ) {
             Icon(
