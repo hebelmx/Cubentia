@@ -131,7 +131,8 @@ development_status:
   9-8-2-look-completion-and-mastery: done
   epic-9-retrospective: done
 
-  epic-10: done
+  # Reopened by SCP 2026-12-06 quick-scan-free-order-back-end (Stories 10.39 to 10.42).
+  epic-10: in-progress
   10-1-classify-stickers-and-assemble-a-scan-result: done
   10-2-guided-6-face-scan-viewfinder: done
   10-3-review-and-correct-a-scan-result: done
@@ -164,6 +165,10 @@ development_status:
   10-35-retire-the-quick-scan-only-two-corner-recorder-paths: done
   10-36-record-new-scrambles-on-the-continuous-recorder-analyse-them: done
   10-37-continuous-quick-scan-detection-lattice-fitting-and-tracking: done
+  10-39-free-order-face-scan-reader-in-core-domain: backlog
+  10-40-quick-scan-screen-runs-on-the-free-order-reader-debug-build: backlog
+  10-41-device-recordings-and-the-po-call-for-the-free-order-reader: backlog
+  10-42-release-uses-the-free-order-reader-the-continuous-mapper-is: backlog
   10-22-quick-scan-captures-promptly-once-the-cube-is-in-view: done
   10-23-a-shadow-sticker-reader-runs-beside-the-kotlin-reads: done
   epic-10-retrospective: optional
