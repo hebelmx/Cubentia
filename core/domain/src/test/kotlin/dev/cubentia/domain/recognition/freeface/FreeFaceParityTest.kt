@@ -1,0 +1,137 @@
+package dev.cubentia.domain.recognition.freeface
+
+import dev.cubentia.domain.recognition.evaluation.freeface.FreeFaceReplay
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.io.File
+import kotlin.math.abs
+
+/**
+ * Parity of [FreeFaceScan] with the PC spike it was ported from (`tools/quick-scan-freeface-spike/freeface.py`).
+ *
+ * `freeface/python-decodes.jsonl` holds what the Python decodes on every recorded session in the repository (the
+ * device recordings under `docs/evidence/quick-scan-2026-12` and the generated sessions under `Fixtures/continuous`),
+ * written by `export_golden.py`. Replaying the same sessions through the Kotlin must give the same decodes on the same
+ * frames: kind, faces fixed by two-face frames, number of legal cubes, the net, the color margin and whether the scan
+ * accepts. To change the algorithm, change both sides and export the file again.
+ */
+class FreeFaceParityTest {
+    private val repo: File =
+        generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "Fixtures/continuous").isDirectory }
+
+    private class Session(
+        val id: String,
+        val dir: String,
+        val rows: List<FreeFaceReplay.Row>,
+    )
+
+    private val sessions: List<Session> =
+        checkNotNull(javaClass.getResourceAsStream("/freeface/python-decodes.jsonl"))
+            .bufferedReader()
+            .readLines()
+            .filter { it.isNotBlank() }
+            .map { line ->
+                val json = Json.parseToJsonElement(line).jsonObject
+                var previous = ""
+                val rows =
+                    json.getValue("decodes").jsonArray.map { element ->
+                        val row = element.jsonArray
+                        val written = row[NET].jsonPrimitive.content
+                        val net = if (written == "=") previous else written
+                        if (net.isNotEmpty()) previous = net
+                        FreeFaceReplay.Row(
+                            frameIndex = row[FRAME].jsonPrimitive.int,
+                            kind = row[KIND].jsonPrimitive.content,
+                            fixedFaces = row[FIXED].jsonPrimitive.int,
+                            alternatives = row[ALTERNATIVES].jsonPrimitive.int,
+                            accepted = row[ACCEPTED].jsonPrimitive.int == 1,
+                            net = net,
+                            colorMargin = row[MARGIN].takeUnless { it is JsonNull }?.jsonPrimitive?.double,
+                        )
+                    }
+                Session(json.getValue("session").jsonPrimitive.content, json.getValue("dir").jsonPrimitive.content, rows)
+            }
+
+    private val replayed: Map<String, List<FreeFaceReplay.Row>> by lazy {
+        sessions.associate { it.id to FreeFaceReplay.replay(File(repo, it.dir)) }
+    }
+
+    @Test
+    fun `every recorded session decodes as the Python spike decodes it`() {
+        val differences = ArrayList<String>()
+        for (session in sessions) {
+            val actual = replayed.getValue(session.id)
+            if (actual.size != session.rows.size) differences += "${session.id}: ${actual.size} decodes, Python has ${session.rows.size}"
+            for ((expected, row) in session.rows.zip(actual)) {
+                if (!same(expected, row)) differences += "${session.id} frame ${expected.frameIndex}: Kotlin $row, Python $expected"
+            }
+        }
+        assertEquals(emptyList<String>(), differences)
+    }
+
+    @Test
+    fun `the file covers every recorded session in the repository`() {
+        val recorded =
+            listOf("docs/evidence/quick-scan-2026-12", "Fixtures/continuous")
+                .flatMap { FreeFaceReplay.sessionsUnder(File(repo, it)) }
+                .map { it.relativeTo(repo).invariantSeparatorsPath }
+                .toSet()
+        assertEquals(recorded, sessions.map { it.dir }.toSet())
+        assertTrue(sessions.sumOf { it.rows.size } > MANY_DECODES)
+    }
+
+    @Test
+    fun `accepted scans of the written scramble are that cube and an accepted cube never changes`() {
+        var accepted = 0
+        for (session in sessions) {
+            val nets =
+                replayed
+                    .getValue(session.id)
+                    .filter { it.accepted }
+                    .map { it.net }
+                    .distinct()
+            assertTrue(nets.size <= 1, "${session.id} accepts ${nets.size} different cubes")
+            if (nets.isEmpty()) continue
+            accepted++
+            if (KNOWN_SCRAMBLE_FOLDERS.any { it in session.dir }) assertEquals(R_F_L_U_R_F, nets.single(), session.id)
+        }
+        assertEquals(ACCEPTED_SESSIONS, accepted)
+    }
+
+    private fun same(
+        a: FreeFaceReplay.Row,
+        b: FreeFaceReplay.Row,
+    ): Boolean {
+        val marginA = a.colorMargin
+        val marginB = b.colorMargin
+        val margins = if (marginA == null || marginB == null) marginA == marginB else abs(marginA - marginB) < MARGIN_TOLERANCE
+        return margins && a.copy(colorMargin = null) == b.copy(colorMargin = null)
+    }
+
+    private companion object {
+        const val FRAME = 0
+        const val KIND = 1
+        const val FIXED = 2
+        const val ALTERNATIVES = 3
+        const val ACCEPTED = 4
+        const val NET = 5
+        const val MARGIN = 6
+        const val MARGIN_TOLERANCE = 1e-5
+        const val MANY_DECODES = 1000
+
+        /** Sessions of the 56 in the repository that the scan accepts (33 of the 44 device recordings, no generated one). */
+        const val ACCEPTED_SESSIONS = 33
+
+        /** The cube after `R F L U R F` from solved, the scramble written down for the recordings in these folders. */
+        const val R_F_L_U_R_F = "BBROWGYOGOWWGRBYRYOWWYGRBBRRRGGYWYYOWGGOORBYWGOOWBYBBR"
+        val KNOWN_SCRAMBLE_FOLDERS = listOf("473-recordings", "473-exposure")
+    }
+}
