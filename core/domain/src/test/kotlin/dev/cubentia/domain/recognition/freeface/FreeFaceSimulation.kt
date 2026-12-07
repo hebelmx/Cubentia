@@ -84,6 +84,7 @@ object FreeFaceSimulation {
                 accepted = row[ACCEPTED].jsonPrimitive.int == 1,
                 net = net,
                 colorMargin = row[MARGIN].takeUnless { it is JsonNull }?.jsonPrimitive?.double,
+                uniqueByVotes = row[BY_VOTES].jsonPrimitive.int == 1,
             )
         }
     }
@@ -117,6 +118,7 @@ object FreeFaceSimulation {
                                 accepted,
                                 decode.net,
                                 decode.colorMargin,
+                                decode.uniqueByVotes,
                             )
                         }
                     }
@@ -164,6 +166,7 @@ object FreeFaceSimulation {
     private const val ACCEPTED = 4
     private const val NET = 5
     private const val MARGIN = 6
+    private const val BY_VOTES = 7
     private const val MARGIN_TOLERANCE = 1e-5
     private const val QUAD = 8
     private const val QUAD_AT = 2

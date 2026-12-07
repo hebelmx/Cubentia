@@ -11,6 +11,12 @@ from scipy.optimize import linear_sum_assignment
 from cube import (COL, CI, EI, CC, EC, ROTIDX, COMBOS, SIDEMAP, NEI, legal_mask, parity)
 
 # W R G Y O B, typical phone readings (seed only; the palette is refitted per session)
+# Rule 1 (Story 10.41 fix): a two-face frame votes on how the faces touch only when both of its reads are clearly
+# coloured: the colour margin of each read (FreeFaceAssembler.read_margin) is at least this.
+VOTE_MIN_COLOUR_MARGIN = 5.0
+# Rule 2 (Story 10.41 fix): a cube that is the only one that fits only because of the touch votes is accepted when the
+# same cube has come out of this many decodes in a row.
+VOTE_STABLE_DECODES = 3
 NOM_RGB = np.array([[225, 230, 225], [210, 50, 45], [60, 210, 60], [225, 240, 10], [250, 115, 20], [40, 115, 205]])
 RING = [0, 1, 2, 5, 8, 7, 6, 3]
 
@@ -66,6 +72,8 @@ class Result:
     def __init__(self, kind, net, changed, margin, support, fixed_faces, alternatives):
         self.kind, self.net, self.changed, self.margin = kind, net, changed, margin
         self.support, self.fixed_faces, self.alternatives = support, fixed_faces, alternatives
+        # one legal cube with the touch votes, more than one without them (set by FreeFaceAssembler.decode)
+        self.by_votes = False
 
     def accepted(self, max_changed=0, min_margin=100.0):
         """Stateless part of the rule; FreeFaceAssembler.accept adds the two-colour-pattern rule."""
@@ -92,14 +100,17 @@ class FreeFaceAssembler:
         self.lab, self.frame, self.quad, self.colour = [], [], [], []
         self._streak = (None, 0)
 
-    def accept(self, res, stable=4):
+    def accept(self, res, stable=4, vote_stable=VOTE_STABLE_DECODES):
         """Call once per decode, in order. Accepts a cube that is legal exactly as read and the only one that fits.
-        On a two-colour pattern it also needs every sticker nearest to its own colour, or the same cube 4 decodes
-        in a row."""
+        When it is the only one only because of the touch votes (res.by_votes), it needs the same cube vote_stable
+        decodes in a row. On a two-colour pattern it also needs every sticker nearest to its own colour, or the same
+        cube 4 decodes in a row. Another cube, or a decode that is not unique, starts the count again."""
         if res is None or res.net is None or res.kind != "hard" or res.alternatives > 1:
             self._streak = (None, 0)
             return False
         self._streak = (res.net, self._streak[1] + 1 if self._streak[0] == res.net else 1)
+        if res.by_votes and self._streak[1] < vote_stable:
+            return False
         if not two_colour_pattern(res.net):
             return True
         return (res.lmargin is not None and res.lmargin >= 0) or self._streak[1] >= stable
@@ -209,9 +220,12 @@ class FreeFaceAssembler:
             full, d, support = self._named(obs, clusters, order, cl_face)
         elif self.balanced:
             full, d = self._balanced(obs, clusters, order, cl_face, pal)
-        self.full = full  # kept for inspection
+        self.full = full  # kept for inspection; read_margin uses it
+        self._obs, self._member, self._clface = obs, member, cl_face
         mask, fixed = self._adjacency_mask(n0, member, cl_face)
         res = self._search(full, d, support, mask, fixed)
+        if res.kind == "hard" and res.alternatives == 1 and fixed > 0:
+            res.by_votes = self._search(full, d, support, np.ones(len(COMBOS), bool), 0).alternatives > 1
         res.lmargin = getattr(self, "lmargin", None) if self.anchor else None
         return res
 
@@ -269,8 +283,21 @@ class FreeFaceAssembler:
         full = np.insert(lab.reshape(6, 8), 4, np.arange(6), 1)
         return full, cdist(med[:, :, None, :], protos[None, None])
 
+    def read_margin(self, i):
+        """Colour margin of one read (index in the decode window) against the face it was grouped with: the median
+        over its 9 cells of (distance to the nearest other named colour - distance to the colour that cell has on
+        the face). Near 0 or negative: the read lies between two colours and may belong to another face."""
+        ci, k = self._member[i]
+        expected = self.full[self._clface[ci]]
+        dist = cdist(self._obs[i][ROTIDX[k]][:, None, :], self.protos[None])
+        own = dist[np.arange(9), expected]
+        dist[np.arange(9), expected] = np.inf
+        return float(np.median(dist.min(1) - own))
+
     def _adjacency_mask(self, n0, member, cl_face):
-        """Frames showing two grouped faces that share an edge vote on (side of a, side of b) in group frames."""
+        """Frames showing two grouped faces that share an edge vote on (side of a, side of b) in group frames.
+        With named colours (anchor), a pair votes only when both reads have a colour margin of at least
+        VOTE_MIN_COLOUR_MARGIN."""
         mask = np.ones(len(COMBOS), bool)
         if not self.use_adjacency:
             return mask, 0
@@ -287,6 +314,8 @@ class FreeFaceAssembler:
                 if sh is None:
                     continue
                 fa, fb = cl_face[ca], cl_face[cb]
+                if self.anchor and min(self.read_margin(a), self.read_margin(b)) < VOTE_MIN_COLOUR_MARGIN:
+                    continue
                 for i, f, g, k, s in ((a, fa, fb, ka, sh[0]), (b, fb, fa, kb, sh[1])):
                     if self._sure.get(i, False) or not self.sure_votes:
                         v = votes.setdefault((f, g), {})

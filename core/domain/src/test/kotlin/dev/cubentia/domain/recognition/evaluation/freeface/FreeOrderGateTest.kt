@@ -14,6 +14,7 @@ import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.readFrames
 import dev.cubentia.domain.recognition.continuous.session.readManifest
+import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -49,6 +50,7 @@ class FreeOrderGateTest {
         device: String = LENOVO,
         reader: SessionReader = SessionReader.FREE_ORDER,
         defectReasons: List<String> = emptyList(),
+        readerRevision: Int = FreeFaceScan.REVISION,
     ): File {
         val dir = File(temp, "sessions/$name").apply { mkdirs() }
         val manifest =
@@ -56,6 +58,7 @@ class FreeOrderGateTest {
                 sessionId = name,
                 device = SessionDevice(device, "test"),
                 reader = reader,
+                readerRevision = if (reader == SessionReader.FREE_ORDER) readerRevision else FreeFaceScan.FIRST_REVISION,
                 captureSkips = 0,
                 defective = defectReasons.isNotEmpty(),
                 defectReasons = defectReasons,
@@ -132,6 +135,16 @@ class FreeOrderGateTest {
         assertTrue("| `full` | $LENOVO | " in text && "| new-brand | R F L U R F | - | accepted, right | " in text, text)
         assertTrue("| finished, right | 0 differing of ${decodes.size} decodes |" in text, text)
         assertTrue("**Gate: PASS**" in text, text)
+        // The current reader replayed on the same frames accepts the same cube at the same frame.
+        assertEquals(FreeOrderGate.ReplayRun(R_F_L_U_R_F, true, expected, exact = true), full.replay)
+        assertEquals(FreeFaceScan.REVISION, full.recordedRevision)
+        assertEquals(
+            listOf(2, 0, 0, 0),
+            device.plain.let { listOf(it.replayRight, it.replayWrong, it.replayNotAccepted, it.replayInexact) },
+        )
+        assertTrue("## Per device, the current reader replayed on the PC (not a device result)" in text, text)
+        assertTrue("| $LENOVO | 2 | 2 | 0 | 0 | " in text, text)
+        assertTrue("| accepted, right | ${"%.1f".format(java.util.Locale.ROOT, expected / 1000.0)} s | accepted, right, " in text, text)
     }
 
     @Test
@@ -150,6 +163,14 @@ class FreeOrderGateTest {
         val text = FreeOrderGate.markdown(result)
         assertTrue("## Wrong accepted scans" in text, text)
         assertTrue("- `bad` ($LENOVO): accepted `${FreeOrderGate.netOf("R F L U R F'")}`, truth `$R_F_L_U_R_F`" in text, text)
+        // The device's wrong accept is the made-up decode line; the replay of the same frames reads the real cube.
+        assertEquals(
+            true,
+            result.scans
+                .single { it.sessionId == "bad" }
+                .replay.right,
+        )
+        assertFalse("WRONG in the replay" in text || "WRONG ACCEPT IN THE PC REPLAY" in text, text)
         assertTrue("| accepted, WRONG |" in text, text)
         assertTrue("FAIL: 1 wrong accepted |" in text, text)
         assertTrue("**Gate: FAIL ($LENOVO)**" in text, text)
@@ -170,7 +191,9 @@ class FreeOrderGateTest {
         assertEquals(0, device.wrongAccepted)
         assertEquals(listOf("accepted 0, not more than the mapper's 0", "no time to accept"), device.failures)
         assertEquals(1, result.exitCode)
-        assertTrue("| not accepted | - | not finished (" in FreeOrderGate.markdown(result))
+        assertTrue("| not accepted | - | not accepted within the recording | not finished (" in FreeOrderGate.markdown(result))
+        assertEquals(FreeOrderGate.ReplayRun(null, null, null, exact = true), scan.replay)
+        assertEquals(1, device.plain.replayNotAccepted)
     }
 
     @Test
@@ -247,7 +270,72 @@ class FreeOrderGateTest {
         val text = FreeOrderGate.markdown(result)
         assertTrue("| finished, WRONG |" in text, text)
         assertTrue("inexact, 1 frames missing | not checkable (1 frames the reader read are not recorded) |" in text, text)
+        // The replay of a recording with frames missing is marked too; against the truth `U` it reads another cube.
+        assertFalse(gap.replay.exact)
+        assertTrue(
+            "| accepted, right, " in text &&
+                "; inexact, 1 frames the reader read are not recorded | finished, right; inexact, 1 frames missing |" in text,
+            text,
+        )
+        assertEquals(1, row.replayInexact)
+        assertTrue("| $LENOVO | 2 (1 inexact) | " in text, text)
+        assertTrue("- Inexact: the recording lacks frames, or sensor times, that the device's reader had" in text, text)
+        // A wrong accept of the current reader in the replay is named at the top of the report; the exit code is the device's.
+        val head = text.lineSequence().take(6).joinToString("\n")
+        assertTrue("**WRONG ACCEPT IN THE PC REPLAY: the current reader" in head && "of `mapper-wrong`.**" in head, text)
+        assertEquals(false, wrong.replay.right)
+        assertTrue(wrong.replay.wrongAccepted)
+        assertTrue("- WRONG in the replay: `mapper-wrong` ($LENOVO) accepted `$R_F_L_U_R_F`, truth `$quarterTurn`" in text, text)
+        assertTrue("| accepted, WRONG, " in text, text)
+        // Replay numbers are not the device's: the device's reader was right here, and the pass line is the device's.
+        assertEquals(0, result.devices.single().wrongAccepted)
         assertTrue("${row.mapperFinished} (1 inexact) | 1 |" in text, text)
+    }
+
+    @Test
+    fun `a session recorded by an earlier reader revision has its replay check labelled as expected to differ`() {
+        // The recorded decodes say the device accepted one decode earlier than the current reader does on these frames.
+        val earlier =
+            decodes.dropLast(2) +
+                decodes[decodes.size - 2].copy(kind = SessionDecode.LEGAL, alternatives = 1, accepted = true, net = R_F_L_U_R_F)
+        session("old-reader", framesToAccept, earlier, readerRevision = FreeFaceScan.FIRST_REVISION)
+        session("this-reader", framesToAccept)
+        val result = score(truth("old-reader" to scramble("R F L U R F"), "this-reader" to scramble("R F L U R F")))
+        val old = result.scans.single { it.sessionId == "old-reader" }
+        assertEquals(FreeFaceScan.FIRST_REVISION, old.recordedRevision)
+        assertTrue((old.check as FreeOrderSessionCheck.Result.Compared).differences.isNotEmpty())
+        // The device's result and the replay's stand side by side.
+        assertEquals(earlier.last().net, old.acceptedNet)
+        assertEquals(R_F_L_U_R_F, old.replay.acceptedNet)
+        assertTrue(checkNotNull(old.replay.timeToAcceptMs) > checkNotNull(old.timeToAcceptMs))
+        val text = FreeOrderGate.markdown(result)
+        assertTrue(
+            " decodes (expected to differ: recorded with reader revision 1, replayed with ${FreeFaceScan.REVISION}) |" in text,
+            text,
+        )
+        assertTrue("| 0 differing of ${decodes.size} decodes |" in text, text)
+        assertFalse("- Inexact:" in text, text)
+    }
+
+    @Test
+    fun `the first-round recordings replayed with the current reader accept no wrong cube, and not the mirror cube`() {
+        val root = File(repo, FIRST_ROUND)
+        val result = FreeOrderGate.score(root, File(root, "truth.json").readText())
+        assertEquals(FIRST_ROUND_SCORED, result.scans.size)
+        // As recorded: the Lenovo accepted the mirror of the cube one move from solved; the gate still reports that.
+        val failing = result.scans.single { it.wrongAccepted }
+        assertEquals(MIRROR_SESSION, failing.sessionId)
+        assertEquals(1, result.exitCode)
+        // Replayed with the fixed reader: that scan is not accepted, and no scan is accepted wrong.
+        assertEquals(FreeOrderGate.ReplayRun(null, null, null, exact = true), failing.replay)
+        assertEquals(emptyList<String>(), result.scans.filter { it.replay.wrongAccepted }.map { it.sessionId })
+        assertTrue(result.scans.all { it.replay.exact && it.recordedRevision == FreeFaceScan.FIRST_REVISION })
+        // A replay never accepts earlier than the device did, and with the same cube when both accept.
+        for (scan in result.scans.filter { it.replay.accepted }) {
+            assertEquals(scan.acceptedNet, scan.replay.acceptedNet, scan.sessionId)
+            assertEquals(scan.timeToAcceptMs, scan.replay.timeToAcceptMs, scan.sessionId)
+        }
+        assertEquals(FIRST_ROUND_REPLAY_RIGHT, result.scans.count { it.replay.right == true })
     }
 
     @Test
@@ -411,5 +499,15 @@ class FreeOrderGateTest {
         const val LENOVO = "Lenovo TB128XU"
         const val GALAXY = "SM-S721U1"
         const val SLOWER = 3
+
+        /** The device recordings of Story 10.41's first round (reader revision 1), with their truth file. */
+        const val FIRST_ROUND = "docs/evidence/quick-scan-2026-12/free-order-2026-12-07"
+        const val FIRST_ROUND_SCORED = 18
+
+        /** Of those, the scans the current reader accepts, right, within the recording (the device's reader: 16 right, 1 wrong). */
+        const val FIRST_ROUND_REPLAY_RIGHT = 13
+
+        /** The Lenovo scan of the cube `R` that the first reader accepted as its mirror. */
+        const val MIRROR_SESSION = "20261207-124558-lenovo-tb128xu"
     }
 }

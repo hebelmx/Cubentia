@@ -212,7 +212,7 @@ tasks.register<JavaExec>("scoreFreeOrderSessions") {
 }
 
 // Story 10.39: compares the Kotlin free-order face scan with the PC spike on simulated scans. On demand only, never in
-// check (the 576 scans measured are 78 MB and stay outside the repository). Args: SCANS.jsonl, written by
+// check (the 782 scans measured are 109 MB and stay outside the repository). Args: SCANS.jsonl, written by
 // tools/quick-scan-freeface-spike/export_sim.py. The Lab entry and the accept rule are internal, hence the test classpath.
 tasks.register<JavaExec>("compareFreeFaceSimulation") {
     group = "verification"

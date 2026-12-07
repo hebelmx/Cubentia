@@ -37,6 +37,7 @@ import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
 import dev.cubentia.domain.recognition.continuous.session.SessionTiming
+import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -698,6 +699,7 @@ internal class ContinuousSessionWriter(
                 defectReasons = reasons,
                 bytes = bytes.get(),
                 reader = setup.reader,
+                readerRevision = if (freeOrder) FreeFaceScan.REVISION else FreeFaceScan.FIRST_REVISION,
             )
         File(tempDir, ContinuousSessionFormat.MANIFEST).writeText(ContinuousSessionJson.encodeManifest(manifest) + "\n")
         check(!finalDir.exists()) { "${finalDir.path} already exists" }

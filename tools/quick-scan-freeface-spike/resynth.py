@@ -149,7 +149,7 @@ class Source:
                     self.rows.append((len(asm.lab), fi, res, bool(ok)))
                 if res is not None and res.net is not None:
                     hist = {"t": round(t, 2), "kind": res.kind, "net": res.net, "changed": res.changed,
-                            "fixed": res.fixed_faces, "alt": res.alternatives, "lmargin": res.lmargin,
+                            "fixed": res.fixed_faces, "alt": res.alternatives, "lmargin": res.lmargin, "by_votes": bool(res.by_votes),
                             "margin": None if res.margin == float("inf") else round(res.margin, 1),
                             "ok": bool(ok)}
                     self.hist.append(hist)

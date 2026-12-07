@@ -3,6 +3,7 @@ package dev.cubentia.domain.recognition.evaluation.freeface
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.FreeOrderSessionCheck
 import dev.cubentia.domain.recognition.continuous.session.readManifest
+import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -18,7 +19,8 @@ import kotlin.system.exitProcess
  * Story 10.40: each session's line also says how its replay compares with the `decodes.jsonl` the device recorded
  * ([FreeFaceReplay.check]): `check: 0 differing of N decodes`, the differing decodes with their frames, or
  * `check: not checkable (REASON)` for a session that cannot be compared (no such file, frames the reader read that
- * were not recorded, or frames read without a sensor time). A differing decode makes the task fail (exit 1) at the end.
+ * were not recorded, or frames read without a sensor time). A differing decode makes the task fail (exit 1) at the end,
+ * unless the session was recorded by an earlier reader revision (Story 10.41 fix): its line says the differences are expected.
  */
 fun main(args: Array<String>) {
     if (args.size < 3) {
@@ -54,6 +56,7 @@ fun main(args: Array<String>) {
                                             add(JsonPrimitive(if (row.accepted) 1 else 0))
                                             add(JsonPrimitive(if (row.net.isNotEmpty() && row.net == previous) "=" else row.net))
                                             add(row.colorMargin?.let { JsonPrimitive(it) } ?: JsonNull)
+                                            add(JsonPrimitive(if (row.uniqueByVotes) 1 else 0))
                                         },
                                     )
                                     if (row.net.isNotEmpty()) previous = row.net
@@ -64,13 +67,14 @@ fun main(args: Array<String>) {
                 out.write(line.toString())
                 out.newLine()
                 val check = FreeFaceReplay.check(dir)
+                val revision = FreeOrderSessionCheck.recordedRevision(dir)
                 println(
-                    "$session ${rows.size} decodes, ${rows.count { it.accepted }} accepted, $millis ms, ${FreeFaceReplay.describe(check)}",
+                    "$session ${rows.size} decodes, ${rows.count { it.accepted }} accepted, $millis ms, " +
+                        FreeFaceReplay.describe(check, revision ?: FreeFaceScan.REVISION),
                 )
-                if (check is FreeOrderSessionCheck.Result.Compared) {
-                    differing += check.differences.size
-                    check.differences.forEach { println("  $session $it") }
-                }
+                // A session recorded by an earlier reader revision is expected to differ: listed, not a failure.
+                differing += FreeFaceReplay.failingDifferences(check, revision)
+                if (check is FreeOrderSessionCheck.Result.Compared) check.differences.forEach { println("  $session $it") }
             }
         }
     }

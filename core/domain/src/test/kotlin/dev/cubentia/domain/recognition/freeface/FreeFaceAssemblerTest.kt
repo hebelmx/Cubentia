@@ -28,9 +28,10 @@ class FreeFaceAssemblerTest {
         turns: Int,
         orange: RgbColor = ORANGE,
         center: RgbColor? = null,
+        net: String = SCRAMBLED,
     ): List<RgbColor> =
         List(FreeFaceTables.CELLS) {
-            val sticker = SCRAMBLED[face * FreeFaceTables.CELLS + FreeFaceTables.ROT[turns][it]]
+            val sticker = net[face * FreeFaceTables.CELLS + FreeFaceTables.ROT[turns][it]]
             when {
                 it == FreeFaceTables.CENTER && center != null -> center
                 sticker == 'O' -> orange
@@ -72,7 +73,53 @@ class FreeFaceAssemblerTest {
         // The white and the red face were fixed by the three frames that show both.
         assertEquals(2, decode.fixedFaces)
         assertEquals(1, decode.alternatives)
+        // A scrambled cube is the only legal one without any vote.
+        assertEquals(false, decode.uniqueByVotes)
         assertEquals(FreeFaceTables.FACES, decode.sides.size)
+    }
+
+    /**
+     * The cube one move from solved (`R`), every face read three times on its own: two legal cubes fit, the cube and its
+     * mirror (`L'`). Then [TWO_FACE_FRAMES] frames show a uniform face, in [uniform], with the white face on its right:
+     * the white face's left edge, the side away from its odd column, against it. On the real cube that face is the
+     * orange one. The uniform reads are weak, as an oblique face is, so they take no part in the colors.
+     */
+    private fun oneMoveFromSolved(uniform: RgbColor?): FreeFaceDecode.Legal {
+        val assembler = FreeFaceAssembler()
+        var frame = 0
+        for (face in 0 until FreeFaceTables.FACES) {
+            repeat(FEW_READS) { assembler.add(frame++, left, cells(face, it, net = ONE_MOVE), colorOk = true) }
+        }
+        if (uniform != null) {
+            repeat(TWO_FACE_FRAMES) {
+                assembler.add(frame, left, List(FreeFaceTables.CELLS) { uniform }, colorOk = false)
+                assembler.add(frame++, right, cells(WHITE_FACE, 0, net = ONE_MOVE), colorOk = true)
+            }
+        }
+        return assembler.decode() as FreeFaceDecode.Legal
+    }
+
+    @Test
+    fun `a cube one move from solved fits two cubes until two-face frames settle it, and the decode says the votes did`() {
+        val alone = oneMoveFromSolved(uniform = null)
+        assertEquals(listOf(2, 0, false), listOf(alone.alternatives, alone.fixedFaces, alone.uniqueByVotes))
+        assertEquals(MIRROR, alone.net)
+        val settled = oneMoveFromSolved(uniform = ORANGE)
+        assertEquals(ONE_MOVE, settled.net)
+        assertEquals(listOf(1, 2, true), listOf(settled.alternatives, settled.fixedFaces, settled.uniqueByVotes))
+    }
+
+    @Test
+    fun `a two-face frame with a read between two colors casts no vote`() {
+        // The orange face read dark, between red and orange (the Lenovo recording of Story 10.41): the frames vote on
+        // nothing, and both cubes still fit. Before the fix they voted for the red face and settled on the mirror.
+        val weak = oneMoveFromSolved(uniform = BETWEEN_RED_AND_ORANGE)
+        assertEquals(listOf(2, 0, false), listOf(weak.alternatives, weak.fixedFaces, weak.uniqueByVotes))
+        // Not covered by that rule: the same frames read clearly as red settle on the mirror cube. The decode says it is
+        // unique only by votes, so the scan waits for the same cube three decodes in a row (FreeFaceScanTest).
+        val wrong = oneMoveFromSolved(uniform = RED)
+        assertEquals(MIRROR, wrong.net)
+        assertEquals(listOf(1, 2, true), listOf(wrong.alternatives, wrong.fixedFaces, wrong.uniqueByVotes))
     }
 
     @Test
@@ -100,6 +147,10 @@ class FreeFaceAssemblerTest {
 
         /** `R F L U R F` from solved. */
         const val SCRAMBLED = "BBROWGYOGOWWGRBYRYOWWYGRBBRRRGGYWYYOWGGOORBYWGOOWBYBBR"
+
+        /** `R` from solved, and its mirror `L'`: the same six faces, the striped ones turned half a turn. */
+        const val ONE_MOVE = "WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB"
+        const val MIRROR = "GWWGWWGWWRRRRRRRRRYGGYGGYGGBYYBYYBYYOOOOOOOOOBBWBBWBBW"
         val RED = RgbColor(210.0, 50.0, 45.0)
         val ORANGE = RgbColor(250.0, 115.0, 20.0)
 

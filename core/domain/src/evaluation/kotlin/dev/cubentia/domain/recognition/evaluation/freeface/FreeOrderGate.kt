@@ -16,6 +16,7 @@ import dev.cubentia.domain.recognition.continuous.session.readDecodes
 import dev.cubentia.domain.recognition.continuous.session.readFrames
 import dev.cubentia.domain.recognition.continuous.session.readManifest
 import dev.cubentia.domain.recognition.evaluation.continuous.ContinuousSessionReplay
+import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -61,7 +62,14 @@ import java.util.Locale
  * - The mapper on the same frames: [ContinuousSessionReplay.replay], an offline replay of the recorded face reads,
  *   not the mapper running live with its own cues. Finished is the outcome `COMPLETE`, right or wrong against the
  *   same truth; a session with frames missing is marked inexact.
- * - The replay check of the session ([FreeOrderSessionCheck]).
+ * - The current reader on the same frames (Story 10.41 fix): the session's `frames.jsonl` replayed on the PC through
+ *   the reader as it is in this build, fed as the device fed it ([FreeOrderSessionCheck.replay]). Accepted right or
+ *   wrong against the same truth, or not accepted within the recording: a recording ends when the device's reader
+ *   accepted, so a reader that needs more decodes than the device's did shows as not accepted, which says nothing
+ *   about what it does when scanning goes on. These are replay numbers, never device results, and the pass line does
+ *   not use them.
+ * - The replay check of the session ([FreeOrderSessionCheck]): the recorded decodes against that replay. A session
+ *   recorded by an earlier revision of the reader is expected to differ, and its cell says so.
  *
  * A session recorded by the mapper, marked `defective`, without `decodes.jsonl` or without a usable truth entry is
  * unscorable: listed with its reason and left out of every count.
@@ -135,7 +143,25 @@ object FreeOrderGate {
         val exact: Boolean get() = missingFrames == 0
     }
 
-    /** One scored scan. [right] is null when the reader accepted nothing; [timeToAcceptMs] when it cannot be told. */
+    /**
+     * What the current reader does with the session's frames, replayed on the PC. [right] is null when it accepted
+     * nothing within the recording; [exact] is false when the recording lacks frames or times the device's reader had.
+     */
+    data class ReplayRun(
+        val acceptedNet: String?,
+        val right: Boolean?,
+        val timeToAcceptMs: Long?,
+        val exact: Boolean,
+    ) {
+        val accepted: Boolean get() = acceptedNet != null
+        val wrongAccepted: Boolean get() = right == false
+    }
+
+    /**
+     * One scored scan. [right] is null when the reader accepted nothing; [timeToAcceptMs] when it cannot be told.
+     * [acceptedNet], [timeToAcceptMs] and [right] are the device's; [replay] is the current reader on the PC, and
+     * [recordedRevision] the reader revision the device ran.
+     */
     data class Scan(
         val sessionId: String,
         val device: String,
@@ -146,6 +172,8 @@ object FreeOrderGate {
         val timeToAcceptMs: Long?,
         val mapper: MapperRun,
         val check: FreeOrderSessionCheck.Result,
+        val replay: ReplayRun,
+        val recordedRevision: Int,
     ) {
         val accepted: Boolean get() = acceptedNet != null
         val right: Boolean? get() = acceptedNet?.let { it in truth.nets }
@@ -170,6 +198,13 @@ object FreeOrderGate {
         val mapperFinished: Int get() = scans.count { it.mapper.finished }
         val mapperWrong: Int get() = scans.count { it.mapper.right == false }
         val mapperInexact: Int get() = scans.count { !it.mapper.exact }
+        val replayRight: Int get() = scans.count { it.replay.right == true }
+        val replayWrong: Int get() = scans.count { it.replay.wrongAccepted }
+        val replayNotAccepted: Int get() = scans.count { !it.replay.accepted }
+        val replayInexact: Int get() = scans.count { !it.replay.exact }
+
+        /** The known times to accept of the replay, ascending. */
+        val replayTimesMs: List<Long> get() = scans.mapNotNull { it.replay.timeToAcceptMs }.sorted()
 
         /** The known times to accept, ascending. */
         val timesMs: List<Long> get() = scans.mapNotNull { it.timeToAcceptMs }.sorted()
@@ -337,6 +372,9 @@ object FreeOrderGate {
             val accept = decodes.firstOrNull { it.accepted }
             val replay = ContinuousSessionReplay.replay(dir)
             val mapperNet = SessionSnapshot.netString(replay.net)
+            val frames = ContinuousSessionJson.readFrames(dir)
+            val check = FreeOrderSessionCheck.check(dir)
+            val replayedAccept = FreeOrderSessionCheck.replay(frames).firstOrNull { it.accepted }
             scans +=
                 Scan(
                     sessionId = id,
@@ -345,14 +383,22 @@ object FreeOrderGate {
                     lighting = manifest.lighting,
                     truth = entry,
                     acceptedNet = accept?.net,
-                    timeToAcceptMs = accept?.let { timeToAcceptMs(ContinuousSessionJson.readFrames(dir), it.frameIndex) },
+                    timeToAcceptMs = accept?.let { timeToAcceptMs(frames, it.frameIndex) },
                     mapper =
                         MapperRun(
                             outcome = replay.outcome,
                             right = (mapperNet in entry.nets).takeIf { replay.outcome == SessionOutcome.COMPLETE },
                             missingFrames = replay.missingFrames,
                         ),
-                    check = FreeOrderSessionCheck.check(dir),
+                    check = check,
+                    replay =
+                        ReplayRun(
+                            acceptedNet = replayedAccept?.net,
+                            right = replayedAccept?.let { it.net in entry.nets },
+                            timeToAcceptMs = replayedAccept?.let { timeToAcceptMs(frames, it.frameIndex) },
+                            exact = check !is FreeOrderSessionCheck.Result.NotCheckable,
+                        ),
+                    recordedRevision = manifest.readerRevision,
                 )
         }
         val orphans = (truth.entries.keys + truth.errors.keys).filterNot { it in seen }
@@ -407,15 +453,41 @@ object FreeOrderGate {
         return if (run.exact) result else "$result; inexact, ${run.missingFrames} frames missing"
     }
 
+    private fun replayRow(row: Row): String {
+        val name = if (row.layerTurned) "${row.device}, layer turned" else row.device
+        val inexact = if (row.replayInexact > 0) " (${row.replayInexact} inexact)" else ""
+        val times = row.replayTimesMs
+        return "| $name | ${row.scans.size}$inexact | ${row.replayRight} | ${row.replayWrong} | ${row.replayNotAccepted} | " +
+            "${seconds(median(times))} | ${seconds(times.firstOrNull())} | ${seconds(times.lastOrNull())} |"
+    }
+
+    private fun replayed(
+        run: ReplayRun,
+        check: FreeOrderSessionCheck.Result,
+    ): String {
+        val result =
+            when (run.right) {
+                null -> "not accepted within the recording"
+                true -> "accepted, right, ${seconds(run.timeToAcceptMs)}"
+                false -> "accepted, WRONG, ${seconds(run.timeToAcceptMs)}"
+            }
+        val reason = (check as? FreeOrderSessionCheck.Result.NotCheckable)?.reason
+        return if (run.exact) result else "$result; inexact, $reason"
+    }
+
+    /** The scans the current reader accepts wrong in the PC replay. */
+    private fun replayWrong(result: Result): List<Scan> = result.scans.filter { it.replay.wrongAccepted }
+
     private fun sessionRow(scan: Scan): String {
         val tags =
             scan.truth.tags
                 .joinToString(", ") { it.text }
                 .ifEmpty { "-" }
         val scramble = scan.truth.scramble.ifEmpty { "(solved)" }
-        val check = FreeFaceReplay.describe(scan.check).removePrefix("check: ")
+        val check = FreeFaceReplay.describe(scan.check, scan.recordedRevision).removePrefix("check: ")
         return "| `${scan.sessionId}` | ${scan.device} | ${scan.cube} | ${scan.lighting} | $tags | $scramble | " +
-            "${scan.truth.turn ?: "-"} | ${reader(scan)} | ${seconds(scan.timeToAcceptMs)} | ${mapper(scan.mapper)} | $check |"
+            "${scan.truth.turn ?: "-"} | ${reader(scan)} | ${seconds(scan.timeToAcceptMs)} | ${replayed(scan.replay, scan.check)} | " +
+            "${mapper(scan.mapper)} | $check |"
     }
 
     /** The Markdown report of [result]. */
@@ -425,6 +497,14 @@ object FreeOrderGate {
             appendLine()
             appendLine("Sessions found: ${result.sessions}; scored: ${result.scans.size}; unscorable: ${result.unscorable.size}.")
             appendLine()
+            if (replayWrong(result).isNotEmpty()) {
+                val sessions = replayWrong(result).joinToString(", ") { "`${it.sessionId}`" }
+                appendLine(
+                    "**WRONG ACCEPT IN THE PC REPLAY: the current reader (revision ${FreeFaceScan.REVISION}) accepts a wrong cube on " +
+                        "the recorded frames of $sessions.** This is not a device result and the gate below does not count it.",
+                )
+                appendLine()
+            }
             result.truth.fileError?.let {
                 appendLine("**Truth file error: $it**")
                 appendLine()
@@ -435,7 +515,7 @@ object FreeOrderGate {
                 result.truth.errors.forEach { (session, error) -> appendLine("- `$session`: $error") }
                 appendLine()
             }
-            appendLine("## Per device")
+            appendLine("## Per device, as recorded on the device")
             appendLine()
             if (result.devices.isEmpty()) {
                 appendLine("No scan was scored.")
@@ -479,6 +559,41 @@ object FreeOrderGate {
                     appendLine("- `${scan.sessionId}` (${scan.device}): accepted `${scan.acceptedNet}`, truth $truth")
                 }
             }
+            if (result.devices.isNotEmpty()) {
+                appendLine()
+                appendLine("## Per device, the current reader replayed on the PC (not a device result)")
+                appendLine()
+                appendLine(
+                    "| Device | Scans | Accepted right | Accepted wrong | Not accepted within the recording | " +
+                        "Time to accept, median | min | max |",
+                )
+                appendLine("|---|---|---|---|---|---|---|---|")
+                for (device in result.devices) {
+                    appendLine(replayRow(device.plain))
+                    if (device.turned.scans.isNotEmpty()) appendLine(replayRow(device.turned))
+                }
+                appendLine()
+                appendLine(
+                    "- The reader of this build (revision ${FreeFaceScan.REVISION}) fed the recorded frames as the device fed its " +
+                        "reader. The pass line above does not use these numbers.",
+                )
+                appendLine(
+                    "- A recording ends when the device's reader accepted. A reader that needs more decodes shows as not accepted " +
+                        "within the recording; what it does when scanning goes on is not in the recording.",
+                )
+                if (result.scans.any { !it.replay.exact }) {
+                    appendLine(
+                        "- Inexact: the recording lacks frames, or sensor times, that the device's reader had, so the replay " +
+                            "is not what the device fed. Such a scan is still in the counts above; its row says why.",
+                    )
+                }
+                replayWrong(result).forEach { scan ->
+                    val truth = scan.truth.nets.joinToString(" or ") { "`$it`" }
+                    appendLine(
+                        "- WRONG in the replay: `${scan.sessionId}` (${scan.device}) accepted `${scan.replay.acceptedNet}`, truth $truth",
+                    )
+                }
+            }
             appendLine()
             appendLine("## Per session")
             appendLine()
@@ -486,10 +601,10 @@ object FreeOrderGate {
                 appendLine("None.")
             } else {
                 appendLine(
-                    "| Session | Device | Cube | Lighting | Tags | Scramble | Turn | Reader | Time to accept | Mapper, same frames | " +
-                        "Replay check |",
+                    "| Session | Device | Cube | Lighting | Tags | Scramble | Turn | Reader, on the device | Time to accept | " +
+                        "Current reader, PC replay | Mapper, same frames | Replay check |",
                 )
-                appendLine("|---|---|---|---|---|---|---|---|---|---|---|")
+                appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|")
                 result.scans.forEach { appendLine(sessionRow(it)) }
             }
             appendLine()

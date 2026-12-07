@@ -210,6 +210,96 @@ class FreeFaceScanTest {
         assertEquals(FreeFaceProgress(sides, FreeFaceCue.AllVerified), steps.last().second)
     }
 
+    private fun legal(
+        net: String,
+        alternatives: Int = 1,
+        uniqueByVotes: Boolean = alternatives == 1,
+        colorMargin: Double = 20.0,
+    ) = FreeFaceDecode.Legal(
+        net,
+        alternatives,
+        uniqueByVotes,
+        fixedFaces = 2,
+        support = List(6) { 9 },
+        colorMargin = colorMargin,
+        sides = emptyList(),
+    )
+
+    @Test
+    fun `a two-color pattern that is unique only by votes and has a sticker nearer another color waits for the fourth decode`() {
+        // Both rules hold: the three in a row of the votes, and the four in a row of the two-color pattern.
+        val acceptance = FreeFaceAcceptance()
+        val held = List(4) { acceptance.accept(legal(CHECKERBOARD, uniqueByVotes = true, colorMargin = -1.0)) != null }
+        assertEquals(listOf(false, false, false, true), held)
+        // With every sticker nearest to its own color only the votes' rule holds it.
+        acceptance.reset()
+        assertEquals(listOf(false, false, true), List(3) { acceptance.accept(legal(CHECKERBOARD, uniqueByVotes = true)) != null })
+    }
+
+    @Test
+    fun `a cube that is unique only by votes is accepted on the third decode in a row with the same cube`() {
+        val acceptance = FreeFaceAcceptance()
+        assertEquals(listOf(false, false, true, true), List(4) { acceptance.accept(legal(ONE_TURN)) != null })
+        // Another cube starts the count again.
+        acceptance.reset()
+        val cubes = listOf(ONE_TURN, ONE_TURN, SCRAMBLED, SCRAMBLED, SCRAMBLED)
+        assertEquals(listOf(false, false, false, false, true), cubes.map { acceptance.accept(legal(it, uniqueByVotes = true)) != null })
+        // So does a decode with several cubes, with no legal cube or with too few faces.
+        val breaks =
+            listOf(
+                legal(ONE_TURN, alternatives = 2),
+                FreeFaceDecode.NoLegalCube(2, List(6) { 9 }, 20.0, emptyList()),
+                FreeFaceDecode.NotEnoughFaces(),
+            )
+        for (other in breaks) {
+            acceptance.reset()
+            val decodes = listOf(legal(ONE_TURN), legal(ONE_TURN), other, legal(ONE_TURN), legal(ONE_TURN), legal(ONE_TURN))
+            assertEquals(listOf(false, false, false, false, false, true), decodes.map { acceptance.accept(it) != null }, other.toString())
+        }
+        // The number of decodes is the rule's parameter.
+        val two = FreeFaceAcceptance(voteStableDecodes = 2)
+        assertEquals(listOf(false, true), List(2) { two.accept(legal(ONE_TURN)) != null })
+        assertEquals(3, FreeFaceAcceptance.VOTE_STABLE_DECODES)
+    }
+
+    @Test
+    fun `a cube that is unique without votes is accepted at once, as before`() {
+        val acceptance = FreeFaceAcceptance()
+        assertEquals(CubeState.SOLVED, acceptance.accept(legal(SOLVED, uniqueByVotes = false)))
+        acceptance.reset()
+        assertNotNull(acceptance.accept(legal(SCRAMBLED, uniqueByVotes = false)))
+        // Decodes that did not need votes count toward the three in a row of one that does.
+        acceptance.reset()
+        val decodes = listOf(legal(ONE_TURN, alternatives = 2), legal(SCRAMBLED, uniqueByVotes = false), legal(SCRAMBLED), legal(SCRAMBLED))
+        assertEquals(listOf(false, true, false, true), decodes.map { acceptance.accept(it) != null })
+    }
+
+    @Test
+    fun `a cube one turn from solved shown with two sides at once is accepted on the third decode that settles it`() {
+        val scan = FreeFaceScan()
+        val right = Quad2D(listOf(Point2D(90.0, 0.0), Point2D(180.0, 0.0), Point2D(180.0, 90.0), Point2D(90.0, 90.0)))
+        var frame = 0
+        val steps =
+            (0 until 9 * FreeFaceTables.FACES).mapNotNull {
+                val face = it % FreeFaceTables.FACES
+                val reads = mutableListOf(read(ONE_TURN, face, (it + face) % FreeFaceTables.TURNS))
+                // With the white face, the red face on its right, its top edge against it.
+                if (face == 0) reads += read(ONE_TURN, 1, RED_TOP_TO_THE_LEFT).copy(quad = right)
+                scan.onFrame(frame, frame++ * FRAME_MS, reads)?.let { step -> step to scan.progress.cue }
+            }
+        val settled = steps.filter { (step, _) -> (step.decode as? FreeFaceDecode.Legal)?.uniqueByVotes == true }
+        assertTrue(settled.size >= 3, steps.map { it.first.decode }.toString())
+        for ((step, _) in settled) assertEquals(ONE_TURN, (step.decode as FreeFaceDecode.Legal).net)
+        // The first two are held back with the cue for two sides; the third is accepted.
+        assertEquals(listOf(true, true, false), settled.take(3).map { it.first.accepted == null })
+        assertEquals((settled[2].first.decode as FreeFaceDecode.Legal).facelets, checkNotNull(settled[2].first.accepted).toFacelets())
+        assertEquals(
+            listOf(FreeFaceCue.ShowTwoSides, FreeFaceCue.ShowTwoSides, FreeFaceCue.AllVerified),
+            settled.take(3).map { it.second },
+        )
+        assertTrue(steps.takeWhile { it !in settled }.all { it.first.accepted == null })
+    }
+
     @Test
     fun `reset forgets the reads, the decode clock and the streak`() {
         val scan = FreeFaceScan()
@@ -234,6 +324,10 @@ class FreeFaceScanTest {
     private companion object {
         const val FRAME_MS = 100L
         const val LATER_MS = 3_000L
+
+        /** `U2 D2 R2 L2 F2 B2` from solved: every face shows its own and the opposite color. */
+        const val CHECKERBOARD = "WYWYWYWYWRORORORORGBGBGBGBGYWYWYWYWYOROROROROBGBGBGBGB"
+        const val RED_TOP_TO_THE_LEFT = 3
         const val SOLVED = "WWWWWWWWWRRRRRRRRRGGGGGGGGGYYYYYYYYYOOOOOOOOOBBBBBBBBB"
 
         /** `R F L U R F` from solved. */

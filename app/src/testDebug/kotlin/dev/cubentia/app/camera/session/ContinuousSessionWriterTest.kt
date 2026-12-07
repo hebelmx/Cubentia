@@ -207,6 +207,9 @@ class ContinuousSessionWriterTest {
         assertTrue(text.contains("\"reader\": \"free-order\""), text)
         val m = ContinuousSessionJson.readManifest(dir)
         assertEquals(SessionReader.FREE_ORDER, m.reader)
+        // Story 10.41 fix: the session names the revision of the reader that read it, so its replay check is not excused.
+        assertEquals(FreeFaceScan.REVISION, m.readerRevision)
+        assertFalse(FreeOrderSessionCheck.recordedByAnotherRevision(dir))
         assertEquals(SessionOutcome.COMPLETE, m.outcome)
         assertEquals(fed.size, m.frameCount)
         assertFalse(File(dir, ContinuousSessionFormat.SNAPSHOTS).exists())

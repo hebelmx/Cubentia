@@ -11,7 +11,7 @@ def load(p):
         for r in j["decodes"]:
             net = prev if r[5] == "=" else r[5]
             prev = net or prev
-            rows.append(r[:5] + [net, r[6]])
+            rows.append(r[:5] + [net, r[6], r[7] if len(r) > 7 else 0])
         out[j["session"]] = rows
     return out
 
@@ -25,7 +25,7 @@ if __name__ == "__main__":
         if len(a[s]) != len(b[s]):
             print(s, "decode count", len(a[s]), len(b[s])); bad += 1
         for x, y in zip(a[s], b[s]):
-            same = x[:6] == y[:6] and (x[6] is None) == (y[6] is None) and (x[6] is None or abs(x[6] - y[6]) < 1e-5)
+            same = x[:6] == y[:6] and (x[6] is None) == (y[6] is None) and (x[6] is None or abs(x[6] - y[6]) < 1e-5) and x[7] == y[7]
             if not same:
                 print(s, "A", x, "B", y); bad += 1
     n = sum(len(v) for v in a.values())

@@ -27,10 +27,11 @@ sealed interface FreeFaceCue {
     }
 
     /**
-     * Six sides are seen and the last decode was not accepted, for one of three reasons: several legal cubes fit the
-     * stickers as read (frames with two sides settle how the sides touch); no legal cube fits them; or a two-color
-     * pattern is held back until it is read the same several decodes in a row. In the last two, frames with two sides
-     * may not help: the scan needs better or more reads.
+     * Six sides are seen and the last decode was not accepted, for one of four reasons: several legal cubes fit the
+     * stickers as read (frames with two sides settle how the sides touch); one cube fits only because of such frames
+     * and has not yet come out the same several decodes in a row (more of them confirm it); no legal cube fits the
+     * stickers; or a two-color pattern is held back until it is read the same several decodes in a row. In the last
+     * two, frames with two sides may not help: the scan needs better or more reads.
      */
     data object ShowTwoSides : FreeFaceCue {
         override fun toText(): Text = Text("msg.quick-scan.free.show-two-sides")
@@ -59,12 +60,15 @@ data class FreeFaceProgress(
  * The acceptance rule of the free-order face scan (`FreeFaceAssembler.accept` in `tools/quick-scan-freeface-spike`).
  * Call [accept] once per decode, in order.
  *
- * A cube is accepted when it is legal exactly as read and the only one that fits. On a two-color pattern (every face
- * shows only its own and the opposite color) it also needs every sticker nearest to its own color, or the same cube
- * [stableDecodes] decodes in a row.
+ * A cube is accepted when it is legal exactly as read and the only one that fits. When it is the only one only because
+ * of the two-face votes ([FreeFaceDecode.Legal.uniqueByVotes]), it also needs the same cube [voteStableDecodes] decodes
+ * in a row (Story 10.41 fix: a single decode once settled a mirror pair the wrong way). On a two-color pattern (every
+ * face shows only its own and the opposite color) it also needs every sticker nearest to its own color, or the same
+ * cube [stableDecodes] decodes in a row. Another cube, or a decode that is not one legal cube, starts the count again.
  */
 internal class FreeFaceAcceptance(
     private val stableDecodes: Int = 4,
+    private val voteStableDecodes: Int = VOTE_STABLE_DECODES,
 ) {
     private var streakNet: String? = null
     private var streak = 0
@@ -76,6 +80,7 @@ internal class FreeFaceAcceptance(
         }
         streak = if (streakNet == decode.net) streak + 1 else 1
         streakNet = decode.net
+        if (decode.uniqueByVotes && streak < voteStableDecodes) return null
         val net = IntArray(decode.net.length) { FreeFaceTables.COLOR_CHARS.indexOf(decode.net[it]) }
         if (FreeFaceTables.isTwoColorPattern(net) && decode.colorMargin < 0 && streak < stableDecodes) return null
         return (CubeValidator.validate(decode.facelets) as? ValidationResult.Valid)?.state
@@ -84,6 +89,11 @@ internal class FreeFaceAcceptance(
     fun reset() {
         streakNet = null
         streak = 0
+    }
+
+    companion object {
+        /** Decodes in a row with the same cube before a cube that is unique only by votes is accepted (`VOTE_STABLE_DECODES` in the spike). */
+        const val VOTE_STABLE_DECODES = 3
     }
 }
 
@@ -163,9 +173,19 @@ class FreeFaceScan(
         progress = NOTHING_SEEN
     }
 
-    private companion object {
-        const val MILLIS = 1000.0
-        const val NEVER = -9.0
-        val NOTHING_SEEN = FreeFaceProgress(emptyList(), FreeFaceCue.TurnToShowEverySide(0))
+    companion object {
+        /** The reader as first recorded on devices (Story 10.41, first round); a session manifest without a revision has it. */
+        const val FIRST_REVISION = 1
+
+        /**
+         * The revision of the reader's decode and accept rules, written into the manifest of a session it records. It
+         * goes up whenever a recorded scan could decode or accept differently, so a replay check knows that a session
+         * recorded with an earlier revision is expected to differ. 2: the Story 10.41 fix (votes only from clearly
+         * colored reads; a cube unique only by votes needs 3 decodes in a row).
+         */
+        const val REVISION = 2
+        private const val MILLIS = 1000.0
+        private const val NEVER = -9.0
+        private val NOTHING_SEEN = FreeFaceProgress(emptyList(), FreeFaceCue.TurnToShowEverySide(0))
     }
 }

@@ -72,7 +72,7 @@ def run(d):
             hist.append({"t": round(t, 2), "kind": r.kind, "net": r.net, "changed": r.changed,
                          "margin": None if r.margin == float("inf") else round(r.margin, 1),
                          "support": r.support, "fixed": r.fixed_faces, "alt": r.alternatives,
-                         "lmargin": getattr(r, "lmargin", None),
+                         "lmargin": getattr(r, "lmargin", None), "by_votes": bool(r.by_votes),
                          "ok": bool(ok)})
     last = snaps[max(snaps)] if snaps else None
     truth, src = truth_of(d)
