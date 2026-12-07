@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-07-2026 04:35'
+last_updated: '12-07-2026 09:10'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -165,8 +165,8 @@ development_status:
   10-35-retire-the-quick-scan-only-two-corner-recorder-paths: done
   10-36-record-new-scrambles-on-the-continuous-recorder-analyse-them: done
   10-37-continuous-quick-scan-detection-lattice-fitting-and-tracking: done
-  10-39-free-order-face-scan-reader-in-core-domain: review
-  10-40-quick-scan-screen-runs-on-the-free-order-reader-debug-build: backlog
+  10-39-free-order-face-scan-reader-in-core-domain: done
+  10-40-quick-scan-screen-runs-on-the-free-order-reader-debug-build: review
   10-41-device-recordings-and-the-po-call-for-the-free-order-reader: backlog
   10-42-release-uses-the-free-order-reader-the-continuous-mapper-is: backlog
   10-22-quick-scan-captures-promptly-once-the-cube-is-in-view: done

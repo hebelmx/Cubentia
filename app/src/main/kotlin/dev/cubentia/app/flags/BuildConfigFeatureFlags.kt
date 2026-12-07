@@ -47,3 +47,17 @@ class BuildConfigFeatureFlags(
         }
     }
 }
+
+/**
+ * Story 10.40 (SCP 2026-12-06 quick-scan-free-order-back-end): the Quick Scan reader build-logic chose for this build
+ * type (`QuickScanReaderPolicy`): the free-order reader in the debug build, the continuous mapper in every other. Read
+ * here because this file is the only reader of `BuildConfig` in `:app` (AD-18). It is not a feature flag and changes no
+ * level; Story 10.42 removes it with the switch.
+ */
+internal object QuickScanReaderSwitch {
+    const val FREE_ORDER = "FREE_ORDER"
+
+    val reader: String get() = BuildConfig.QUICK_SCAN_READER
+
+    val freeOrder: Boolean get() = reader == FREE_ORDER
+}

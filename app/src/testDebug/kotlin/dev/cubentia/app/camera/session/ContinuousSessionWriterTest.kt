@@ -123,6 +123,46 @@ class ContinuousSessionWriterTest {
         frameDone(1_000_000_000L + index * 33_000_000L, 1_000_000L, 90, 640, 480, 0, 0, 640, 480)
     }
 
+    /**
+     * Story 10.40: a session recorded with the free-order reader saves as one recorded with the mapper does, with the
+     * same `frames.jsonl`, and writes no mapper snapshot line.
+     */
+    @Test
+    fun `free-order frames are written as the mapper's are, with no snapshot line`() {
+        val mapper = writer()
+        repeat(4) { i -> mapper.frame(i, observations = if (i == 1) emptyList() else listOf(observation)) }
+        mapper.skipped(4)
+        mapper.awaitWritten()
+        mapper.save(partial, tags, null)
+        val dir = File(root, setup.sessionId)
+        val mapperFrames = File(dir, ContinuousSessionFormat.FRAMES).readText()
+        assertEquals(4, ContinuousSessionJson.readSnapshots(dir).size)
+        assertTrue(dir.deleteRecursively())
+
+        val free = writer()
+        repeat(4) { i ->
+            val buffer = free.modelInputBuffer(i)
+            buffer?.let { image.copyInto(it) }
+            free.onFreeOrderFrame(i, if (i == 1) emptyList() else listOf(observation), detection, buffer != null)
+            free.frameDone(1_000_000_000L + i * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+        }
+        free.skipped(4)
+        free.awaitWritten()
+        assertNull(free.lastSnapshot)
+        val saved = free.save(partial, tags, null)
+        // With no mapper snapshot an unfinished scan cannot be told from one that lost tracking; the session's reader
+        // and decodes are recorded by Story 10.40 part B.
+        assertEquals(SessionOutcome.LOST_TRACKING, saved.outcome)
+        assertTrue(saved.defectReasons.isEmpty())
+        assertEquals(mapperFrames, File(dir, ContinuousSessionFormat.FRAMES).readText())
+        assertTrue(ContinuousSessionJson.readSnapshots(dir).isEmpty())
+        val m = ContinuousSessionJson.readManifest(dir)
+        assertEquals(5, m.frameCount)
+        assertEquals(3, m.framesWithObservations)
+        assertEquals(2, m.imageFrames)
+        assertEquals(listOf(0, 3), ContinuousSessionJson.readFrames(dir).filter { it.image != null }.map { it.frameIndex })
+    }
+
     @Test
     fun `a saved session has every manifest field, keeps empty frames and a lossless 256 PNG every third frame`() {
         val w = writer()

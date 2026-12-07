@@ -36,9 +36,10 @@ internal class ProbedContinuousFrame(
     val fittedFaces: List<FittedFace>,
     /** Faces the sampler returned an observation for. */
     val sampled: Int,
-    /** Quads the mapper kept as plausible on this frame. */
-    val kept: Int,
-    val snapshot: ContinuousScanSnapshot,
+    /** Quads the mapper kept as plausible on this frame; null with the free-order reader (Story 10.40). */
+    val kept: Int?,
+    /** The mapper's snapshot; null with the free-order reader, which has none. */
+    val snapshot: ContinuousScanSnapshot?,
     val outlines: List<ContinuousOverlayQuad>,
     /** GH #406: whether stages are timed; the four durations are in ns, -1 for a stage that did not run. */
     val timed: Boolean,

@@ -52,6 +52,7 @@ import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
 import dev.cubentia.app.camera.continuous.makeBlankYuv
 import dev.cubentia.app.camera.session.QuickScanSessionController
 import dev.cubentia.app.camera.session.SessionPhase
+import dev.cubentia.app.camera.testFreeFrame
 import dev.cubentia.app.camera.testHandoff
 import dev.cubentia.app.camera.testSnapshot
 import dev.cubentia.app.di.FlagsModule
@@ -157,6 +158,9 @@ class ContinuousQuickScanRouteTest {
      */
     @Volatile private var exportGate: java.util.concurrent.CountDownLatch? = null
 
+    /** Story 10.40: whether the fake engines say they run the free-order reader. */
+    @Volatile private var freeOrderReader = false
+
     /** When set, the factory makes these engines instead of the fake: the module's real ones. */
     private var realEngines: ContinuousScanEngineFactory? = null
 
@@ -165,6 +169,8 @@ class ContinuousQuickScanRouteTest {
             enginesCreated++
             realEngines?.create() ?: object : ContinuousScanEngine {
                 override val detectorUnavailable get() = unavailable
+
+                override val freeOrder get() = freeOrderReader
 
                 override fun processFrame(
                     frame: YuvFrame,
@@ -253,6 +259,177 @@ class ContinuousQuickScanRouteTest {
                 ContinuousScanExport.Partial(handoff)
             }
         camera.feed(ScanFrame(stats(Color.WHITE), 0, continuous = ContinuousFrame(testSnapshot(handoff, cue, conflicts), emptyList())))
+    }
+
+    /**
+     * Story 10.40: a frame of the free-order reader with [sides] sides seen; an [accepted] cube is also what the engine
+     * then exports, as the real one does: complete, with no measured centres.
+     */
+    private fun showFree(
+        sides: Int,
+        accepted: CubeState? = null,
+    ) {
+        if (accepted != null) {
+            val colors = accepted.toFacelets().colors
+            val whole = testHandoff(Face.entries)
+            val faces =
+                whole.faces.mapValues { (face, read) ->
+                    read.copy(colors = colors.subList(face.ordinal * 9, face.ordinal * 9 + 9).toList(), labs = List(9) { null })
+                }
+            exported = ContinuousScanExport.Complete(accepted, accepted.toFacelets(), whole.copy(faces = faces, calibration = null))
+        }
+        camera.feed(ScanFrame(stats(Color.WHITE), 0, continuous = testFreeFrame(sides, accepted = accepted)))
+    }
+
+    /** Story 10.40: the free-order scan from the Solve tab: tiles and "Sides seen", then the accepted cube's review. */
+    @Test fun aFreeOrderScanShowsSidesSeenAndAnAcceptedCubeOpensTheReviewWhoseAcceptReturnsToSolve() {
+        freeOrderReader = true
+        // A saved calibration is not loaded for the live scan: the free-order reader names colours from the scan itself.
+        runBlocking { repository.save(CalibrationCenters(ScanRouteTest.labs)) }
+        quickScanActivity { scan, model ->
+            settle(model)
+            rule.onNodeWithTag("quickScan:tiles").assertExists()
+            rule.onNodeWithTag("quickScan:net").assertDoesNotExist()
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 0/6")
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals("Bring the cube into view.")
+            assertEquals(null, model.liveSaved)
+            assertEquals(null, camera.savedCalibration())
+            showFree(3)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 3/6")
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals("Turn the cube to show every side (3 of 6 seen).")
+            rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
+            assertTrue(!model.analysisHeld)
+            showFree(6, accepted = CubeState.SOLVED)
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals("All 54 stickers verified.")
+            // The analysis stops at the accepted cube: no further frame reaches the reader.
+            assertTrue(model.analysisHeld)
+            assertTrue(!camera.analyzing())
+            advanceHold(model)
+            rule.onNodeWithTag("review:retakeFaces").assertExists()
+            // Retakes from this review read the saved torch-less calibration: the scan measured no centres.
+            assertEquals(CalibrationCenters(ScanRouteTest.labs), (model.phase as GuidedScanPhase.Review).calibration)
+            rule.onNodeWithTag("review:accept").performScrollTo().performClick()
+            // A solved cube: the Solve tab shows its already-solved message (checked by quickScanActivity).
+            assertEquals(ScanOutcome.Accepted(CubeState.SOLVED), outcome(scan.get()))
+        }
+    }
+
+    /** Story 10.40: with no saved calibration an accepted cube still opens Scan Review with its 54 colours, and Accept returns it. */
+    @Test fun withNoSavedCalibrationAnAcceptedFreeOrderCubeOpensTheReviewWithIts54ColoursAndAcceptReturnsIt() {
+        freeOrderReader = true
+        val cube = CubeState.SOLVED.apply((Notation.parse("R U F' L2 D B' R2 U'") as NotationResult.Parsed).moves)
+        quickScanActivity { scan, model ->
+            settle(model)
+            showFree(6, accepted = cube)
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals("All 54 stickers verified.")
+            advanceHold(model)
+            rule.onNodeWithTag("review:accept").assertExists()
+            val review = model.phase as GuidedScanPhase.Review
+            assertEquals(null, review.calibration)
+            assertEquals(54, review.review.stickers.size)
+            assertEquals(cube.toFacelets().colors, review.review.stickers)
+            rule.onNodeWithTag("review:accept").performScrollTo().performClick()
+            assertEquals(ScanOutcome.Accepted(cube), outcome(scan.get()))
+        }
+    }
+
+    /** Story 10.40: the same with a solved cube: the Solve tab ends on its already-solved message. */
+    @Test fun withNoSavedCalibrationAnAcceptedSolvedFreeOrderCubeEndsOnTheAlreadySolvedMessage() {
+        freeOrderReader = true
+        quickScanActivity { scan, model ->
+            settle(model)
+            showFree(6, accepted = CubeState.SOLVED)
+            advanceHold(model)
+            assertEquals(CubeState.SOLVED.toFacelets().colors, (model.phase as GuidedScanPhase.Review).review.stickers)
+            rule.onNodeWithTag("review:accept").performScrollTo().performClick()
+            // quickScanActivity delivers the result and checks the Solve tab's already-solved message.
+            assertEquals(ScanOutcome.Accepted(CubeState.SOLVED), outcome(scan.get()))
+        }
+    }
+
+    @Test fun resetClearsAFreeOrderScanAndItsThirtySecondClock() {
+        freeOrderReader = true
+        quickScanActivity { _, model ->
+            showFree(6)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 6/6")
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals("Tilt the cube so two sides show at once.")
+            assertTrue(model.continuous.sixSeenAtMs != null)
+            val resets = engineResets
+            rule.onNodeWithTag("quickScan:reset").performClick()
+            settle(model)
+            assertEquals(resets + 1, engineResets)
+            rule.onNodeWithTag("quickScan:tiles").assertExists()
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 0/6")
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals("Bring the cube into view.")
+            assertEquals(null, model.continuous.sixSeenAtMs)
+            assertEquals(null, model.continuous.free)
+            assertTrue(model.continuous.freeOrder)
+            // An accepted scan can be reset too, during its hold: no review opens.
+            showFree(6, accepted = CubeState.SOLVED)
+            rule.onNodeWithTag("quickScan:reset").performClick()
+            advanceHold(model)
+            rule.onNodeWithTag("review:accept").assertDoesNotExist()
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 0/6")
+            assertTrue(!model.analysisHeld)
+        }
+    }
+
+    @Test fun fromAFreeOrderScanGuidedAsksForAllSixFacesAndTheEditorOpensEmpty() {
+        freeOrderReader = true
+        quickScanActivity { scan, model ->
+            showFree(5)
+            // Whatever the engine would export, nothing of a free-order scan is kept.
+            exported = ContinuousScanExport.Partial(testHandoff(Face.entries))
+            rule.onNodeWithTag("quickScan:faceByFace").performClick()
+            settle(model)
+            rule.onNodeWithTag("scanProgress").assertTextEquals("Face 1 of 6")
+            assertTrue(checkNotNull(model.handoff).faces.isEmpty())
+            scan.get().onBackPressedDispatcher.onBackPressed()
+            settle(model)
+            waitForCamera(continuous = true)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 5/6")
+            rule.onNodeWithTag("scanEnterColors").performClick()
+            settle(model)
+            assertEquals(ScanOutcome.FellBackToEditor(null), outcome(scan.get()))
+        }
+    }
+
+    @Test fun closeLeavesAFreeOrderScanAtOnceWithNoSideSeen() {
+        freeOrderReader = true
+        quickScanActivity { scan, model ->
+            showFree(0)
+            settle(model)
+            rule.onNodeWithTag("scanClose").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithTag("scan:discard").assertDoesNotExist()
+            assertTrue(scan.get().isFinishing)
+            assertEquals(ScanOutcome.Cancelled, outcome(scan.get()))
+        }
+    }
+
+    @Test fun closeAndBackAskFirstOnceAFreeOrderScanHasSeenASide() {
+        freeOrderReader = true
+        quickScanActivity { scan, model ->
+            showFree(1)
+            rule.onNodeWithTag("scanClose").performClick()
+            assertQuickScanDiscardCopy()
+            rule.onNodeWithTag("scan:discard:cancel").performClick()
+            settle(model)
+            scan.get().onBackPressedDispatcher.onBackPressed()
+            settle(model)
+            assertQuickScanDiscardCopy()
+            assertTrue(!scan.get().isFinishing)
+        }
+    }
+
+    @Test fun theUnavailableCardReplacesAFreeOrderScanAsItDoesTheMappers() {
+        freeOrderReader = true
+        quickScanActivity { _, model ->
+            showFree(2)
+            feedUnavailable()
+            settle(model)
+            assertUnavailableCard(model)
+        }
     }
 
     @Test fun completionOpensReviewAndAcceptReturnsToSolve() {
@@ -2817,7 +2994,13 @@ class ContinuousQuickScanRouteTest {
                     val flow = ViewModelProvider(main.get())[SolveFlowViewModel::class.java]
                     when (val decoded = ScanFlowContract.decode(result.resultCode, result.resultIntent)) {
                         is ScanOutcome.Accepted -> {
-                            assertEquals(SolvePhase.AlreadySolved, flow.phase.value)
+                            if (decoded.state == CubeState.SOLVED) {
+                                assertEquals(SolvePhase.AlreadySolved, flow.phase.value)
+                                rule.onNodeWithTag("solve:alreadySolved").assertIsDisplayed()
+                            } else {
+                                // Story 10.40: an unsolved accepted cube leaves the Solve tab's home for its solution.
+                                assertTrue(flow.phase.value != SolvePhase.AlreadySolved)
+                            }
                         }
 
                         is ScanOutcome.FellBackToEditor -> {

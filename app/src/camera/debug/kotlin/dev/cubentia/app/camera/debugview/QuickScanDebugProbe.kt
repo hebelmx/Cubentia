@@ -115,8 +115,9 @@ internal class QuickScanDebugProbe(
                 add("peaks=${detection.peaks.size}")
                 add("fitted=${fittedFaces.size}")
                 add("sampled=${probed.sampled}")
-                add("kept=${probed.kept}")
-                add("tracked=${probed.snapshot.trackedQuads.size}")
+                // Story 10.40: the free-order reader keeps and tracks no quads.
+                probed.kept?.let { add("kept=$it") }
+                probed.snapshot?.let { add("tracked=${it.trackedQuads.size}") }
                 if (probed.timed) {
                     add("detectMs=${ms(probed.detectorNs)}")
                     add("fitMs=${ms(probed.fitNs)}")
