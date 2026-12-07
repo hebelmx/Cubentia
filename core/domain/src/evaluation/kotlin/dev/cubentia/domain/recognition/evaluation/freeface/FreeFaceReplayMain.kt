@@ -1,6 +1,7 @@
 package dev.cubentia.domain.recognition.evaluation.freeface
 
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
+import dev.cubentia.domain.recognition.continuous.session.FreeOrderSessionCheck
 import dev.cubentia.domain.recognition.continuous.session.readManifest
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -13,6 +14,11 @@ import kotlin.system.exitProcess
  * `./gradlew :core:domain:replayFreeFace --args='OUT.jsonl REPO_ROOT SESSION_ROOT...'` (session roots relative to REPO_ROOT):
  * writes one line per session in the format of `tools/quick-scan-freeface-spike/export_golden.py`. Compare the two files
  * with `tools/quick-scan-freeface-spike/compare_golden.py`.
+ *
+ * Story 10.40: each session's line also says how its replay compares with the `decodes.jsonl` the device recorded
+ * ([FreeFaceReplay.check]): `check: 0 differing of N decodes`, the differing decodes with their frames, or
+ * `check: not checkable (REASON)` for a session that cannot be compared (no such file, frames the reader read that
+ * were not recorded, or frames read without a sensor time). A differing decode makes the task fail (exit 1) at the end.
  */
 fun main(args: Array<String>) {
     if (args.size < 3) {
@@ -21,6 +27,7 @@ fun main(args: Array<String>) {
     }
     val repo = File(args[1]).absoluteFile
     val seen = HashSet<String>()
+    var differing = 0
     File(args[0]).absoluteFile.bufferedWriter().use { out ->
         for (root in args.drop(2)) {
             for (dir in FreeFaceReplay.sessionsUnder(File(repo, root))) {
@@ -56,8 +63,19 @@ fun main(args: Array<String>) {
                     }
                 out.write(line.toString())
                 out.newLine()
-                println("$session ${rows.size} decodes, ${rows.count { it.accepted }} accepted, $millis ms")
+                val check = FreeFaceReplay.check(dir)
+                println(
+                    "$session ${rows.size} decodes, ${rows.count { it.accepted }} accepted, $millis ms, ${FreeFaceReplay.describe(check)}",
+                )
+                if (check is FreeOrderSessionCheck.Result.Compared) {
+                    differing += check.differences.size
+                    check.differences.forEach { println("  $session $it") }
+                }
             }
         }
+    }
+    if (differing > 0) {
+        System.err.println("replayFreeFace: $differing recorded decodes differ from their replay")
+        exitProcess(1)
     }
 }

@@ -1,5 +1,6 @@
 package dev.cubentia.domain.recognition.freeface
 
+import dev.cubentia.domain.recognition.continuous.session.SessionDecode
 import dev.cubentia.domain.recognition.evaluation.freeface.FreeFaceReplay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -30,7 +31,7 @@ class FreeFaceParityTest {
     private class Session(
         val id: String,
         val dir: String,
-        val rows: List<FreeFaceReplay.Row>,
+        val rows: List<SessionDecode>,
     )
 
     private val sessions: List<Session> =
@@ -47,7 +48,7 @@ class FreeFaceParityTest {
                         val written = row[NET].jsonPrimitive.content
                         val net = if (written == "=") previous else written
                         if (net.isNotEmpty()) previous = net
-                        FreeFaceReplay.Row(
+                        SessionDecode(
                             frameIndex = row[FRAME].jsonPrimitive.int,
                             kind = row[KIND].jsonPrimitive.content,
                             fixedFaces = row[FIXED].jsonPrimitive.int,
@@ -60,7 +61,7 @@ class FreeFaceParityTest {
                 Session(json.getValue("session").jsonPrimitive.content, json.getValue("dir").jsonPrimitive.content, rows)
             }
 
-    private val replayed: Map<String, List<FreeFaceReplay.Row>> by lazy {
+    private val replayed: Map<String, List<SessionDecode>> by lazy {
         sessions.associate { it.id to FreeFaceReplay.replay(File(repo, it.dir)) }
     }
 
@@ -107,8 +108,8 @@ class FreeFaceParityTest {
     }
 
     private fun same(
-        a: FreeFaceReplay.Row,
-        b: FreeFaceReplay.Row,
+        a: SessionDecode,
+        b: SessionDecode,
     ): Boolean {
         val marginA = a.colorMargin
         val marginB = b.colorMargin

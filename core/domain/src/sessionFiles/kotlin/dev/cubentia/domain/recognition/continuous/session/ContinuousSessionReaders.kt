@@ -28,6 +28,10 @@ fun ContinuousSessionJson.readFrames(dir: File): List<ContinuousSessionFrame> =
 fun ContinuousSessionJson.readSnapshots(dir: File): List<SessionSnapshot> =
     readLines(File(dir, ContinuousSessionFormat.SNAPSHOTS)).map { decodeSnapshot(it) }
 
+/** Story 10.40: the free-order reader's decodes as recorded, or null for a session without `decodes.jsonl`. */
+fun ContinuousSessionJson.readDecodes(dir: File): List<SessionDecode>? =
+    File(dir, ContinuousSessionFormat.DECODES).takeIf { it.isFile }?.let { file -> readLines(file).map { decodeDecode(it) } }
+
 /** The session's labels, or null when it was never labelled. */
 fun ContinuousSessionJson.readLabels(dir: File): ContinuousSessionLabels? =
     File(dir, ContinuousSessionFormat.LABELS).takeIf { it.isFile }?.let { decodeLabels(it.readText()) }

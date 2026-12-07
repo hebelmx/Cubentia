@@ -2798,6 +2798,73 @@ class ContinuousQuickScanRouteTest {
         }
     }
 
+    /** Story 10.40 part B: the screen is the free-order one, with nothing seen, as [phase] of a recording begins. */
+    private fun assertAnEmptyFreeOrderScan() {
+        rule.onNodeWithTag("quickScan:tiles").assertExists()
+        rule.onNodeWithTag("quickScan:net").assertDoesNotExist()
+        rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 0/6")
+        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
+    }
+
+    /** Story 10.40 part B: Rec starts a new scan, which stays a free-order one before its first frame arrives. */
+    @Test fun recOnAFreeOrderScanKeepsTheFreeOrderScreenAndRecordsAFreeOrderSession() {
+        freeOrderReader = true
+        quickScanActivity { _, model ->
+            settle(model)
+            showFree(2)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 2/6")
+            rec(model)
+            assertTrue(model.continuous.freeOrder)
+            assertAnEmptyFreeOrderScan()
+            rule.onNodeWithTag("quickScan:recIndicator").assertExists()
+            // The session knows its reader from the screen.
+            assertTrue(model.freeOrderReader)
+            showFree(1)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 1/6")
+        }
+    }
+
+    /** Story 10.40 part B: the baseline run's fresh scan is a free-order one too, and so is the scan that comes back. */
+    @Test fun aBaselineRunOnAFreeOrderScanKeepsTheFreeOrderScreen() {
+        freeOrderReader = true
+        quickScanActivity { _, model ->
+            settle(model)
+            rec(model)
+            showFree(2)
+            rule.onNodeWithTag("quickScan:rec").performClick()
+            awaitSession(model) { session(model).phase is SessionPhase.Stopped }
+            rule.onNodeWithText("Run baseline (30 s)").performScrollTo().performClick()
+            awaitSession(model) { session(model).phase is SessionPhase.Baseline }
+            assertTrue(model.continuous.freeOrder)
+            assertAnEmptyFreeOrderScan()
+            showFree(1)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 1/6")
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31))
+            rule.runOnIdle { session(model).tick() }
+            awaitSession(model) { session(model).phase is SessionPhase.Stopped }
+            assertTrue(model.continuous.freeOrder)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 2/6")
+        }
+    }
+
+    /** Story 10.40 part B: a calibration saved from the review restarts the scan, which stays a free-order one. */
+    @Test fun aCalibrationSavedFromTheReviewRestartsAFreeOrderScanAsAFreeOrderScan() {
+        freeOrderReader = true
+        quickScanActivity { _, model ->
+            settle(model)
+            showFree(6, accepted = CubeState.SOLVED)
+            advanceHold(model)
+            if (rule.onAllNodesWithTag("review:coach").fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithTag("review:coach").performClick()
+            assertTrue(model.phase is GuidedScanPhase.Review)
+            calibrateFromTheReview(model)
+            assertEquals(GuidedScanPhase.Continuous, model.phase)
+            assertTrue(model.continuous.freeOrder)
+            assertAnEmptyFreeOrderScan()
+            showFree(3)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 3/6")
+        }
+    }
+
     @Test fun aBaselineRunFeedsAFreshEngineAndThenRestoresTheEarlierMap() {
         quickScanActivity { _, model ->
             rec(model)

@@ -59,9 +59,9 @@
   evidence: After `FreeFaceTiles` (2026-12-07) the count no longer drops (0 of 563 decodes on the 56 in-repo recordings, 5 before). On the 33 recordings that finish, a tile's centre colour still changes in 147 of 1,406 tile updates, as the first palette gives way to the named colours and as groups form and dissolve. Decodes and accepts are not affected.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-40-quick-scan-screen-runs-on-the-free-order-reader-debug-build.md`
-  summary: Story 10.40 part B: debug sessions record which reader ran and every decode (manifest `reader`, `decodes.jsonl`, replay gives the same decodes), the debug timing line shows the decode time, and the Lenovo evidence (decode p95 under 100 ms, frame rate at most 10% below the mapper) and the main-app pass on both devices are recorded.
-  evidence: Split from the 10.40 spec by the PO on 2026-12-07 because the full spec was about 2,200 tokens; part A ships without it, and part B needs devices and an operator. Review of part A adds to part B: an unfinished free-order recording saves with outcome `LOST_TRACKING` and without its net; the timing run line counts no reads and no stage holds the decode time; the three `newContinuousFlow()` sites (start recording, start baseline, restart after calibration) have no free-order route test; the reader's millisecond and the recorder's are only compared on whole milliseconds.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-40-quick-scan-screen-runs-on-the-free-order-reader-debug-build.md`
   summary: When a side seen earlier drops out of the reads the scan keeps, the screen shows "Sides seen: 6/6" with the cue "Turn the cube to show every side (6 of 6 seen)."
   evidence: The tile count never goes down (Story 10.39) while the reader's cue follows the last decode; on the 56 in-repo recordings this happened in 2 of 563 decodes. A fix needs a new text or a change in the reader.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-40b-free-order-sessions-record-the-reader-and-its-decodes.md`
+  summary: Tools and tests written for mapper sessions do not look at the manifest's `reader`; Story 10.41 must handle this before a free-order session is committed to `Fixtures/continuous` or `docs/evidence`.
+  evidence: `ContinuousSessionReplay` (and `--refresh-golden`) runs the mapper over any session and reads a missing `snapshots.jsonl` as empty; `tools/quick-scan-freeface-spike/evaluate.py` and `tools/exposure-stats/clip_report.py` open `snapshots.jsonl` unconditionally; `FreeOrderSessionTest` and `ContinuousSessionReplayTest` assume every committed session is a mapper session. Found in review on 2026-12-07; no free-order session is in the repository yet.

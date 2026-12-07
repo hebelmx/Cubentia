@@ -14,6 +14,7 @@ import dev.cubentia.app.camera.ContinuousSessionWriterFactory
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.continuous.StickerCenterModelContract
 import dev.cubentia.domain.cube.Color
+import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
@@ -23,6 +24,7 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabels
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionManifest
+import dev.cubentia.domain.recognition.continuous.session.SessionDecode
 import dev.cubentia.domain.recognition.continuous.session.SessionDevice
 import dev.cubentia.domain.recognition.continuous.session.SessionGeometry
 import dev.cubentia.domain.recognition.continuous.session.SessionGeometryChange
@@ -31,9 +33,11 @@ import dev.cubentia.domain.recognition.continuous.session.SessionModel
 import dev.cubentia.domain.recognition.continuous.session.SessionObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPeak
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
 import dev.cubentia.domain.recognition.continuous.session.SessionTiming
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.BufferedWriter
@@ -63,6 +67,9 @@ import javax.inject.Singleton
  * lossless PNG (one reused [RgbPng]/`Deflater`; bytes counted without copying), streams them into
  * `<root>/.tmp-<sessionId>/`, then frees the slot. [save] lets it drain, writes `manifest.json` last and renames the
  * directory to `<root>/<sessionId>/`, the only step that makes the group complete.
+ *
+ * Story 10.40: a session of the free-order reader ([ContinuousSessionSetup.reader]) writes `decodes.jsonl`, one line per
+ * decode, instead of `snapshots.jsonl`, names the reader in its manifest, and is judged by the decodes it holds.
  */
 internal class ContinuousSessionWriter(
     private val root: File,
@@ -78,6 +85,9 @@ internal class ContinuousSessionWriter(
 ) : ContinuousSessionCapture {
     val tempDir = File(root, ContinuousSessionFormat.TEMP_PREFIX + setup.sessionId)
     val finalDir = File(root, setup.sessionId)
+
+    /** Story 10.40: whether the free-order reader reads this session: decodes are written, and no snapshot. */
+    val freeOrder = setup.reader == SessionReader.FREE_ORDER
 
     private val inputSize = setup.model?.inputSize ?: ContinuousSessionFormat.MODEL_INPUT_SIZE
     private val inputBytes = inputSize * inputSize * 3
@@ -96,6 +106,10 @@ internal class ContinuousSessionWriter(
         var preview: SessionInputRegion? = null
         var observations: List<QuadObservation> = emptyList()
         var snapshot: ContinuousScanSnapshot? = null
+
+        /** Story 10.40: the free-order reader's decode on this frame, and the sides it had seen by then. */
+        var step: FreeFaceStep? = null
+        var sidesSeen = 0
         var detection: StickerCenterDetection = StickerCenterDetection.EMPTY
         var sensorTimestampNs = 0L
         var analyzerNs = 0L
@@ -111,6 +125,7 @@ internal class ContinuousSessionWriter(
         fun clear() {
             observations = emptyList()
             snapshot = null
+            step = null
             detection = StickerCenterDetection.EMPTY
             preview = null
         }
@@ -152,6 +167,7 @@ internal class ContinuousSessionWriter(
     private val png = RgbPng(inputSize, inputSize)
     private var framesOut: BufferedWriter? = null
     private var snapshotsOut: BufferedWriter? = null
+    private var decodesOut: BufferedWriter? = null
     private var written = 0
     private var withObservations = 0
     private var imageFrames = 0
@@ -162,6 +178,11 @@ internal class ContinuousSessionWriter(
     private val geometryChanges = mutableListOf<SessionGeometryChange>()
 
     @Volatile private var lastWritten: ContinuousScanSnapshot? = null
+
+    // Story 10.40: what the written free-order frames hold: the most sides seen, and the cube of an accepted decode.
+    @Volatile private var writtenSides = 0
+
+    @Volatile private var writtenAccepted: CubeState? = null
     private var finished = false
 
     /** Analyzer times of the written frames; the writer adds, the UI reads [latency] (guarded by itself). */
@@ -226,7 +247,10 @@ internal class ContinuousSessionWriter(
         stageRead(frameIndex, observations, snapshot, detection, modelInputFilled, frameIntervalMs, preview)
     }
 
-    /** Story 10.40: the free-order reader's frame: the same `frames.jsonl` line, and no `snapshots.jsonl` line. */
+    /**
+     * Story 10.40: the free-order reader's frame: the same `frames.jsonl` line, no `snapshots.jsonl` line, and a
+     * `decodes.jsonl` line when the frame triggered a decode ([step]). Only references and an int are staged.
+     */
     override fun onFreeOrderFrame(
         frameIndex: Int,
         observations: List<QuadObservation>,
@@ -234,9 +258,13 @@ internal class ContinuousSessionWriter(
         modelInputFilled: Boolean,
         frameIntervalMs: Long?,
         preview: SessionInputRegion?,
+        step: FreeFaceStep?,
+        sidesSeen: Int,
     ) {
         if (!capturing) return
-        stageRead(frameIndex, observations, null, detection, modelInputFilled, frameIntervalMs, preview)
+        val slot = stageRead(frameIndex, observations, null, detection, modelInputFilled, frameIntervalMs, preview) ?: return
+        slot.step = step
+        slot.sidesSeen = sidesSeen
     }
 
     private fun stageRead(
@@ -247,8 +275,8 @@ internal class ContinuousSessionWriter(
         modelInputFilled: Boolean,
         frameIntervalMs: Long?,
         preview: SessionInputRegion?,
-    ) {
-        val slot = stage() ?: return
+    ): Slot? {
+        val slot = stage() ?: return null
         slot.frameIndex = frameIndex
         slot.skipped = false
         slot.frameIntervalMs = frameIntervalMs
@@ -256,7 +284,10 @@ internal class ContinuousSessionWriter(
         slot.preview = preview
         slot.observations = observations
         slot.snapshot = snapshot
+        slot.step = null
+        slot.sidesSeen = 0
         slot.detection = detection
+        return slot
     }
 
     override fun onSkippedFrame(frameIndex: Int) {
@@ -269,6 +300,8 @@ internal class ContinuousSessionWriter(
         slot.preview = null
         slot.observations = emptyList()
         slot.snapshot = null
+        slot.step = null
+        slot.sidesSeen = 0
         slot.detection = StickerCenterDetection.EMPTY
     }
 
@@ -322,8 +355,16 @@ internal class ContinuousSessionWriter(
     /** Whether every offered frame has been written or dropped. */
     val drained: Boolean get() = inFlight.get() == 0
 
-    /** The outcome of the data as written, from its last snapshot. */
-    fun writtenOutcome(): SessionOutcome = SessionOutcome.derive(lastWritten)
+    /**
+     * The outcome of the data as written: from its last snapshot, or for a free-order session (Story 10.40) from its
+     * decodes: complete when one was accepted, else partial with a side seen.
+     */
+    fun writtenOutcome(): SessionOutcome =
+        if (freeOrder) {
+            SessionOutcome.deriveFreeOrder(accepted = writtenAccepted != null, sidesSeen = writtenSides)
+        } else {
+            SessionOutcome.derive(lastWritten)
+        }
 
     private fun release(slot: Slot) {
         slot.clear()
@@ -428,6 +469,7 @@ internal class ContinuousSessionWriter(
     private fun write(slot: Slot): Boolean {
         val frameLine: String
         val snapshotLine: String?
+        val decodeLine: String?
         val pngBytes: Int
         val imageName: String?
         try {
@@ -435,11 +477,15 @@ internal class ContinuousSessionWriter(
             imageName = if (slot.hasImage) ContinuousSessionFormat.imageName(slot.frameIndex) else null
             frameLine = ContinuousSessionJson.encodeFrame(frameOf(slot, imageName)) + "\n"
             snapshotLine = slot.snapshot?.let { ContinuousSessionJson.encodeSnapshot(SessionSnapshot.of(it)) + "\n" }
+            decodeLine =
+                slot.step?.takeIf { freeOrder }?.let {
+                    ContinuousSessionJson.encodeDecode(SessionDecode.of(slot.frameIndex, it)) + "\n"
+                }
         } catch (e: Exception) {
             fail(e)
             return false
         }
-        val size = utf8Length(frameLine) + (snapshotLine?.let(::utf8Length) ?: 0) + pngBytes
+        val size = utf8Length(frameLine) + (snapshotLine?.let(::utf8Length) ?: 0) + (decodeLine?.let(::utf8Length) ?: 0) + pngBytes
         if (bytes.get() + size > sizeCapBytes - MANIFEST_RESERVE_BYTES) {
             dropRest = true
             // The cap ended the data even when an operator stop came first: record it as the stop reason.
@@ -455,6 +501,7 @@ internal class ContinuousSessionWriter(
             }
             checkNotNull(framesOut).write(frameLine)
             snapshotLine?.let { checkNotNull(snapshotsOut).write(it) }
+            decodeLine?.let { checkNotNull(decodesOut).write(it) }
         } catch (e: Exception) {
             fail(e)
             return false
@@ -463,6 +510,10 @@ internal class ContinuousSessionWriter(
         written++
         if (slot.observations.isNotEmpty()) withObservations++
         slot.snapshot?.let { lastWritten = it }
+        if (freeOrder) {
+            if (slot.sidesSeen > writtenSides) writtenSides = slot.sidesSeen
+            if (decodeLine != null) slot.step?.accepted?.let { writtenAccepted = it }
+        }
         val timestampMs = slot.sensorTimestampNs / NANOS_PER_MS
         if (firstTimestampMs == null) firstTimestampMs = timestampMs
         lastTimestampMs = timestampMs
@@ -559,14 +610,21 @@ internal class ContinuousSessionWriter(
         if (framesOut != null) return
         File(tempDir, ContinuousSessionFormat.IMAGES).mkdirs()
         framesOut = File(tempDir, ContinuousSessionFormat.FRAMES).bufferedWriter()
-        snapshotsOut = File(tempDir, ContinuousSessionFormat.SNAPSHOTS).bufferedWriter()
+        // Story 10.40: a free-order session has decodes and no mapper snapshots; a mapper session is as it was.
+        if (freeOrder) {
+            decodesOut = File(tempDir, ContinuousSessionFormat.DECODES).bufferedWriter()
+        } else {
+            snapshotsOut = File(tempDir, ContinuousSessionFormat.SNAPSHOTS).bufferedWriter()
+        }
     }
 
-    /** Closes (flushing) both streams; returns the first close failure, if any. */
+    /** Closes (flushing) the streams; returns the first close failure, if any. */
     private fun closeStreams(): Throwable? {
-        val failures = listOf(runCatching { framesOut?.close() }, runCatching { snapshotsOut?.close() })
+        val failures =
+            listOf(runCatching { framesOut?.close() }, runCatching { snapshotsOut?.close() }, runCatching { decodesOut?.close() })
         framesOut = null
         snapshotsOut = null
+        decodesOut = null
         return failures.firstNotNullOfOrNull { it.exceptionOrNull() }
     }
 
@@ -584,7 +642,8 @@ internal class ContinuousSessionWriter(
         val reasons =
             SessionLatency.defectReasons(skips.get(), latency.p50Ms, baseline) + listOfNotNull(writeFailure?.let { "WRITE_FAILED: $it" })
         // GH #497: a cap-stopped session is judged by what it holds, not by an engine that read frames it does not.
-        val judged = export.takeUnless { capStopped }
+        // Story 10.40: so is every free-order session: complete only when it holds the accepted decode.
+        val judged = export.takeUnless { capStopped || freeOrder }
         val outcome = judged?.let { SessionOutcome.derive(it, lastWritten) } ?: writtenOutcome()
         val first = firstTimestampMs
         val last = lastTimestampMs
@@ -638,11 +697,14 @@ internal class ContinuousSessionWriter(
                 defective = reasons.isNotEmpty(),
                 defectReasons = reasons,
                 bytes = bytes.get(),
+                reader = setup.reader,
             )
         File(tempDir, ContinuousSessionFormat.MANIFEST).writeText(ContinuousSessionJson.encodeManifest(manifest) + "\n")
         check(!finalDir.exists()) { "${finalDir.path} already exists" }
         check(tempDir.renameTo(finalDir)) { "Could not rename ${tempDir.path} to ${finalDir.path}" }
-        return ContinuousSessionSaved(setup.sessionId, outcome, reasons, finalDir.path, netOf(judged, lastWritten))
+        // Story 10.40: a free-order session's net is the cube it accepted; before that no sticker is placed.
+        val net = if (freeOrder) writtenAccepted?.toFacelets()?.colors ?: List(STICKERS) { null } else netOf(judged, lastWritten)
+        return ContinuousSessionSaved(setup.sessionId, outcome, reasons, finalDir.path, net)
     }
 
     companion object {
@@ -655,6 +717,7 @@ internal class ContinuousSessionWriter(
         private const val QUARTER_TURN = 90
         private const val NANOS_PER_MS = 1_000_000L
         private const val NANOS_PER_MS_DOUBLE = 1_000_000.0
+        private const val STICKERS = 54
 
         /** UTF-8 byte length of [text] without encoding it. */
         fun utf8Length(text: String): Int {

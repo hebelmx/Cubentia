@@ -100,6 +100,32 @@ class QuickScanMeasurementTest {
         assertEquals(QuickScanMeasurement.Percentiles(0.0, 0.0, 0.0), t.analyzerMs)
     }
 
+    /**
+     * Story 10.40: the free-order reader's run line, as `ContinuousStageTimings` builds it: no mapper stage (`mapMs=-`)
+     * and the decode stage's two fields after `observations=`, before the device.
+     */
+    @Test
+    fun `a free-order timing line with its decode fields parses, with no mapper stage`() {
+        val freeOrder =
+            "D/CubentiaScanDiag: quickScan timing run frames=412 read=410 fps=27.4 detectorMs=15.0/19.0/20.0 " +
+                "inferenceMs=13.0/17.0/18.0 fitMs=0.5/0.9/1.0 sampleMs=1.0/1.8/2.0 mapMs=- analyzerMs=25.0/29.0/30.0 " +
+                "fitted=700 observations=690 decodeMs=16.3/31.7/31.7 decodes=12 device=SM-S721U1"
+        val report = QuickScanMeasurement.measure(sequenceOf(freeOrder, runLine))
+        assertEquals(1, report.runs)
+        assertEquals(0, report.runsMissingTimings)
+        val t = report.runTimings.single()
+        assertEquals(412, t.frames)
+        assertEquals(410, t.read)
+        assertEquals(27.4, t.fps)
+        assertEquals(QuickScanMeasurement.Percentiles(15.0, 19.0, 20.0), t.detectorMs)
+        assertEquals(QuickScanMeasurement.Percentiles(1.0, 1.8, 2.0), t.sampleMs)
+        assertEquals(null, t.mapMs)
+        assertEquals(QuickScanMeasurement.Percentiles(25.0, 29.0, 30.0), t.analyzerMs)
+        // The same line without a decode stage sample.
+        val none = freeOrder.replace("decodeMs=16.3/31.7/31.7 decodes=12", "decodeMs=- decodes=0")
+        assertEquals(1, QuickScanMeasurement.measure(sequenceOf(none, runLine)).runTimings.size)
+    }
+
     @Test
     fun `the markdown lists each run's timings and the runs missing them`() {
         val markdown = QuickScanMeasurement.measure(sequenceOf(timing, runLine, runLine)).markdown()

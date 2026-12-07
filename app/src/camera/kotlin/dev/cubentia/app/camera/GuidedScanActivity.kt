@@ -1371,6 +1371,8 @@ internal class GuidedScanViewModel :
 
     override val modelIdentity: ContinuousModelIdentity? get() = engineFactory?.modelIdentity
 
+    override val freeOrderReader: Boolean get() = engine?.freeOrder == true
+
     /** The engine, shown scan and completion hold set aside while a baseline run's fresh engine analyses. */
     private var keptEngine: ContinuousScanEngine? = null
     private var keptFlow: ContinuousQuickScanFlow? = null

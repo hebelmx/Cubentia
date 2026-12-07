@@ -27,6 +27,9 @@ internal fun interface NanoClock {
  * Body, fixed field order (numbers and fixed words only, AD-13): `frames= read= fps= detectorMs= inferenceMs= fitMs=
  * sampleMs= mapMs= analyzerMs= fitted= observations=`; stage values are nearest-rank `p50/p90/max` in ms with one
  * decimal, `-` for a stage with no samples. Access is synchronized: the run line is read on the main thread.
+ *
+ * Story 10.40: with the free-order reader ([decodeStage]) the body ends with `decodeMs= decodes=`: the reader's decode
+ * time as nearest-rank `p50/p95/max` and the number of decodes. `mapMs` is then `-`: the mapper does not run.
  */
 internal class ContinuousStageTimings(
     val clock: NanoClock,
@@ -38,9 +41,17 @@ internal class ContinuousStageTimings(
     private val run = Span(runCapacity)
 
     /**
+     * Story 10.40: whether the lines show the decode stage. The pipeline of the free-order reader sets it once, before
+     * its first frame; with the mapper the lines are as they were.
+     */
+    var decodeStage = false
+        set(value) = synchronized(this) { field = value }
+
+    /**
      * One analysed frame: [startNs]/[endNs] bound the whole analyzer interval (image conversion, `processFrame`, `frameDone` and delivery: the analyzer stage); the stage
      * durations are nanoseconds, -1 when the stage did not run; [fitted] and [observations] count only when the frame
-     * reached the mapper ([mapNs] >= 0).
+     * reached the mapper ([mapNs] >= 0) or the free-order reader ([freeOrderRead], Story 10.40). [decodeNs] is that
+     * reader's decode on this frame, -1 on a frame without one.
      */
     fun record(
         startNs: Long,
@@ -52,20 +63,23 @@ internal class ContinuousStageTimings(
         mapNs: Long,
         fitted: Int,
         observations: Int,
+        decodeNs: Long = -1L,
+        freeOrderRead: Boolean = false,
     ) {
         val body: String
         synchronized(this) {
-            run.add(startNs, endNs, detectorNs, inferenceNs, fitNs, sampleNs, mapNs, fitted, observations)
-            window.add(startNs, endNs, detectorNs, inferenceNs, fitNs, sampleNs, mapNs, fitted, observations)
+            val read = mapNs >= 0 || freeOrderRead
+            run.add(startNs, endNs, detectorNs, inferenceNs, fitNs, sampleNs, mapNs, decodeNs, read, fitted, observations)
+            window.add(startNs, endNs, detectorNs, inferenceNs, fitNs, sampleNs, mapNs, decodeNs, read, fitted, observations)
             if (endNs - window.firstStartNs < intervalNs) return
-            body = window.body()
+            body = window.body(decodeStage)
             window.clear()
         }
         onWindow(body)
     }
 
     /** The body of the whole pipeline life's timing line; null when no frame was analysed. */
-    fun runLine(): String? = synchronized(this) { if (run.frames == 0L) null else run.body() }
+    fun runLine(): String? = synchronized(this) { if (run.frames == 0L) null else run.body(decodeStage) }
 
     /** The samples and counts of one span of frames: rings of the latest [capacity] samples per stage. */
     private class Span(
@@ -89,6 +103,8 @@ internal class ContinuousStageTimings(
             fitNs: Long,
             sampleNs: Long,
             mapNs: Long,
+            decodeNs: Long,
+            wasRead: Boolean,
             fittedFaces: Int,
             observed: Int,
         ) {
@@ -105,7 +121,8 @@ internal class ContinuousStageTimings(
             put(SAMPLE, sampleNs)
             put(MAP, mapNs)
             put(ANALYZER, endNs - startNs)
-            if (mapNs >= 0) {
+            put(DECODE, decodeNs)
+            if (wasRead) {
                 read++
                 fitted += fittedFaces
                 observations += observed
@@ -132,7 +149,7 @@ internal class ContinuousStageTimings(
             pausedNs = 0
         }
 
-        fun body(): String {
+        fun body(decodeStage: Boolean): String {
             val spanNs = lastEndNs - firstStartNs - pausedNs
             val fps = if (spanNs > 0) format(frames * 1e9 / spanNs) else "-"
             return listOf(
@@ -147,15 +164,20 @@ internal class ContinuousStageTimings(
                 "analyzerMs=${percentiles(ANALYZER)}",
                 "fitted=$fitted",
                 "observations=$observations",
+            ).plus(
+                if (decodeStage) listOf("decodeMs=${percentiles(DECODE, DECODE_UPPER)}", "decodes=${counts[DECODE]}") else emptyList(),
             ).joinToString(" ")
         }
 
         /** Nearest rank over the kept samples: sorted ascending, pQ = sorted[ceil(Q·n) − 1], max = last. */
-        private fun percentiles(stage: Int): String {
+        private fun percentiles(
+            stage: Int,
+            upper: Int = UPPER,
+        ): String {
             val n = minOf(counts[stage], capacity.toLong()).toInt()
             if (n == 0) return "-"
             val sorted = samples[stage].copyOf(n).apply { sort() }
-            return listOf(50, 90).joinToString("/", postfix = "/") { q -> ms(sorted[(q * n + 99) / 100 - 1]) } + ms(sorted[n - 1])
+            return listOf(MEDIAN, upper).joinToString("/", postfix = "/") { q -> ms(sorted[(q * n + 99) / 100 - 1]) } + ms(sorted[n - 1])
         }
 
         private fun ms(ns: Long): String = format(ns / 1e6)
@@ -182,7 +204,13 @@ internal class ContinuousStageTimings(
         private const val SAMPLE = 3
         private const val MAP = 4
         private const val ANALYZER = 5
-        private const val STAGES = 6
+        private const val DECODE = 6
+        private const val STAGES = 7
+        private const val MEDIAN = 50
+        private const val UPPER = 90
+
+        /** Story 10.40: the decode stage's upper percentile is p95, the one its limit on the Lenovo is set on. */
+        private const val DECODE_UPPER = 95
 
         /** The build's accumulator: debug logs through [ScanDiagnostics]; release creates none. */
         fun forBuild(): ContinuousStageTimings? =

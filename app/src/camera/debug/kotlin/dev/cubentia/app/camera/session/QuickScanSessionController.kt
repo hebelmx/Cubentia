@@ -25,6 +25,7 @@ import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
 import java.time.LocalDateTime
 import java.util.Locale
@@ -389,7 +390,13 @@ internal class QuickScanSessionController(
         val label = pendingLabel
         pendingLabel = null
         val setup =
-            ContinuousSessionSetup(SessionFiles.sessionId(now(), deviceModel, label), deviceModel, deviceManufacturer, host.modelIdentity)
+            ContinuousSessionSetup(
+                SessionFiles.sessionId(now(), deviceModel, label),
+                deviceModel,
+                deviceManufacturer,
+                host.modelIdentity,
+                if (host.freeOrderReader) SessionReader.FREE_ORDER else SessionReader.CONTINUOUS,
+            )
         phase = SessionPhase.Starting
         sync()
         io.execute {
@@ -701,14 +708,14 @@ internal class QuickScanSessionController(
     /**
      * Once per stopped session, with the sheet on the live scan and every queued frame handled by the writer (a queued frame
      * can still trip the size cap): its derived outcome (W3), from the engine's export, or for a cap-stopped session from
-     * its last written snapshot (GH #497).
+     * its last written snapshot (GH #497). Story 10.40: a free-order session is always judged by what it wrote, its decodes.
      */
     private fun askOutcome(capture: ContinuousSessionCapture) {
         if (outcomeAsked === capture || !sheetShown) return
         val writer = capture as? ContinuousSessionWriter
         // Asked again on the next tick while frames are still queued.
         if (writer?.drained == false) return
-        if (writer?.capStopped == true) {
+        if (writer?.capStopped == true || writer?.freeOrder == true) {
             outcomeAsked = capture
             outcome = writer.writtenOutcome()
             return

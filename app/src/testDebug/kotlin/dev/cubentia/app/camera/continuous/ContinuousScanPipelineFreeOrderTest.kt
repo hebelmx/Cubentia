@@ -1,6 +1,8 @@
 package dev.cubentia.app.camera.continuous
 
 import dev.cubentia.app.camera.ContinuousFrameTap
+import dev.cubentia.app.camera.ContinuousSessionSetup
+import dev.cubentia.app.camera.ContinuousSessionTags
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
@@ -8,6 +10,7 @@ import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
 import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.app.camera.debugview.overlay
+import dev.cubentia.app.camera.session.ContinuousSessionWriter
 import dev.cubentia.app.flags.QuickScanReaderSwitch
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
@@ -18,18 +21,27 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.QuadObservation
+import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
+import dev.cubentia.domain.recognition.continuous.session.FreeOrderSessionCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
+import dev.cubentia.domain.recognition.continuous.session.SessionPartition
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
+import dev.cubentia.domain.recognition.continuous.session.readDecodes
 import dev.cubentia.domain.recognition.continuous.session.readFrames
+import dev.cubentia.domain.recognition.continuous.session.readManifest
 import dev.cubentia.domain.recognition.freeface.FreeFaceCue
 import dev.cubentia.domain.recognition.freeface.FreeFaceScan
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.Optional
@@ -40,6 +52,8 @@ import java.util.Optional
  * would from the camera.
  */
 class ContinuousScanPipelineFreeOrderTest {
+    @TempDir lateinit var sessions: File
+
     private val repo: File =
         generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "Fixtures/continuous").isDirectory }
     private val recorded: List<ContinuousSessionFrame> by lazy { ContinuousSessionJson.readFrames(File(repo, SESSION)) }
@@ -104,11 +118,165 @@ class ContinuousScanPipelineFreeOrderTest {
         timestampMs: Long,
         reads: List<QuadObservation>,
         saved: CalibrationCenters? = null,
+        extraNs: Long = 0L,
     ): ContinuousPipelineFrame {
         detector.faces = reads.size
         sampler.reads.clear()
         sampler.reads.addAll(reads)
-        return processFrame(index, frame(), 0, WIDTH, HEIGHT, saved, torchLit = true, sensorTimestampNs = timestampMs * 1_000_000L)
+        return processFrame(
+            index,
+            frame(),
+            0,
+            WIDTH,
+            HEIGHT,
+            saved,
+            torchLit = true,
+            sensorTimestampNs = timestampMs * 1_000_000L + extraNs,
+        )
+    }
+
+    /** Story 10.40 part B: a clock that moves 1 ms each time it is read, so a timed decode is 1 ms long. */
+    private class StepClock : NanoClock {
+        var now = 0L
+
+        override fun nanoTime(): Long {
+            now += 1_000_000L
+            return now
+        }
+    }
+
+    private fun field(
+        line: String,
+        name: String,
+    ) = Regex("(?:^| )$name=(\\S+)").find(line)!!.groupValues[1]
+
+    /**
+     * Story 10.40 part B: the recorded Lenovo scan goes through the pipeline into the debug session writer, as on the
+     * device, with sensor times between whole milliseconds and a frame the pipeline cannot read in front. The saved
+     * session names the reader, holds every decode, and replaying its `frames.jsonl` gives those decodes.
+     */
+    @Test
+    fun `a session recorded through the writer replays to the decodes it recorded`() {
+        val expected = FreeOrderSessionCheck.replay(recorded)
+        val acceptedAt = expected.last().frameIndex
+        assertTrue(expected.last().accepted && expected.size > 3)
+        val setup = ContinuousSessionSetup("20261207-101500-tb128xu-free", "TB128XU", "LENOVO", null, SessionReader.FREE_ORDER)
+        val writer = ContinuousSessionWriter(sessions, setup, "c".repeat(40), "2.3.2", imageEvery = 0)
+        val pipeline = pipeline()
+        pipeline.tap = writer
+
+        fun done(sensorNs: Long) {
+            writer.frameDone(sensorNs, 5_000_000L, 0, WIDTH, HEIGHT, 0, 0, WIDTH, HEIGHT)
+            writer.awaitWritten()
+        }
+        // A frame the pipeline does not read, two seconds before the first read one: the reader's clock must not start on it.
+        val early = (recorded.first().timestampMs - 2_000L) * 1_000_000L + 400_001L
+        assertTrue(pipeline.processFrame(0, frame(right = 0), 0, WIDTH, HEIGHT, sensorTimestampNs = early).skipped)
+        done(early)
+        var cube: CubeState? = null
+        for ((n, frame) in recorded.withIndex()) {
+            if (frame.frameIndex > acceptedAt + 3) break
+            // Never a whole millisecond, and a different part of one on every frame.
+            val extraNs = 1L + (n * 379_123L) % 999_998L
+            val free = checkNotNull(pipeline.feed(frame.frameIndex + 1, frame.timestampMs, reads(frame), extraNs = extraNs).free)
+            cube = free.accepted
+            done(frame.timestampMs * 1_000_000L + extraNs)
+        }
+        assertNotNull(cube)
+        val saved = writer.save(pipeline.export(), ContinuousSessionTags("stla", "studio", SessionPartition.TUNING), null)
+        val dir = File(saved.path)
+
+        assertEquals(SessionOutcome.COMPLETE, saved.outcome)
+        assertTrue(saved.defectReasons.isEmpty(), saved.defectReasons.toString())
+        assertEquals(cube!!.toFacelets().colors, saved.net)
+        val manifest = ContinuousSessionJson.readManifest(dir)
+        assertEquals(SessionReader.FREE_ORDER, manifest.reader)
+        assertEquals(SessionOutcome.COMPLETE, manifest.outcome)
+        assertFalse(File(dir, ContinuousSessionFormat.SNAPSHOTS).exists())
+
+        // The decodes are those of the recorded scan (one frame index later: the unread frame is in front).
+        val decodes = checkNotNull(ContinuousSessionJson.readDecodes(dir))
+        assertEquals(expected.map { it.copy(frameIndex = it.frameIndex + 1) }, decodes)
+        assertTrue(decodes.last().accepted)
+        assertEquals(1, decodes.count { it.accepted })
+        // The frames keep the recorded whole milliseconds, which is the time the reader was given.
+        val frames = ContinuousSessionJson.readFrames(dir)
+        assertTrue(frames.first().skipped)
+        assertEquals(recorded.take(frames.size - 1).map { it.timestampMs }, frames.drop(1).map { it.timestampMs })
+        assertEquals(FreeOrderSessionCheck.Result.Compared(expected.size, emptyList()), FreeOrderSessionCheck.check(dir))
+    }
+
+    @Test
+    fun `the timing lines count the frames the reader read and show its decode time`() {
+        val clock = StepClock()
+        val timings = ContinuousStageTimings(clock, {})
+        val pipeline =
+            ContinuousScanPipeline(detector, sampler, timings = timings, fullFrameInterval = 1, freeScan = FreeFaceScan())
+        val expected = FreeOrderSessionCheck.replay(recorded)
+        for (frame in recorded) {
+            pipeline.analyzerStart()
+            pipeline.feed(frame.frameIndex, frame.timestampMs, reads(frame))
+            pipeline.analyzerEnd()
+        }
+        // One frame the pipeline cannot read: it counts in frames only.
+        pipeline.analyzerStart()
+        pipeline.processFrame(recorded.size, frame(right = 0), 0, WIDTH, HEIGHT)
+        pipeline.analyzerEnd()
+        val line = checkNotNull(pipeline.timingRunLine())
+        assertEquals((recorded.size + 1).toString(), field(line, "frames"))
+        assertEquals(recorded.size.toString(), field(line, "read"))
+        assertEquals("-", field(line, "mapMs"))
+        // Every decode took one read of the clock; after the accepted cube nothing more is decoded.
+        assertEquals("1.0/1.0/1.0", field(line, "decodeMs"))
+        assertEquals(expected.size.toString(), field(line, "decodes"))
+        assertEquals(recorded.sumOf { it.observations.size }.toString(), field(line, "observations"))
+        assertTrue(line.endsWith(" decodeMs=1.0/1.0/1.0 decodes=${expected.size}"), line)
+        // The pattern of core/domain/src/evaluation/.../quickscan/QuickScanMeasurement.kt still reads the line.
+        val stage = """(\d+\.\d/\d+\.\d/\d+\.\d|-)"""
+        val parsed =
+            Regex(
+                "quickScan timing run frames=(\\d+) read=(\\d+) fps=(\\d+\\.\\d|-) detectorMs=$stage inferenceMs=$stage " +
+                    "fitMs=$stage sampleMs=$stage mapMs=$stage analyzerMs=$stage fitted=(\\d+) observations=(\\d+)" +
+                    "(?: [A-Za-z][A-Za-z0-9]*=[^\\s=]+)*\\s*$",
+            )
+        assertTrue(parsed.containsMatchIn("quickScan timing run $line device=TB128XU"), line)
+
+        // The mapper's lines are as they were: no decode fields.
+        val mapper = ContinuousScanPipeline(detector, sampler, timings = ContinuousStageTimings(StepClock(), {}), fullFrameInterval = 1)
+        mapper.analyzerStart()
+        detector.faces = 0
+        mapper.processFrame(0, frame(), 0, WIDTH, HEIGHT)
+        mapper.analyzerEnd()
+        assertFalse(checkNotNull(mapper.timingRunLine()).contains("decode"))
+    }
+
+    @Test
+    fun `the debug view shows the last decode's time where the mapper's stage was`() {
+        val pipeline =
+            ContinuousScanPipeline(
+                detector,
+                sampler,
+                timings = ContinuousStageTimings(StepClock(), {}),
+                probe = QuickScanDebugProbe(debugView = { true }),
+                fullFrameInterval = 1,
+                freeScan = FreeFaceScan(),
+            )
+        val empty = checkNotNull(pipeline.feed(0, 1_000L, emptyList()).overlay?.counts)
+        assertEquals("peaks=0 fitted=0 sampled=0 detectMs=1.0 fitMs=1.0 sampleMs=1.0 decodeMs=-", empty)
+        val busy =
+            recorded.first { frame ->
+                reads(frame).any {
+                    !it.hasGlare && !it.trackingOnly && it.cellQualities.min() >= 0.3 &&
+                        it.sharpness >= 0.5
+                }
+            }
+        val decoded = checkNotNull(pipeline.feed(1, 1_033L, reads(busy)).overlay?.counts)
+        assertTrue(decoded.endsWith(" decodeMs=1.0"), decoded)
+        assertFalse(decoded.contains("mapMs"))
+        // Between decodes the last one's time stays up; a reset clears it.
+        assertTrue(checkNotNull(pipeline.feed(2, 1_066L, emptyList()).overlay?.counts).endsWith(" decodeMs=1.0"))
+        pipeline.reset()
+        assertTrue(checkNotNull(pipeline.feed(0, 1_099L, emptyList()).overlay?.counts).endsWith(" decodeMs=-"))
     }
 
     @Test
@@ -281,6 +449,8 @@ class ContinuousScanPipelineFreeOrderTest {
     @Test
     fun `a recording tap gets the free-order frame without a mapper snapshot, and skipped frames as before`() {
         val events = mutableListOf<String>()
+        val decodes = mutableListOf<FreeFaceStep?>()
+        val sides = mutableListOf<Int>()
         val tap =
             object : ContinuousFrameTap {
                 override fun modelInputBuffer(frameIndex: Int): ByteArray? = null
@@ -304,8 +474,13 @@ class ContinuousScanPipelineFreeOrderTest {
                     modelInputFilled: Boolean,
                     frameIntervalMs: Long?,
                     preview: SessionInputRegion?,
+                    step: FreeFaceStep?,
+                    sidesSeen: Int,
                 ) {
                     events += "free $frameIndex reads=${observations.size} peaks=${detection.peaks.size}"
+                    // Story 10.40 part B: the decode the frame triggered and the sides seen come with it.
+                    decodes += step
+                    sides += sidesSeen
                 }
 
                 override fun onSkippedFrame(frameIndex: Int) {
@@ -331,6 +506,26 @@ class ContinuousScanPipelineFreeOrderTest {
         pipeline.processFrame(1, frame(right = 0), 0, WIDTH, HEIGHT)
         pipeline.feed(2, 66L, emptyList())
         assertEquals(listOf("free 0 reads=2 peaks=18", "skipped 1", "free 2 reads=0 peaks=0"), events)
+        // The first frame after a reset decodes at once; the next, 66 ms later, does not.
+        assertNotNull(decodes[0])
+        assertNull(decodes[1])
+        assertEquals(checkNotNull(pipeline.feed(3, 99L, emptyList()).free).progress.sides.size, sides.last())
+
+        // A side is seen once enough reads agree on it, which the frames above are too few for: the recorded scan is fed
+        // until the reader has seen one, and every frame's tap call carries the number the reader then had.
+        val seeing = pipeline()
+        seeing.tap = tap
+        sides.clear()
+        var seen = 0
+        for (frame in recorded) {
+            seen = checkNotNull(seeing.feed(frame.frameIndex, frame.timestampMs, reads(frame)).free).progress.sides.size
+            assertEquals(seen, sides.last(), "frame ${frame.frameIndex}")
+            if (seen >= 2) break
+        }
+        assertTrue(seen >= 2, "the reader saw $seen sides")
+        assertEquals(seen, sides.last())
+        // Not from the start: the first frame alone shows no side.
+        assertEquals(0, sides.first())
     }
 
     @Test

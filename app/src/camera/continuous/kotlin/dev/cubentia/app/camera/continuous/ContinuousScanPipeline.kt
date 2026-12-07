@@ -28,6 +28,7 @@ import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.ScoredPeak
 import dev.cubentia.domain.recognition.continuous.UnreadSlot
 import dev.cubentia.domain.recognition.freeface.FreeFaceScan
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 
 /** Per-frame result of the continuous Quick Scan pipeline (detector -> lattice -> sampler -> mapper). */
 internal data class ContinuousPipelineFrame(
@@ -84,6 +85,15 @@ internal class ContinuousScanPipeline(
     private var lastFittedQuads: List<Quad2D> = emptyList()
     private val recentReads = ArrayDeque<Long>()
 
+    // Story 10.40, free-order reader only: the decode the frame in progress triggered (for the recording tap), and how
+    // long the scan's last decode took (ns, -1 before its first; the debug view shows it between decodes).
+    private var frameStep: FreeFaceStep? = null
+    private var lastDecodeNs = -1L
+
+    init {
+        timings?.decodeStage = freeScan != null
+    }
+
     /** Story 10.34: the debug Quick Scan session recording's neutral frame tap; null unless a session records. */
     var tap: ContinuousFrameTap? = null
 
@@ -122,6 +132,10 @@ internal class ContinuousScanPipeline(
     private var fitNs = -1L
     private var sampleNs = -1L
     private var mapNs = -1L
+
+    // Story 10.40: the free-order reader's decode on this frame (-1: none), and whether the frame reached that reader.
+    private var decodeNs = -1L
+    private var freeOrderRead = false
     private var fittedCount = 0
     private var observationCount = 0
 
@@ -167,7 +181,19 @@ internal class ContinuousScanPipeline(
         val start = analyzerStartNs
         if (start < 0L) return
         analyzerStartNs = -1L
-        t.record(start, t.clock.nanoTime(), detectorNs, inferenceNs, fitNs, sampleNs, mapNs, fittedCount, observationCount)
+        t.record(
+            start,
+            t.clock.nanoTime(),
+            detectorNs,
+            inferenceNs,
+            fitNs,
+            sampleNs,
+            mapNs,
+            fittedCount,
+            observationCount,
+            decodeNs,
+            freeOrderRead,
+        )
     }
 
     /** GH #438: counts a frame that failed conversion or processing before or outside [StickerCenterDetector.detect]. */
@@ -185,6 +211,8 @@ internal class ContinuousScanPipeline(
         fitNs = -1L
         sampleNs = -1L
         mapNs = -1L
+        decodeNs = -1L
+        freeOrderRead = false
         fittedCount = 0
         observationCount = 0
     }
@@ -266,7 +294,10 @@ internal class ContinuousScanPipeline(
         val frameIntervalMs: Long? = null
         val mapStart = now()
         val scan = freeScan
+        frameStep = null
         val free = scan?.let { readFreeOrder(it, frameIndex, sensorTimestampNs, observations) }
+        val step = frameStep
+        frameStep = null
         val snapshot =
             if (scan == null) {
                 mapper.processFrame(frameIndex, observations, savedCalibration, torchLit, frameIntervalMs)
@@ -276,8 +307,8 @@ internal class ContinuousScanPipeline(
         val mapEnd = now()
         fitNs = sampleStart - fitStart
         sampleNs = mapStart - sampleStart
-        // The mapper's stage only: it did not run with the free-order reader.
-        if (scan == null) mapNs = mapEnd - mapStart
+        // The mapper's stage only: it did not run with the free-order reader, whose decode has its own stage.
+        if (scan == null) mapNs = mapEnd - mapStart else freeOrderRead = true
         fittedCount = fittedFaces.size
         observationCount = observations.size
         if (scan == null) lastSnapshot = snapshot else lastFittedQuads = fittedFaces.map { it.quad }
@@ -312,8 +343,17 @@ internal class ContinuousScanPipeline(
             if (scan == null) {
                 t.onFrame(frameIndex, observations, snapshot, detection, filled, frameIntervalMs, preview)
             } else {
-                // Story 10.40: the same frame line, and no mapper snapshot to record.
-                t.onFreeOrderFrame(frameIndex, observations, detection, filled, frameIntervalMs, preview)
+                // Story 10.40: the same frame line, no mapper snapshot, and the decode this frame triggered, if any.
+                t.onFreeOrderFrame(
+                    frameIndex,
+                    observations,
+                    detection,
+                    filled,
+                    frameIntervalMs,
+                    preview,
+                    step,
+                    free?.progress?.sides?.size ?: 0,
+                )
             }
         }
         val viewCorners = { quad: Quad2D ->
@@ -366,6 +406,7 @@ internal class ContinuousScanPipeline(
                     fitNs = fitNs,
                     sampleNs = sampleNs,
                     mapNs = mapNs,
+                    decodeNs = lastDecodeNs,
                     recordedInput = recordedInput,
                     copyModelInput = ::copyModelInput,
                 ),
@@ -471,7 +512,19 @@ internal class ContinuousScanPipeline(
             recentReads.removeFirst()
         }
         for (read in observations) recentReads.addLast((timestampMs shl 1) or (if (read.hasGlare) 1L else 0L))
-        if (accepted == null) accepted = scan.onFrame(frameIndex, timestampMs, observations)?.accepted
+        if (accepted == null) {
+            val start = now()
+            val step = scan.onFrame(frameIndex, timestampMs, observations)
+            if (step != null) {
+                // The decode's time is this call's: adding the frame's reads costs next to nothing beside it.
+                if (clock != null) {
+                    decodeNs = now() - start
+                    lastDecodeNs = decodeNs
+                }
+                frameStep = step
+                accepted = step.accepted
+            }
+        }
         return FreeOrderFrame(scan.progress, accepted, facesRead = observations.size, glareShare = glareShare())
     }
 
@@ -522,6 +575,8 @@ internal class ContinuousScanPipeline(
         mapper.reset()
         freeScan?.reset()
         accepted = null
+        frameStep = null
+        lastDecodeNs = -1L
         lastFittedQuads = emptyList()
         recentReads.clear()
     }

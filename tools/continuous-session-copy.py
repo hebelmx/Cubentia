@@ -27,6 +27,8 @@ from pathlib import Path
 SIZE = 256
 BLANKED = "imagesBlankedOutsidePreview"
 MANIFEST, FRAMES, SNAPSHOTS, LABELS, IMAGES = "manifest.json", "frames.jsonl", "snapshots.jsonl", "labels.json", "images"
+# Story 10.40: what the free-order reader decoded; such a session has it instead of snapshots.jsonl.
+DECODES = "decodes.jsonl"
 IMAGE_NAME = re.compile(r"images/frame-[0-9]{5,}\.png")
 STRAY_NAME = re.compile(r"frame-[0-9]{5,}\.[A-Za-z0-9]+")
 TEXT_SUFFIXES = {".json", ".jsonl", ".md"}
@@ -205,7 +207,7 @@ def copy_session(source: Path, dest_parent: Path, with_images: bool) -> Path:
     temp = dest.parent / f".tmp-{dest.name}"
     temp.mkdir()
     try:
-        for file in (FRAMES, SNAPSHOTS, LABELS):
+        for file in (FRAMES, SNAPSHOTS, DECODES, LABELS):
             if (source / file).is_file():
                 shutil.copyfile(source / file, temp / file)
         if blanked:
@@ -214,7 +216,7 @@ def copy_session(source: Path, dest_parent: Path, with_images: bool) -> Path:
                 (temp / name).write_bytes(data)
             manifest[BLANKED] = True
             manifest["bytes"] = sum(len(d) for d in blanked.values()) + sum(
-                (temp / f).stat().st_size for f in (FRAMES, SNAPSHOTS) if (temp / f).is_file()
+                (temp / f).stat().st_size for f in (FRAMES, SNAPSHOTS, DECODES) if (temp / f).is_file()
             )
             (temp / MANIFEST).write_text(json.dumps(manifest, indent=4) + "\n", encoding="utf-8")
         else:
@@ -306,7 +308,7 @@ def main(argv=None) -> int:
     copy = commands.add_parser("copy", help="copy a session into the repository, blanking outside the preview")
     copy.add_argument("session", type=Path)
     copy.add_argument("dest_parent", type=Path)
-    copy.add_argument("--without-images", action="store_true", help="copy manifest, frames, snapshots and labels only")
+    copy.add_argument("--without-images", action="store_true", help="copy manifest, frames, snapshots, decodes and labels only")
     gate = commands.add_parser("check", help="fail on a committed session image that keeps more than the preview")
     gate.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     args = parser.parse_args(argv)

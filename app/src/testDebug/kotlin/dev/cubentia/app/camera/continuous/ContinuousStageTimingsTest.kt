@@ -48,6 +48,56 @@ class ContinuousStageTimingsTest {
         assertTrue(windows.isEmpty())
     }
 
+    /**
+     * Story 10.40 part B: with the free-order reader a read frame has no mapper stage but still counts as read, and the
+     * line ends with the decode time (p50/p95/max over the frames that decoded) and the number of decodes.
+     */
+    @Test
+    fun `with the free-order reader the lines count its read frames and end with the decode time`() {
+        val t = timings().apply { decodeStage = true }
+        // 40 read frames 100 ms apart; every other one decodes, taking 1..20 ms. One skipped frame at the end.
+        for (i in 1..40) {
+            val decodeNs = if (i % 2 == 0) ms(i / 2L) else -1L
+            t.record(ms((i - 1) * 100L), ms((i - 1) * 100L + 5), ms(2), ms(2), ms(2), ms(2), -1, 2, 3, decodeNs, freeOrderRead = true)
+        }
+        t.record(ms(4000), ms(4005), -1, -1, -1, -1, -1, 0, 0)
+        val line = t.runLine()!!
+        assertEquals("41", field(line, "frames"))
+        assertEquals("40", field(line, "read"))
+        assertEquals("80", field(line, "fitted"))
+        assertEquals("120", field(line, "observations"))
+        assertEquals("-", field(line, "mapMs"))
+        // Nearest rank over 1..20 ms: p50 the 10th, p95 the 19th, max the 20th.
+        assertEquals("10.0/19.0/20.0", field(line, "decodeMs"))
+        assertEquals("20", field(line, "decodes"))
+        assertTrue(line.endsWith("fitted=80 observations=120 decodeMs=10.0/19.0/20.0 decodes=20"), line)
+        // The other stages keep p50/p90/max.
+        assertEquals("5.0/5.0/5.0", field(line, "analyzerMs"))
+    }
+
+    @Test
+    fun `a free-order window line has the decode fields, with a dash when no frame of the window decoded`() {
+        val t = timings().apply { decodeStage = true }
+        t.record(ms(0), ms(5), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, ms(30), freeOrderRead = true)
+        t.record(ms(2000), ms(2005), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, -1, freeOrderRead = true)
+        assertEquals(1, windows.size)
+        assertTrue(windows[0].startsWith("frames=2 read=2 "), windows[0])
+        assertTrue(windows[0].endsWith(" decodeMs=30.0/30.0/30.0 decodes=1"), windows[0])
+        t.record(ms(2100), ms(2105), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, -1, freeOrderRead = true)
+        t.record(ms(4200), ms(4205), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, -1, freeOrderRead = true)
+        assertEquals(2, windows.size)
+        assertTrue(windows[1].endsWith(" decodeMs=- decodes=0"), windows[1])
+        // The run line keeps counting over the windows.
+        assertEquals("1", field(t.runLine()!!, "decodes"))
+    }
+
+    @Test
+    fun `without the free-order reader the lines have no decode fields`() {
+        val t = timings()
+        t.read(startMs = 0, analyzerMs = 7)
+        assertTrue(t.runLine()!!.endsWith("fitted=1 observations=1"))
+    }
+
     @Test
     fun `a single sample has p50 equal to p90 equal to max`() {
         val t = timings()

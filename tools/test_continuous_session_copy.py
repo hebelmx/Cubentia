@@ -72,6 +72,26 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(before, {p: p.read_bytes() for p in source.rglob("*") if p.is_file()})
         self.assertEqual(self.problems(), [])
 
+    def test_a_free_order_session_keeps_its_decodes_and_its_reader(self):
+        decodes = '{"frameIndex":0,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}\n'
+        for with_images in (True, False):
+            with self.subTest(with_images=with_images):
+                source = make_session(self.device, name=f"free-{with_images}")
+                (source / "snapshots.jsonl").unlink()
+                (source / "decodes.jsonl").write_text(decodes)
+                manifest = json.loads((source / "manifest.json").read_text())
+                manifest["reader"] = "free-order"
+                (source / "manifest.json").write_text(json.dumps(manifest))
+                dest = tool.copy_session(source, self.fixtures, with_images)
+                self.assertEqual((dest / "decodes.jsonl").read_bytes(), (source / "decodes.jsonl").read_bytes())
+                self.assertFalse((dest / "snapshots.jsonl").exists())
+                copied = json.loads((dest / "manifest.json").read_text())
+                self.assertEqual(copied["reader"], "free-order")
+                if with_images:
+                    sizes = [(dest / f).stat().st_size for f in ("frames.jsonl", "decodes.jsonl", NAME)]
+                    self.assertEqual(copied["bytes"], sum(sizes))
+                self.assertEqual(self.problems(), [])
+
     def test_a_recording_without_a_region_has_its_images_refused(self):
         source = make_session(self.device, region=None)
         with self.assertRaisesRegex(tool.Refused, "no recorded preview region"):
