@@ -137,7 +137,7 @@ internal fun ContinuousQuickScanScreen(
     var announcer by remember { mutableStateOf(CueAnnouncer()) }
     val cueText = state.cueText
     val sides = state.count
-    val complete = state.snapshot is ContinuousScanSnapshot.Complete
+    val complete = state.complete
     LaunchedEffect(cueText, sides, complete) {
         // Frame times follow the Compose clock, which tests drive.
         var now = withFrameMillis { it }
@@ -176,7 +176,7 @@ internal fun ContinuousQuickScanScreen(
     }
     val styledCount: @Composable (PanelLook?) -> Unit = { look ->
         Text(
-            strings.resolve(ContinuousQuickScanFlow.countText(state.count)),
+            strings.resolve(state.countLabel()),
             Modifier.testTag("quickScan:count"),
             style = look?.body ?: LocalTextStyle.current,
         )
@@ -184,11 +184,7 @@ internal fun ContinuousQuickScanScreen(
         // no such event for a node that was just added. Described only while it is the count shown: after the count
         // fell, a swipe never reads the old number.
         val label =
-            state.announcement?.takeIf { it.count == state.count }?.let {
-                strings.resolve(
-                    ContinuousQuickScanFlow.countText(it.count),
-                )
-            }
+            state.announcement?.takeIf { it.count == state.count }?.let { strings.resolve(state.countLabel(it.count)) }
         Spacer(
             Modifier
                 .size(1.dp)
@@ -198,6 +194,10 @@ internal fun ContinuousQuickScanScreen(
                 }.testTag("quickScan:announcement"),
         )
     }
+    // Story 10.40: a free-order scan shows the six side tiles where the mapper's net is.
+    val net: @Composable (
+        Modifier,
+    ) -> Unit = { place -> if (state.freeOrder) FreeOrderTiles(state, place) else ContinuousNet(state, place) }
     val cue: @Composable () -> Unit = { styledCue(null) }
     val count: @Composable () -> Unit = { styledCount(null) }
     val label: @Composable (String, PanelLook?) -> Unit = { key, look ->
@@ -280,13 +280,14 @@ internal fun ContinuousQuickScanScreen(
             Row(Modifier.fillMaxSize()) {
                 camera(Modifier.weight(1f).fillMaxHeight())
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().testTag("quickScan:panel")) {
-                    val arrangement = rememberSidePanelArrangement(strings, constraints.maxWidth, constraints.maxHeight, short)
+                    val arrangement =
+                        rememberSidePanelArrangement(strings, constraints.maxWidth, constraints.maxHeight, short, state.freeOrder)
                     val look = (arrangement as? SidePanelArrangement.Compact)?.look
                     Column(
                         Modifier.fillMaxSize().padding(horizontal = if (look == null) PANEL_PADDING else COMPACT_PANEL_PADDING),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        ContinuousNet(state, Modifier.weight(1f).fillMaxWidth())
+                        net(Modifier.weight(1f).fillMaxWidth())
                         styledCount(look)
                         styledCue(look)
                         when (arrangement) {
@@ -326,7 +327,9 @@ internal fun ContinuousQuickScanScreen(
             // cue shown: a stationary cube never makes the cue oscillate.
             val cueMeasurer = rememberTextMeasurer()
             val cueStyle = LocalTextStyle.current
-            val cueTexts = remember(strings) { ContinuousQuickScanFlow.allCueTexts().map(strings::resolve).distinct() }
+            val freeOrder = state.freeOrder
+            val cueTexts =
+                remember(strings, freeOrder) { ContinuousQuickScanFlow.allCueTexts(freeOrder).map(strings::resolve).distinct() }
             // GH #415 (SCP 2026-11-28 quickscan-square-window): the cue, count and actions are measured first; the
             // preview keeps its share only while a readable net still fits below it, else it gets wider (shallower),
             // down to the height that keeps *Close* and the torch at their touch size.
@@ -336,7 +339,7 @@ internal fun ContinuousQuickScanScreen(
                         { camera(Modifier) },
                         { Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.TopCenter) { cue() } },
                         { Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) { count() } },
-                        { ContinuousNet(state, Modifier.padding(horizontal = 12.dp)) },
+                        { net(Modifier.padding(horizontal = 12.dp)) },
                         {
                             StackedActions(
                                 short,
@@ -349,7 +352,7 @@ internal fun ContinuousQuickScanScreen(
                         },
                     ),
                 modifier = Modifier.fillMaxSize(),
-            ) { (cameraPane, cuePane, countPane, net, actionPane), constraints ->
+            ) { (cameraPane, cuePane, countPane, netPane, actionPane), constraints ->
                 val width = constraints.maxWidth
                 val loose = Constraints(minWidth = width, maxWidth = width)
                 val textWidth = (width - 24.dp.roundToPx()).coerceAtLeast(0)
@@ -369,7 +372,7 @@ internal fun ContinuousQuickScanScreen(
                     minOf(preferred.roundToPx(), maxOf(room - STACKED_NET_MIN_HEIGHT.roundToPx(), STACKED_CAMERA_MIN_HEIGHT.roundToPx()))
                 val netHeight = (room - cameraHeight).coerceAtLeast(0)
                 val cameraPlaced = cameraPane.map { it.measure(Constraints.fixed(width, cameraHeight)) }
-                val netPlaced = net.map { it.measure(Constraints.fixed(width, netHeight)) }
+                val netPlaced = netPane.map { it.measure(Constraints.fixed(width, netHeight)) }
                 layout(width, constraints.maxHeight) {
                     var y = 0
                     (cameraPlaced + topPlaced + netPlaced + actionPlaced).forEach {
@@ -419,16 +422,17 @@ private fun rememberSidePanelArrangement(
     width: Int,
     height: Int,
     short: Boolean,
+    freeOrder: Boolean,
 ): SidePanelArrangement {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val base = LocalTextStyle.current
     val type = MaterialTheme.typography
     val shapes = MaterialTheme.shapes
-    return remember(strings, width, height, short, measurer, density, base, type, shapes) {
+    return remember(strings, width, height, short, freeOrder, measurer, density, base, type, shapes) {
         with(density) {
-            val cues = ContinuousQuickScanFlow.allCueTexts().map(strings::resolve).distinct()
-            val count = strings.resolve(ContinuousQuickScanFlow.countText(Face.entries.size))
+            val cues = ContinuousQuickScanFlow.allCueTexts(freeOrder).map(strings::resolve).distinct()
+            val count = strings.resolve(ContinuousQuickScanFlow(freeOrder = freeOrder).countLabel(Face.entries.size))
             val (reset, faceByFace, review, enterColors) =
                 listOf(
                     "btn.quick-scan.reset",
@@ -731,6 +735,80 @@ private fun ContinuousNet(
                             .padding(0.5.dp)
                             .background(appearance?.let { Color(it.fill) } ?: DarkTokens.surfaceStage, shape)
                             .then(if (conflict) Modifier.border(2.dp, CubentiaTheme.tokens.stickerHighlight, shape) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (appearance != null && glyphs) StickerGlyph(appearance, cell)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Story 10.40: the tiles of a free-order scan: three columns by two rows of sides, or all six in a row. */
+internal const val FREE_TILES = 6
+private const val TILE_CELLS = 3
+
+/** The gap between two tiles, in cells. */
+private const val TILE_GAP_CELLS = 0.5f
+
+/**
+ * Story 10.40: how the six side tiles are set in a [width]×[height] slot: the number of columns (3 or 6) and the cell
+ * side, whichever arrangement gives the larger cell, at most [maxCell]. Tiles are [TILE_CELLS] cells wide and
+ * [TILE_GAP_CELLS] of a cell apart.
+ */
+internal fun freeTileLayout(
+    width: Dp,
+    height: Dp,
+    maxCell: Dp = 24.dp,
+): Pair<Int, Dp> {
+    fun cell(columns: Int): Dp {
+        val rows = FREE_TILES / columns
+        return minOf(
+            width / (columns * TILE_CELLS + (columns - 1) * TILE_GAP_CELLS),
+            height / (rows * TILE_CELLS + (rows - 1) * TILE_GAP_CELLS),
+        )
+    }
+    val columns = if (cell(FREE_TILES) > cell(FREE_TILES / 2)) FREE_TILES else FREE_TILES / 2
+    return columns to minOf(cell(columns), maxCell)
+}
+
+/**
+ * Story 10.40 (SCP 2026-12-06 quick-scan-free-order-back-end, section 4.3): six face tiles in the net's place. A tile
+ * fills in when the reader has seen its side: the nine colours as read, with the shared colour-blind glyphs. It makes
+ * no claim about where the side sits on the cube, and its colours can change until the scan completes; the placed net
+ * appears only in Scan Review. As the net, it is not read by TalkBack: the count line says how many sides are seen.
+ */
+@Composable
+private fun FreeOrderTiles(
+    state: ContinuousQuickScanFlow,
+    modifier: Modifier,
+) {
+    BoxWithConstraints(modifier.testTag("quickScan:tiles").clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        val (columns, cell) = freeTileLayout(maxWidth, maxHeight)
+        if (cell < NET_LEAST_CELL) return@BoxWithConstraints
+        val rows = FREE_TILES / columns
+        val pitch = cell * (TILE_CELLS + TILE_GAP_CELLS)
+        val glyphs = LocalRenderStyle.current.colorBlindGlyphs
+        val sides =
+            state.free
+                ?.progress
+                ?.sides
+                .orEmpty()
+        val shape = RoundedCornerShape(2.dp)
+        Box(Modifier.size(pitch * columns - cell * TILE_GAP_CELLS, pitch * rows - cell * TILE_GAP_CELLS)) {
+            for (tile in 0 until FREE_TILES) {
+                val colors = sides.getOrNull(tile)?.colors
+                for (index in 0 until TILE_CELLS * TILE_CELLS) {
+                    val appearance = colors?.getOrNull(index)?.let(StickerAppearance::of)
+                    Box(
+                        Modifier
+                            .offset(
+                                pitch * (tile % columns) + cell * (index % TILE_CELLS),
+                                pitch * (tile / columns) + cell * (index / TILE_CELLS),
+                            ).size(cell)
+                            .padding(0.5.dp)
+                            .background(appearance?.let { Color(it.fill) } ?: DarkTokens.surfaceStage, shape),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (appearance != null && glyphs) StickerGlyph(appearance, cell)

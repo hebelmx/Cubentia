@@ -14,9 +14,11 @@ import dev.cubentia.app.camera.ContinuousScanEngine
 import dev.cubentia.app.camera.ContinuousScanEngineFactory
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
+import dev.cubentia.app.flags.QuickScanReaderSwitch
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
+import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import java.util.Optional
 
 @Module
@@ -32,15 +34,32 @@ internal object ContinuousScanEngineModule {
             threads = StickerCenterModelContract.NUM_THREADS,
         )
 
-    /** GH #498: [probes] is bound only in the debug build ([ContinuousFrameProbeFactory]). */
+    /**
+     * Story 10.40: the build's engines, on the reader the build type's one switch names: the free-order reader in the
+     * debug build, the continuous mapper in every other. GH #498: [probes] is bound only in the debug build
+     * ([ContinuousFrameProbeFactory]).
+     */
     @Provides
+    fun buildFactory(
+        detector: StickerCenterDetector,
+        probes: Optional<ContinuousFrameProbeFactory>,
+    ): ContinuousScanEngineFactory = factory(detector, probes, freeOrder = QuickScanReaderSwitch.freeOrder)
+
+    /** Engines over [detector]: on the free-order reader when [freeOrder], else (the default) on the continuous mapper. */
     fun factory(
         detector: StickerCenterDetector,
         probes: Optional<ContinuousFrameProbeFactory>,
+        freeOrder: Boolean = false,
     ): ContinuousScanEngineFactory =
         object : ContinuousScanEngineFactory {
             override fun create(): ContinuousScanEngine =
-                PipelineEngine(ContinuousScanPipeline(detector, probe = probes.map { it.create() }.orElse(null)))
+                PipelineEngine(
+                    ContinuousScanPipeline(
+                        detector,
+                        probe = probes.map { it.create() }.orElse(null),
+                        freeScan = if (freeOrder) FreeFaceScan() else null,
+                    ),
+                )
 
             override val modelIdentity: ContinuousModelIdentity get() = MODEL_IDENTITY
         }
@@ -51,6 +70,8 @@ internal class PipelineEngine(
     internal val pipeline: ContinuousScanPipeline,
 ) : ContinuousScanEngine {
     override val detectorUnavailable get() = pipeline.detectorUnavailable
+
+    override val freeOrder get() = pipeline.freeOrder
 
     private var frameIndex = 0
     private var open = true
@@ -101,6 +122,7 @@ internal class PipelineEngine(
             analysed = !result.skipped,
             cubeSpacingPx = result.cubeSpacingPx,
             cubeRegion = result.cubeRegion,
+            free = result.free,
         )
     }
 

@@ -40,6 +40,18 @@ class BuildConfigFeatureFlagsTest {
         FeatureFlag.entries.forEach { assertEquals(expected.getValue(it), flags.level(it), it.name) }
     }
 
+    /**
+     * Story 10.40: the debug build reads Quick Scan with the free-order reader unless `-PquickScanReader` chose otherwise
+     * (the build passes that choice to this JVM); every other build type keeps the mapper.
+     */
+    @Test
+    fun `the Quick Scan reader comes from build-logic per build type`() {
+        val expected =
+            if (BuildConfig.BUILD_TYPE == "debug") System.getProperty("cubentia.quickScanReader") ?: "FREE_ORDER" else "CONTINUOUS"
+        assertEquals(expected, QuickScanReaderSwitch.reader)
+        assertEquals(expected == "FREE_ORDER", QuickScanReaderSwitch.freeOrder)
+    }
+
     @Test
     fun `parses an explicit levels string`() {
         val encoded = FeatureFlag.entries.joinToString(",") { "$it=${if (it == FeatureFlag.TEST_ME) "BETA" else "OFF"}" }

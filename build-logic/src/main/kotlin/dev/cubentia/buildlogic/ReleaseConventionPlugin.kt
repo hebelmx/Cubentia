@@ -6,6 +6,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.HostTestBuilder
 import dev.cubentia.buildlogic.policy.CameraSizePolicy
 import dev.cubentia.buildlogic.policy.FeatureFlagLevels
+import dev.cubentia.buildlogic.policy.QuickScanReaderPolicy
 import dev.cubentia.buildlogic.policy.ReleaseInputs
 import dev.cubentia.buildlogic.tasks.CheckCameraSizeTask
 import dev.cubentia.buildlogic.tasks.CheckReleaseSizeTask
@@ -51,6 +52,8 @@ class ReleaseConventionPlugin : Plugin<Project> {
                 // GH #500: opt-in release unit tests. AGP creates unit tests only for the tested build type, and the Compose
                 // tests need a host activity and the Room schemas inside the variant they test, so neither can be test-only.
                 val releaseUnitTests = providers.gradleProperty("cubentia.releaseUnitTests").orNull == "true"
+                // Story 10.40: the debug build's Quick Scan reader for an evidence run (-PquickScanReader=CONTINUOUS).
+                val quickScanReader = providers.gradleProperty(QuickScanReaderPolicy.PROPERTY).orNull
                 val signing =
                     ReleaseInputs.signing(
                         ReleaseInputs.signingKeys
@@ -138,6 +141,11 @@ class ReleaseConventionPlugin : Plugin<Project> {
                         val violations = FeatureFlagLevels.cameraViolations(buildType.name, levels)
                         require(violations.isEmpty()) { violations.joinToString("\n") }
                         buildType.buildConfigField("String", FLAG_FIELD, "\"${FeatureFlagLevels.encode(levels)}\"")
+                        buildType.buildConfigField(
+                            "String",
+                            QuickScanReaderPolicy.FIELD,
+                            "\"${QuickScanReaderPolicy.forBuildType(buildType.name, quickScanReader)}\"",
+                        )
                         if (FeatureFlagLevels.isCameraEnabled(levels)) {
                             val sourceSet = android.sourceSets.getByName(buildType.name)
                             sourceSet.kotlin.directories += "src/camera/kotlin"

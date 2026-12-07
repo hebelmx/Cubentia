@@ -15,6 +15,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.Point2D
+import dev.cubentia.domain.recognition.freeface.FreeFaceCue
 import dev.cubentia.domain.text.Text
 
 /** One outline per tracked quad: its HOME face once [anchored], else the fragment's local face label. */
@@ -52,9 +53,23 @@ internal data class ContinuousQuickScanFlow(
     val moveCloserRun: Int = 0,
     /** GH #499: when the last [Pulse.Reject] was due, on the clock [next] is given; null before the first. */
     val lastRejectMs: Long? = null,
+    /**
+     * Story 10.40: the free-order reader reads this scan: the screen shows side tiles and "Sides seen", and offers no
+     * *Review and Correct*. Set from the engine when the scan opens, and by the first frame that carries [free].
+     */
+    val freeOrder: Boolean = false,
+    /** Story 10.40: the free-order reader's state after the latest frame; null before the first, and with the mapper. */
+    val free: FreeOrderFrame? = null,
+    /** Story 10.40: consecutive analysed frames in which the free-order reader read no face; a new scan has none in view. */
+    val facelessFrames: Int = FRAMING_CUE_FRAMES,
+    /** Story 10.40: when six sides were first seen, on the clock [next] is given; null before. */
+    val sixSeenAtMs: Long? = null,
+    /** Story 10.40: [STILL_UNSURE_MS] have passed since [sixSeenAtMs] without an accepted cube. */
+    val stillUnsure: Boolean = false,
 ) {
     val count: Int get() =
         when {
+            free != null -> if (free.accepted != null) Face.entries.size else minOf(free.progress.sides.size, Face.entries.size)
             snapshot is ContinuousScanSnapshot.Complete -> 6
             snapshot?.globalAnchored == true -> snapshot.mappedFacesCount
             else -> 0
@@ -70,6 +85,7 @@ internal data class ContinuousQuickScanFlow(
      * other cues in their own order.
      */
     val cueText: Text get() {
+        if (freeOrder) return freeOrderCueText
         val mapper = cue
         val first =
             mapper == ContinuousScanCue.LayerTwistDetected ||
@@ -84,6 +100,33 @@ internal data class ContinuousQuickScanFlow(
             else -> mapper.toText()
         }
     }
+
+    /**
+     * Story 10.40: the cue line of a free-order scan, one cue in this order: all 54 verified; "Bring the cube into
+     * view." while no face was read for [FRAMING_CUE_FRAMES] analysed frames; the two framing cues (GH #415 / GH #407,
+     * unchanged); "Still not sure" from 30 s after six sides were first seen, until the scan is accepted or reset; "Tilt
+     * the cube away from the light." while more than half of the last second's face reads had glare; then the reader's
+     * cue (PO-approved order, 2026-12-07).
+     */
+    private val freeOrderCueText: Text get() {
+        val read = free
+        return when {
+            read?.accepted != null -> FreeFaceCue.AllVerified.toText()
+            read == null || facelessFrames >= FRAMING_CUE_FRAMES -> ContinuousScanCue.BringIntoView.toText()
+            framingShown -> Text(MOVE_INTO_FRAME_KEY)
+            moveCloserShown -> Text(MOVE_CLOSER_KEY)
+            stillUnsure -> Text(STILL_UNSURE_KEY)
+            read.glareShare > GLARE_CUE_SHARE -> Text(TILT_AWAY_LIGHT_KEY)
+            else -> read.progress.cue.toText()
+        }
+    }
+
+    /** The scan is complete: the mapper verified all 54 stickers, or the free-order reader accepted a cube. */
+    val complete: Boolean get() = snapshot is ContinuousScanSnapshot.Complete || free?.accepted != null
+
+    /** The count line for [n] sides: "Sides seen" for a free-order scan (Story 10.40), else "Sides mapped". */
+    fun countLabel(n: Int = count): Text = if (freeOrder) Text(SIDES_SEEN_KEY, mapOf("n" to n)) else countText(n)
+
     val confirmClose get() = count > 0
 
     /**
@@ -96,6 +139,8 @@ internal data class ContinuousQuickScanFlow(
         sidesFraction: Double = REVIEW_SIDES_FRACTION,
         stickersFraction: Double = REVIEW_STICKERS_FRACTION,
     ): Boolean {
+        // Story 10.40: a free-order scan has no partial net to review.
+        if (freeOrder) return false
         val shown = snapshot ?: return false
         if (shown is ContinuousScanSnapshot.Complete || !shown.globalAnchored) return false
         return count > Face.entries.size * sidesFraction && shown.committedCount > Facelets.SIZE * stickersFraction
@@ -119,6 +164,7 @@ internal data class ContinuousQuickScanFlow(
         nowMs: Long,
         viewCurrent: Boolean = true,
     ): ContinuousQuickScanFlow {
+        frame.free?.let { return nextFreeOrder(frame, it, nowMs, viewCurrent) }
         val snap = frame.snapshot
         val tracked = mutableMapOf<OutlineKey, TrackedOutline>()
         // No outline on a twist or once the scan is complete (the analysis has stopped: a kept outline would freeze on screen).
@@ -151,7 +197,106 @@ internal data class ContinuousQuickScanFlow(
                 tracked[face] = TrackedOutline(corners)
             }
         }
-        // GH #415 / GH #407: a skipped frame neither advances nor resets the framing counts.
+        val framed = framing(frame, viewCurrent)
+        val next =
+            copy(
+                snapshot = snap,
+                outlines = tracked,
+                outlinesStale = !viewCurrent,
+                layer = if (viewCurrent) frame.layer else layer,
+                reviewAtMs = if (snap is ContinuousScanSnapshot.Complete) reviewAtMs ?: (nowMs + 1000L) else null,
+                framingShown = framed.framingShown,
+                framingRun = framed.framingRun,
+                moveCloserShown = framed.moveCloserShown,
+                moveCloserRun = framed.moveCloserRun,
+            )
+        // GH #499: a conflict that flaps buzzes at most once per interval; a Reject held back does not restart it.
+        val reject =
+            next.cue != cue && isRejected(next.cue) && lastRejectMs.let { it == null || nowMs - it >= REJECT_MIN_INTERVAL_MS }
+        val paced = if (reject) next.copy(lastRejectMs = nowMs) else next
+        return paced.announcingFrom(this)
+    }
+
+    /** This state with the count announced when it is above [before]'s. */
+    private fun announcingFrom(before: ContinuousQuickScanFlow) =
+        if (count > before.count) {
+            copy(announcement = CountAnnouncement(count, (before.announcement?.serial ?: 0) + 1))
+        } else {
+            this
+        }
+
+    /**
+     * Story 10.40: the state after a frame of the free-order reader. The outlines are the faces read in this frame, as
+     * read (nothing is tracked, so nothing is averaged or kept): a frame that was not read, or one from a preview that
+     * has since changed, leaves them as they were, and an accepted scan has none. The framing cues count as with the
+     * mapper.
+     */
+    private fun nextFreeOrder(
+        frame: ContinuousFrame,
+        read: FreeOrderFrame,
+        nowMs: Long,
+        viewCurrent: Boolean,
+    ): ContinuousQuickScanFlow {
+        val accepted = read.accepted != null
+        val drawn =
+            when {
+                accepted -> {
+                    emptyMap()
+                }
+
+                !viewCurrent -> {
+                    outlines
+                }
+
+                !frame.analysed -> {
+                    // As with the mapper's outlines: gone once two frames in a row had no read of them.
+                    (if (outlinesStale) emptyMap() else outlines)
+                        .filterValues { it.missingFrames < 2 }
+                        .mapValues { (_, outline) -> outline.copy(missingFrames = outline.missingFrames + 1) }
+                }
+
+                else -> {
+                    buildMap {
+                        frame.viewOverlays.forEachIndexed { index, quad ->
+                            // GH #415: a face read wholly outside the visible preview has no outline (it still counts).
+                            if (ViewClip.visibleArea(quad.viewCorners) > 0.0) {
+                                put(OutlineKey(Face.entries[index % Face.entries.size], anchored = false), TrackedOutline(quad.viewCorners))
+                            }
+                        }
+                    }
+                }
+            }
+        val framed = framing(frame, viewCurrent)
+        val faceless =
+            when {
+                !frame.analysed -> facelessFrames
+                read.facesRead > 0 -> 0
+                else -> minOf(facelessFrames + 1, FRAMING_CUE_FRAMES)
+            }
+        val sixSeen = sixSeenAtMs ?: nowMs.takeIf { read.progress.sides.size >= Face.entries.size }
+        return copy(
+            freeOrder = true,
+            free = read,
+            snapshot = null,
+            outlines = drawn,
+            outlinesStale = !viewCurrent,
+            layer = if (viewCurrent) frame.layer else layer,
+            reviewAtMs = if (accepted) reviewAtMs ?: (nowMs + 1000L) else null,
+            framingShown = framed.framingShown,
+            framingRun = framed.framingRun,
+            moveCloserShown = framed.moveCloserShown,
+            moveCloserRun = framed.moveCloserRun,
+            facelessFrames = faceless,
+            sixSeenAtMs = sixSeen,
+            stillUnsure = !accepted && sixSeen != null && nowMs - sixSeen >= STILL_UNSURE_MS,
+        ).announcingFrom(this)
+    }
+
+    /** GH #415 / GH #407: the framing cues' state after [frame]; a skipped frame neither advances nor resets the counts. */
+    private fun framing(
+        frame: ContinuousFrame,
+        viewCurrent: Boolean,
+    ): ContinuousQuickScanFlow {
         var shown = framingShown
         var run = framingRun
         var closerShown = moveCloserShown
@@ -183,27 +328,7 @@ internal data class ContinuousQuickScanFlow(
                 closerRun = 0
             }
         }
-        val next =
-            copy(
-                snapshot = snap,
-                outlines = tracked,
-                outlinesStale = !viewCurrent,
-                layer = if (viewCurrent) frame.layer else layer,
-                reviewAtMs = if (snap is ContinuousScanSnapshot.Complete) reviewAtMs ?: (nowMs + 1000L) else null,
-                framingShown = shown,
-                framingRun = run,
-                moveCloserShown = closerShown,
-                moveCloserRun = closerRun,
-            )
-        // GH #499: a conflict that flaps buzzes at most once per interval; a Reject held back does not restart it.
-        val reject =
-            next.cue != cue && isRejected(next.cue) && lastRejectMs.let { it == null || nowMs - it >= REJECT_MIN_INTERVAL_MS }
-        val paced = if (reject) next.copy(lastRejectMs = nowMs) else next
-        return if (paced.count > count) {
-            paced.copy(announcement = CountAnnouncement(paced.count, (announcement?.serial ?: 0) + 1))
-        } else {
-            paced
-        }
+        return copy(framingShown = shown, framingRun = run, moveCloserShown = closerShown, moveCloserRun = closerRun)
     }
 
     private fun isRejected(cue: ContinuousScanCue) = cue is ContinuousScanCue.ResolveConflict || cue == ContinuousScanCue.LayerTwistDetected
@@ -213,7 +338,7 @@ internal data class ContinuousQuickScanFlow(
     fun pulsesSince(before: ContinuousQuickScanFlow): List<Pulse> =
         buildList {
             if (count > before.count) add(Pulse.Tick)
-            if (snapshot is ContinuousScanSnapshot.Complete && before.snapshot !is ContinuousScanSnapshot.Complete) add(Pulse.Confirm)
+            if (complete && !before.complete) add(Pulse.Confirm)
             if (lastRejectMs != null && lastRejectMs != before.lastRejectMs) add(Pulse.Reject)
         }
 
@@ -223,7 +348,9 @@ internal data class ContinuousQuickScanFlow(
      */
     fun fallback(handoff: ContinuousScanHandoff) =
         handoff.toFallbackStickers().takeIf {
-            handoff.globalAnchored &&
+            // Story 10.40: a free-order scan never seeds the Editor, an accepted one included.
+            !freeOrder &&
+                handoff.globalAnchored &&
                 handoff.faces.isNotEmpty()
         }
 
@@ -234,6 +361,8 @@ internal data class ContinuousQuickScanFlow(
      * only, so that is every mapped face); when none is, the face the conflict cue names.
      */
     fun keptForGuided(handoff: ContinuousScanHandoff): ContinuousScanHandoff {
+        // Story 10.40: from a free-order scan Guided asks for all six faces, whatever was read.
+        if (freeOrder) return ContinuousScanHandoff(emptyMap(), globalAnchored = false)
         if (!handoff.globalAnchored) return handoff.copy(faces = emptyMap())
         if (snapshot is ContinuousScanSnapshot.Complete) return handoff
         val requested = snapshot?.conflictedSlots.orEmpty().mapTo(mutableSetOf()) { it.face }
@@ -274,11 +403,36 @@ internal data class ContinuousQuickScanFlow(
         /** GH #407: "Move the cube closer." */
         const val MOVE_CLOSER_KEY = "msg.quick-scan.continuous.move-closer"
 
+        /** Story 10.40: "Sides seen: N/6", the count line of a free-order scan. */
+        const val SIDES_SEEN_KEY = "msg.quick-scan.sides-seen"
+
+        /** Story 10.40: "Still not sure. Tap Reset, or scan face by face." */
+        const val STILL_UNSURE_KEY = "msg.quick-scan.free.still-unsure"
+
+        /** Story 10.40: shown this long after six sides were first seen while no cube is accepted. */
+        const val STILL_UNSURE_MS = 30_000L
+
+        /** Story 10.40: "Tilt the cube away from the light." */
+        const val TILT_AWAY_LIGHT_KEY = "msg.quick-scan.free.tilt-away-light"
+
+        /** Story 10.40: the glare cue shows while more than this share of the last second's face reads had glare. */
+        const val GLARE_CUE_SHARE = 0.5
+
         fun countText(count: Int) = Text("msg.quick-scan.sides-mapped", mapOf("n" to count))
 
-        /** GH #415 / GH #407: every text the cue line can show (each mapper cue with each of its arguments, and the framing cues). */
-        fun allCueTexts(): List<Text> {
+        /**
+         * GH #415 / GH #407: every text the cue line can show (each mapper cue with each of its arguments, and the framing
+         * cues). Story 10.40: with [freeOrder], the texts of a free-order scan instead; the two modes never share a screen.
+         */
+        fun allCueTexts(freeOrder: Boolean = false): List<Text> {
             val sides = 0..Face.entries.size
+            val framing = listOf(Text(MOVE_INTO_FRAME_KEY), Text(MOVE_CLOSER_KEY))
+            if (freeOrder) {
+                // The free-order reader's cues and those the screen adds for it.
+                return sides.map { FreeFaceCue.TurnToShowEverySide(it).toText() } +
+                    FreeFaceCue.ShowTwoSides.toText() + FreeFaceCue.AllVerified.toText() +
+                    Text(STILL_UNSURE_KEY) + Text(TILT_AWAY_LIGHT_KEY) + ContinuousScanCue.BringIntoView.toText() + framing
+            }
             val cues =
                 listOf(
                     ContinuousScanCue.BringIntoView,
@@ -290,7 +444,7 @@ internal data class ContinuousQuickScanFlow(
                 ) + sides.map(ContinuousScanCue::TurnRemaining) + sides.map(ContinuousScanCue::TiltAwayLightRemaining) +
                     Face.entries.map(ContinuousScanCue::ResolveConflict) +
                     (0..Facelets.SIZE).map(ContinuousScanCue::TiltRemainingStickers)
-            return cues.map(ContinuousScanCue::toText) + Text(MOVE_INTO_FRAME_KEY) + Text(MOVE_CLOSER_KEY)
+            return cues.map(ContinuousScanCue::toText) + framing
         }
     }
 }

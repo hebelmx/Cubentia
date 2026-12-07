@@ -1,5 +1,6 @@
 package dev.cubentia.app.camera
 
+import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
@@ -7,6 +8,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.freeface.FreeFaceProgress
 
 /**
  * Live tracked face quad projected to normalized `PreviewView` coordinates: `[0..1]` on the visible preview; GH #415: a
@@ -18,7 +20,23 @@ internal data class ContinuousOverlayQuad(
     val viewCorners: List<Point2D>,
 )
 
+/**
+ * Story 10.40: what the free-order reader (`FreeFaceScan`) made of the scan up to one frame. A frame that carries it
+ * comes from that reader, and the screen shows side tiles for it instead of the mapper's net.
+ */
+internal data class FreeOrderFrame(
+    /** The sides seen and the reader's cue after its last decode. */
+    val progress: FreeFaceProgress,
+    /** The cube the reader accepted; null until it accepts one. From then on no frame is fed to the reader. */
+    val accepted: CubeState? = null,
+    /** How many faces were read in this frame; 0 for a frame that was not read. */
+    val facesRead: Int = 0,
+    /** The share of the last second's face reads that had glare, 0 to 1; 0 with no read. */
+    val glareShare: Double = 0.0,
+)
+
 internal data class ContinuousFrame(
+    /** The mapper's state; with the free-order reader ([free]) an empty scanning one, which nothing reads. */
     val snapshot: ContinuousScanSnapshot,
     val viewOverlays: List<ContinuousOverlayQuad>,
     /** GH #409 / GH #498: what the build's [ContinuousFrameProbe] made of this frame; null without one (release). */
@@ -38,12 +56,20 @@ internal data class ContinuousFrame(
      * when no face was fitted, or the box lies outside the frame.
      */
     val cubeRegion: CubeRegion? = null,
+    /** Story 10.40: the free-order reader's state; null when the continuous mapper reads the scan. */
+    val free: FreeOrderFrame? = null,
 )
 
 /** Session-scoped mapper. Frame processing, reset and export belong to the scan's single analyzer executor. */
 internal interface ContinuousScanEngine {
     /** The detector cannot run ([StickerCenterDetector.unavailable]), readable on any thread without starting analysis. */
     val detectorUnavailable: Boolean
+
+    /**
+     * Story 10.40: true when the free-order reader reads the scan; every frame then carries [ContinuousFrame.free], and
+     * the saved calibration is not read.
+     */
+    val freeOrder: Boolean get() = false
 
     /**
      * Story 10.37 E9: [savedCalibration] is the Learner's persisted calibration as of this frame (null: none) and [torchLit]
@@ -147,6 +173,19 @@ internal interface ContinuousFrameTap {
         frameIntervalMs: Long? = null,
         preview: SessionInputRegion? = null,
     )
+
+    /**
+     * Story 10.40: a read frame of the free-order reader, which has no mapper snapshot; the other arguments are those of
+     * [onFrame]. A tap that does not record does nothing.
+     */
+    fun onFreeOrderFrame(
+        frameIndex: Int,
+        observations: List<QuadObservation>,
+        detection: StickerCenterDetection,
+        modelInputFilled: Boolean,
+        frameIntervalMs: Long? = null,
+        preview: SessionInputRegion? = null,
+    ) = Unit
 
     /** A frame the pipeline did not read: no observation, and the mapper was not called. */
     fun onSkippedFrame(frameIndex: Int)

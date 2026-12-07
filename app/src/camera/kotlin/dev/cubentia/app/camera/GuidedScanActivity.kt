@@ -155,6 +155,8 @@ class GuidedScanActivity : ComponentActivity() {
         if (scan.quickScanMode && !scan.calibrationLoaded && scan.engine == null) {
             scan.engineFactory = continuousFactory.orElse(null)?.takeIf { featureFlags.isEnabled(FeatureFlag.QUICK_SCAN) }
             scan.engine = scan.engineFactory?.create()
+            // Story 10.40: the screen opens in the engine's mode, before its first frame.
+            scan.continuous = scan.newContinuousFlow()
             scan.quickStartedAt = ScanDiagnostics.startRun()
             // Story 10.34: one session per Quick Scan screen, kept by the view model across a rotation (debug only).
             if (scan.engine != null && scan.session == null) scan.session = sessionFactory.orElse(null)?.create(scan)
@@ -180,7 +182,10 @@ class GuidedScanActivity : ComponentActivity() {
                 val load = if (scan.calibrationMode) calibrationRepository.load() else calibrationRepository.loadTorchless()
                 scan.saved = (load as? CalibrationLoad.Loaded)?.calibration
                 // The continuous live fallback takes the latest too: its own rule matches the tag to the lit torch.
-                if (scan.quickScanMode) scan.liveSaved = (calibrationRepository.load() as? CalibrationLoad.Loaded)?.calibration
+                // Story 10.40: the free-order reader names colours from the scan itself, so nothing is loaded for it.
+                if (scan.quickScanMode && scan.engine?.freeOrder != true) {
+                    scan.liveSaved = (calibrationRepository.load() as? CalibrationLoad.Loaded)?.calibration
+                }
                 // A saved calibration always wins; otherwise a Quick Check may use the run's start-scan colors (GH #172).
                 if (scan.saved == null) scan.runScan = RunScanColorsExtra.get(intent)
                 val faces = intent.getStringArrayExtra(QuickCheckContract.EXTRA_FACES)
@@ -711,7 +716,11 @@ class GuidedScanActivity : ComponentActivity() {
             val continuous = frame.continuous ?: return
             // Story 10.34: the baseline run times its whole 30 s, so neither a twist nor a completion holds its analysis.
             scan.analysisHeld = scan.session?.locksActions != true &&
-                (continuous.snapshot.twistDetected || continuous.snapshot is ContinuousScanSnapshot.Complete)
+                // Story 10.40: so does a cube the free-order reader accepted.
+                (
+                    continuous.snapshot.twistDetected || continuous.snapshot is ContinuousScanSnapshot.Complete ||
+                        continuous.free?.accepted != null
+                )
             val flash = frameSource.hasFlashUnit()
             ContextCompat.getMainExecutor(this).execute {
                 if (phase == GuidedScanPhase.Continuous && scan.revision == revision && !isFinishing) {
@@ -961,6 +970,10 @@ internal class GuidedScanViewModel :
     var onMapReset: (() -> Unit)? = null
 
     var continuous by mutableStateOf(ContinuousQuickScanFlow())
+
+    /** A new scan's screen state: a free-order one (Story 10.40) when [engine] runs the free-order reader. */
+    fun newContinuousFlow() = ContinuousQuickScanFlow(freeOrder = engine?.freeOrder == true)
+
     val pulses = Channel<ContinuousQuickScanFlow.Pulse>(Channel.UNLIMITED)
 
     @Volatile var revision = 0L
@@ -984,7 +997,7 @@ internal class GuidedScanViewModel :
         busy = true
         revision++
         val token = revision
-        continuous = ContinuousQuickScanFlow()
+        continuous = newContinuousFlow()
         // After busy: a frame the analyzer starts from here on is held.
         onMapReset?.invoke()
         viewModelScope.launch {
@@ -1227,7 +1240,7 @@ internal class GuidedScanViewModel :
                             engine?.reset()
                         }
                         if (quickScanMode) {
-                            continuous = ContinuousQuickScanFlow()
+                            continuous = newContinuousFlow()
                             analysisHeld = false
                             torchOn = false
                         }
@@ -1374,7 +1387,7 @@ internal class GuidedScanViewModel :
         busy = true
         revision++
         val token = revision
-        continuous = ContinuousQuickScanFlow()
+        continuous = newContinuousFlow()
         onMapReset?.invoke()
         viewModelScope.launch {
             withContext(analyzerExecutor.asCoroutineDispatcher()) {
@@ -1405,7 +1418,7 @@ internal class GuidedScanViewModel :
         revision++
         val token = revision
         keptFlow = continuous
-        continuous = ContinuousQuickScanFlow()
+        continuous = newContinuousFlow()
         viewModelScope.launch {
             withContext(analyzerExecutor.asCoroutineDispatcher()) {
                 keptEngine = engine

@@ -16,6 +16,7 @@
   "btn.recognize.start-from-cube": "Start from my cube",
   "btn.solve.quick-scan": "Quick Scan",
   "msg.quick-scan.sides-mapped": "Sides mapped: {n}/6",
+  "msg.quick-scan.sides-seen": "Sides seen: {n}/6",
   "msg.quick-scan.unavailable": "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand.",
   "btn.quick-scan.reset": "Reset",
   "btn.quick-scan.face-by-face": "Scan face by face",
@@ -861,5 +862,7 @@
   "msg.quick-scan.continuous.tilt-remaining-stickers": "Tilt the remaining faces toward the camera ({committed} of 54).",
   "msg.quick-scan.free.turn-all-sides": "Turn the cube to show every side ({count} of 6 seen).",
   "msg.quick-scan.free.show-two-sides": "Tilt the cube so two sides show at once.",
-  "msg.quick-scan.free.all-verified": "All 54 stickers verified."
+  "msg.quick-scan.free.all-verified": "All 54 stickers verified.",
+  "msg.quick-scan.free.still-unsure": "Still not sure. Tap Reset, or scan face by face.",
+  "msg.quick-scan.free.tilt-away-light": "Tilt the cube away from the light."
 }

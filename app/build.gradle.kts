@@ -145,6 +145,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.offline", "true")
     // GH #497: opt-in random delays in the scan route tests (ScanScheduleFuzz); without the property nothing is delayed.
     providers.gradleProperty("cubentia.scheduleFuzzMs").orNull?.let { systemProperty("cubentia.scheduleFuzzMs", it) }
+    // Story 10.40: the debug build's reader override, so BuildConfigFeatureFlagsTest expects what the build was given.
+    providers.gradleProperty("quickScanReader").orNull?.let { systemProperty("cubentia.quickScanReader", it) }
     // 1,600+ Robolectric + Compose UI tests exhaust Gradle's 512m default heap and enter GC/looper hangs on CI.
     maxHeapSize = "1536m"
     forkEvery = 100

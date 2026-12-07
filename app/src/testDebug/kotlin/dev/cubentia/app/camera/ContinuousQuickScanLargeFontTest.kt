@@ -27,6 +27,7 @@ import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
+import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.CaptureQuality
 import dev.cubentia.domain.recognition.Coaching
@@ -271,7 +272,7 @@ class ContinuousQuickScanLargeFontTest {
         val tilting = ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, ContinuousScanCue.TiltAdjacent))
         val states =
             cues.map { ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, it)) } +
-                tilting.copy(framingShown = true) + tilting.copy(moveCloserShown = true)
+                tilting.copy(framingShown = true) + tilting.copy(moveCloserShown = true) + freeOrderStates()
         val state = mutableStateOf(states.first())
         rule.setContent {
             touch = with(LocalDensity.current) { 48.dp.toPx() }
@@ -294,7 +295,7 @@ class ContinuousQuickScanLargeFontTest {
             val cue = strings.resolve(shown.cueText)
             assertNothingScrolls()
             assertTextWhole("quickScan:cue", cue)
-            assertTextWhole("quickScan:count", strings.resolve(ContinuousQuickScanFlow.countText(shown.count)))
+            assertTextWhole("quickScan:count", strings.resolve(shown.countLabel()))
             // A completed scan offers no *Review and Correct*: its Review opens by itself.
             val offered = buttons.filterKeys { it != "quickScan:reviewAndCorrect" || shown.reviewAndCorrectOffered() }
             for ((tag, label) in offered) {
@@ -307,12 +308,23 @@ class ContinuousQuickScanLargeFontTest {
                         "$tag under $cue",
                     )
                 }
-                if (tag != "quickScan:torch") assertEquals("$tag moved under $cue", places.getOrPut(tag) { bounds }, bounds)
+                // Story 10.40: the panel is arranged for the texts of its own mode, so a place is one per mode.
+                val place = if (shown.freeOrder) "free-order $tag" else tag
+                if (tag != "quickScan:torch") assertEquals("$tag moved under $cue", places.getOrPut(place) { bounds }, bounds)
             }
             val cueBounds = rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().boundsInRoot
             val firstRow = rule.onNodeWithTag("quickScan:reset").fetchSemanticsNode().boundsInRoot
             assertTrue("cue $cueBounds above the actions $firstRow", cueBounds.bottom <= firstRow.top + 0.5f)
         }
+    }
+
+    /** Story 10.40: the free-order screen's states: 0, 3 and 6 sides seen, six with "Still not sure", and an accepted cube. */
+    private fun freeOrderStates(): List<ContinuousQuickScanFlow> {
+        fun seen(
+            sides: Int,
+            accepted: CubeState? = null,
+        ) = ContinuousQuickScanFlow(freeOrder = true).next(testFreeFrame(sides, accepted = accepted), 0)
+        return listOf(seen(0), seen(3), seen(6), seen(6).copy(stillUnsure = true), seen(6, accepted = CubeState.SOLVED))
     }
 
     private fun assertNothingScrolls() = rule.onAllNodes(hasScrollAction()).assertCountEquals(0)
@@ -463,6 +475,28 @@ class ContinuousQuickScanLargeFontTest {
         rule.runOnIdle { state.value = ContinuousQuickScanFlow(snapshot = testSnapshot(testHandoff(Face.entries), twist)) }
         rule.onNodeWithTag("quickScan:reviewAndCorrect").assertIsDisplayed()
         assertEquals(shown, others.associateWith(::bounds))
+        // Story 10.40: the free-order states fit the same window: the count, the cue, the tiles (where the net shows) and
+        // each action it offers wholly on the screen.
+        for (free in freeOrderStates()) {
+            rule.runOnIdle { state.value = free }
+            val cue = strings.resolve(free.cueText)
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals(cue)
+            rule.onNodeWithTag("quickScan:count").assertTextEquals(strings.resolve(free.countLabel()))
+            val shownTags =
+                listOf("quickScan:count", "quickScan:cue") + listOfNotNull("quickScan:tiles".takeIf { netShown }) +
+                    listOf("quickScan:reset", "quickScan:faceByFace", "scanEnterColors", "scanClose", "quickScan:torch")
+            for (tag in shownTags) {
+                val shownBounds = assertWhole(rule.onNodeWithTag(tag), "$tag under $cue")
+                assertTrue(
+                    "$tag $shownBounds under $cue",
+                    shownBounds.height > 0f && shownBounds.left >= root.left && shownBounds.top >= root.top,
+                )
+                if (tag !in listOf("quickScan:count", "quickScan:cue", "quickScan:tiles")) {
+                    assertTrue("$tag touch height under $cue", shownBounds.height >= touch - 0.5f)
+                }
+            }
+        }
+        rule.runOnIdle { state.value = ContinuousQuickScanFlow(snapshot = testSnapshot(testHandoff(Face.entries), twist)) }
         if (pairedLastRow == null) return
 
         val faceByFace = bounds("quickScan:faceByFace")

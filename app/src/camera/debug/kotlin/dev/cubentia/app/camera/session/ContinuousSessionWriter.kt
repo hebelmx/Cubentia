@@ -223,6 +223,31 @@ internal class ContinuousSessionWriter(
     ) {
         if (!capturing) return
         lastSnapshot = snapshot
+        stageRead(frameIndex, observations, snapshot, detection, modelInputFilled, frameIntervalMs, preview)
+    }
+
+    /** Story 10.40: the free-order reader's frame: the same `frames.jsonl` line, and no `snapshots.jsonl` line. */
+    override fun onFreeOrderFrame(
+        frameIndex: Int,
+        observations: List<QuadObservation>,
+        detection: StickerCenterDetection,
+        modelInputFilled: Boolean,
+        frameIntervalMs: Long?,
+        preview: SessionInputRegion?,
+    ) {
+        if (!capturing) return
+        stageRead(frameIndex, observations, null, detection, modelInputFilled, frameIntervalMs, preview)
+    }
+
+    private fun stageRead(
+        frameIndex: Int,
+        observations: List<QuadObservation>,
+        snapshot: ContinuousScanSnapshot?,
+        detection: StickerCenterDetection,
+        modelInputFilled: Boolean,
+        frameIntervalMs: Long?,
+        preview: SessionInputRegion?,
+    ) {
         val slot = stage() ?: return
         slot.frameIndex = frameIndex
         slot.skipped = false

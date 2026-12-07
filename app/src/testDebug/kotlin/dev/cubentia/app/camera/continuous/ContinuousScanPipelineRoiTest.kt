@@ -8,6 +8,7 @@ import dev.cubentia.app.camera.YuvPlane
 import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.app.camera.debugview.overlay
 import dev.cubentia.domain.recognition.continuous.Point2D
+import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -388,6 +389,50 @@ class ContinuousScanPipelineRoiTest {
         assertTrue(!isFull(detector.reads[5]), "cropped 2: ROI")
         assertTrue(!isFull(detector.reads[6]), "cropped 3: ROI")
         assertTrue(isFull(detector.reads[7]), "periodic full frame after 3 cropped reads")
+    }
+
+    /** Story 10.40: the free-order reader tracks nothing, so the region read next is that of the faces fitted last. */
+    @Test
+    fun `the free-order reader crops after a frame with fitted faces, reads the periodic full frame, and a full frame after reset`() {
+        val face = facePeaks(originX = 240.0, originY = 160.0, pitch = 40.0)
+        val detector = RegionAwareDetector { _, _ -> face }
+        val pipeline =
+            ContinuousScanPipeline(
+                detector,
+                timings = null,
+                probe = QuickScanDebugProbe(debugView = { false }),
+                fullFrameInterval = 4,
+                freeScan = FreeFaceScan(),
+            )
+        val frame = solidFrame()
+
+        val results = (0..8).map { i -> pipeline.processFrame(i, frame, rotationDegrees = 0, viewWidth = W, viewHeight = H) }
+
+        // Frame 0 (full) fits the face; 3 cropped reads (1, 2, 3), the periodic full frame (4), 3 cropped (5, 6, 7), full (8).
+        val expectedFull = setOf(0, 4, 8)
+        for (i in 0..8) {
+            val read = detector.reads[i]
+            assertNotNull(results[i].free, "frame $i is the free-order reader's")
+            assertEquals(1, results[i].fittedFaces.size, "frame $i fitted faces")
+            assertTrue(results[i].snapshot.trackedQuads.isEmpty(), "frame $i: nothing is tracked")
+            if (i in expectedFull) {
+                assertTrue(isFull(read), "frame $i should read full frame, got $read")
+            } else {
+                assertEquals(read.width, read.height, "frame $i ROI should be square: $read")
+                assertTrue(read.width < W && read.height < H, "frame $i ROI should be smaller than full frame: $read")
+                assertEquals(read.left, results[i].detection.inputOriginX)
+                assertEquals(read.top, results[i].detection.inputOriginY)
+            }
+        }
+
+        // reset() forgets the fitted faces: the next frame reads the full frame, and the one after is cropped again.
+        pipeline.processFrame(9, frame, 0, W, H)
+        assertTrue(!isFull(detector.reads[9]), "frame 9 ROI")
+        pipeline.reset()
+        pipeline.processFrame(10, frame, 0, W, H)
+        assertTrue(isFull(detector.reads[10]), "frame after reset reads full frame")
+        pipeline.processFrame(11, frame, 0, W, H)
+        assertTrue(!isFull(detector.reads[11]), "frame 11 ROI")
     }
 
     private fun <T> assertNotNullAndReturn(value: T?): T {
