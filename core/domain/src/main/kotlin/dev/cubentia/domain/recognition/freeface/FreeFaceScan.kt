@@ -16,7 +16,10 @@ data class FreeFaceStep(
 sealed interface FreeFaceCue {
     fun toText(): Text
 
-    /** Fewer than six sides have been read often enough; [seen] of them have. */
+    /**
+     * The last decode had fewer than six sides read often enough; [seen] is the number of [FreeFaceProgress.sides], so
+     * it can be six when a side seen before has since dropped out of the reads the scan keeps.
+     */
     data class TurnToShowEverySide(
         val seen: Int,
     ) : FreeFaceCue {
@@ -40,8 +43,12 @@ sealed interface FreeFaceCue {
 }
 
 /**
- * How far a [FreeFaceScan] is after its last decode: the [sides] seen (see [FreeFaceDecode.sides]; they are not the
- * result) and the [cue].
+ * How far a [FreeFaceScan] is after its last decode: the [sides] seen and the [cue].
+ *
+ * The sides are tiles for showing progress, not the result. Their number never goes down during a scan and a tile
+ * keeps its place and rotation from one decode to the next; its colors follow the last decode that had the side, and
+ * until six sides are seen they come from a first palette and can be off (see [FreeFaceDecode.sides]). The number is
+ * the most sides any decode had so far, so it can stay at six while the last decode has fewer.
  */
 data class FreeFaceProgress(
     val sides: List<FreeFaceSide>,
@@ -96,6 +103,7 @@ class FreeFaceScan(
     stableDecodes: Int = 4,
 ) {
     private val acceptance = FreeFaceAcceptance(stableDecodes)
+    private val tiles = FreeFaceTiles()
     private var firstTimestampMs: Long? = null
     private var lastDecodeSeconds = NEVER
     private var dirty = false
@@ -132,13 +140,15 @@ class FreeFaceScan(
         lastDecodeSeconds = seconds
         val decode = assembler.decode()
         val accepted = acceptance.accept(decode)
+        tiles.update(decode.sides)
+        val seen = tiles.sides
         val cue =
             when {
-                decode !is FreeFaceDecode.SixFaces -> FreeFaceCue.TurnToShowEverySide(decode.sides.size)
+                decode !is FreeFaceDecode.SixFaces -> FreeFaceCue.TurnToShowEverySide(seen.size)
                 accepted != null -> FreeFaceCue.AllVerified
                 else -> FreeFaceCue.ShowTwoSides
             }
-        progress = FreeFaceProgress(decode.sides, cue)
+        progress = FreeFaceProgress(seen, cue)
         return FreeFaceStep(decode, accepted)
     }
 
@@ -146,6 +156,7 @@ class FreeFaceScan(
     fun reset() {
         assembler.reset()
         acceptance.reset()
+        tiles.reset()
         firstTimestampMs = null
         lastDecodeSeconds = NEVER
         dirty = false

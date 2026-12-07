@@ -55,5 +55,5 @@
   evidence: ManualCubeEditorState.paintAt keeps the selection (approved #249 behaviour) whether or not it filled it; pre-existing.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-39-free-order-face-scan-reader-in-core-domain.md`
-  summary: The sides a free-order scan reports as progress are not stable between decodes; Story 10.40 needs a PO decision on how stable the six tiles and the "Sides seen: N/6" count must be.
-  evidence: On the 56 in-repo recordings up to the first accept (563 decodes) the count dropped 5 times in 4 sessions, centre colours were duplicated before six sides in 64 decodes of 27 sessions, and the centre sequence changed in 119 decodes of 37 sessions. Decodes and accepts are not affected.
+  summary: The side tiles of a free-order scan keep their place and number, but their colours still change between decodes and a face split in two groups can count as two sides; Story 10.40 must show them as provisional.
+  evidence: After `FreeFaceTiles` (2026-12-07) the count no longer drops (0 of 563 decodes on the 56 in-repo recordings, 5 before). On the 33 recordings that finish, a tile's centre colour still changes in 147 of 1,406 tile updates, as the first palette gives way to the named colours and as groups form and dissolve. Decodes and accepts are not affected.

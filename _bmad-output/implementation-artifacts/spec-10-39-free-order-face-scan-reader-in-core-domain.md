@@ -34,6 +34,7 @@ context:
 | Six sides, no single cube | none or several legal cubes, or the two-colour rule holds it back | 6 sides; cue "show two sides at once"; not accepted | N/A |
 | Accepted | exactly one legal cube and the rule passes | 6 sides; cue "all verified"; `CubeState` | N/A |
 | Reset | `reset()` mid-scan | as "Nothing read"; next frame starts a new scan clock and streak | N/A |
+| Sides between decodes (PO decision 2026-12-07, after review) | a later decode has fewer sides, other colours, or the sides in another order | `progress.sides` never gets shorter; a side stays in its tile and rotation; a tile with no side in this decode keeps what it showed; the cue counts the tiles | N/A |
 | Second grouping fails | first grouping has six faces, regrouping with named colours has fewer | touch votes use the first grouping's certain reads (oddity fixed, both languages) | N/A |
 
 </frozen-after-approval>
@@ -72,6 +73,8 @@ context:
 ## Implementation Notes
 
 ## Spec Change Log
+
+- 2026-12-07, after review: the finding "sides are not stable between decodes" (intent gap) went to the owner, who decided "fix it in the reader". Added the matrix row "Sides between decodes" on that instruction and `FreeFaceTiles` (new, internal) behind `FreeFaceScan.progress`; `FreeFaceDecode.sides` stays as each decode gives it. Measured on the 56 in-repo recordings up to the first accept (563 decodes): the count dropped 5 times before, 0 times after. Not fixed, and left in `deferred-work.md`: a tile's colours still change while the reader's colours settle, and a face split in two groups can still count as two sides.
 
 ## Review Triage Log
 
