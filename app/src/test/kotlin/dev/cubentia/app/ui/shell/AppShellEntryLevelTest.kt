@@ -1291,12 +1291,45 @@ class AppShellEntryLevelTest {
     }
 
     @Test
-    fun `with a live Course Lesson no level or practice line shows`() {
+    fun `with a live Course Lesson each level that skips its Stage says it ends it`() {
         openLiveLesson()
         show(welcome = false)
         openPickerFromLearn()
-        rule.onNodeWithTag("entryLevel:twoLook:endsLesson").assertDoesNotExist()
+        listOf("firstTwoLayers", "beginner", "twoLook").forEach {
+            rule.onNodeWithTag("entryLevel:$it:endsLesson").assertTextEquals("Choosing this ends your open lesson.")
+        }
         rule.onNodeWithTag("entryLevel:checkEndsLesson").assertDoesNotExist()
+    }
+
+    private fun openStage(stage: Int) {
+        show(welcome = false)
+        rule.onNodeWithTag("learn:stage:${bundle.stages[stage].id.value}").performScrollTo().performClick()
+        waitForTag("stageDetail")
+    }
+
+    @Test
+    fun `over a live 2-look Lesson a Stage check says it ends it`() {
+        openLiveLesson(SessionKind.TWO_LOOK)
+        openStage(0)
+        rule.onNodeWithTag("stageDetail:skipCheckEnds").assertTextEquals("Starting the check ends your open lesson.")
+    }
+
+    @Test
+    fun `over a live practice a Stage check says it ends it`() {
+        val practice = TwoLookPractice.lessonAt(SCRAMBLE_STATE)
+        onMain {
+            host.restore(bundle)
+            host.dispatch { SessionEvent.PracticeStarted(practice, bundle.tutorConfig, it) }
+        }
+        openStage(0)
+        rule.onNodeWithTag("stageDetail:skipCheckEnds").assertTextEquals("Starting the check ends your open practice.")
+    }
+
+    @Test
+    fun `over a live Course Lesson a Stage check shows no warning`() {
+        openLiveLesson()
+        openStage(0)
+        rule.onNodeWithTag("stageDetail:skipCheckEnds").assertDoesNotExist()
     }
 
     @Test

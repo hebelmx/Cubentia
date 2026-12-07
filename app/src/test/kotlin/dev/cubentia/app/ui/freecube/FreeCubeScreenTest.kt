@@ -39,6 +39,7 @@ import dev.cubentia.app.render.PreviewedMoveKey
 import dev.cubentia.app.render.RenderedFaceLabelsKey
 import dev.cubentia.app.render.RenderedStickersKey
 import dev.cubentia.app.ui.theme.CubentiaTheme
+import dev.cubentia.app.ui.theme.Spacing
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
@@ -62,6 +63,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** AC 1–5 at the screen surface, on the JVM through Robolectric. */
 @RunWith(RobolectricTestRunner::class)
@@ -329,6 +331,19 @@ class FreeCubeScreenTest {
         rule.onNodeWithTag("stage:caption").assertTextEquals("R prime: right face counter-clockwise")
         assertEquals(CubeState.SOLVED, viewModel.history.state)
         assertFalse(viewModel.history.canUndo)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h720dp", fontScale = 2.0f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a long press Move name never shrinks the cube`() {
+        launch()
+        val before = rule.onNodeWithTag("cube3d", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        key(move(Face.R, Turn.COUNTERCLOCKWISE)).performTouchInput { longClick() }
+        rule.waitForIdle()
+        val caption = rule.onNodeWithTag("stage:caption").getUnclippedBoundsInRoot()
+        assertTrue("the name wraps past the reserved line: $caption", caption.bottom - caption.top > Spacing.s5)
+        assertEquals(before, rule.onNodeWithTag("cube3d", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot)
     }
 
     @Test

@@ -40,6 +40,7 @@ import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -235,6 +236,7 @@ class NarrowPortraitWordBreakTest {
                 .action
                 ?.invoke(layouts)
             assertEquals("$tab label lines", 1, layouts.single().lineCount)
+            assertFalse("$tab label is cut off", layouts.single().hasVisualOverflow)
         }
     }
 
@@ -260,13 +262,8 @@ class NarrowPortraitWordBreakTest {
 
     @Test
     @Config(qualifiers = VERY_NARROW_PORTRAIT)
-    fun `at 320 dp the Learn top bar keeps its words whole at 200 percent`() {
-        start(largeType = true)
-        // The tab row is not asserted here: "Library" does not fit a quarter of 320 dp at 200 percent.
-        show { LearnScreen(ready, {}, onFindMyPlace = {}) }
-        assertWholeWords("learn:topBar", "Learn top bar")
-        rule.onNodeWithTag("learn:findMyPlace").assertIsDisplayed()
-    }
+    fun `at 320 dp the Learn top bar and the tab row keep their words whole at 200 percent`() =
+        `the Learn top bar and the tab row keep their words whole at 200 percent`()
 
     @Test fun `at font 1 the trailing items stay beside their titles`() {
         start(largeType = false)

@@ -61,6 +61,7 @@ import dev.cubentia.domain.tutor.ProgressEvent
 import dev.cubentia.domain.tutor.StageProgress
 import dev.cubentia.domain.tutor.StageStatus
 import dev.cubentia.domain.tutor.StageTrendCalculator
+import dev.cubentia.domain.text.Text as ContentText
 
 /**
  * The Learn tab (FR-4, FR-17, FR-20, AD-10, AD-17, UX-DR18): shows the [continueEntry] card when a
@@ -88,6 +89,7 @@ fun LearnScreen(
     onPracticeStage: (StageId) -> Unit = {},
     skipCheckEnabled: Boolean = true,
     onSkipCheck: (StageId) -> Unit = {},
+    skipCheckWarningKey: String? = null,
     solvesCompleted: Int = 0,
     solvesRequired: Int = DEFAULT_MASTERY_SOLVES_REQUIRED,
     reducedHelpSolves: Int = 0,
@@ -176,6 +178,7 @@ fun LearnScreen(
                         onPracticeStage = { onPracticeStage(activeStage.id) },
                         skipCheckEnabled = isSkipCheckEnabled,
                         onSkipCheck = { onSkipCheck(activeStage.id) },
+                        skipCheckWarning = skipCheckWarningKey?.let { catalog.strings.resolve(ContentText(it)) },
                         solvesCompleted = effectiveSolvesCompleted,
                         solvesRequired = effectiveSolvesRequired,
                         reducedHelpSolves = effectiveReducedSolves,
@@ -556,6 +559,7 @@ fun StageDetailScreen(
     onPracticeStage: () -> Unit = {},
     skipCheckEnabled: Boolean = true,
     onSkipCheck: () -> Unit = {},
+    skipCheckWarning: String? = null,
     solvesCompleted: Int = 0,
     solvesRequired: Int = DEFAULT_MASTERY_SOLVES_REQUIRED,
     reducedHelpSolves: Int = 0,
@@ -703,6 +707,15 @@ fun StageDetailScreen(
                             .testTag("stageDetail:skipCheck"),
                 ) {
                     Text(stringResource(R.string.stage_skip_check))
+                }
+                // GH #556: a practice or 2-look Lesson has no Checkpoint, so the check ends it for good.
+                if (skipCheckWarning != null && skipCheckEnabled) {
+                    Text(
+                        text = skipCheckWarning,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.inkSecondary,
+                        modifier = Modifier.testTag("stageDetail:skipCheckEnds"),
+                    )
                 }
             }
         }

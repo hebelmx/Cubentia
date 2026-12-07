@@ -294,6 +294,23 @@ class GuidedScanCloseRouteTest {
             }
         }
 
+    // GH #556: nor does *Close* on that card drop them without asking.
+    @Test fun closeOnTheCameraUnavailableCardAsksBeforeDiscardingTheCapturedFaces() =
+        withMain(Caller.SOLVE) { main ->
+            val started = launch(Caller.SOLVE, main)
+            withScan(started) { scan ->
+                captureFaces(scan, 2)
+                rule.runOnIdle { camera.fail() }
+                rule.waitForIdle()
+                rule.onNodeWithTag("scanClose").performClick()
+                rule.waitForIdle()
+                assertAsking(scan)
+                rule.onNodeWithTag("scan:discard:confirm").performClick()
+                rule.waitForIdle()
+                assertTrue(scan.get().isFinishing)
+            }
+        }
+
     private fun ignoredInTheLastFreeze(leave: (ActivityController<GuidedScanActivity>) -> Unit) =
         withMain(Caller.SOLVE) { main ->
             val started = launch(Caller.SOLVE, main)

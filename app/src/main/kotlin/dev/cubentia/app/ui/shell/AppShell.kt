@@ -46,6 +46,7 @@ import dev.cubentia.app.solver.MethodSolutionCache
 import dev.cubentia.app.solver.SolveDeadline
 import dev.cubentia.app.solver.SolverLoad
 import dev.cubentia.app.solver.SolverSource
+import dev.cubentia.app.ui.components.TabLabel
 import dev.cubentia.app.ui.freecube.FreeCubeScreen
 import dev.cubentia.app.ui.freecube.FreeCubeViewModel
 import dev.cubentia.app.ui.lesson.LessonScreen
@@ -584,6 +585,7 @@ private fun ShellContent(
                         nav.stageAbandoned = null
                     },
                     abandonedSkipCheckStage = nav.stageAbandoned?.let(::StageId),
+                    skipCheckWarningKey = checkEndsKey(session),
                     twoLookProgress =
                         ready?.let {
                             TwoLookMastery.evaluate(
@@ -653,7 +655,7 @@ private fun ShellContent(
                                 selected = nav.tab == item,
                                 onClick = { nav.tab = item },
                                 icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                                label = { Text(stringResource(item.label)) },
+                                label = { TabLabel(stringResource(item.label)) },
                                 modifier = Modifier.testTag("nav:${item.name.lowercase()}"),
                             )
                         }
@@ -675,7 +677,7 @@ private fun ShellContent(
                             selected = nav.tab == item,
                             onClick = { nav.tab = item },
                             icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                            label = { Text(stringResource(item.label)) },
+                            label = { TabLabel(stringResource(item.label)) },
                             modifier = Modifier.testTag("nav:${item.name.lowercase()}"),
                         )
                     }

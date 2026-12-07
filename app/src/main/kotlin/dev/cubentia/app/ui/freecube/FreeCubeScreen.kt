@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
@@ -194,9 +196,33 @@ fun FreeCubeScreen(
                     )
                 }
             }
+        } else if (maxWidth > maxHeight && maxHeight < SHORT_WINDOW_HEIGHT) {
+            // GH #558: a short landscape window too narrow for two panes (small phone, split screen): the page scrolls and
+            // the stage keeps the window's full height, so the cube stays readable instead of sharing a few dp with the controls.
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("freeCube:page")) {
+                if (header != null) {
+                    Column(Modifier.fillMaxWidth(), content = header)
+                }
+                Column(
+                    Modifier.fillMaxWidth().padding(Spacing.s4),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+                ) {
+                    movableStage(
+                        stage,
+                        Modifier.fillMaxWidth().height(
+                            this@BoxWithConstraints.maxHeight.minus(Spacing.s4 * 2).coerceAtLeast(NARROW_STAGE_MIN),
+                        ),
+                    )
+                    movableControls(controls, Modifier.fillMaxWidth())
+                }
+            }
         } else {
+            // GH #558: a header grown by large type scrolls within its share, so it never squeezes the cube away.
+            val headerMax = max(maxHeight / 3, maxHeight - STAGE_MIN - CONTROLS_MIN - Spacing.s4 * 2 - Spacing.s3)
             Column(Modifier.fillMaxSize()) {
-                header?.invoke(this)
+                if (header != null) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = headerMax).verticalScroll(rememberScrollState()), content = header)
+                }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(Spacing.s4)) {
                     // The controls take at most half the height (scrolling when they need more), and never so
                     // much that the stage drops below its minimum, e.g. at 200% font scale (AC2, story 12.1).
@@ -291,32 +317,38 @@ private fun CubeStage(
                 ViewControls(viewModel.renderer)
             }
         }
-        viewModel.renderer.Content(
-            style = LocalRenderStyle.current,
-            onMoveIntent = onMoveIntent,
-            reduceMotion = rememberReduceMotion(),
-            strings = strings,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(Spacing.s2)
-                    .semantics {
-                        isTraversalGroup = true
-                        traversalIndex = 1f
-                    },
-        )
-        Box(Modifier.fillMaxWidth().heightIn(min = Spacing.s5), contentAlignment = Alignment.Center) {
-            if (caption != null) {
-                Text(
-                    text = caption,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.inkPrimary,
-                    modifier =
-                        Modifier
-                            .testTag("stage:caption")
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                )
+        // GH #558: a long Move name at large type floats up over the cube, so it never shrinks the canvas.
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            viewModel.renderer.Content(
+                style = LocalRenderStyle.current,
+                onMoveIntent = onMoveIntent,
+                reduceMotion = rememberReduceMotion(),
+                strings = strings,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(bottom = Spacing.s5)
+                        .padding(Spacing.s2)
+                        .semantics {
+                            isTraversalGroup = true
+                            traversalIndex = 1f
+                        },
+            )
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(min = Spacing.s5), contentAlignment = Alignment.Center) {
+                if (caption != null) {
+                    Text(
+                        text = caption,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.inkPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier =
+                            Modifier
+                                .background(tokens.surfaceStage)
+                                .padding(horizontal = Spacing.s2)
+                                .testTag("stage:caption")
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         }
     }
@@ -416,6 +448,9 @@ private val SHORT_WINDOW_HEIGHT = 480.dp
 
 /** The narrowest window with room for two panes: here the stage's share still fits its toolbar's four 48dp buttons (GH #558). */
 private val SIDE_BY_SIDE_MIN_WIDTH = 440.dp
+
+/** The stage's floor in a narrow short window, where it takes the window's height and the page scrolls. */
+private val NARROW_STAGE_MIN = 200.dp
 
 /** The stage's share of the side-by-side width; wide enough to keep its header on one row at 200% font scale on a phone. */
 private const val STAGE_SHARE = 0.55f
