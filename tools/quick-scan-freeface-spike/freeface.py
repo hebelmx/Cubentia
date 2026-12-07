@@ -119,8 +119,9 @@ class FreeFaceAssembler:
         return p
 
     def _group(self, obs, strong, pal):
-        """Labels every cell with the palette, groups strong reads per face by ring pattern, gives centres colours."""
-        self._sure = {}
+        """Labels every cell with the palette, groups strong reads per face by ring pattern, gives centres colours.
+        The last item returned says which reads have a certain rotation in this grouping."""
+        sure = {}
         dall = cdist(obs[:, :, None, :], pal[None, None])
         lab = dall.argmin(2)
         ring = lab[:, RING]
@@ -155,7 +156,7 @@ class FreeFaceAssembler:
         if len(order) < 6:
             return None
         for i, (ci, k) in list(member.items()):  # which reads have a rotation that is certain (they may vote on touch)
-            self._sure[i] = _rotation(ring[i], clusters[ci]["cons"])[2]
+            sure[i] = _rotation(ring[i], clusters[ci]["cons"])[2]
         cen = np.stack([np.median(dall[[i for i, _ in clusters[ci]["m"][-self.cap:]], 4, :], 0) for ci in order])
         _, face_of = linear_sum_assignment(cen)
         cl_face = {ci: int(face_of[j]) for j, ci in enumerate(order)}
@@ -166,7 +167,7 @@ class FreeFaceAssembler:
             for ci in order:
                 cl_face[ci] = {1: 4, 4: 1}.get(cl_face[ci], cl_face[ci])
             cmed[[1, 4]] = cmed[[4, 1]]
-        return dall, ring, clusters, member, order, cl_face, cmed
+        return dall, ring, clusters, member, order, cl_face, cmed, sure
 
     def decode(self):
         n0 = max(0, len(self.lab) - self.window)
@@ -179,13 +180,13 @@ class FreeFaceAssembler:
         g = self._group(obs, strong, pal)
         if g is None:
             return None
-        dall, ring, clusters, member, order, cl_face, _ = g
         if self.anchor:  # group again with the six named colours: the first palette can merge two colours
-            self._named(obs, clusters, order, cl_face)
+            self._named(obs, g[2], g[4], g[5])
             g2 = self._group(obs, strong, self.protos)
             if g2 is not None:
                 g = g2
-                dall, ring, clusters, member, order, cl_face, _ = g
+        # the certain reads are those of the grouping that is kept
+        dall, ring, clusters, member, order, cl_face, _, self._sure = g
         self.g, self.pal = g, pal  # kept for inspection
         d = np.zeros((6, 9, 6))
         full = np.zeros((6, 9), int)

@@ -31,6 +31,7 @@ python3 evaluate.py out.jsonl <folders with recorded sessions>   # env QMIN=0.3 
 python3 summarize.py out.jsonl              # per session and totals
 python3 resynth.py out.jsonl sim.jsonl 25   # simulated cubes from the real recordings (env NOISE=1.5, DROP=0.5)
 python3 resynth.py --summary sim.jsonl
+python3 export_sim.py scans.jsonl out.jsonl # simulated scans as reads + decodes, for the Kotlin comparison (see below)
 python3 ambiguity.py 200                    # when legality alone cannot fix the rotations
 ```
 
@@ -57,7 +58,8 @@ are not accepted here; six of those recordings stopped within 6 to 9 s.
 A recording with a known cube is replayed as another cube: every read is matched to a face of the true cube, and
 whole sticker streams (all real readings of one sticker) are moved to new places. Quads, timing, two-face frames and
 each sticker's real colour errors are kept. Replaying a recording as its own cube reproduces its real result.
-36 recordings are sources; 25 cubes per family per source.
+36 recordings are sources; 25 cubes per family per source. Measured again on 2026-12-07, after the change to the touch
+votes described under "Kotlin port".
 
 | Cube family | Runs | Accepted | Wrong | Median time |
 |---|---|---|---|---|
@@ -65,13 +67,13 @@ each sticker's real colour errors are kept. Replaying a recording as its own cub
 | Bottom layer done | 900 | 809 | 1 | 8.8 s |
 | Last layer left | 900 | 806 | 0 | 8.8 s |
 | 4 to 6 moves from solved | 900 | 784 | 0 | 8.8 s |
-| 1 to 3 moves from solved | 900 | 746 | 0 | 8.9 s |
-| U and D turns only | 900 | 747 | 0 | 9.3 s |
+| 1 to 3 moves from solved | 900 | 747 | 0 | 8.9 s |
+| U and D turns only | 900 | 747 | 0 | 9.0 s |
 | Half turns only | 900 | 550 | 0 | 11.6 s |
 | Solved | 36 | 26 | 0 | 10.4 s |
 
-Total 1 wrong in 5,275 accepted. Stress: colour errors scaled by 1.5 gives 1 wrong in 854; half the reads dropped
-gives 0 in 853. The first version of this spike gave 38 wrong in 4,962 on the same cubes. What the simulation found
+Total 1 wrong in 5,276 accepted (the table plus 31 of the 36 recordings replayed as their own cube). Stress: colour
+errors scaled by 1.5 gives 1 wrong in 854; half the reads dropped gives 0 in 853. The first version of this spike gave 38 wrong in 4,962 on the same cubes. What the simulation found
 and what fixed it:
 
 - Red and orange (and green and yellow in backlight) merged in the fitted palette, which mirrors the cube; the mirror
@@ -81,17 +83,31 @@ and what fixed it:
 - Correcting up to 2 stickers landed on other legal cubes. Removed; this also removes the costly search.
 - On two-colour patterns a misread pair can still be legal. Covered by the extra rule in step 7.
 
-## Kotlin port (step 2, 2026-12-06)
+## Kotlin port (step 2, 2026-12-06; Story 10.39, 2026-12-07)
 
-`FreeFaceAssembler` (the decode) and `FreeFaceScan` (frame loop and acceptance rule) in
+`FreeFaceAssembler` (the decode) and `FreeFaceScan` (frame loop, acceptance rule, sides seen, cue and reset) in
 `core/domain/src/main/kotlin/dev/cubentia/domain/recognition/freeface/`. No screen, view model or camera code calls
 them. The old mapper is untouched.
 
-- Parity: on all 65 recordings (56 in the repository, 9 outside it) the Kotlin gives the same result as the Python on
-  every one of 1,273 decodes: same frame, same kind, same net, same number of legal cubes, same faces fixed, same
-  accept decision, colour margin equal to 5 decimals. So the real-session table above holds for the Kotlin as is.
+- Parity on recordings: on all 65 recordings (56 in the repository, 9 outside it) the Kotlin gives the same result as
+  the Python on every one of 1,273 decodes: same frame, same kind, same net, same number of legal cubes, same faces
+  fixed, same accept decision, colour margin equal to 5 decimals. So the real-session table above holds for the
+  Kotlin as is.
 - `FreeFaceParityTest` keeps that true in the build for the 56 sessions in the repository, against
   `core/domain/src/test/resources/freeface/python-decodes.jsonl`.
+- Parity on simulated cubes (2026-12-07): 576 simulated scans (36 sources; 2 cubes of each of the seven scrambled
+  families, the solved cube and the recording's own cube per source; 484 accepted) have 6,900 decodes, and the Kotlin
+  differs on 0 of them. `FreeFaceSimulationTest` keeps one scan per cube family in the build
+  (`core/domain/src/test/resources/freeface/simulated-scans.jsonl`, 0.8 MB); the full file is about 78 MB and is not
+  in the repository.
+- Touch votes when the second grouping fails (changed 2026-12-07 in the Python and the Kotlin together). Before, when
+  the second grouping (step 4) found fewer than six faces, the first grouping was kept but none of its strong reads
+  counted as certain, so only weak reads voted. Now the certain reads are those of the grouping that is kept. Effect,
+  re-measured: on the 65 recordings 8 of the 1,273 decodes changed (all without a legal cube, each with more faces
+  fixed) and no accepted scan, cube or time changed, so the real-session table stands. On the 6,372 simulated runs
+  69 changed: one more scan is accepted (5,276, was 5,275), 15 are accepted earlier, the rest differ only in the
+  faces fixed or, on scans that stay refused, in how many cubes fit; wrong accepts stay at 1. The two stress runs keep their counts (11 and 5 runs changed in time or
+  faces fixed).
 - Cost on the PC: about 6 s for all 1,088 decodes of the 56 sessions including reading the files, 5 to 10 ms per
   decode at one decode a second. Not measured on a phone.
 
@@ -104,20 +120,25 @@ python3 export_golden.py ../../core/domain/src/test/resources/freeface/python-de
 python3 export_golden.py /tmp/py.jsonl <root> <session folders, relative to root>
 ./gradlew :core:domain:replayFreeFace --args='/tmp/kt.jsonl <root> <session folders, relative to root>'
 python3 compare_golden.py /tmp/py.jsonl /tmp/kt.jsonl
+# simulated scans: INDEX.jsonl is an evaluate.py output over the recordings (as for resynth.py); 576 scans, a few minutes
+python3 export_sim.py /tmp/sim.jsonl INDEX.jsonl [workers] [scans per family per source, default 2]
+./gradlew :core:domain:compareFreeFaceSimulation --args='/tmp/sim.jsonl'     # prints the differing decodes; 0 expected
+python3 export_sim.py --sample /tmp/sim.jsonl ../../core/domain/src/test/resources/freeface/simulated-scans.jsonl
 ```
 
 The port keeps the Python's arithmetic order and tie-breaks on purpose (first maximum, insertion order of votes,
-seconds as doubles for the decode timer). One oddity is kept too: when the second grouping finds fewer than six
-faces, no strong read counts as certain for the touch votes.
+seconds as doubles for the decode timer). The simulated scans are compared from Lab reads and at the reads where the
+Python decoded, so that comparison covers the decode and the acceptance rule, not the frame loop's timing; the
+recordings cover that.
 
 ## Limits
 
 - The rules were tuned on these 53 recordings and on cubes simulated from 36 of them. The simulation tests new cubes,
   not new lighting, devices, cube brands or ways of holding the cube. Fresh recordings are still needed.
-- Not zero: 1 wrong in 5,275 simulated scans, and 1 in 854 under stress. Both are legal cubes with wrong face rotations.
+- Not zero: 1 wrong in 5,276 simulated scans, and 1 in 854 under stress. Both are legal cubes with wrong face rotations.
 - The 4-in-a-row number in step 7 was chosen on this data (3 in a row left 2 wrong).
 - Legality alone cannot fix face rotations for many nearly solved cubes (`ambiguity.py`); those wait for two-face
-  frames. In the simulation 185 of 6,372 runs ended refused for that reason, 123 of them half-turn patterns.
+  frames. In the simulation 184 of 6,372 runs ended refused for that reason, 122 of them half-turn patterns.
 - The 12 synthetic rendered sessions in the repo do not decode (their tours never show white and yellow frontally).
 - Times are bounded by how the operator moved the cube for the current screen.
 - Starts from recorded face reads, not from pixels: detector, lattice fit and sampler are the app's.

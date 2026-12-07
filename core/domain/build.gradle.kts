@@ -201,6 +201,17 @@ tasks.register<JavaExec>("replayFreeFace") {
     workingDir = rootDir
 }
 
+// Story 10.39: compares the Kotlin free-order face scan with the PC spike on simulated scans. On demand only, never in
+// check (the 576 scans measured are 78 MB and stay outside the repository). Args: SCANS.jsonl, written by
+// tools/quick-scan-freeface-spike/export_sim.py. The Lab entry and the accept rule are internal, hence the test classpath.
+tasks.register<JavaExec>("compareFreeFaceSimulation") {
+    group = "verification"
+    description = "Replays exported simulated scans through the free-order face scan and reports every decode that differs."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("dev.cubentia.domain.recognition.freeface.FreeFaceSimulationKt")
+    workingDir = rootDir
+}
+
 // GH #498: replays the committed real-phone sessions with each mapper deviation switched off. On demand only, never in check.
 // The switches are internal to the main sources, so this runs on the test classpath.
 tasks.register<JavaExec>("reportMapperDeviations") {

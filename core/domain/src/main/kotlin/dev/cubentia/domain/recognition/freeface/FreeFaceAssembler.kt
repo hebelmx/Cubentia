@@ -18,10 +18,29 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sqrt
 
+/**
+ * One side of the cube as the scan has read it: nine colors in row-major order, in the rotation the side was first
+ * seen in. It says nothing about where the side sits on the cube.
+ */
+data class FreeFaceSide(
+    val colors: List<Color>,
+)
+
 /** What one [FreeFaceAssembler.decode] found. */
 sealed interface FreeFaceDecode {
+    /**
+     * The sides this decode found: the groups of reads with enough reads, at most six (the largest), in the order
+     * their first read arrived. They are for showing progress only and are built again on every decode from the reads
+     * still in the window, so between two decodes the count can go down, and a side's colors and its place in the list
+     * can change. Until six sides are seen their colors come from a first palette and can be off, and one face can
+     * appear as two sides; from then on they are the named colors the search uses.
+     */
+    val sides: List<FreeFaceSide>
+
     /** Fewer than six faces have been read often enough. */
-    data object NotEnoughFaces : FreeFaceDecode
+    data class NotEnoughFaces(
+        override val sides: List<FreeFaceSide> = emptyList(),
+    ) : FreeFaceDecode
 
     /** Six faces were read. [support] is the number of reads behind each face (URFDLB), [fixedFaces] how many faces two-face frames oriented. */
     sealed interface SixFaces : FreeFaceDecode {
@@ -37,6 +56,7 @@ sealed interface FreeFaceDecode {
         override val fixedFaces: Int,
         override val support: List<Int>,
         override val colorMargin: Double,
+        override val sides: List<FreeFaceSide>,
     ) : SixFaces
 
     /**
@@ -49,6 +69,7 @@ sealed interface FreeFaceDecode {
         override val fixedFaces: Int,
         override val support: List<Int>,
         override val colorMargin: Double,
+        override val sides: List<FreeFaceSide>,
     ) : SixFaces {
         val facelets: Facelets
             get() = Facelets(net.map { Color.home(Face.entries[FreeFaceTables.COLOR_CHARS.indexOf(it)]) })
@@ -97,7 +118,10 @@ class FreeFaceAssembler(
         val size: Int get() = reads.size
     }
 
-    /** [member]: read index to `cluster * 4 + turns`, in the order reads joined; [order]: the six face clusters, largest first. */
+    /**
+     * [member]: read index to `cluster * 4 + turns`, in the order reads joined; [order]: the face clusters (those with
+     * [minSupport] reads, at most six), largest first; [sure]: the reads whose rotation is certain in this grouping.
+     */
     private class Grouping(
         val ring: Array<IntArray>,
         val clusters: List<Cluster>,
@@ -136,24 +160,60 @@ class FreeFaceAssembler(
         require(cellRgbs.size == CELLS) { "a face read needs $CELLS colors, got ${cellRgbs.size}" }
         val lab = Array(CELLS) { FreeFaceMath.rgbToLab(cellRgbs[it].r, cellRgbs[it].g, cellRgbs[it].b) }
         val corners = DoubleArray(Quad2D.CORNERS * 2) { if (it % 2 == 0) quad.corners[it / 2].x else quad.corners[it / 2].y }
-        reads.addLast(Read(lab, frameIndex, corners, colorOk))
+        addLab(frameIndex, corners, lab, colorOk)
+    }
+
+    /**
+     * [add] for a read whose colors are already CIELAB: [quad] is `x0, y0 .. x3, y3` and [lab] nine `L, a, b` triples.
+     * For the simulated scans of `tools/quick-scan-freeface-spike/export_sim.py`, which are written in Lab.
+     */
+    internal fun addLab(
+        frameIndex: Int,
+        quad: DoubleArray,
+        lab: Array<DoubleArray>,
+        colorOk: Boolean,
+    ) {
+        reads.addLast(Read(lab, frameIndex, quad, colorOk))
         if (reads.size > window) reads.removeFirst()
+    }
+
+    /** Forgets every read. */
+    fun reset() {
+        reads.clear()
     }
 
     fun decode(): FreeFaceDecode {
         val obs: List<Read> = reads
-        if (obs.count { it.strong } < FACES * minSupport) return FreeFaceDecode.NotEnoughFaces
-        val first = group(obs, palette(obs)) ?: return FreeFaceDecode.NotEnoughFaces
+        val strong = obs.count { it.strong }
+        if (strong == 0) return FreeFaceDecode.NotEnoughFaces()
+        val first = group(obs, palette(obs))
+        if (strong < FACES * minSupport || first.order.size < FACES) return FreeFaceDecode.NotEnoughFaces(sidesAsLabelled(first))
         // Group again with the six named colors: the first palette can merge two colors (red with orange).
         val second = group(obs, name(obs, first).prototypes)
-        val grouping = second ?: first
-        // As in the spike: when the second grouping finds no six faces, no strong read counts as certain.
-        val sure = second?.sure ?: HashMap()
-        addWeakReads(obs, grouping, sure)
+        // The certain reads are those of the grouping that is kept.
+        val grouping = if (second.order.size == FACES) second else first
+        addWeakReads(obs, grouping, grouping.sure)
         val naming = name(obs, grouping)
-        val allowed = touchVotes(obs, grouping, naming.faceOf, sure)
-        return search(naming, allowed)
+        val allowed = touchVotes(obs, grouping, naming.faceOf, grouping.sure)
+        return search(naming, allowed, sidesAsNamed(grouping, naming))
     }
+
+    /** The face clusters of [grouping] with the labels of the palette that grouped them, first seen first. */
+    private fun sidesAsLabelled(grouping: Grouping): List<FreeFaceSide> =
+        grouping.order.sorted().map { index ->
+            val cluster = grouping.clusters[index]
+            val labels = IntArray(CELLS) { cluster.center }
+            for (q in 0 until RING_SIZE) labels[RING[q]] = cluster.cons[q]
+            side(labels)
+        }
+
+    /** The six faces of [grouping] with their named colors, first seen first. */
+    private fun sidesAsNamed(
+        grouping: Grouping,
+        naming: Naming,
+    ): List<FreeFaceSide> = grouping.order.sorted().map { side(naming.labels[naming.faceOf.getValue(it)]) }
+
+    private fun side(labels: IntArray): FreeFaceSide = FreeFaceSide(labels.map { Color.home(Face.entries[it]) })
 
     /** Six colors fitted to the strong reads by k-medians from typical phone readings. */
     private fun palette(obs: List<Read>): Array<DoubleArray> {
@@ -181,11 +241,11 @@ class FreeFaceAssembler(
         return palette
     }
 
-    /** Labels every cell with [palette] and groups the strong reads per face; null when fewer than six faces show. */
+    /** Labels every cell with [palette] and groups the strong reads per face. */
     private fun group(
         obs: List<Read>,
         palette: Array<DoubleArray>,
-    ): Grouping? {
+    ): Grouping {
         val label = Array(obs.size) { i -> IntArray(CELLS) { FreeFaceMath.nearest(obs[i].lab[it], palette) } }
         val ring = Array(obs.size) { i -> IntArray(RING_SIZE) { label[i][RING[it]] } }
         val clusters = ArrayList<Cluster>()
@@ -231,7 +291,6 @@ class FreeFaceAssembler(
                 .sortedByDescending { clusters[it].size }
                 .filter { clusters[it].size >= minSupport }
                 .take(FACES)
-        if (order.size < FACES) return null
         val sure = HashMap<Int, Boolean>()
         for ((i, at) in member) sure[i] = rotation(ring[i], clusters[at / TURNS].cons).sure
         return Grouping(ring, clusters, member, order, sure)
@@ -444,6 +503,7 @@ class FreeFaceAssembler(
     private fun search(
         naming: Naming,
         allowed: Map<Int, Set<Int>>,
+        sides: List<FreeFaceSide>,
     ): FreeFaceDecode {
         val turned = Array(FACES) { f -> Array(TURNS) { k -> IntArray(CELLS) { naming.labels[f][ROT[k][it]] } } }
         val options = Array(FACES) { f -> (allowed[f] ?: ALL_TURNS).sorted().toIntArray() }
@@ -462,9 +522,9 @@ class FreeFaceAssembler(
         }
         place(0)
         return if (found.isEmpty()) {
-            FreeFaceDecode.NoLegalCube(allowed.size, naming.support, naming.margin)
+            FreeFaceDecode.NoLegalCube(allowed.size, naming.support, naming.margin, sides)
         } else {
-            FreeFaceDecode.Legal(found.first(), found.size, allowed.size, naming.support, naming.margin)
+            FreeFaceDecode.Legal(found.first(), found.size, allowed.size, naming.support, naming.margin, sides)
         }
     }
 

@@ -35,7 +35,7 @@ object FreeFaceReplay {
         return frames.mapNotNull { frame ->
             val step = scan.onFrame(frame.frameIndex, frame.timestampMs, frame.observations.map { it.toDomain() }) ?: return@mapNotNull null
             when (val decode = step.decode) {
-                FreeFaceDecode.NotEnoughFaces -> {
+                is FreeFaceDecode.NotEnoughFaces -> {
                     Row(frame.frameIndex, "few", 0, 0, false, "", null)
                 }
 

@@ -53,3 +53,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-545-editor-advance-to-unset.md`
   summary: Paint mode can leave the selection on a sticker it just filled, so a plain tap after leaving paint mode repaints it.
   evidence: ManualCubeEditorState.paintAt keeps the selection (approved #249 behaviour) whether or not it filled it; pre-existing.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-39-free-order-face-scan-reader-in-core-domain.md`
+  summary: The sides a free-order scan reports as progress are not stable between decodes; Story 10.40 needs a PO decision on how stable the six tiles and the "Sides seen: N/6" count must be.
+  evidence: On the 56 in-repo recordings up to the first accept (563 decodes) the count dropped 5 times in 4 sessions, centre colours were duplicated before six sides in 64 decodes of 27 sessions, and the centre sequence changed in 119 decodes of 37 sessions. Decodes and accepts are not affected.

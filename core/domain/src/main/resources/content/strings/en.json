@@ -858,5 +858,8 @@
   "msg.quick-scan.continuous.resolve-conflict": "Show the {color, select, white {white} yellow {yellow} green {green} blue {blue} red {red} orange {orange} other {conflicted}} face clearly to resolve a conflict.",
   "msg.quick-scan.continuous.layer-twist": "A layer turned during the scan. Hold the layers steady and scan again.",
   "msg.quick-scan.continuous.all-verified": "All 54 stickers verified.",
-  "msg.quick-scan.continuous.tilt-remaining-stickers": "Tilt the remaining faces toward the camera ({committed} of 54)."
+  "msg.quick-scan.continuous.tilt-remaining-stickers": "Tilt the remaining faces toward the camera ({committed} of 54).",
+  "msg.quick-scan.free.turn-all-sides": "Turn the cube to show every side ({count} of 6 seen).",
+  "msg.quick-scan.free.show-two-sides": "Tilt the cube so two sides show at once.",
+  "msg.quick-scan.free.all-verified": "All 54 stickers verified."
 }

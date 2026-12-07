@@ -54,6 +54,8 @@ def symmetric(net):
 class Source:
     """A recorded session with every read attributed to (face, rotation) of its true cube."""
 
+    keep = False  # export_sim.py: keep the reads fed to the assembler (fed) and every decode (rows)
+
     def __init__(self, d, truth):
         self.dir, self.truth = d, from_str(truth)
         frames = [json.loads(l) for l in open(os.path.join(d, "frames.jsonl"))]
@@ -114,7 +116,7 @@ class Source:
                                            sure_votes=os.environ.get("SURE", "1") == "1",
                                            min_votes=int(os.environ.get("MINVOTES", "3")))
         last_t, dirty, hist = -9.0, False, None
-        self.hist = []
+        self.hist, self.fed, self.rows = [], [], []
         for i, (fi, t, quad, lab, good) in enumerate(self.reads):
             if DROP and rng.random() < DROP:
                 continue
@@ -135,12 +137,16 @@ class Source:
                 lab = np.empty((9, 3))
                 lab[ROTIDX[k]] = new
             asm.lab.append(lab); asm.frame.append(fi); asm.quad.append(np.asarray(quad, float).reshape(4, 2)); asm.colour.append(bool(good))
+            if self.keep:
+                self.fed.append((fi, bool(good), asm.quad[-1], lab))
             dirty = dirty or good
             nxt = self.reads[i + 1][0] if i + 1 < len(self.reads) else None
             if dirty and nxt != fi and t - last_t >= DT:
                 dirty, last_t = False, t
                 res = asm.decode()
                 ok = asm.accept(res)
+                if self.keep:  # (reads fed so far, frame, result, accepted)
+                    self.rows.append((len(asm.lab), fi, res, bool(ok)))
                 if res is not None and res.net is not None:
                     hist = {"t": round(t, 2), "kind": res.kind, "net": res.net, "changed": res.changed,
                             "fixed": res.fixed_faces, "alt": res.alternatives, "lmargin": res.lmargin,
@@ -199,12 +205,8 @@ def summary(path):
               "raw_err", r.get("raw_err"), "faces differ/rotated", r.get("faces_differ"), r.get("faces_rotated"))
 
 
-if __name__ == "__main__":
-    if sys.argv[1] == "--summary":
-        summary(sys.argv[2]); sys.exit()
-    index, out = sys.argv[1], sys.argv[2]
-    per = int(sys.argv[3]) if len(sys.argv) > 3 else 5
-    workers = int(sys.argv[4]) if len(sys.argv) > 4 else os.cpu_count()
+def build_jobs(index, per):
+    """The job list of a run: (session folder, truth, family, moves, seed, real accept time) and the skipped sessions."""
     random.seed(11)
     jobs, skipped = [], []
     index_rows = [r for r in (json.loads(l) for l in open(index)) if "error" not in r and not r["synthetic"]]
@@ -228,6 +230,16 @@ if __name__ == "__main__":
                 jobs.append((r["dir"], truth, fam, gen(), random.randrange(1 << 30), real_t))
     if FAMS:  # filtered after generation, so every job keeps the cube and seed it has in a full run
         jobs = [j for j in jobs if any(x in j[2] for x in FAMS)]
+    return jobs, skipped
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--summary":
+        summary(sys.argv[2]); sys.exit()
+    index, out = sys.argv[1], sys.argv[2]
+    per = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+    workers = int(sys.argv[4]) if len(sys.argv) > 4 else os.cpu_count()
+    jobs, skipped = build_jobs(index, per)
     print("sources", len({j[0] for j in jobs}), "jobs", len(jobs), "skipped", skipped, flush=True)
     with Pool(workers) as pool, open(out, "w") as fh:
         for n, res in enumerate(pool.imap_unordered(job, jobs, chunksize=4)):
