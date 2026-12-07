@@ -1,0 +1,12 @@
+{"frameIndex":18,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":45,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":73,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":100,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":124,"kind":"none","fixedFaces":2,"alternatives":0,"accepted":false,"net":"","colorMargin":-66.00725216164064}
+{"frameIndex":152,"kind":"none","fixedFaces":1,"alternatives":0,"accepted":false,"net":"","colorMargin":-15.04328624002072}
+{"frameIndex":178,"kind":"none","fixedFaces":1,"alternatives":0,"accepted":false,"net":"","colorMargin":-16.666373405461847}
+{"frameIndex":204,"kind":"none","fixedFaces":1,"alternatives":0,"accepted":false,"net":"","colorMargin":-16.699145170731796}
+{"frameIndex":230,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":false,"net":"WYWYWYWYWRORORORORGBGBGBGBGYWYWYWYWYOROROROROBGBGBGBGB","colorMargin":-13.505825178509813}
+{"frameIndex":259,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":false,"net":"WYWYWYWYWRORORORORGBGBGBGBGYWYWYWYWYOROROROROBGBGBGBGB","colorMargin":-13.505825178509813}
+{"frameIndex":283,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":false,"net":"WYWYWYWYWRORORORORGBGBGBGBGYWYWYWYWYOROROROROBGBGBGBGB","colorMargin":-13.505825178509813}
+{"frameIndex":310,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":true,"net":"WYWYWYWYWRORORORORGBGBGBGBGYWYWYWYWYOROROROROBGBGBGBGB","colorMargin":-13.505825178509813}

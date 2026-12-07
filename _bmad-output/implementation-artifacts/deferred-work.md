@@ -61,7 +61,3 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-40-quick-scan-screen-runs-on-the-free-order-reader-debug-build.md`
   summary: When a side seen earlier drops out of the reads the scan keeps, the screen shows "Sides seen: 6/6" with the cue "Turn the cube to show every side (6 of 6 seen)."
   evidence: The tile count never goes down (Story 10.39) while the reader's cue follows the last decode; on the 56 in-repo recordings this happened in 2 of 563 decodes. A fix needs a new text or a change in the reader.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-10-40b-free-order-sessions-record-the-reader-and-its-decodes.md`
-  summary: Tools and tests written for mapper sessions do not look at the manifest's `reader`; Story 10.41 must handle this before a free-order session is committed to `Fixtures/continuous` or `docs/evidence`.
-  evidence: `ContinuousSessionReplay` (and `--refresh-golden`) runs the mapper over any session and reads a missing `snapshots.jsonl` as empty; `tools/quick-scan-freeface-spike/evaluate.py` and `tools/exposure-stats/clip_report.py` open `snapshots.jsonl` unconditionally; `FreeOrderSessionTest` and `ContinuousSessionReplayTest` assume every committed session is a mapper session. Found in review on 2026-12-07; no free-order session is in the repository yet.

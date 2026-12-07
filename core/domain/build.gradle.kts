@@ -201,6 +201,16 @@ tasks.register<JavaExec>("replayFreeFace") {
     workingDir = rootDir
 }
 
+// Story 10.41: scores sessions recorded with the free-order reader against their written scramble and the mapper on the
+// same frames; prints the per-device pass line. On demand only. Args: ROOT TRUTH.json (FreeOrderGate documents the file).
+tasks.register<JavaExec>("scoreFreeOrderSessions") {
+    group = "verification"
+    description = "Scores recorded free-order sessions against a truth file and reports the pass line per device."
+    classpath = evaluation.runtimeClasspath
+    mainClass.set("dev.cubentia.domain.recognition.evaluation.freeface.FreeOrderGateMainKt")
+    workingDir = rootDir
+}
+
 // Story 10.39: compares the Kotlin free-order face scan with the PC spike on simulated scans. On demand only, never in
 // check (the 576 scans measured are 78 MB and stay outside the repository). Args: SCANS.jsonl, written by
 // tools/quick-scan-freeface-spike/export_sim.py. The Lab entry and the accept rule are internal, hence the test classpath.

@@ -1,6 +1,10 @@
 package dev.cubentia.domain.recognition.freeface
 
+import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
+import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.SessionDecode
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
+import dev.cubentia.domain.recognition.continuous.session.readManifest
 import dev.cubentia.domain.recognition.evaluation.freeface.FreeFaceReplay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -12,6 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.math.abs
 
@@ -78,15 +83,48 @@ class FreeFaceParityTest {
         assertEquals(emptyList<String>(), differences)
     }
 
+    /**
+     * What is wrong with a decode file that covers [covered] (paths relative to [root]) for the sessions under [roots]:
+     * every mapper session must be covered, and nothing that is not a recorded session. Story 10.41: a session recorded
+     * with the free-order reader may be covered or not; its own `decodes.jsonl` is its check (`FreeOrderSessionCheck`).
+     */
+    private fun coverageProblems(
+        root: File,
+        roots: List<String>,
+        covered: Set<String>,
+    ): List<String> {
+        val recorded = roots.flatMap { FreeFaceReplay.sessionsUnder(File(root, it)) }
+        val mapper = recorded.filter { ContinuousSessionJson.readManifest(it).reader == SessionReader.CONTINUOUS }
+
+        fun paths(dirs: List<File>) = dirs.map { it.relativeTo(root).invariantSeparatorsPath }.toSet()
+        return (paths(mapper) - covered).map { "not covered: $it" } + (covered - paths(recorded)).map { "not a recorded session: $it" }
+    }
+
     @Test
-    fun `the file covers every recorded session in the repository`() {
-        val recorded =
-            listOf("docs/evidence/quick-scan-2026-12", "Fixtures/continuous")
-                .flatMap { FreeFaceReplay.sessionsUnder(File(repo, it)) }
-                .map { it.relativeTo(repo).invariantSeparatorsPath }
-                .toSet()
-        assertEquals(recorded, sessions.map { it.dir }.toSet())
+    fun `the file covers every recorded mapper session in the repository`() {
+        val roots = listOf("docs/evidence/quick-scan-2026-12", "Fixtures/continuous")
+        assertEquals(emptyList<String>(), coverageProblems(repo, roots, sessions.map { it.dir }.toSet()))
         assertTrue(sessions.sumOf { it.rows.size } > MANY_DECODES)
+    }
+
+    @Test
+    fun `a free-order session among the recordings need not be in the file`(
+        @TempDir temp: File,
+    ) {
+        val source = File(repo, sessions.first { "quick-scan-2026-12" in it.dir }.dir)
+        source.copyRecursively(File(temp, "evidence/a-mapper"))
+        val free = File(temp, "evidence/b-free").also { source.copyRecursively(it) }
+        val manifest = ContinuousSessionJson.readManifest(free).copy(sessionId = "b-free", reader = SessionReader.FREE_ORDER)
+        File(free, ContinuousSessionFormat.MANIFEST).writeText(ContinuousSessionJson.encodeManifest(manifest))
+        File(free, ContinuousSessionFormat.SNAPSHOTS).delete()
+        val roots = listOf("evidence")
+        assertEquals(emptyList<String>(), coverageProblems(temp, roots, setOf("evidence/a-mapper")))
+        assertEquals(emptyList<String>(), coverageProblems(temp, roots, setOf("evidence/a-mapper", "evidence/b-free")))
+        assertEquals(listOf("not covered: evidence/a-mapper"), coverageProblems(temp, roots, setOf("evidence/b-free")))
+        assertEquals(
+            listOf("not a recorded session: evidence/gone"),
+            coverageProblems(temp, roots, setOf("evidence/a-mapper", "evidence/gone")),
+        )
     }
 
     @Test

@@ -131,6 +131,42 @@ seconds as doubles for the decode timer). The simulated scans are compared from 
 Python decoded, so that comparison covers the decode and the acceptance rule, not the frame loop's timing; the
 recordings cover that.
 
+## Scoring device recordings of the free-order reader (Story 10.41)
+
+Sessions recorded on a device with the free-order reader (manifest `"reader": "free-order"`, `decodes.jsonl` instead
+of `snapshots.jsonl`) are scored against the scramble written down for each scan, from the repository root:
+
+```sh
+./gradlew :core:domain:scoreFreeOrderSessions --args='ROOT TRUTH.json'   # exit 1 when the gate fails
+```
+
+`ROOT` is searched for sessions at any depth. `TRUTH.json` has one entry per session id:
+
+```json
+{
+  "sessions": {
+    "20261207-114726-lenovo-tb128xu": { "scramble": "R F L U R F", "tags": ["new-lighting"] },
+    "20261207-120001-sm-s721u1": { "scramble": "R U", "turn": "F'", "tags": ["near-solved", "layer-turned"], "note": "free text" }
+  }
+}
+```
+
+- `scramble`: face turns only (`U D L R F B`, plain, `'` or `2`), applied to the solved cube held white on top and
+  green in front; empty for the solved cube. Wide moves, slice moves and rotations are refused.
+- `turn`: for a scan with a layer turned during the scan, the one face turn made. The truth is then the cube before
+  or after that turn. Such an entry also carries the tag `layer-turned`.
+- `tags`: any of `near-solved`, `new-lighting`, `new-brand`, `layer-turned`. `note` is free text.
+
+The report (Markdown on stdout) has a table per device (scans, accepted, wrong accepted, median and range of the time
+to accept, what the current mapper does offline with the same frames, pass or fail), a row per session, and the list
+of unscorable sessions (no truth entry, `defective`, a mapper session, no `decodes.jsonl`) with the reason. Pass line
+per device: 0 wrong accepted scans, more scans accepted than the mapper finishes, median time to accept under 15 s;
+layer-turned scans have their own row and count only in the wrong accepted scans. An entry that does not parse fails
+the run. The details are in the KDoc of `FreeOrderGate`.
+
+`evaluate.py` skips such sessions with a message: without `snapshots.jsonl` there is no result of the current back end
+to compare with.
+
 ## Limits
 
 - The rules were tuned on these 53 recordings and on cubes simulated from 36 of them. The simulation tests new cubes,

@@ -60,22 +60,56 @@ class FreeOrderSessionTest {
         )
     }
 
+    /**
+     * What holds for every session of [sessions], by the reader in its manifest: a mapper session encodes without a
+     * reader, has no decodes and is not checkable; a free-order session encodes its reader and, when it has decodes,
+     * replays to them or says why it cannot be compared. Returns the number of sessions of each reader.
+     */
+    private fun assertReadByTheirReader(sessions: List<File>): Map<SessionReader, Int> {
+        for (dir in sessions) {
+            val read = ContinuousSessionJson.readManifest(dir)
+            val text = ContinuousSessionJson.encodeManifest(read)
+            val check = FreeFaceReplay.check(dir)
+            when (read.reader) {
+                SessionReader.CONTINUOUS -> {
+                    assertFalse(text.contains("reader"), dir.path)
+                    assertNull(ContinuousSessionJson.readDecodes(dir), dir.path)
+                    // A session without decodes is not checkable, which is not a difference.
+                    assertEquals(FreeOrderSessionCheck.Result.NotCheckable("no decodes.jsonl"), check, dir.path)
+                }
+
+                SessionReader.FREE_ORDER -> {
+                    assertTrue(text.contains("\"reader\": \"free-order\""), dir.path)
+                    assertFalse(File(dir, ContinuousSessionFormat.SNAPSHOTS).exists(), dir.path)
+                    if (check is FreeOrderSessionCheck.Result.Compared) assertEquals(emptyList<String>(), check.differences, dir.path)
+                }
+            }
+        }
+        return sessions.groupingBy { ContinuousSessionJson.readManifest(it).reader }.eachCount()
+    }
+
     @Test
-    fun `every session in the repository reads as a mapper session and encodes without a reader`() {
+    fun `every session in the repository reads by the reader in its manifest`() {
         val sessions =
             listOf(
                 "docs/evidence/quick-scan-2026-12",
                 "Fixtures/continuous",
             ).flatMap { FreeFaceReplay.sessionsUnder(File(repo, it)) }
         assertTrue(sessions.size > MANY_SESSIONS)
-        for (dir in sessions) {
-            val read = ContinuousSessionJson.readManifest(dir)
-            assertEquals(SessionReader.CONTINUOUS, read.reader, dir.path)
-            assertFalse(ContinuousSessionJson.encodeManifest(read).contains("reader"), dir.path)
-            assertNull(ContinuousSessionJson.readDecodes(dir), dir.path)
-            // A session without decodes is not checkable, which is not a difference.
-            assertEquals(FreeOrderSessionCheck.Result.NotCheckable("no decodes.jsonl"), FreeFaceReplay.check(dir), dir.path)
-        }
+        // Story 10.41: free-order sessions may be among them; the mapper sessions recorded before stay as they were.
+        assertTrue(assertReadByTheirReader(sessions).getOrDefault(SessionReader.CONTINUOUS, 0) > MANY_SESSIONS)
+    }
+
+    @Test
+    fun `the same holds with free-order sessions among the mapper sessions`() {
+        lenovo.copyRecursively(File(temp, "evidence/mapper/a-mapper"))
+        File(temp, "evidence/free-order").mkdirs()
+        session("evidence/free-order/b-free")
+        session("evidence/free-order/c-free-no-decodes", decodes = null)
+        session("evidence/free-order/d-free-skips", captureSkips = 2)
+        val sessions = FreeFaceReplay.sessionsUnder(File(temp, "evidence"))
+        assertEquals(4, sessions.size)
+        assertEquals(mapOf(SessionReader.CONTINUOUS to 1, SessionReader.FREE_ORDER to 3), assertReadByTheirReader(sessions))
     }
 
     @Test

@@ -8,6 +8,7 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.SyntheticSessionGenerator
 import dev.cubentia.domain.recognition.continuous.session.readFrames
@@ -38,7 +39,8 @@ class ContinuousSessionReplayTest {
 
     @Test
     fun `every checked-in session replays its recorded snapshots and cues exactly`() {
-        val sessions = ContinuousSessionReplay.sessionsUnder(root)
+        // Story 10.41: only mapper sessions have recorded snapshots; one read by the free-order reader is left out.
+        val sessions = ContinuousSessionReplay.select(ContinuousSessionReplay.sessionsUnder(root)).mapper
         assertTrue(
             sessions.map { it.name }.containsAll(listOf(SyntheticSessionGenerator.COMPLETE_ID, SyntheticSessionGenerator.PARTIAL_ID)),
         )
@@ -47,6 +49,53 @@ class ContinuousSessionReplayTest {
             assertEquals(emptyList<ContinuousSessionReplay.FrameDiff>(), report.diffs, dir.name)
             assertEquals(ContinuousSessionReplay.STARTING_STAGE, report.startingStage)
         }
+    }
+
+    /** A copy of the partial session as the free-order reader records one: its reader in the manifest, no snapshots. */
+    private fun freeOrderSession(name: String): File {
+        val copy = File(temp, name).also { session(SyntheticSessionGenerator.PARTIAL_ID).copyRecursively(it) }
+        File(copy, ContinuousSessionFormat.SNAPSHOTS).delete()
+        val manifest = ContinuousSessionJson.readManifest(copy).copy(sessionId = name, reader = SessionReader.FREE_ORDER)
+        File(copy, ContinuousSessionFormat.MANIFEST).writeText(ContinuousSessionJson.encodeManifest(manifest))
+        return copy
+    }
+
+    @Test
+    fun `a free-order session among the sessions is skipped by the golden comparison and named in the report`() {
+        session(SyntheticSessionGenerator.COMPLETE_ID).copyRecursively(File(temp, "a-mapper"))
+        val free = freeOrderSession("b-free-order")
+        val selection = ContinuousSessionReplay.select(ContinuousSessionReplay.sessionsUnder(temp))
+        assertEquals(listOf("a-mapper"), selection.mapper.map { it.name })
+        assertEquals(
+            listOf(ContinuousSessionReplay.Skipped("b-free-order", free, ContinuousSessionReplay.FREE_ORDER_SKIPPED)),
+            selection.skipped,
+        )
+        // The comparison the task and the golden test make holds with the free-order session present.
+        val reports = selection.mapper.map { ContinuousSessionReplay.replay(it) }
+        assertTrue(reports.all { it.diffs.isEmpty() })
+        val text = ContinuousSessionReplay.markdown(reports, selection.skipped)
+        assertTrue("## Skipped sessions" in text, text)
+        assertTrue("- b-free-order: skipped, read by the free-order reader" in text, text)
+        assertFalse("## b-free-order" in text, text)
+        // Unguarded, the mapper replay of such a session differs from snapshots it never had.
+        assertTrue(ContinuousSessionReplay.replay(free).diffs.isNotEmpty())
+        // Only free-order sessions: nothing to compare, which the report says.
+        val only = ContinuousSessionReplay.select(listOf(free))
+        assertTrue(only.mapper.isEmpty())
+        assertTrue("No mapper session found." in ContinuousSessionReplay.markdown(emptyList(), only.skipped))
+    }
+
+    @Test
+    fun `refresh golden refuses a free-order session and writes nothing into it`() {
+        val free = freeOrderSession("free-order-golden")
+        val manifest = File(free, ContinuousSessionFormat.MANIFEST).readText()
+        val refused =
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+                ContinuousSessionReplay.refreshGolden(free, "a".repeat(40))
+            }
+        assertTrue("free-order reader" in refused.message.orEmpty(), refused.message)
+        assertFalse(File(free, ContinuousSessionFormat.SNAPSHOTS).exists())
+        assertEquals(manifest, File(free, ContinuousSessionFormat.MANIFEST).readText())
     }
 
     @Test
