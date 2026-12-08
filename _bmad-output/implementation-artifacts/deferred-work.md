@@ -91,6 +91,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
   summary: The Quick Scan screen keeps the place of *Review and Correct* as an invisible, disabled button (not drawn, not tappable, no TalkBack node), so the tiles and the other actions sit where they sat before; `btn.quick-scan.review-and-correct` stays in `en.json` because that place is sized by its label.
   evidence: The free-order screen already had the hidden button taking its place (Story 10.40). Removing the place moves the tiles and buttons on screen, which Story 10.42 may not decide: it needs a product-owner call and new layout and large-font evidence.
+  closed: 2026-12-08, done by product-owner order. The place and its label measuring are removed from `ContinuousQuickScanScreen` and `btn.quick-scan.review-and-correct` from `en.json`; the screen has three actions (Reset, Scan face by face, Enter colors instead), pinned by `ContinuousQuickScanScreenTest` and `ContinuousQuickScanLargeFontTest`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
   summary: The debug timing lines (`quickScan timing`) keep a `mapMs=` field that is now always `-`.
   evidence: `evaluateQuickScan` (`QuickScanMeasurement`) parses the fixed field order and older logs have a value there; dropping the field needs the parser and its fixture changed together.

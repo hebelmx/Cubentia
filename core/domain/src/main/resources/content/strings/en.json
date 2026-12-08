@@ -19,7 +19,6 @@
   "msg.quick-scan.unavailable": "Quick Scan isn't available right now. You can scan face by face or enter your cube's colors by hand.",
   "btn.quick-scan.reset": "Reset",
   "btn.quick-scan.face-by-face": "Scan face by face",
-  "btn.quick-scan.review-and-correct": "Review and Correct",
   "btn.quick-scan.torch-on": "Torch on",
   "btn.quick-scan.torch-off": "Torch off",
   "msg.placement.save-failed": "Could not save your progress. Try again.",

@@ -56,21 +56,21 @@ class ContinuousQuickScanLargeFontTest {
 
     /**
      * The medium width class in portrait (the Lenovo; AD-17, GH #415): stacked like a phone, the preview on top at full
-     * width and never taller than wide, the four actions stacked below.
+     * width and never taller than wide, the three actions stacked below.
      */
     @Test
     @Config(qualifiers = "w600dp-h960dp-port", fontScale = 2.0f)
-    fun tabletAtDoubleFont() = fits(pairedLastRow = false)
+    fun tabletAtDoubleFont() = fits(pairedFirstRow = false)
 
     /** GH #415: a squarish portrait window (height = width) stacks too, with a camera pane no taller than wide. */
     @Test
     @Config(qualifiers = "w800dp-h800dp", fontScale = 1f)
-    fun squarishPortraitWindow() = fits(pairedLastRow = false)
+    fun squarishPortraitWindow() = fits(pairedFirstRow = false)
 
     /** GH #415: a narrow portrait window (300×1000 dp, taller than any phone) stacks with a pane no taller than wide. */
     @Test
     @Config(qualifiers = "w300dp-h1000dp-port", fontScale = 1f)
-    fun narrowPortraitWindow() = fits(pairedLastRow = false)
+    fun narrowPortraitWindow() = fits(pairedFirstRow = false)
 
     /**
      * GH #415: the stacked pane's height rule. Ordinary phones keep 0.34 × the window height; no portrait window, however
@@ -92,7 +92,7 @@ class ContinuousQuickScanLargeFontTest {
      */
     @Test
     @Config(qualifiers = "w300dp-h300dp", fontScale = 1f)
-    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, tilesShown = false)
+    fun smallSquarePortraitWindow() = fits(pairedFirstRow = true, tilesShown = false)
 
     /**
      * GH #415 (PO 2026-11-28): the preview's height never depends on the cue shown. In a height-constrained portrait
@@ -205,7 +205,7 @@ class ContinuousQuickScanLargeFontTest {
     /** Just under the medium width class a portrait window still stacks the preview above the panel. */
     @Test
     @Config(qualifiers = "w599dp-h960dp-port", fontScale = 2.0f)
-    fun portraitJustUnderTheMediumWidthAtDoubleFont() = fits(pairedLastRow = false)
+    fun portraitJustUnderTheMediumWidthAtDoubleFont() = fits(pairedFirstRow = false)
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-port", fontScale = 1f)
@@ -219,12 +219,12 @@ class ContinuousQuickScanLargeFontTest {
     /** GH #415 fit matrix: the narrow portrait window (300×1000 dp) at 200% font. */
     @Test
     @Config(qualifiers = "w300dp-h1000dp-port", fontScale = 2.0f)
-    fun narrowPortraitWindowAtDoubleFont() = fits(pairedLastRow = false)
+    fun narrowPortraitWindowAtDoubleFont() = fits(pairedFirstRow = false)
 
     /** GH #415 fit matrix: the squarish window (800×800 dp) at 200% font. */
     @Test
     @Config(qualifiers = "w800dp-h800dp", fontScale = 2.0f)
-    fun squarishPortraitWindowAtDoubleFont() = fits(pairedLastRow = false)
+    fun squarishPortraitWindowAtDoubleFont() = fits(pairedFirstRow = false)
 
     @Test
     @Config(qualifiers = "w960dp-h600dp-land")
@@ -233,7 +233,7 @@ class ContinuousQuickScanLargeFontTest {
     /** A landscape phone (narrower than 600 dp tall): preview left, panel right, as in every landscape window. */
     @Test
     @Config(qualifiers = "w640dp-h360dp-land", fontScale = 1f)
-    fun landscapePhone() = fits(twoPane = true, pairedLastRow = true)
+    fun landscapePhone() = fits(twoPane = true, pairedFirstRow = false)
 
     /** GH #499: the compact landscape phone at 200% font: every control is on the screen at once. */
     @Test
@@ -262,7 +262,7 @@ class ContinuousQuickScanLargeFontTest {
     /**
      * Under every cue the line can show: nothing scrolls, and *Close*, the torch, the count, the cue and each action are
      * wholly on the screen, no text cut off or broken inside a word, each button at its touch height and in the same
-     * place under every cue, with the place of *Review and Correct* kept empty among them.
+     * place under every cue, with no place left for *Review and Correct* among them.
      */
     private fun everyControlFitsWithoutScrolling() {
         var touch = 0f
@@ -301,8 +301,7 @@ class ContinuousQuickScanLargeFontTest {
                 }
                 if (tag != "quickScan:torch") assertEquals("$tag moved under $cue", places.getOrPut(tag) { bounds }, bounds)
             }
-            val place = assertThePlaceOfReviewAndCorrectIsKept(paired = null, touch, "under $cue")
-            assertEquals("the place of Review and Correct moved under $cue", places.getOrPut("place") { place }, place)
+            assertTheThreeActionsLeaveNoPlaceForReviewAndCorrect(paired = null, touch, "under $cue")
             val cueBounds = rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().boundsInRoot
             val firstRow = rule.onNodeWithTag("quickScan:reset").fetchSemanticsNode().boundsInRoot
             assertTrue("cue $cueBounds above the actions $firstRow", cueBounds.bottom <= firstRow.top + 0.5f)
@@ -332,52 +331,50 @@ class ContinuousQuickScanLargeFontTest {
     }
 
     /**
-     * Story 10.42: *Review and Correct* is no node of the tree the tests and TalkBack read, and its invisible place stays
-     * where it was: [paired] beside *Enter colors instead*, on its left in the last row; else a row of its own between
-     * *Scan face by face* and *Enter colors instead*; null accepts either. The place is found by its label, which only
-     * the unmerged tree still holds, and is wholly on the screen at a touch target's height ([touch] px). Returns it.
+     * *Review and Correct* is gone (Story 10.42), place and all: no node or label of it in either tree, and *Reset*,
+     * *Scan face by face* and *Enter colors instead* are set with no room for a fourth action among them. [paired]:
+     * *Reset* beside *Scan face by face* and *Enter colors instead* alone in the row below, at that row's full width;
+     * else the three stacked, one per row, equally wide; null accepts either. ([touch]: 48 dp in px.)
      */
-    private fun assertThePlaceOfReviewAndCorrectIsKept(
+    private fun assertTheThreeActionsLeaveNoPlaceForReviewAndCorrect(
         paired: Boolean?,
         touch: Float,
         what: String,
-    ): Rect {
+    ) {
         rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
         rule.onNodeWithTag("quickScan:reviewAndCorrect", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("Review and Correct").assertDoesNotExist()
-        val label = rule.onNodeWithText("Review and Correct", useUnmergedTree = true).fetchSemanticsNode()
-        val button = checkNotNull(label.parent) { "$what: the label of the place has no button" }
-        val review = button.boundsInRoot
+        rule.onNodeWithText("Review and Correct", useUnmergedTree = true).assertDoesNotExist()
 
         fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val reset = bounds("quickScan:reset")
         val faceByFace = bounds("quickScan:faceByFace")
         val enterColors = bounds("scanEnterColors")
-        val where = "$what: faceByFace $faceByFace, the place $review, enterColors $enterColors"
-        assertTrue(
-            "$where, root $root, measured ${button.size}",
-            root.contains(review.topLeft) && review.right <= root.right && review.bottom <= root.bottom &&
-                review.width >= button.size.width - 0.5f && review.height >= button.size.height - 0.5f &&
-                review.height >= touch - 0.5f,
-        )
-        assertTrue(where, review.top >= faceByFace.bottom && enterColors.top >= faceByFace.bottom)
-        // One row: the place on the left, *Enter colors instead* on the right, not overlapping.
+        val where = "$what: reset $reset, faceByFace $faceByFace, enterColors $enterColors"
+        val actions = listOf(reset, faceByFace, enterColors)
+        assertTrue(where, actions.none { one -> actions.any { it !== one && it.overlaps(one) } })
+        // *Enter colors instead* is the last row, alone, as wide as what is above it, with no empty row before it.
+        assertTrue(where, enterColors.top >= faceByFace.bottom && enterColors.top >= reset.bottom)
+        assertTrue(where, enterColors.top - faceByFace.bottom < touch)
+        assertTrue(where, enterColors.left == reset.left && enterColors.right == faceByFace.right)
+        // One row: *Reset* on the left, *Scan face by face* on the right.
         val beside =
-            review.top < enterColors.bottom && enterColors.top < review.bottom &&
-                review.right <= enterColors.left && review.width > 0f && enterColors.width > 0f
-        // A row of its own, as wide as *Scan face by face*, above *Enter colors instead*.
-        val above = enterColors.top >= review.bottom && review.left == faceByFace.left && review.right == faceByFace.right
+            reset.top < faceByFace.bottom && faceByFace.top < reset.bottom &&
+                reset.right <= faceByFace.left && reset.width > 0f && faceByFace.width > 0f
+        // One per row: *Scan face by face* right under *Reset*, equally wide.
+        val stacked =
+            faceByFace.top >= reset.bottom && faceByFace.top - reset.bottom < touch &&
+                faceByFace.left == reset.left && faceByFace.right == reset.right
         assertTrue(
             where,
             if (paired == null) {
-                beside != above
+                beside != stacked
             } else if (paired) {
-                beside && !above
+                beside && !stacked
             } else {
-                above && !beside
+                stacked && !beside
             },
         )
-        return review
     }
 
     private fun assertNothingScrolls() = rule.onAllNodes(hasScrollAction()).assertCountEquals(0)
@@ -423,21 +420,21 @@ class ContinuousQuickScanLargeFontTest {
         }
     }
 
-    /** Exactly at the 480 dp switch the panel is not short yet: the four actions stay stacked. */
+    /** At 480 dp high (the lower bound of the medium height class) the side panel has room: the three actions stay stacked. */
     @Test
     @Config(qualifiers = "w800dp-h480dp-land", fontScale = 1f)
-    fun landscapeAtTheShortPanelSwitch() = fits(twoPane = true, pairedLastRow = false)
+    fun landscapeAtTheMediumHeightBound() = fits(twoPane = true, pairedFirstRow = false)
 
     /**
      * [twoPane]: whether the panel sits right of the preview (any landscape window) or below it (any portrait window,
-     * GH #415; then the preview is never taller than wide). [pairedLastRow]: whether the place of *Review and Correct*
-     * shares the last row with *Enter colors instead* (the short landscape panel) or is a row above it (every other
-     * layout); null leaves the arrangement unchecked. [tilesShown]: false only where the window leaves the tiles no room
+     * GH #415; then the preview is never taller than wide). [pairedFirstRow]: whether *Reset* shares the first row with
+     * *Scan face by face*, *Enter colors instead* alone below them (a window too low for three rows), or the three are
+     * stacked one per row; null accepts either. [tilesShown]: false only where the window leaves the tiles no room
      * (GH #415, 300×300 dp).
      */
     private fun fits(
         twoPane: Boolean = false,
-        pairedLastRow: Boolean? = null,
+        pairedFirstRow: Boolean? = null,
         tilesShown: Boolean = true,
     ) {
         var touch = 0f
@@ -462,8 +459,8 @@ class ContinuousQuickScanLargeFontTest {
         val buttons = listOf("quickScan:reset", "quickScan:faceByFace", "scanEnterColors")
         val tags = listOf("quickScan:count", "quickScan:cue") + listOfNotNull("quickScan:tiles".takeIf { tilesShown }) + buttons
         var places: Map<String, Rect>? = null
-        // Under every state of the scan the window fits the same way: the invisible place of *Review and Correct* and
-        // the cue line's kept height leave the preview and every action where they are.
+        // Under every state of the scan the window fits the same way: the cue line's kept height leaves the preview and
+        // every action where they are.
         for (shown in states) {
             rule.runOnIdle { state.value = shown }
             val cue = strings.resolve(shown.cueText)
@@ -531,11 +528,10 @@ class ContinuousQuickScanLargeFontTest {
                 "scanClose ${bounds("scanClose")}, torch ${bounds("quickScan:torch")}",
                 bounds("scanClose").right <= bounds("quickScan:torch").left,
             )
-            // Story 10.42: the place *Review and Correct* took is still there, empty, in the arrangement of this window.
-            val place = assertThePlaceOfReviewAndCorrectIsKept(pairedLastRow, touch, "under $cue")
-            assertTrue("the place $place, camera $camera", if (twoPane) place.left >= camera.right else place.top >= camera.bottom)
-            // Nothing moves from one state to the next: the preview, each action and the place keep their place.
-            val here = (buttons + "scanViewfinder").associateWith(::bounds) + ("place" to place)
+            // No place is left for *Review and Correct*: the three actions in the arrangement of this window.
+            assertTheThreeActionsLeaveNoPlaceForReviewAndCorrect(pairedFirstRow, touch, "under $cue")
+            // Nothing moves from one state to the next: the preview and each action keep their place.
+            val here = (buttons + "scanViewfinder").associateWith(::bounds)
             assertEquals("under $cue", places ?: here, here)
             places = here
         }

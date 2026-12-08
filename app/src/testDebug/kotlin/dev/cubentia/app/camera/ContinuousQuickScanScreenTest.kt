@@ -257,11 +257,12 @@ class ContinuousQuickScanScreenTest {
     }
 
     /**
-     * Story 10.42: *Review and Correct* went with the continuous mapper, and its place stays: under every state of the
-     * scan it is no node and no button (a tap there does nothing), and *Reset*, *Scan face by face* and *Enter colors
-     * instead* are where they always were, so a tap aimed at one of them never lands on another.
+     * *Review and Correct* went with the continuous mapper (Story 10.42) and its place went after it: under every state
+     * of the scan it is no node of either tree, and *Reset*, *Scan face by face* and *Enter colors instead* are the only
+     * actions, in that order, with no room for a fourth among them. [paired]: *Reset* sits beside *Scan face by face* and
+     * *Enter colors instead* takes the row below alone at its full width; else the three are stacked, one per row.
      */
-    private fun thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut(paired: Boolean) {
+    private fun theThreeActionsLeaveNoPlaceForReviewAndCorrect(paired: Boolean) {
         val state = mutableStateOf(ContinuousQuickScanFlow())
         val taps = mutableListOf<String>()
         rule.setContent {
@@ -280,7 +281,7 @@ class ContinuousQuickScanScreenTest {
             }
         }
 
-        fun others() =
+        fun actions() =
             listOf("quickScan:reset", "quickScan:faceByFace", "scanEnterColors").associateWith {
                 rule
                     .onNodeWithTag(it)
@@ -288,31 +289,37 @@ class ContinuousQuickScanScreenTest {
                     .fetchSemanticsNode()
                     .boundsInRoot
             }
-        val first = others()
-        val faceByFace = first.getValue("quickScan:faceByFace")
-        val enterColors = first.getValue("scanEnterColors")
-        val touch = with(rule.density) { 48.dp.toPx() }
 
-        // The place is no node of the tree the tests and TalkBack read; only the unmerged tree still holds its label.
-        fun place(): Rect {
+        // Neither the tree the tests and TalkBack read nor the unmerged one holds the action or its label.
+        fun assertNoReviewAndCorrect() {
             rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
             rule.onNodeWithTag("quickScan:reviewAndCorrect", useUnmergedTree = true).assertDoesNotExist()
             rule.onNodeWithText("Review and Correct").assertDoesNotExist()
-            val label = rule.onNodeWithText("Review and Correct", useUnmergedTree = true).fetchSemanticsNode()
-            return checkNotNull(label.parent).boundsInRoot
+            rule.onNodeWithText("Review and Correct", useUnmergedTree = true).assertDoesNotExist()
         }
-        // A row of its own between *Scan face by face* and *Enter colors instead*, or (the short landscape panel) the
-        // left of the last row, beside *Enter colors instead*. A touch target's height either way.
-        val place = place()
-        val where = "the place $place among $first"
-        assertTrue(where, place.height >= touch - 0.5f && place.width >= touch - 0.5f)
-        assertTrue(where, place.top >= faceByFace.bottom && enterColors.top >= faceByFace.bottom)
+        val first = actions()
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val reset = first.getValue("quickScan:reset")
+        val faceByFace = first.getValue("quickScan:faceByFace")
+        val enterColors = first.getValue("scanEnterColors")
+        val touch = with(rule.density) { 48.dp.toPx() }
+        val where = "$first in $root"
+        assertNoReviewAndCorrect()
+        for (action in first.values) {
+            assertTrue(where, action.height >= touch - 0.5f && action.width >= touch - 0.5f)
+            assertTrue(where, root.contains(action.topLeft) && action.right <= root.right && action.bottom <= root.bottom)
+            assertTrue(where, first.values.none { it != action && it.overlaps(action) })
+        }
+        // *Enter colors instead* is the last row, alone, as wide as the rows above it, with no empty row before it.
+        assertTrue(where, enterColors.top >= faceByFace.bottom && enterColors.top >= reset.bottom)
+        assertTrue(where, enterColors.top - faceByFace.bottom < touch)
+        assertTrue(where, enterColors.left == reset.left && enterColors.right == faceByFace.right)
         if (paired) {
-            assertTrue(where, place.top < enterColors.bottom && enterColors.top < place.bottom && place.right <= enterColors.left)
+            assertTrue(where, reset.top < faceByFace.bottom && faceByFace.top < reset.bottom && reset.right <= faceByFace.left)
         } else {
-            assertTrue(where, enterColors.top >= place.bottom && place.left == faceByFace.left && place.right == faceByFace.right)
+            assertTrue(where, faceByFace.top >= reset.bottom && faceByFace.top - reset.bottom < touch)
+            assertTrue(where, faceByFace.left == reset.left && faceByFace.right == reset.right)
         }
-        assertTrue(where, first.values.none { it.overlaps(place) })
         val frames =
             listOf(
                 testFreeFrame(3),
@@ -326,26 +333,31 @@ class ContinuousQuickScanScreenTest {
             rule.runOnIdle { state.value = state.value.next(frame, 0) }
             val under = strings.resolve(state.value.cueText)
             rule.onNodeWithTag("quickScan:cue").assertTextEquals(under)
-            assertEquals("the place under $under", place, place())
-            assertEquals("under $under", first, others())
-            rule.onRoot().performTouchInput { click(place.center) }
-            rule.waitForIdle()
-            assertEquals("a tap on the place under $under", emptyList<String>(), taps)
+            assertNoReviewAndCorrect()
+            assertEquals("under $under", first, actions())
         }
-        // The actions beside the place are live all the while.
-        rule.onNodeWithTag("quickScan:faceByFace").performClick()
-        rule.onNodeWithTag("scanEnterColors").performClick()
-        assertEquals(listOf("guided", "editor"), taps)
+        // A tap at the middle of each action reaches that action and no other.
+        for (action in listOf(reset, faceByFace, enterColors)) {
+            rule.onRoot().performTouchInput { click(action.center) }
+            rule.waitForIdle()
+        }
+        assertEquals(listOf("reset", "guided", "editor"), taps)
     }
 
-    @Test fun thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut() =
-        thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut(paired = false)
+    @Test fun theThreeActionsAreStackedWithNoPlaceForReviewAndCorrect() = theThreeActionsLeaveNoPlaceForReviewAndCorrect(paired = false)
 
-    /** The short landscape panel, where the place shares the last row with *Enter colors instead*. */
+    /** A landscape phone's side panel has room for the three, one per row. */
     @Test
     @Config(qualifiers = "w640dp-h360dp-land")
-    fun thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPutOnALandscapePhone() =
-        thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut(paired = true)
+    fun theThreeActionsAreStackedWithNoPlaceForReviewAndCorrectOnALandscapePhone() =
+        theThreeActionsLeaveNoPlaceForReviewAndCorrect(paired = false)
+
+    /** The shortest landscape phone at 200% font has no room for three rows: *Reset* pairs with *Scan face by face*. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w640dp-h312dp-land", fontScale = 2.0f)
+    fun resetPairsWithScanFaceByFaceAndEnterColorsTakesTheLastRowOnTheShortestLandscapePhoneAtDoubleFont() =
+        theThreeActionsLeaveNoPlaceForReviewAndCorrect(paired = true)
 
     /** The fill of the button [tag], sampled inside its left end, clear of its label. */
     private fun fill(tag: String): Color {
@@ -713,7 +725,7 @@ class ContinuousQuickScanScreenTest {
 
         val before = reachableNodes(host)
         assertEquals("the line alone reads the cue: ${before.keys}", setOf(line), before.reading())
-        // Story 10.42: the invisible place of *Review and Correct* is nothing TalkBack can reach.
+        // *Review and Correct* is gone (Story 10.42): nothing of it for TalkBack to reach.
         val labels = before.values.flatMap { listOf("${it.text}", "${it.contentDescription}") }
         assertTrue("Scan face by face is reachable: $labels", "Scan face by face" in labels)
         assertTrue("Review and Correct is not reachable: $labels", "Review and Correct" !in labels)
