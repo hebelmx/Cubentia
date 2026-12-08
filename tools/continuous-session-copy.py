@@ -11,10 +11,17 @@ recorded region, e.g. an old recording; an unreadable or unexpected image); `--w
 only. The source is never modified.
 
 `check` fails when a session in the repository holds an image without a region, with a pixel outside it, without the
-blanked mark, or any file the format does not name. Standard library only.
+blanked mark, with regions that no longer match the digest `copy` wrote, or any file the format does not name; and when a
+file outside a session is a session image by name or by content (a 256 x 256 RGB PNG, whatever its name). It lists the
+repository with git and refuses to guess when git fails inside a work tree. Standard library only.
+
+Limits (GH #498): the gate sees files, not intent. The region digest proves the regions are the ones the copy blanked by,
+not that the recording's regions were true: a region edited on the device copy before `copy` runs, or frames and digest
+edited together, still pass. An image re-encoded to another format or size is not recognised outside a session.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -26,6 +33,8 @@ from pathlib import Path
 
 SIZE = 256
 BLANKED = "imagesBlankedOutsidePreview"
+# GH #498 gate limits: the digest of the regions the copy blanked by, so a region edited afterwards fails the gate.
+REGIONS = "blankedRegionsSha256"
 MANIFEST, FRAMES, SNAPSHOTS, LABELS, IMAGES = "manifest.json", "frames.jsonl", "snapshots.jsonl", "labels.json", "images"
 # Story 10.40: what the free-order reader decoded; such a session has it instead of snapshots.jsonl.
 DECODES = "decodes.jsonl"
@@ -133,6 +142,27 @@ def region_of(frame: dict) -> tuple[int, int, int, int]:
     return left, top, right, bottom
 
 
+def regions_digest(named: dict[str, dict]) -> str:
+    """SHA-256 of every image name with its preview region, in name order, as the copy recorded them."""
+    entries = [[name, *region_of(frame)] for name, frame in sorted(named.items())]
+    return hashlib.sha256(json.dumps(entries, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def is_session_png(path: Path) -> bool:
+    """True when `path` starts like a session image: a PNG whose header says 256 x 256, 8-bit RGB."""
+    try:
+        with path.open("rb") as stream:
+            head = stream.read(33)
+    except OSError:
+        return False
+    return (
+        len(head) == 33
+        and head[:8] == SIGNATURE
+        and head[12:16] == b"IHDR"
+        and head[16:29] == struct.pack(">IIBBBBB", SIZE, SIZE, 8, 2, 0, 0, 0)
+    )
+
+
 def blank(rgb: bytearray, region: tuple[int, int, int, int]) -> bytearray:
     left, top, right, bottom = region
     out = bytearray(len(rgb))
@@ -215,6 +245,7 @@ def copy_session(source: Path, dest_parent: Path, with_images: bool) -> Path:
             for name, data in blanked.items():
                 (temp / name).write_bytes(data)
             manifest[BLANKED] = True
+            manifest[REGIONS] = regions_digest({name: named[name] for name in blanked})
             manifest["bytes"] = sum(len(d) for d in blanked.values()) + sum(
                 (temp / f).stat().st_size for f in (FRAMES, SNAPSHOTS, DECODES) if (temp / f).is_file()
             )
@@ -229,14 +260,24 @@ def copy_session(source: Path, dest_parent: Path, with_images: bool) -> Path:
 
 
 def repository_files(root: Path) -> list[str]:
-    """Tracked and not-ignored files under `root`; every file when it is no git work tree."""
-    result = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        capture_output=True,
-    )
-    if result.returncode == 0:
+    """Tracked and not-ignored files under `root`; every file only when `root` is no git work tree at all.
+
+    Inside a work tree a git failure (git missing, an unsafe-directory refusal) is an error, never a walk of every
+    file: the walk would read ignored raw pulls such as captures/ (GH #498).
+    """
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            capture_output=True,
+        )
+    except OSError:
+        result = None
+    if result is not None and result.returncode == 0:
         names = result.stdout.decode("utf-8", "surrogateescape").split("\0")
         return sorted({n for n in names if n and ((root / n).exists() or (root / n).is_symlink())})
+    if any((parent / ".git").exists() for parent in (root, *root.parents)):
+        detail = "git is not installed" if result is None else result.stderr.decode("utf-8", "replace").strip()
+        raise Refused(f"cannot list the repository with git ({detail}); the gate does not fall back to every file")
     return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() or p.is_symlink())
 
 
@@ -267,6 +308,13 @@ def check_session(root: Path, directory: str, files: list[str]) -> list[str]:
                 raise Refused("keeps pixels outside the preview region")
         except Refused as e:
             problems.append(f"{directory}/{file}: {e}")
+    stored = {name: frame for name, frame in named.items() if name in others}
+    if stored and manifest.get(BLANKED) is True:
+        try:
+            if manifest.get(REGIONS) != regions_digest(stored):
+                raise Refused(f"preview regions do not match {MANIFEST} {REGIONS}: edited after the copy, or not copied by this tool")
+        except Refused as e:
+            problems.append(f"{directory}: {e}")
     return problems
 
 
@@ -297,6 +345,8 @@ def check(root: Path) -> tuple[list[str], int, int]:
             problems.append(f"{name}: a session image outside a session (no {FRAMES} beside {IMAGES}/)")
         elif name.startswith(FIXTURES) and path.suffix.lower() not in TEXT_SUFFIXES:
             problems.append(f"{name}: not a file of a continuous session")
+        elif path.suffix.lower() not in TEXT_SUFFIXES and is_session_png(root / name):
+            problems.append(f"{name}: a 256 x 256 RGB PNG outside a session, shaped like a session image whatever its name")
     for directory, members in sorted(sessions.items()):
         problems += check_session(root, directory, members)
     return problems, len(sessions), images
@@ -320,7 +370,11 @@ def main(argv=None) -> int:
             return 3
         print(f"copied to {dest}")
         return 0
-    problems, sessions, images = check(args.root.resolve())
+    try:
+        problems, sessions, images = check(args.root.resolve())
+    except Refused as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
     print(f"continuous sessions: {sessions}, image files: {images}, problems: {len(problems)}")
