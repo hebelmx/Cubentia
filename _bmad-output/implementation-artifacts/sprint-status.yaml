@@ -2844,6 +2844,7 @@ action_items:
       apply; 10.29 stays because epics.md keeps it in Epic 10"
     owner: "Dev (Amelia)"
     status: done
+    resolution: "Done by Story 10.35 (SCP 2026-11-26 retire-recorder, commits b6b081cd and a359053a): epic-10-context.md was recompiled from epics.md, as the re-worded action says; resolution line added 2026-12-07 (Story 12.18 desk item)."
     ref: "_bmad-output/implementation-artifacts/spec-10-28-the-fixture-recorder-checks-nine-of-each-colour-before-it-sa.md"
   - id: "epic-10-deferred-10.28-recorder-ui-device-check"
     epic: 10
@@ -3406,7 +3407,7 @@ action_items:
       action_items)"
     owner: "Dev (Amelia)"
     status: done
-    resolution: "Deferred after the release: tracked in GitHub #498 (Story 12.18 pass 2, 2026-12-02)"
+    resolution: "Done 2026-12-07 (Story 12.18 desk item): every item Story 10.35 closed (commit b6b081cd) now names SCP 2026-11-26 retire-recorder; twelve got their line under GitHub #498 (closed), the last, epic-10-deferred-10.28-epic-10-context-drift, on 2026-12-07."
     ref: "_bmad-output/implementation-artifacts/spec-10-35-retire-the-quick-scan-only-two-corner-recorder-paths.md"
   - id: "epic-10-deferred-10.35-stale-reader-outputs"
     epic: 10
@@ -4456,5 +4457,6 @@ action_items:
     epic: 10
     action: "The continuous-session image gate trusts the recorded preview region (a hand-edited full-frame region passes) and does not recognise a session image renamed or moved outside a session and Fixtures/continuous; check also needs python3 with no friendly message, and its rglob fallback can read ignored raw pulls (medium; #498 acceptance gate)"
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Done 2026-12-07 (Story 12.18 desk item): region digest blankedRegionsSha256 written by copy and checked by check; 256x256 RGB PNGs found by content outside sessions; git failure inside a work tree is an error, not a walk; :checkContinuousFrames names a missing python3. Remaining limits (region edited before copy, re-encoded images) recorded in docs/evidence/gh-498/README.md."
     ref: "docs/evidence/gh-498/README.md"

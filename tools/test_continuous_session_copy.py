@@ -68,6 +68,7 @@ class CopyTest(unittest.TestCase):
                 self.assertEqual(rgb[i : i + 3], original[i : i + 3] if inside(x, y) else bytes(3), (x, y))
         manifest = json.loads((dest / "manifest.json").read_text())
         self.assertIs(manifest[tool.BLANKED], True)
+        self.assertEqual(len(manifest[tool.REGIONS]), 64)
         self.assertEqual((dest / "frames.jsonl").read_bytes(), (source / "frames.jsonl").read_bytes())
         self.assertEqual(before, {p: p.read_bytes() for p in source.rglob("*") if p.is_file()})
         self.assertEqual(self.problems(), [])
@@ -185,12 +186,44 @@ class CopyTest(unittest.TestCase):
         def no_frames(dest):
             (dest / "frames.jsonl").unlink()
 
+        def full_frame_region(dest):
+            full = {"left": 0, "top": 0, "right": SIZE, "bottom": SIZE}
+            (dest / "frames.jsonl").write_text(json.dumps({"frameIndex": 0, "image": NAME, "preview": full}) + "\n")
+
         self.assertIn("outside the preview", spoiled(one_pixel))
         self.assertIn("no recorded preview region", spoiled(no_region))
         self.assertIn("besides its pixels", spoiled(trailing_bytes))
         self.assertIn("not an image", spoiled(extra_image))
         self.assertIn("not an image", spoiled(other_file))
         self.assertIn("no frames.jsonl", spoiled(no_frames))
+        self.assertIn("do not match", spoiled(full_frame_region))
+
+    def test_gate_fails_a_blanked_copy_without_its_region_digest(self):
+        dest = tool.copy_session(make_session(self.device), self.fixtures, True)
+        manifest = json.loads((dest / "manifest.json").read_text())
+        del manifest[tool.REGIONS]
+        (dest / "manifest.json").write_text(json.dumps(manifest))
+        self.assertIn("do not match", "\n".join(self.problems()))
+
+    def test_gate_finds_a_session_image_by_content_whatever_its_name(self):
+        dest = tool.copy_session(make_session(self.device), self.fixtures, True)
+        elsewhere = self.repo / "docs" / "evidence" / "z"
+        elsewhere.mkdir(parents=True)
+        (dest / NAME).rename(elsewhere / "picture.dat")
+        found = "\n".join(self.problems())
+        self.assertIn("docs/evidence/z/picture.dat", found)
+        self.assertIn("shaped like a session image", found)
+        other = tool.write_png(noise())
+        (elsewhere / "picture.dat").write_bytes(other[:16] + struct.pack(">II", 128, 128) + other[24:])
+        self.assertNotIn("docs/evidence/z/picture.dat", "\n".join(self.problems()))
+
+    def test_a_git_failure_inside_a_work_tree_is_an_error_not_a_walk(self):
+        (self.repo / ".git").mkdir()
+        with self.assertRaisesRegex(tool.Refused, "cannot list the repository with git"):
+            tool.check(self.repo)
+        result = subprocess.run([sys.executable, str(SCRIPT), "check", "--root", str(self.repo)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("does not fall back", result.stderr)
 
     def test_gate_fails_stray_images_and_passes_numbers_only_sessions(self):
         numbers = make_session(self.fixtures, region=None, name="numbers")

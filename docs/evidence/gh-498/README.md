@@ -194,6 +194,23 @@ images that are not committed, as before; the originals, which have no recorded 
 Limits: the gate sees files, not intent. A session image renamed and moved out of its session outside
 `Fixtures/continuous/`, or packed in an archive or a video, is not recognised. The region is trusted as recorded.
 
+Gate limits narrowed (2026-12-07, Story 12.18 desk item `issue-498-deferred-copy-gate-limits`):
+
+- `copy` writes `blankedRegionsSha256` (the image names with their regions) into the manifest; `check` fails when the
+  regions in `frames.jsonl` no longer match it, so a region widened after the copy (a full-frame region, say) fails.
+  Still trusted: a region edited on the device copy before `copy` runs, or regions and digest edited together.
+- `check` also fails on any file outside a session that is a 256 x 256 8-bit RGB PNG by its header, whatever its name
+  or folder. Still not recognised: an image re-encoded to another format or size, or packed in an archive or a video.
+  The repository held no such PNG when this was added.
+- Inside a git work tree a failing `git ls-files` (git missing, an unsafe-directory refusal) is an error (exit 2), not a
+  walk of every file; the walk, which reads ignored raw pulls under `captures/`, is kept only for a root outside any work
+  tree (the tests).
+- `:checkContinuousFrames` fails with a message naming python3 when it is not on PATH.
+
+Checked: `python3 tools/test_continuous_session_copy.py` 12 tests OK; `check` on `main` at `d3a26a9d`: 103 sessions,
+0 image files, 0 problems; `./gradlew --no-daemon spotlessCheck :checkContinuousFrames` and the build-logic
+`CiWorkflowTest` and fixture tests pass. The python3-missing message was not exercised on a machine without python3.
+
 ### Verification
 
 All on this change, `--no-daemon`, JDK 25.
