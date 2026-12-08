@@ -224,7 +224,7 @@ class FreeFaceParityTest {
          * Sessions of the 75 in the repository that the scan accepts within the recording: 33 of the 44 device recordings
          * of the mapper era (no generated one) and 14 of the 19 recorded with the free-order reader on 2026-12-07.
          */
-        const val ACCEPTED_SESSIONS = 47
+        const val ACCEPTED_SESSIONS = 71
 
         /** Story 10.41: the Lenovo scan of the cube `R` whose mirror the first free-order reader accepted, and that mirror (`L'`). */
         const val MIRROR_SESSION = "20261207-124558-lenovo-tb128xu"

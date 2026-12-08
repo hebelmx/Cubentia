@@ -1,0 +1,17 @@
+{"frameIndex":11,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":26,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":40,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":54,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":69,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":85,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":101,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-85.43037714445022}
+{"frameIndex":116,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-87.35238440911729}
+{"frameIndex":132,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-88.18331463689239}
+{"frameIndex":146,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-88.2864176841373}
+{"frameIndex":160,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-87.9394379041561}
+{"frameIndex":175,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-88.01108642680661}
+{"frameIndex":190,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-86.96054561802421}
+{"frameIndex":203,"kind":"none","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":-86.21902094528092}
+{"frameIndex":216,"kind":"legal","fixedFaces":3,"alternatives":1,"accepted":false,"net":"WWWWWWGGGWBBRRRRRRRRRGGYGGYYYBYYBYYBGGYOOOOOOOOOWBBWBB","colorMargin":23.69444370571044,"uniqueByVotes":true}
+{"frameIndex":230,"kind":"legal","fixedFaces":3,"alternatives":1,"accepted":false,"net":"WWWWWWGGGWBBRRRRRRRRRGGYGGYYYBYYBYYBGGYOOOOOOOOOWBBWBB","colorMargin":23.113712685429988,"uniqueByVotes":true}
+{"frameIndex":243,"kind":"legal","fixedFaces":4,"alternatives":1,"accepted":true,"net":"WWWWWWGGGWBBRRRRRRRRRGGYGGYYYBYYBYYBGGYOOOOOOOOOWBBWBB","colorMargin":23.397970790566877,"uniqueByVotes":true}

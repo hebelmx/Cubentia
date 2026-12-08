@@ -1,0 +1,13 @@
+{"frameIndex":18,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":46,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":71,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":95,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":120,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":143,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":169,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":197,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":225,"kind":"none","fixedFaces":1,"alternatives":0,"accepted":false,"net":"","colorMargin":-77.15088450933153}
+{"frameIndex":251,"kind":"none","fixedFaces":2,"alternatives":0,"accepted":false,"net":"","colorMargin":-76.96943591392586}
+{"frameIndex":278,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":false,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":0.07552255994017543,"uniqueByVotes":true}
+{"frameIndex":304,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":false,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":5.202025075375651,"uniqueByVotes":true}
+{"frameIndex":330,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":true,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":5.4905827696800955,"uniqueByVotes":true}

@@ -1,0 +1,15 @@
+{"frameIndex":11,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":25,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":40,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":56,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":72,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":87,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":104,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":120,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":135,"kind":"legal","fixedFaces":0,"alternatives":2,"accepted":false,"net":"GWWGWWGWWRRRRRRRRRYGGYGGYGGBYYBYYBYYOOOOOOOOOBBWBBWBBW","colorMargin":18.703724384947677}
+{"frameIndex":150,"kind":"legal","fixedFaces":0,"alternatives":2,"accepted":false,"net":"GWWGWWGWWRRRRRRRRRYGGYGGYGGBYYBYYBYYOOOOOOOOOBBWBBWBBW","colorMargin":18.703724384947677}
+{"frameIndex":164,"kind":"legal","fixedFaces":0,"alternatives":2,"accepted":false,"net":"GWWGWWGWWRRRRRRRRRYGGYGGYGGBYYBYYBYYOOOOOOOOOBBWBBWBBW","colorMargin":18.703724384947677}
+{"frameIndex":177,"kind":"legal","fixedFaces":0,"alternatives":2,"accepted":false,"net":"GWWGWWGWWRRRRRRRRRYGGYGGYGGBYYBYYBYYOOOOOOOOOBBWBBWBBW","colorMargin":18.703724384947677}
+{"frameIndex":190,"kind":"legal","fixedFaces":2,"alternatives":1,"accepted":false,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":19.927644888467334,"uniqueByVotes":true}
+{"frameIndex":205,"kind":"legal","fixedFaces":3,"alternatives":1,"accepted":false,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":23.342538929559733,"uniqueByVotes":true}
+{"frameIndex":219,"kind":"legal","fixedFaces":3,"alternatives":1,"accepted":true,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":23.011840975098913,"uniqueByVotes":true}
