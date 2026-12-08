@@ -5,14 +5,15 @@ usage: python3 export_sim.py OUT.jsonl INDEX.jsonl [workers] [scans per family p
        python3 export_sim.py --sample OUT.jsonl SAMPLE.jsonl   (one scan per cube family, for the build test)
 INDEX.jsonl is an evaluate.py output, as for resynth.py. The jobs are those of a full resynth.py run (25 cubes per
 family per source, same cubes and seeds); the first scans of every family of every source are kept, and each source
-replayed as its own cube. 36 sources at 2 scans per family give 576 scans, 78 MB in all (measured).
+replayed as its own cube. 36 sources at 2 scans per family give 576 scans, 78 MB in all; the 34 sources in the repository
+at 3 scans per family give 782 scans, 109 MB (both measured).
 The resynth.py environment switches (NOISE, DROP, QMIN, DT, FAMS, JUNK, ANCHOR, SURE, MINVOTES, FULL) must not be set:
 the Kotlin replay cannot mirror them.
 
 One line per scan: {"scan", "source", "family", "moves", "seed", "target",
  "reads": [[frameIndex, colour ok (0/1), 8 quad numbers, 27 Lab numbers (9 cells, row-major)], ...],
  "at": [number of reads fed before each decode, ...],
- "decodes": [[frameIndex, kind, fixed, alternatives, accepted, net, colour margin], ...]}   (rows as export_golden.py)
+ "decodes": [[frameIndex, kind, fixed, alternatives, accepted, net, colour margin, by votes], ...]}   (rows as export_golden.py)
 A scan ends at its first accepted decode, as in resynth.py.
 """
 import json
@@ -38,11 +39,11 @@ def job(a):
     rows, prev = [], None
     for _, fi, r, ok in s.rows:
         if r is None:
-            rows.append([fi, "few", 0, 0, 0, "", None])
+            rows.append([fi, "few", 0, 0, 0, "", None, 0])
             continue
         net = r.net or ""
         rows.append([fi, "legal" if r.net else "none", r.fixed_faces, r.alternatives, int(ok),
-                     "=" if net and net == prev else net, round(r.lmargin, 6)])
+                     "=" if net and net == prev else net, round(r.lmargin, 6), int(r.by_votes)])
         prev = net or prev
     reads = [[int(fi), int(good)] + [float(x) for x in quad.reshape(-1)] + [float(x) for x in lab.reshape(-1)]
              for fi, good, quad, lab in s.fed]
@@ -52,14 +53,16 @@ def job(a):
 
 
 def sample(path, out):
-    """One scan per cube family: an accepted one that also has a six-face decode that was not accepted, the smallest."""
+    """One scan per cube family: an accepted one that also has a six-face decode that was not accepted and, when the
+    family has one, a cube that was unique only by votes; the smallest of those."""
     best = {}
     for line in open(path):
         r = json.loads(line)
         if r["family"] == "same cube":
             continue
         d = r["decodes"]
-        score = (any(x[4] for x in d), any(x[1] == "legal" and not x[4] for x in d) + any(x[1] == "none" for x in d), -len(line))
+        score = (any(x[4] for x in d), any(x[1] == "legal" and not x[4] for x in d) + any(x[1] == "none" for x in d),
+                 any(x[7] for x in d), -len(line))
         if r["family"] not in best or score > best[r["family"]][0]:
             best[r["family"]] = (score, line)
     missing = [fam for fam, (score, _) in best.items() if not score[0]]
@@ -68,7 +71,7 @@ def sample(path, out):
     with open(out, "w") as fh:
         for fam, (score, line) in best.items():
             fh.write(line)
-            print(fam, len(line), "bytes", score[:2])
+            print(fam, len(line), "bytes", score[:3])
     print("total", sum(len(line) for _, line in best.values()), "bytes")
 
 

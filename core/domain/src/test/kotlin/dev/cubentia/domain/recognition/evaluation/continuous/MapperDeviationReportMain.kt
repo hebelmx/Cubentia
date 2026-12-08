@@ -156,8 +156,18 @@ private fun markdown(results: List<SessionResult>): String =
 fun main(args: Array<String>) {
     require(args.size == 2) { "usage: reportMapperDeviations <sessions root> <report file>" }
     val root = File(args[0])
-    val dirs = root.walkTopDown().filter { it.isDirectory && ContinuousSessionFormat.isComplete(it) }.toList()
-    require(dirs.isNotEmpty()) { "No complete continuous session found under ${root.path}" }
+    // Story 10.41: a session read by the free-order reader is not a mapper recording and stays out of this report.
+    val selection =
+        ContinuousSessionReplay.select(
+            root
+                .walkTopDown()
+                .filter {
+                    it.isDirectory && ContinuousSessionFormat.isComplete(it)
+                }.toList(),
+        )
+    selection.skipped.forEach { println("skipped ${it.directory.relativeTo(root).invariantSeparatorsPath}: ${it.reason}") }
+    val dirs = selection.mapper
+    require(dirs.isNotEmpty()) { "No complete mapper session found under ${root.path}" }
     val results =
         dirs
             .map { dir ->

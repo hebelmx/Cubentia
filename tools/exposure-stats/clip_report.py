@@ -14,6 +14,9 @@ matches nothing clearly counts in the overall share only ("unassigned").
 The net is 54 letters (W Y G B R O) in URFDLB row-major order, white on U and green on F, as in `snapshots.jsonl`.
 Only numbers are read from the sessions; their images are never opened. Standard library only.
 
+A session without `snapshots.jsonl` (one read by the free-order reader, Story 10.40) has no mapper state to report: it
+is skipped with a message on stderr.
+
 Usage (from the repository root):
     python3 tools/exposure-stats/clip_report.py --net <54 letters> SESSION_OR_PARENT_DIR [...]
 """
@@ -270,8 +273,15 @@ def main(argv: list[str] | None = None) -> int:
         for path in empty:
             print(f"no session (manifest.json) found: {path}", file=sys.stderr)
         return 1
-    sessions = [session for _, under in found for session in under]
-    print("\n\n".join(render(session, report(session, args.net)) for session in sessions))
+    sessions = []
+    for _, under in found:
+        for session in under:
+            if (session / "snapshots.jsonl").is_file():
+                sessions.append(session)
+            else:
+                print(f"skipped, no snapshots.jsonl (not a mapper session): {session}", file=sys.stderr)
+    if sessions:
+        print("\n\n".join(render(session, report(session, args.net)) for session in sessions))
     return 0
 
 

@@ -61,11 +61,13 @@ sealed interface FreeFaceDecode {
 
     /**
      * The stickers as read form [alternatives] legal cubes; [net] is the first of them in text order: 54 characters
-     * `W R G Y O B` in URFDLB row-major order, centers home.
+     * `W R G Y O B` in URFDLB row-major order, centers home. [uniqueByVotes]: it is the only one ([alternatives] is 1)
+     * only because of the two-face votes; without them more than one legal cube fits the stickers.
      */
     data class Legal(
         val net: String,
         val alternatives: Int,
+        val uniqueByVotes: Boolean,
         override val fixedFaces: Int,
         override val support: List<Int>,
         override val colorMargin: Double,
@@ -88,7 +90,8 @@ sealed interface FreeFaceDecode {
  *    are named by color order, not fixed values: the least colorful is white, the rest by hue are red, orange, yellow,
  *    green, blue; steps 2 and 3 then run again with the named colors;
  * 4. frames that show two faces sharing an edge vote on which side of each face touches the other; only reads whose
- *    rotation is certain vote;
+ *    rotation is certain vote, and only when both reads of the frame are clearly colored (a read between two colors
+ *    may belong to another face);
  * 5. the remaining face rotations are searched for legal cubes with the stickers exactly as read. No sticker is ever
  *    corrected.
  *
@@ -194,7 +197,7 @@ class FreeFaceAssembler(
         val grouping = if (second.order.size == FACES) second else first
         addWeakReads(obs, grouping, grouping.sure)
         val naming = name(obs, grouping)
-        val allowed = touchVotes(obs, grouping, naming.faceOf, grouping.sure)
+        val allowed = touchVotes(obs, grouping, naming, grouping.sure)
         return search(naming, allowed, sidesAsNamed(grouping, naming))
     }
 
@@ -440,14 +443,16 @@ class FreeFaceAssembler(
     /**
      * Frames showing two faces that share an edge vote on which side of each face touches the other. Returns, per
      * face, the turns its votes allow (absent: no evidence). A vote needs [minVotes] reads and 70% of the votes on
-     * that pair, and the two faces must be neighbours on a cube.
+     * that pair, and the two faces must be neighbours on a cube. A frame votes only when both of its reads have a
+     * color margin ([readMargin]) of at least [VOTE_MIN_COLOR_MARGIN].
      */
     private fun touchVotes(
         obs: List<Read>,
         grouping: Grouping,
-        faceOf: Map<Int, Int>,
+        naming: Naming,
         sure: Map<Int, Boolean>,
     ): Map<Int, Set<Int>> {
+        val faceOf = naming.faceOf
         val byFrame = LinkedHashMap<Int, MutableList<Int>>()
         for (i in grouping.member.keys) byFrame.getOrPut(obs[i].frame) { ArrayList() } += i
         val votes = LinkedHashMap<Int, LinkedHashMap<Int, Int>>()
@@ -474,6 +479,9 @@ class FreeFaceAssembler(
                     val faceB = faceOf[atB / TURNS] ?: continue
                     val sides = sharedSides(obs[a].quad, obs[b].quad)
                     if (sides < 0) continue
+                    val marginA = readMargin(obs[a], atA % TURNS, naming.labels[faceA], naming.prototypes)
+                    val marginB = readMargin(obs[b], atB % TURNS, naming.labels[faceB], naming.prototypes)
+                    if (minOf(marginA, marginB) < VOTE_MIN_COLOR_MARGIN) continue
                     vote(a, faceA, faceB, atA % TURNS, sides / TURNS)
                     vote(b, faceB, faceA, atB % TURNS, sides % TURNS)
                 }
@@ -499,18 +507,56 @@ class FreeFaceAssembler(
         return allowed.filterValues { it.isNotEmpty() }
     }
 
-    /** Every allowed way of turning the six faces that gives a legal cube, stickers exactly as read. */
+    /**
+     * The color margin of one read against the face it was grouped with: the median over its nine cells of how much
+     * closer the cell is to the color it has on the face ([expected], the face's named labels) than to the nearest
+     * other named color. Near zero or negative, the read lies between two colors and may belong to another face.
+     */
+    private fun readMargin(
+        read: Read,
+        turns: Int,
+        expected: IntArray,
+        prototypes: Array<DoubleArray>,
+    ): Double {
+        val margins =
+            DoubleArray(CELLS) { p ->
+                val lab = read.lab[ROT[turns][p]]
+                var other = Double.POSITIVE_INFINITY
+                for (c in 0 until FACES) if (c != expected[p]) other = minOf(other, FreeFaceMath.distance(lab, prototypes[c]))
+                other - FreeFaceMath.distance(lab, prototypes[expected[p]])
+            }
+        return FreeFaceMath.median(margins)
+    }
+
+    /**
+     * Every way of turning the six faces that [allowed] leaves and that gives a legal cube, stickers exactly as read.
+     * When that is one cube and votes fixed a face, the search runs again without the votes to tell whether the votes
+     * made it the only one.
+     */
     private fun search(
         naming: Naming,
         allowed: Map<Int, Set<Int>>,
         sides: List<FreeFaceSide>,
     ): FreeFaceDecode {
+        val found = legalCubes(naming, allowed, Int.MAX_VALUE)
+        if (found.isEmpty()) return FreeFaceDecode.NoLegalCube(allowed.size, naming.support, naming.margin, sides)
+        val uniqueByVotes = found.size == 1 && allowed.isNotEmpty() && legalCubes(naming, emptyMap(), 2).size > 1
+        return FreeFaceDecode.Legal(found.first(), found.size, uniqueByVotes, allowed.size, naming.support, naming.margin, sides)
+    }
+
+    /** The legal cubes among the turns [allowed] leaves, in text order; the search stops once [limit] are found. */
+    private fun legalCubes(
+        naming: Naming,
+        allowed: Map<Int, Set<Int>>,
+        limit: Int,
+    ): TreeSet<String> {
         val turned = Array(FACES) { f -> Array(TURNS) { k -> IntArray(CELLS) { naming.labels[f][ROT[k][it]] } } }
         val options = Array(FACES) { f -> (allowed[f] ?: ALL_TURNS).sorted().toIntArray() }
         val net = IntArray(FreeFaceTables.STICKERS)
         val found = TreeSet<String>()
 
         fun place(face: Int) {
+            if (found.size >= limit) return
             if (face == FACES) {
                 if (FreeFaceTables.isLegal(net)) found += String(CharArray(net.size) { FreeFaceTables.COLOR_CHARS[net[it]] })
                 return
@@ -521,11 +567,7 @@ class FreeFaceAssembler(
             }
         }
         place(0)
-        return if (found.isEmpty()) {
-            FreeFaceDecode.NoLegalCube(allowed.size, naming.support, naming.margin, sides)
-        } else {
-            FreeFaceDecode.Legal(found.first(), found.size, allowed.size, naming.support, naming.margin, sides)
-        }
+        return found
     }
 
     private companion object {
@@ -543,6 +585,12 @@ class FreeFaceAssembler(
         const val WEAK_LEAD = 2
         const val SURE_LEAD = 2
         const val VOTE_MAJORITY = 0.7
+
+        /**
+         * Story 10.41 fix, rule 1 (`VOTE_MIN_COLOUR_MARGIN` in the spike): a two-face frame votes only when both of its
+         * reads have at least this color margin. Chosen on one recording, whose three wrong votes had -0.4, -0.6, -1.2.
+         */
+        const val VOTE_MIN_COLOR_MARGIN = 5.0
         const val SHARED_EDGE_TOLERANCE = 0.30
         const val HUE_SHIFT = 45.0
         const val FULL_TURN = 360.0

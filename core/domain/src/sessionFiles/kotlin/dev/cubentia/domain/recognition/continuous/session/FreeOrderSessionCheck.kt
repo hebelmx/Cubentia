@@ -11,6 +11,9 @@ import kotlin.math.abs
  *
  * A replay is exact only when the recording holds every frame the device's reader read, with the time it was read at.
  * A session that does not is reported as not checkable, with the reason, and never as differences.
+ *
+ * The replay runs the current reader. A session recorded before the reader's rules changed (an earlier
+ * [FreeFaceScan.REVISION] in its manifest) is still compared, and is expected to differ ([recordedByAnotherRevision]).
  */
 object FreeOrderSessionCheck {
     /** What [check] found for one session. */
@@ -79,6 +82,16 @@ object FreeOrderSessionCheck {
         }
         return Result.Compared(recorded.size, differences)
     }
+
+    /**
+     * Story 10.41 fix: the revision of the reader that recorded the session in [dir] (its manifest's `readerRevision`),
+     * or null when the manifest cannot be read. [check] replays with the current reader ([FreeFaceScan.REVISION]), so
+     * the decodes of a session recorded with another revision are expected to differ: see [recordedByAnotherRevision].
+     */
+    fun recordedRevision(dir: File): Int? = runCatching { ContinuousSessionJson.readManifest(dir).readerRevision }.getOrNull()
+
+    /** Whether the session in [dir] was recorded by a reader revision other than the current one, so that differences in [check] are expected. */
+    fun recordedByAnotherRevision(dir: File): Boolean = recordedRevision(dir).let { it != null && it != FreeFaceScan.REVISION }
 
     /** The frame indices missing between the first and the last line of [frames]. */
     private fun indexGaps(frames: List<ContinuousSessionFrame>): Int =

@@ -50,6 +50,9 @@ fun parseReplayArgs(args: Array<String>): ReplayArgs? {
  * `--report`) and exits 1 when a snapshot or cue differs or no session was found (2 for a bad command line).
  * `--refresh-golden` instead rewrites the sessions' snapshots from this revision's mapper; it is the only way a drift is
  * accepted, and it refuses a session that is not exactly replayable.
+ *
+ * Story 10.41: a session read by the free-order reader is skipped by both, named in the report and never written to;
+ * when every session found is one, nothing is compared and the task exits 0.
  */
 fun main(args: Array<String>) {
     val parsed =
@@ -62,19 +65,20 @@ fun main(args: Array<String>) {
         System.err.println("No complete continuous session found under ${parsed.root.path}.")
         exitProcess(1)
     }
+    val selection = ContinuousSessionReplay.select(dirs)
     val reports =
         try {
             if (parsed.refresh) {
                 val revision = headRevision()
-                dirs.map { ContinuousSessionReplay.refreshGolden(it, revision) }
+                selection.mapper.map { ContinuousSessionReplay.refreshGolden(it, revision) }
             } else {
-                dirs.map { ContinuousSessionReplay.replay(it) }
+                selection.mapper.map { ContinuousSessionReplay.replay(it) }
             }
         } catch (e: IllegalArgumentException) {
             System.err.println(e.message)
             exitProcess(1)
         }
-    val text = ContinuousSessionReplay.markdown(reports)
+    val text = ContinuousSessionReplay.markdown(reports, selection.skipped)
     println(text)
     parsed.report?.let {
         it.absoluteFile.parentFile?.mkdirs()

@@ -9,6 +9,7 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionManifest
 import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.isComplete
 import dev.cubentia.domain.recognition.continuous.session.readFrames
@@ -24,6 +25,10 @@ import java.io.File
  * compared with `snapshots.jsonl`. Screen timing (completion hold, hand-over) is outside state replay.
  *
  * This replaces the continuous use case of the old Quick Scan exporter (`exportKotlinStickerReads`).
+ *
+ * Story 10.41: a session read by the free-order reader has no mapper snapshots, so the golden comparison and the golden
+ * refresh leave it out ([select]) and report it as skipped. [replay] itself still runs the mapper over any session's
+ * frames; `scoreFreeOrderSessions` uses that to compare the two readers on the same recording.
  */
 object ContinuousSessionReplay {
     /** The stage replay starts from: the mapper, fed the recorded observations (detector and sampler are not rerun). */
@@ -85,7 +90,33 @@ object ContinuousSessionReplay {
         val startingStage: String get() = STARTING_STAGE
     }
 
-    /** Replays the session in [dir] with [mapper], which must be fresh (GH #498: tests inject one with a deviation off). */
+    /** A session the golden comparison leaves out, with the [reason]. */
+    data class Skipped(
+        val sessionId: String,
+        val directory: File,
+        val reason: String,
+    )
+
+    /** The [mapper] sessions of a list of session directories, and the ones [skipped] because another reader read them. */
+    data class Selection(
+        val mapper: List<File>,
+        val skipped: List<Skipped>,
+    )
+
+    /** The reason a free-order session is skipped. */
+    const val FREE_ORDER_SKIPPED = "read by the free-order reader: it has no mapper snapshots to compare"
+
+    /** Splits [dirs] by the reader in each manifest: only mapper sessions are compared with, or refreshed as, golden. */
+    fun select(dirs: List<File>): Selection {
+        val (mapper, other) = dirs.partition { ContinuousSessionJson.readManifest(it).reader == SessionReader.CONTINUOUS }
+        return Selection(mapper, other.map { Skipped(ContinuousSessionJson.readManifest(it).sessionId, it, FREE_ORDER_SKIPPED) })
+    }
+
+    /**
+     * Replays the session in [dir] with [mapper], which must be fresh (GH #498: tests inject one with a deviation off).
+     * The reader in the manifest is not looked at: for a free-order session, which has no `snapshots.jsonl`, the diffs
+     * mean nothing and only the outcome and the net are of use.
+     */
     fun replay(
         dir: File,
         mapper: ContinuousFaceletMapper = ContinuousFaceletMapper(),
@@ -197,12 +228,15 @@ object ContinuousSessionReplay {
     /**
      * `--refresh-golden`: rewrites [dir]'s `snapshots.jsonl` from this revision's mapper and records [revision] as golden.
      * The manifest's recorded outcome is kept. A session that is not exactly replayable (missing frames) is refused: its
-     * diffs may come from the missing frames rather than from the mapper, so they are never accepted as golden.
+     * diffs may come from the missing frames rather than from the mapper, so they are never accepted as golden. A session
+     * read by the free-order reader is refused too, before anything is written: it has no mapper snapshots.
      */
     fun refreshGolden(
         dir: File,
         revision: String,
     ): Report {
+        val manifest = ContinuousSessionJson.readManifest(dir)
+        require(manifest.reader == SessionReader.CONTINUOUS) { "${manifest.sessionId}: $FREE_ORDER_SKIPPED; refusing --refresh-golden" }
         val report = replay(dir)
         require(report.exactlyReplayable) {
             "${report.sessionId}: not exactly replayable (${report.missingFrames} missing frames, a defective capture); " +
@@ -221,12 +255,22 @@ object ContinuousSessionReplay {
         return replay(dir)
     }
 
-    /** The Markdown report of [reports]. */
-    fun markdown(reports: List<Report>): String =
+    /** The Markdown report of [reports], naming the [skipped] sessions. */
+    fun markdown(
+        reports: List<Report>,
+        skipped: List<Skipped> = emptyList(),
+    ): String =
         buildString {
             appendLine("# Continuous session replay")
             appendLine()
-            if (reports.isEmpty()) appendLine("No complete session found.")
+            if (reports.isEmpty()) appendLine(if (skipped.isEmpty()) "No complete session found." else "No mapper session found.")
+            if (skipped.isNotEmpty()) {
+                if (reports.isEmpty()) appendLine()
+                appendLine("## Skipped sessions")
+                appendLine()
+                skipped.forEach { appendLine("- ${it.sessionId}: skipped, ${it.reason}") }
+                appendLine()
+            }
             reports.forEach { r ->
                 appendLine("## ${r.sessionId}${if (r.manifest.synthetic) " (synthetic)" else ""}")
                 appendLine()

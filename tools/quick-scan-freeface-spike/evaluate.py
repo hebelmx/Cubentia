@@ -2,6 +2,8 @@
 
 usage: python3 evaluate.py OUT.jsonl SESSION_ROOT...   (env: QMIN, DT, ADJ=0/1, SOFT=0/1)
 Truth: labels.json when present; else the R F L U R F net for folders named in RFLURF_HINTS; else none.
+A session without snapshots.jsonl (one read by the free-order reader, Story 10.40) has no result of the current back end
+to compare with: it is skipped with a message. Score those with ./gradlew :core:domain:scoreFreeOrderSessions.
 """
 import glob
 import json
@@ -70,7 +72,7 @@ def run(d):
             hist.append({"t": round(t, 2), "kind": r.kind, "net": r.net, "changed": r.changed,
                          "margin": None if r.margin == float("inf") else round(r.margin, 1),
                          "support": r.support, "fixed": r.fixed_faces, "alt": r.alternatives,
-                         "lmargin": getattr(r, "lmargin", None),
+                         "lmargin": getattr(r, "lmargin", None), "by_votes": bool(r.by_votes),
                          "ok": bool(ok)})
     last = snaps[max(snaps)] if snaps else None
     truth, src = truth_of(d)
@@ -91,6 +93,9 @@ if __name__ == "__main__":
                 if sid is None or not os.path.exists(os.path.join(d, "frames.jsonl")) or sid in seen or "/.tmp-" in d or "original-manifests" in d:
                     continue
                 seen.add(sid)
+                if not os.path.exists(os.path.join(d, "snapshots.jsonl")):
+                    print(sid, "skipped: no snapshots.jsonl (reader: %s)" % json.load(open(man)).get("reader", "continuous"), flush=True)
+                    continue
                 try:
                     r = run(d)
                 except Exception as e:  # a broken session is reported, not hidden

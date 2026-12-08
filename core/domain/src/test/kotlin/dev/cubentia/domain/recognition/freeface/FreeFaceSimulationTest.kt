@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * Parity of the Kotlin back end with the PC spike on simulated cubes. `freeface/simulated-scans.jsonl` is one scan per
- * cube family (random scramble down to solved, so nearly solved and two-color cubes are covered), picked by
- * `export_sim.py --sample` from a full export. The full comparison (at least 500 scans) is the on-demand task
+ * cube family (random scramble down to solved, so nearly solved and two-color cubes are covered; six of the eight hold
+ * cubes that are unique only by the two-face votes), picked by `export_sim.py --sample` from a full export. The full comparison (at least 500 scans) is the on-demand task
  * `compareFreeFaceSimulation`; see `tools/quick-scan-freeface-spike/README.md`.
  */
 class FreeFaceSimulationTest {
@@ -42,6 +42,9 @@ class FreeFaceSimulationTest {
         val rows = scans.flatMap { it.expected }
         assertEquals(setOf("few", "none", "legal"), rows.map { it.kind }.toSet())
         assertTrue(rows.any { it.kind == "legal" && !it.accepted })
+        // Story 10.41 fix: cubes that are unique only by votes, held back and accepted (on the third decode in a row).
+        assertTrue(rows.any { it.uniqueByVotes && !it.accepted } && rows.any { it.uniqueByVotes && it.accepted })
+        assertTrue(rows.any { it.kind == "legal" && it.alternatives == 1 && !it.uniqueByVotes && it.accepted })
         for (scan in scans) {
             assertEquals(scan.expected.size, scan.decodeAt.size)
             assertEquals(scan.reads.size, scan.decodeAt.last())

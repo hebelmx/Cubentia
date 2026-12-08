@@ -1,0 +1,123 @@
+{
+  "sessions": {
+    "20261207-124558-lenovo-tb128xu": {
+      "scramble": "R",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 1"
+    },
+    "20261207-124439-sm-s721u1": {
+      "scramble": "R",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 1"
+    },
+    "20261207-124704-lenovo-tb128xu": {
+      "scramble": "R U",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 2"
+    },
+    "20261207-124749-sm-s721u1": {
+      "scramble": "R U",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 2"
+    },
+    "20261207-124846-lenovo-tb128xu": {
+      "scramble": "R U F'",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 3"
+    },
+    "20261207-124915-sm-s721u1": {
+      "scramble": "R U F'",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 3, first try (operator not sure how many recordings were made at this step; matched by time)"
+    },
+    "20261207-124954-sm-s721u1": {
+      "scramble": "R U F'",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 3, second try (operator not sure how many recordings were made at this step; matched by time)"
+    },
+    "20261207-125031-sm-s721u1": {
+      "scramble": "R U F'",
+      "tags": [
+        "near-solved"
+      ],
+      "note": "step 3, third try (operator not sure how many recordings were made at this step; matched by time)"
+    },
+    "20261207-125159-lenovo-tb128xu": {
+      "scramble": "R U F' L2 D B' R2 U' F2 L' D2 B R'",
+      "tags": [],
+      "note": "step 4"
+    },
+    "20261207-125256-sm-s721u1": {
+      "scramble": "R U F' L2 D B' R2 U' F2 L' D2 B R'",
+      "tags": [],
+      "note": "step 4"
+    },
+    "20261207-125351-lenovo-tb128xu": {
+      "scramble": "R U F' L2 D B' R2 U' F2 L' D2 B R' U2 F D' L B2 R F' U L' D",
+      "tags": [],
+      "note": "step 5"
+    },
+    "20261207-125421-sm-s721u1": {
+      "scramble": "R U F' L2 D B' R2 U' F2 L' D2 B R' U2 F D' L B2 R F' U L' D",
+      "tags": [],
+      "note": "step 5"
+    },
+    "20261207-125542-lenovo-tb128xu": {
+      "scramble": "R U F' L2 D B' R2 U' F2 L' D2 B R' U2 F D' L B2 R F' U L' D",
+      "turn": "U",
+      "tags": [
+        "layer-turned"
+      ],
+      "note": "step 6"
+    },
+    "20261207-131119-lenovo-tb128xu": {
+      "scramble": "U2 D2 R2 L2 F2 B2",
+      "tags": [
+        "new-lighting"
+      ],
+      "note": "second batch: checkerboard, cube stkb (stickered, no logo), low light"
+    },
+    "20261207-131211-lenovo-tb128xu": {
+      "scramble": "U2 D2 R2 L2 F2 B2",
+      "tags": [
+        "new-lighting"
+      ],
+      "note": "second batch: checkerboard, cube stkb (stickered, no logo), low light"
+    },
+    "20261207-130953-sm-s721u1": {
+      "scramble": "U2 D2 R2 L2 F2 B2",
+      "tags": [
+        "new-lighting"
+      ],
+      "note": "second batch: checkerboard, cube stkb (stickered, no logo), low light"
+    },
+    "20261207-131030-sm-s721u1": {
+      "scramble": "U2 D2 R2 L2 F2 B2",
+      "tags": [
+        "new-lighting"
+      ],
+      "note": "second batch: checkerboard, cube stkb (stickered, no logo), low light"
+    },
+    "20261207-131354-sm-s721u1": {
+      "scramble": "U2 D2 R2 L2 F2 B2",
+      "tags": [
+        "new-lighting"
+      ],
+      "note": "second batch: checkerboard, cube stkb (stickered, no logo), low light"
+    }
+  }
+}

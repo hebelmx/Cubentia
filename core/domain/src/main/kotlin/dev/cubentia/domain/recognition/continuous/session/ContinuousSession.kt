@@ -20,6 +20,7 @@ import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.RgbColor
 import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
 import dev.cubentia.domain.recognition.freeface.FreeFaceDecode
+import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -224,6 +225,13 @@ data class ContinuousSessionManifest(
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val reader: SessionReader = SessionReader.CONTINUOUS,
+    /**
+     * Story 10.41 fix: the revision of the free-order reader that read the frames ([FreeFaceScan.REVISION] of the
+     * recording build). Not written for the first revision, so the sessions recorded before the field read as it, and
+     * a mapper session's manifest is as it was.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val readerRevision: Int = FreeFaceScan.FIRST_REVISION,
 )
 
 /** One detected sticker centre in model-input pixels (`0..inputSize`). */
@@ -506,8 +514,10 @@ data class SessionSnapshot(
  * `tools/quick-scan-freeface-spike/export_golden.py`. [kind] is `few` (fewer than six faces), `none` (no legal cube)
  * or `legal`; [fixedFaces] the faces fixed by two-face frames; [alternatives] the number of legal cubes; [accepted]
  * whether the scan accepted the cube; [net] its 54 characters in URFDLB row-major order, empty when there is none;
- * [colorMargin] is null for `few`.
+ * [colorMargin] is null for `few`. [uniqueByVotes] (Story 10.41 fix; written only when true, so older lines read as
+ * they were): the cube is the only legal one only because of the two-face votes.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SessionDecode(
     val frameIndex: Int,
@@ -517,6 +527,8 @@ data class SessionDecode(
     val accepted: Boolean,
     val net: String,
     val colorMargin: Double?,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val uniqueByVotes: Boolean = false,
 ) {
     companion object {
         const val FEW = "few"
@@ -546,6 +558,7 @@ data class SessionDecode(
                         step.accepted != null,
                         decode.net,
                         decode.colorMargin,
+                        decode.uniqueByVotes,
                     )
                 }
             }
