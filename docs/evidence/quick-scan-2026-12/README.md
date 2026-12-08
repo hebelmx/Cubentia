@@ -8,7 +8,10 @@ about 1 GB. They are kept off the repository; the cropped phone videos are in
 
 Any future copy of a session goes through `tools/continuous-session-copy.py` (GH #498).
 
-Replay a session with `:core:domain:replayContinuousSession` (see `Fixtures/continuous/README.md`).
+2026-12-07 (Story 10.42): the continuous mapper that recorded these 44 sessions is removed, and with it the task
+`replayContinuousSession` this page pointed to. The sessions stay as files and still decode; their frames can be read by
+the free-order reader (`:core:domain:replayFreeFace`), and the free-order folders below are scored with
+`:core:domain:scoreFreeOrderSessions` (see `Fixtures/continuous/README.md`).
 
 ## Folders
 

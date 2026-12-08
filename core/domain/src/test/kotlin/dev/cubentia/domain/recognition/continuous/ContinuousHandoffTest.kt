@@ -28,24 +28,30 @@ class ContinuousHandoffTest {
     private val scrambledFacelets = scrambled.toFacelets()
     private val scrambledNet = SyntheticCubeStream.stateToNet(scrambled)
 
-    private fun runScenario6Export(): ContinuousScanExport.Complete {
-        val cfg = SyntheticCubeStream.buildScenarios()[5] // S6: Y/O/B start without White
-        val frames = SyntheticCubeStream.generateSequence(cfg)
-        val mapper = ContinuousFaceletMapper()
-        for (fr in frames) {
-            mapper.processFrame(fr.frameIndex, fr.detections)
-        }
-        val exported = mapper.export()
-        return assertInstanceOf(ContinuousScanExport.Complete::class.java, exported)
+    /**
+     * Story 10.42: a complete export built by hand (the continuous mapper that used to make one is removed): all six
+     * faces of the scrambled cube in `Orientation.HOME`, every sticker confirmed, with its Lab and the six centres.
+     */
+    private fun completeExport(): ContinuousScanExport.Complete {
+        val faces =
+            Face.entries.associateWith { f ->
+                ContinuousFaceHandoff(
+                    face = f,
+                    colors = scrambledNet.getValue(f),
+                    confidence = List(9) { StickerConfidence.CONFIDENT },
+                    labs = scrambledNet.getValue(f).map { RecognitionFixtures.LABS.getValue(it) },
+                    orientationLocked = true,
+                )
+            }
+        val handoff = ContinuousScanHandoff(faces, CalibrationCenters(RecognitionFixtures.LABS), globalAnchored = true)
+        return ContinuousScanExport.Complete(scrambled, scrambledFacelets, handoff)
     }
 
     @Test
-    fun `non-HOME YOB scan canonicalizes to Orientation HOME and ScanReview preserves all 54 stickers`() {
-        val exported = runScenario6Export()
+    fun `a complete hand-off with Labs and centres reviews as all 54 stickers with their evidence`() {
+        val exported = completeExport()
         assertEquals(Orientation.HOME, exported.state.orientation)
-        assertEquals(scrambledFacelets, exported.facelets)
         assertTrue(exported.handoff.isComplete)
-        assertNotNull(exported.handoff.calibration)
 
         val review = ScanReview.from(exported.handoff)
         assertTrue(review.blanks.isEmpty(), "Expected 0 blanks, got ${review.blanks}")
@@ -56,27 +62,65 @@ class ContinuousHandoffTest {
         assertEquals(54, evidence.labs.count { it != null })
     }
 
+    /**
+     * Story 10.42: the shape the free-order reader's accepted cube is exported in (`ContinuousScanPipeline`): every
+     * sticker confirmed, no Lab and no centres. Its review has all 54 stickers and no evidence, so a retake reads the
+     * saved calibration.
+     */
     @Test
-    fun `Story 10-16 sequential retakes from continuous ScanReview work with standard CIELAB samples and no saved calibration`() {
-        val exported = runScenario6Export()
-        val review = ScanReview.from(exported.handoff)
-        val cal = requireNotNull(exported.handoff.calibration)
-        // Calibration exported for Review/Guided handoff must be standard D65 CIELAB (not L2-normalized ~51 L*)
-        assertTrue(
-            cal.centers.getValue(Color.WHITE).l > 70.0,
-            "Exported WHITE calibration center must be standard D65 CIELAB, got ${cal.centers.getValue(Color.WHITE)}",
-        )
+    fun `an accepted free-order cube without Labs or centres reviews as all 54 stickers with no evidence`() {
+        val faces =
+            Face.entries.associateWith { f ->
+                ContinuousFaceHandoff(
+                    face = f,
+                    colors = scrambledNet.getValue(f),
+                    confidence = List(9) { StickerConfidence.CONFIDENT },
+                    labs = List(9) { null },
+                    orientationLocked = true,
+                )
+            }
+        val handoff = ContinuousScanHandoff(faces)
+        assertTrue(handoff.isComplete)
+        assertNull(handoff.calibration)
+        val review = ScanReview.from(handoff)
+        assertTrue(review.blanks.isEmpty(), "Expected 0 blanks, got ${review.blanks}")
+        assertEquals(scrambledFacelets, review.accepted?.toFacelets())
+        assertNull(review.evidence)
+    }
 
-        // Realistic standard D65 CIELAB Guided samples (as FrameReader.rgbToLab produces)
-        val standardPalette =
-            mapOf(
-                Color.WHITE to ContinuousColorModel.rgbToLab(RgbColor(225.0, 227.0, 229.0)),
-                Color.YELLOW to ContinuousColorModel.rgbToLab(RgbColor(224.0, 202.0, 30.0)),
-                Color.GREEN to ContinuousColorModel.rgbToLab(RgbColor(32.0, 160.0, 68.0)),
-                Color.BLUE to ContinuousColorModel.rgbToLab(RgbColor(26.0, 82.0, 196.0)),
-                Color.RED to ContinuousColorModel.rgbToLab(RgbColor(194.0, 36.0, 40.0)),
-                Color.ORANGE to ContinuousColorModel.rgbToLab(RgbColor(228.0, 112.0, 26.0)),
-            )
+    /**
+     * Story 10.42: the hand-over a Quick Scan makes today: nothing kept (the free-order reader places no face before
+     * it accepts), so *Scan face by face* captures all six faces and they assemble as a Guided scan does.
+     */
+    @Test
+    fun `an empty unanchored hand-off and six Guided faces assemble into the scanned cube`() {
+        val empty = ContinuousScanHandoff(emptyMap(), globalAnchored = false)
+        assertFalse(empty.isComplete)
+        assertEquals(List(54) { null }, empty.toFallbackStickers())
+        val none = assertInstanceOf(ScanResult.Partial::class.java, ScanAssembler.assembleHandover(empty, emptyList()))
+        assertEquals(Face.entries.toSet(), none.gaps.keys)
+        val six =
+            Face.entries.map { f ->
+                RecognitionFixtures.sample(
+                    center = Color.home(f),
+                    up = null,
+                    stickers = ScanAssembler.rotateClockwise(scrambledNet.getValue(f), 1).map { RecognitionFixtures.LABS.getValue(it) },
+                    face = f,
+                )
+            }
+        val full =
+            assertInstanceOf(ScanResult.Full::class.java, ScanAssembler.assembleHandover(empty, six, saved = null, preserveUnread = true))
+        assertEquals(scrambledFacelets, full.facelets)
+        assertTrue(full.confidence.all { it == StickerConfidence.CONFIDENT })
+    }
+
+    @Test
+    fun `Story 10-16 sequential retakes from a Quick Scan ScanReview work with standard CIELAB samples and no saved calibration`() {
+        val exported = completeExport()
+        val review = ScanReview.from(exported.handoff)
+
+        // Standard D65 CIELAB Guided samples (as FrameReader.rgbToLab produces)
+        val standardPalette = RecognitionFixtures.LABS
 
         // 1st retake: Learner edits one sticker on U, then retakes F (rotated 90 deg, saved = null, empty Guided samples)
         val edited = review.corrected(mapOf(0 to Color.YELLOW))
@@ -115,8 +159,8 @@ class ContinuousHandoffTest {
     }
 
     @Test
-    fun `issue 323 SuspectRanking ranks perturbed stickers from continuous ScanReview evidence`() {
-        val exported = runScenario6Export()
+    fun `issue 323 SuspectRanking ranks perturbed stickers from a Quick Scan ScanReview's evidence`() {
+        val exported = completeExport()
         val cal = requireNotNull(exported.handoff.calibration)
         val baseReview = ScanReview.from(exported.handoff)
 
@@ -251,91 +295,6 @@ class ContinuousHandoffTest {
         for (f in Face.entries - Face.U) {
             assertEquals(ScanGap.MISSING, partialLocked.gaps[f])
         }
-    }
-
-    @Test
-    fun `real mapper partial export integrates end-to-end with assembleHandover and toFallbackStickers`() {
-        // 0-face empty mapper export
-        val emptyMapper = ContinuousFaceletMapper()
-        val emptyExport = assertInstanceOf(ContinuousScanExport.Partial::class.java, emptyMapper.export())
-        assertFalse(emptyExport.handoff.globalAnchored)
-        assertEquals(List(54) { null }, emptyExport.handoff.toFallbackStickers())
-        val emptyPartial =
-            assertInstanceOf(ScanResult.Partial::class.java, ScanAssembler.assembleHandover(emptyExport.handoff, emptyList()))
-        assertEquals(Face.entries.toSet(), emptyPartial.gaps.keys)
-
-        // 1-face unanchored export
-        val oneFaceMapper = ContinuousFaceletMapper()
-        val quad = Quad2D(listOf(Point2D(200.0, 150.0), Point2D(320.0, 150.0), Point2D(320.0, 270.0), Point2D(200.0, 270.0)))
-        val obs =
-            QuadObservation(
-                quad = quad,
-                cellRgbs = List(9) { RgbColor(40.0, 175.0, 75.0) },
-                cellQualities = List(9) { 0.9 },
-                sharpness = 0.9,
-                hasGlare = false,
-            )
-        repeat(4) { i -> oneFaceMapper.processFrame(i, listOf(obs)) }
-        val unanchoredExport = assertInstanceOf(ContinuousScanExport.Partial::class.java, oneFaceMapper.export())
-        assertFalse(unanchoredExport.handoff.globalAnchored)
-        assertEquals(1, unanchoredExport.handoff.faces.size)
-        assertEquals(List(54) { null }, unanchoredExport.handoff.toFallbackStickers())
-        // assembleHandover ignores unanchored faces
-        val unanchoredRes =
-            assertInstanceOf(ScanResult.Partial::class.java, ScanAssembler.assembleHandover(unanchoredExport.handoff, emptyList()))
-        assertTrue(unanchoredRes.observation.faces.isEmpty())
-
-        // 3-5 face anchored real mapper export stopped mid-S1, handed over to Guided Scan with standard D65 CIELAB samples
-        val cfg = SyntheticCubeStream.buildScenarios()[0] // S1: scrambled stickered
-        val s1Net = SyntheticCubeStream.stateToNet(cfg.state)
-        val frames = SyntheticCubeStream.generateSequence(cfg)
-        val partialMapper = ContinuousFaceletMapper()
-        var partialHandoff: ContinuousScanHandoff? = null
-        for (fr in frames) {
-            val snap = partialMapper.processFrame(fr.frameIndex, fr.detections)
-            if (snap.globalAnchored && snap.mappedFacesCount in 3..5) {
-                val exp = assertInstanceOf(ContinuousScanExport.Partial::class.java, partialMapper.export())
-                if (exp.handoff.faces.size in 3..5) {
-                    partialHandoff = exp.handoff
-                    break
-                }
-            }
-        }
-        val handoff = requireNotNull(partialHandoff) { "Expected anchored 3..5 face partial handoff during S1" }
-        assertTrue(handoff.globalAnchored)
-        assertFalse(handoff.isComplete)
-        // toFallbackStickers sets anchored centers and never guesses unclassified cells
-        val editorSeed = handoff.toFallbackStickers()
-        for (f in handoff.faces.keys) {
-            assertEquals(Color.home(f), editorSeed[f.ordinal * 9 + 4])
-        }
-
-        // Capture remaining missing faces in Guided Scan using standard D65 CIELAB
-        val standardPalette =
-            mapOf(
-                Color.WHITE to ContinuousColorModel.rgbToLab(RgbColor(236.0, 238.0, 240.0)),
-                Color.YELLOW to ContinuousColorModel.rgbToLab(RgbColor(235.0, 212.0, 32.0)),
-                Color.GREEN to ContinuousColorModel.rgbToLab(RgbColor(34.0, 168.0, 72.0)),
-                Color.BLUE to ContinuousColorModel.rgbToLab(RgbColor(28.0, 86.0, 206.0)),
-                Color.RED to ContinuousColorModel.rgbToLab(RgbColor(204.0, 38.0, 42.0)),
-                Color.ORANGE to ContinuousColorModel.rgbToLab(RgbColor(238.0, 118.0, 28.0)),
-            )
-        val remainingFaces = Face.entries - handoff.faces.keys
-        val guidedAdded =
-            remainingFaces.map { f ->
-                val rotated = ScanAssembler.rotateClockwise(s1Net.getValue(f), 1)
-                RecognitionFixtures.sample(
-                    center = Color.home(f),
-                    up = null,
-                    stickers = rotated.map { standardPalette.getValue(it) },
-                    face = f,
-                )
-            }
-        val assembled = ScanAssembler.assembleHandover(handoff, guidedAdded, saved = null)
-        val full = assertInstanceOf(ScanResult.Full::class.java, assembled)
-        assertEquals(cfg.state.toFacelets(), full.facelets)
-        assertTrue(full.confidence.all { it == StickerConfidence.CONFIDENT })
-        assertNotNull(full.labs)
     }
 
     @Test

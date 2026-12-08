@@ -14,11 +14,11 @@ import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.camera.FrameReader.asYuvFrame
 import dev.cubentia.app.camera.continuous.ContinuousScanEngineModule
 import dev.cubentia.app.camera.continuous.LiteRtStickerCenterDetector
-import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.CaptureQuality
 import dev.cubentia.domain.recognition.FrameCheck
 import dev.cubentia.domain.recognition.FrameQuality
-import dev.cubentia.domain.recognition.Lab
+import dev.cubentia.domain.recognition.freeface.FreeFaceCue
+import dev.cubentia.domain.recognition.freeface.FreeFaceProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -33,6 +33,9 @@ import java.nio.ByteBuffer
 import java.util.Optional
 import java.util.concurrent.Executors
 
+/** A reader's state with nothing seen, for the engines these tests fake. */
+private fun testFree() = FreeOrderFrame(FreeFaceProgress(emptyList(), FreeFaceCue.TurnToShowEverySide(0)))
+
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class CameraXFrameSourceTest {
@@ -42,8 +45,7 @@ class CameraXFrameSourceTest {
         val executor = Executors.newSingleThreadExecutor()
         val delivered = mutableListOf<ScanFrame>()
         val calls = mutableListOf<String>()
-        val snap = testSnapshot(testHandoff(emptyList()))
-        val inputs = mutableListOf<Pair<CalibrationCenters?, Boolean>>()
+        val free = testFree()
         val timestamps = mutableListOf<Long>()
         val engine =
             object : ContinuousScanEngine {
@@ -54,11 +56,8 @@ class CameraXFrameSourceTest {
                     rotationDegrees: Int,
                     viewWidth: Int,
                     viewHeight: Int,
-                    savedCalibration: CalibrationCenters?,
-                    torchLit: Boolean,
                     sensorTimestampNs: Long,
                 ): ContinuousFrame {
-                    inputs += savedCalibration to torchLit
                     timestamps += sensorTimestampNs
                     assertNotEquals(
                         android.os.Looper
@@ -70,7 +69,7 @@ class CameraXFrameSourceTest {
                     assertEquals(90, rotationDegrees)
                     assertEquals(360 to 480, viewWidth to viewHeight)
                     calls += "process"
-                    return ContinuousFrame(snap, emptyList())
+                    return ContinuousFrame(free, emptyList())
                 }
 
                 override fun reset() = error("unexpected reset")
@@ -109,12 +108,10 @@ class CameraXFrameSourceTest {
             executor.submit { source.read(dimFace()) }.get()
             source.continuousMode(engine) { false }
             executor.submit { source.read(dimFace()) }.get()
-            assertEquals(snap, delivered.single().continuous?.snapshot)
+            assertEquals(free, delivered.single().continuous?.free)
             assertEquals(listOf(42_000_000L), timestamps)
             // GH #406: the timed analyzer interval opens before processing and closes after frameDone and delivery.
             assertEquals(listOf("start", "process", "done", "deliver", "end"), calls)
-            // Story 10.37 E9: no calibration supplier and no applied torch reach the engine as none and unlit.
-            assertEquals(listOf<Pair<CalibrationCenters?, Boolean>>(null to false), inputs)
         } finally {
             source.stop()
             executor.shutdownNow()
@@ -131,7 +128,7 @@ class CameraXFrameSourceTest {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val executor = Executors.newSingleThreadExecutor()
         val delivered = mutableListOf<ScanFrame>()
-        val snap = testSnapshot(testHandoff(emptyList()))
+        val free = testFree()
         var during: (() -> Unit)? = null
         val engine =
             object : ContinuousScanEngine {
@@ -142,12 +139,10 @@ class CameraXFrameSourceTest {
                     rotationDegrees: Int,
                     viewWidth: Int,
                     viewHeight: Int,
-                    savedCalibration: CalibrationCenters?,
-                    torchLit: Boolean,
                     sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     during?.invoke()
-                    return ContinuousFrame(snap, emptyList())
+                    return ContinuousFrame(free, emptyList())
                 }
 
                 override fun reset() = error("unexpected reset")
@@ -222,7 +217,7 @@ class CameraXFrameSourceTest {
         val executor = Executors.newSingleThreadExecutor()
         val delivered = mutableListOf<ScanFrame>()
         val calls = mutableListOf<String>()
-        val snap = testSnapshot(testHandoff(emptyList()))
+        val free = testFree()
         val engine =
             object : ContinuousScanEngine {
                 override val detectorUnavailable = false
@@ -232,12 +227,10 @@ class CameraXFrameSourceTest {
                     rotationDegrees: Int,
                     viewWidth: Int,
                     viewHeight: Int,
-                    savedCalibration: CalibrationCenters?,
-                    torchLit: Boolean,
                     sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     calls += "process"
-                    return ContinuousFrame(snap, emptyList())
+                    return ContinuousFrame(free, emptyList())
                 }
 
                 override fun reset() = error("unexpected reset")
@@ -275,7 +268,7 @@ class CameraXFrameSourceTest {
             // Next valid frame still processes and delivers normally on the same analyzer thread.
             executor.submit { source.read(dimFace()) }.get()
             assertEquals(1, delivered.size)
-            assertEquals(snap, delivered.single().continuous?.snapshot)
+            assertEquals(free, delivered.single().continuous?.free)
             assertEquals(listOf("start", "failed", "end", "start", "failed", "end", "start", "process", "end"), calls)
         } finally {
             source.stop()
@@ -323,7 +316,7 @@ class CameraXFrameSourceTest {
         val executor = Executors.newSingleThreadExecutor()
         val delivered = mutableListOf<ScanFrame>()
         val calls = mutableListOf<String>()
-        val snap = testSnapshot(testHandoff(emptyList()))
+        val free = testFree()
         var mode = "throwException"
         val engine =
             object : ContinuousScanEngine {
@@ -334,15 +327,13 @@ class CameraXFrameSourceTest {
                     rotationDegrees: Int,
                     viewWidth: Int,
                     viewHeight: Int,
-                    savedCalibration: CalibrationCenters?,
-                    torchLit: Boolean,
                     sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     calls += "process"
                     return when (mode) {
-                        "throwException" -> throw RuntimeException("unexpected mapper failure")
+                        "throwException" -> throw RuntimeException("unexpected reader failure")
                         "throwError" -> throw AssertionError("fatal jvm error")
-                        else -> ContinuousFrame(snap, emptyList())
+                        else -> ContinuousFrame(free, emptyList())
                     }
                 }
 
@@ -400,7 +391,7 @@ class CameraXFrameSourceTest {
         val executor = Executors.newSingleThreadExecutor()
         val delivered = mutableListOf<ScanFrame>()
         val calls = mutableListOf<String>()
-        val snap = testSnapshot(testHandoff(emptyList()))
+        val free = testFree()
         var throwing = true
         val engine =
             object : ContinuousScanEngine {
@@ -411,12 +402,10 @@ class CameraXFrameSourceTest {
                     rotationDegrees: Int,
                     viewWidth: Int,
                     viewHeight: Int,
-                    savedCalibration: CalibrationCenters?,
-                    torchLit: Boolean,
                     sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     calls += "process"
-                    return ContinuousFrame(snap, emptyList())
+                    return ContinuousFrame(free, emptyList())
                 }
 
                 override fun frameDone(
@@ -461,64 +450,8 @@ class CameraXFrameSourceTest {
             throwing = false
             executor.submit { source.read(dimFace()) }.get()
             assertEquals(1, delivered.size)
-            assertEquals(snap, delivered.single().continuous?.snapshot)
+            assertEquals(free, delivered.single().continuous?.free)
             assertEquals(listOf("start", "process", "frameDone", "failed", "end", "start", "process", "frameDone", "end"), calls)
-        } finally {
-            source.stop()
-            executor.shutdownNow()
-            activity.pause().stop().destroy()
-        }
-    }
-
-    @Test fun continuousFramesCarryTheCurrentSavedCalibrationAndTheAppliedTorch() {
-        // Story 10.37 E9: read per frame on the analyzer thread, so a late load, a mid-screen save and a torch change reach
-        // the next frame.
-        val source = CameraXFrameSource()
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val executor = Executors.newSingleThreadExecutor()
-        val inputs = mutableListOf<Pair<CalibrationCenters?, Boolean>>()
-        val snap = testSnapshot(testHandoff(emptyList()))
-        val engine =
-            object : ContinuousScanEngine {
-                override val detectorUnavailable = false
-
-                override fun processFrame(
-                    frame: YuvFrame,
-                    rotationDegrees: Int,
-                    viewWidth: Int,
-                    viewHeight: Int,
-                    savedCalibration: CalibrationCenters?,
-                    torchLit: Boolean,
-                    sensorTimestampNs: Long,
-                ): ContinuousFrame {
-                    inputs += savedCalibration to torchLit
-                    return ContinuousFrame(snap, emptyList())
-                }
-
-                override fun reset() = error("unexpected reset")
-
-                override fun export() = error("unexpected export")
-            }
-        val first =
-            CalibrationCenters(
-                dev.cubentia.domain.cube.Color.entries
-                    .associateWith { Lab(50.0, it.ordinal.toDouble(), 0.0) },
-            )
-        val saved = CalibrationCenters(first.centers, torchOn = true)
-        var current: CalibrationCenters? = null
-        try {
-            source.start(activity.get(), executor, {}, {})
-            source.continuousMode(engine) { true }
-            source.savedCalibration { current }
-            executor.submit { source.read(dimFace()) }.get()
-            current = first
-            executor.submit { source.read(dimFace()) }.get()
-            current = saved
-            source.applyTorchForTest(true)
-            executor.submit { source.read(dimFace()) }.get()
-            source.applyTorchForTest(false)
-            executor.submit { source.read(dimFace()) }.get()
-            assertEquals(listOf(null to false, first to false, saved to true, saved to false), inputs)
         } finally {
             source.stop()
             executor.shutdownNow()
@@ -548,7 +481,7 @@ class CameraXFrameSourceTest {
 
         val continuousFrames = mutableListOf<YuvFrame>()
         val recorded = mutableListOf<List<Int>>()
-        val snap = testSnapshot(testHandoff(emptyList()))
+        val free = testFree()
         val engine =
             object : ContinuousScanEngine {
                 override val detectorUnavailable = false
@@ -558,12 +491,10 @@ class CameraXFrameSourceTest {
                     rotationDegrees: Int,
                     viewWidth: Int,
                     viewHeight: Int,
-                    savedCalibration: CalibrationCenters?,
-                    torchLit: Boolean,
                     sensorTimestampNs: Long,
                 ): ContinuousFrame {
                     continuousFrames += frame
-                    return ContinuousFrame(snap, emptyList())
+                    return ContinuousFrame(free, emptyList())
                 }
 
                 override fun reset() = error("unexpected reset")

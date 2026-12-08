@@ -12,7 +12,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
  */
 
 /** How the live Quick Scan screen is left while a session may be recording (answer 6 of the story's UI decisions). */
-internal enum class QuickScanLeave { CLOSE, FACE_BY_FACE, ENTER_COLORS, REVIEW_AND_CORRECT }
+internal enum class QuickScanLeave { CLOSE, FACE_BY_FACE, ENTER_COLORS }
 
 /** Makes the one [QuickScanSession] of a Quick Scan screen (a `GuidedScanViewModel` in quick mode); main thread. */
 internal fun interface QuickScanSessionFactory {
@@ -30,11 +30,8 @@ internal interface QuickScanSessionHost {
     /** The detector the engines run, for the session manifest. */
     val modelIdentity: ContinuousModelIdentity?
 
-    /** Story 10.40: whether the scan's engine runs the free-order reader, for the session manifest and its decodes. */
-    val freeOrderReader: Boolean get() = false
-
     /**
-     * Clears the map as Reset does and, on the analyzer executor, makes the engine [ContinuousScanEngine.record] into [tap]
+     * Clears the scan as Reset does and, on the analyzer executor, makes the engine [ContinuousScanEngine.record] into [tap]
      * (frame index 0); [started] runs on main once frames go to [tap]. False (nothing done) while the screen is busy.
      */
     fun startCapture(
@@ -42,10 +39,15 @@ internal interface QuickScanSessionHost {
         started: () -> Unit,
     ): Boolean
 
-    /** The engine's export, made on the analyzer executor and delivered on main; false (no delivery) while busy. */
+    /**
+     * Waits for the analyzer: the engine's export is made on the analyzer executor, so every frame handed to the engine
+     * before this call has been read when [consume] runs on main. Since Story 10.42 the callers use only that ordering
+     * and discard the export (a session is judged by the decodes it wrote, and *Enter colors instead* opens an empty
+     * Editor). False, with no delivery, while busy.
+     */
     fun export(consume: (ContinuousScanExport) -> Unit): Boolean
 
-    /** Clears the map as Reset does (a Reset the session held until its sheet was answered). */
+    /** Clears the scan as Reset does (a Reset the session held until its sheet was answered). */
     fun resetMap()
 
     /**
@@ -57,7 +59,7 @@ internal interface QuickScanSessionHost {
         started: () -> Unit,
     ): Boolean
 
-    /** Drops the baseline engine: the kept engine, map, count, cue and completion hold come back as they were. */
+    /** Drops the baseline engine: the kept engine, sides, count, cue and completion hold come back as they were. */
     fun endBaseline(ended: () -> Unit)
 
     /** The Scan Review hand-off the session held ([QuickScanSession.onCompleted]) continues. */
@@ -82,13 +84,13 @@ internal interface QuickScanSession {
     /** True while the Scan Review hand-off of a completed scan waits for the session (sheet, notice or labeller). */
     val holdsHandOff: Boolean
 
-    /** True during the baseline run: Reset, Scan face by face, Review and Correct and Enter colors instead are disabled. */
+    /** True during the baseline run: Reset, Scan face by face and Enter colors instead are disabled. */
     val locksActions: Boolean
 
     /** The scan completed: a recording stops (`complete`) and the sheet opens before the hand-off. */
     fun onCompleted(): Boolean
 
-    /** Reset was tapped: a recording stops (`reset`) and the sheet opens; the map is cleared after Save or Discard. */
+    /** Reset was tapped: a recording stops (`reset`) and the sheet opens; the scan is cleared after Save or Discard. */
     fun onReset(): Boolean
 
     /** The screen is about to be left by [kind]: a recording or baseline run stops first. */

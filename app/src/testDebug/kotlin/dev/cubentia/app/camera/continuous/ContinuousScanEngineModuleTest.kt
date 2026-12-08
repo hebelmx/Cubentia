@@ -1,5 +1,6 @@
 package dev.cubentia.app.camera.continuous
 
+import dev.cubentia.app.camera.ContinuousFrameTap
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
@@ -11,10 +12,10 @@ import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.app.camera.debugview.QuickScanDebugView
 import dev.cubentia.app.camera.debugview.QuickScanDebugViewModule
 import dev.cubentia.app.camera.debugview.overlay
-import dev.cubentia.domain.cube.Color
-import dev.cubentia.domain.recognition.CalibrationCenters
-import dev.cubentia.domain.recognition.Lab
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
+import dev.cubentia.domain.recognition.continuous.QuadObservation
+import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -32,7 +33,7 @@ class ContinuousScanEngineModuleTest {
         }
 
     @Test
-    fun `the frame that disables detection preserves the last map and new engines see the failure immediately`() {
+    fun `the frame that disables detection preserves the reader's state and new engines see the failure immediately`() {
         var failInference = false
         val session =
             object : StickerCenterInferenceSession {
@@ -53,36 +54,11 @@ class ContinuousScanEngineModuleTest {
         val exported = engine.export()
         failInference = true
         repeat(2) {
-            assertEquals(previous.snapshot, engine.processFrame(frame, 90, 1080, 1920).snapshot)
+            assertEquals(previous.free, engine.processFrame(frame, 90, 1080, 1920).free)
             assertEquals(exported, engine.export())
             assertTrue(engine.detectorUnavailable)
         }
         assertTrue(factory.create().detectorUnavailable)
-    }
-
-    @Test
-    fun `the factory-built engine hands each frame's saved calibration and torch state to the mapper`() {
-        // Story 10.37 E9.
-        val detector =
-            object : StickerCenterDetector {
-                override val unavailable = false
-
-                override fun detect(
-                    frame: YuvFrame,
-                    rotationDegrees: Int,
-                    viewWidth: Int,
-                    viewHeight: Int,
-                ): StickerCenterDetection = StickerCenterDetection.EMPTY
-            }
-        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
-        val mapper = (engine as PipelineEngine).pipeline.mapper
-        val saved = CalibrationCenters(Color.entries.associateWith { Lab(50.0, it.ordinal * 10.0, 0.0) }, torchOn = true)
-        engine.processFrame(frame, 90, 1080, 1920, saved, true)
-        assertEquals(saved, mapper.frameCalibration)
-        assertEquals(true, mapper.frameTorchLit)
-        engine.processFrame(frame, 90, 1080, 1920, null, false)
-        assertNull(mapper.frameCalibration)
-        assertEquals(false, mapper.frameTorchLit)
     }
 
     @Test
@@ -108,9 +84,11 @@ class ContinuousScanEngineModuleTest {
         val second = factory.create()
         assertTrue(second.detectorUnavailable)
         val exported = engine.export()
-        // A frame handed to the engine all the same is not read: an empty scanning snapshot, and the map as it was.
-        val snapshots = List(3) { engine.processFrame(frame, 90, 1080, 1920).snapshot }
-        assertTrue(snapshots.all { it.mappedFacesCount == 0 && it.committedCount == 0 && it.trackedQuads.isEmpty() })
+        // A frame handed to the engine all the same is not read: nothing seen, nothing outlined, and the scan as it was.
+        val frames = List(3) { engine.processFrame(frame, 90, 1080, 1920) }
+        assertTrue(frames.all { !it.analysed && it.viewOverlays.isEmpty() })
+        val reads = frames.map { it.free }
+        assertTrue(reads.all { it.facesRead == 0 && it.progress.sides.isEmpty() && it.accepted == null })
         assertEquals(0, detections)
         assertEquals(exported, engine.export())
         assertTrue(exported.handoff.faces.isEmpty())
@@ -160,7 +138,7 @@ class ContinuousScanEngineModuleTest {
     }
 
     @Test
-    fun `the engine numbers frames from zero, restarts at reset and then exports an empty unanchored hand-off`() {
+    fun `the engine numbers frames from zero, restarts with a new scan and exports an empty unanchored hand-off after reset`() {
         var detections = 0
         val detector =
             object : StickerCenterDetector {
@@ -177,12 +155,48 @@ class ContinuousScanEngineModuleTest {
                 }
             }
         val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
+        // The frame carries no index of its own now: the recording tap is what sees the index the reader is given.
+        val indices = mutableListOf<Int>()
+        val tap =
+            object : ContinuousFrameTap {
+                override fun modelInputBuffer(frameIndex: Int): ByteArray? = null
 
-        assertEquals(listOf(0, 1, 2), List(3) { engine.processFrame(frame, 90, 1080, 1920).snapshot.frameIndex })
+                override fun onFrame(
+                    frameIndex: Int,
+                    observations: List<QuadObservation>,
+                    detection: StickerCenterDetection,
+                    modelInputFilled: Boolean,
+                    preview: SessionInputRegion?,
+                    step: FreeFaceStep?,
+                    sidesSeen: Int,
+                ) {
+                    indices += frameIndex
+                }
+
+                override fun onSkippedFrame(frameIndex: Int) = error("unexpected skipped frame")
+
+                override fun frameDone(
+                    sensorTimestampNs: Long,
+                    analyzerNs: Long,
+                    rotation: Int,
+                    imageWidth: Int,
+                    imageHeight: Int,
+                    cropLeft: Int,
+                    cropTop: Int,
+                    cropRight: Int,
+                    cropBottom: Int,
+                ) = Unit
+            }
+
+        engine.record(tap)
+        repeat(3) { engine.processFrame(frame, 90, 1080, 1920) }
+        assertEquals(listOf(0, 1, 2), indices)
         assertEquals(3, detections)
 
-        engine.reset()
-        assertEquals(listOf(0, 1), List(2) { engine.processFrame(frame, 90, 1080, 1920).snapshot.frameIndex })
+        // A new scan (reset is record without a tap) starts at frame 0 again.
+        engine.record(tap)
+        repeat(2) { engine.processFrame(frame, 90, 1080, 1920) }
+        assertEquals(listOf(0, 1, 2, 0, 1), indices)
 
         engine.reset()
         val exported = engine.export()

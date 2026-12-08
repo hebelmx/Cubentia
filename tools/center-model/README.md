@@ -7,7 +7,7 @@ Clean-room, self-contained training, export, and evaluation pipeline for `app/sr
 - **Asset:** `app/src/camera/continuous/assets/sticker_centers_v2_int8.tflite` (`378,288 B`, SHA-256 `d18fb2c2fe2bb975cf646877f811718c16775ce6bcde907f12547d143174be7c`).
 - **Input:** `UINT8[1, 256, 256, 3]` zero-padded RGB letterbox of the upright camera crop.
 - **Output:** `FLOAT32[1, 64, 64, 3]` where channel 0 is sticker-center probability (sigmoid) and channels 1..2 are sub-cell offsets `(dx, dy)` in `[-0.55, 0.55]`.
-- **Peak decoding:** 3×3 local maximum suppression at `threshold = 0.45`, `maxPeaks = 36`, mapped back to upright crop pixel coordinates `((gx + 0.5 + dx) * 4 - padLeft) / scale` and fed into `:core:domain`'s `FaceLatticeFitter` + `ContinuousFaceletMapper`.
+- **Peak decoding:** 3×3 local maximum suppression at `threshold = 0.45`, `maxPeaks = 36`, mapped back to upright crop pixel coordinates `((gx + 0.5 + dx) * 4 - padLeft) / scale` and fed into `:core:domain`'s `FaceLatticeFitter`, whose faces the free-order reader (`FreeFaceScan`) reads (the continuous mapper that read them before was removed in Story 10.42).
 - **On-device runtime:** LiteRT `2.3.2` (`com.google.ai.edge.litert:litert`, `ai-delivery` excluded), XNNPACK CPU with `2` threads, off the main thread.
 
 ## Provenance & Holdout Policy

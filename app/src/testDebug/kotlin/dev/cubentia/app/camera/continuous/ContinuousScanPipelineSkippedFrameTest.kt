@@ -6,13 +6,12 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
-import dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
@@ -23,8 +22,8 @@ import kotlin.math.roundToInt
 
 /**
  * GH #403 I/O matrix: a frame the detector skipped ([StickerCenterDetection.skipped]) is a skipped frame, not an empty
- * view: the mapper never sees it, so three of them in a row neither grow its empty-frame streak nor clear tracking, and
- * the next good frame continues the master. A real empty view (good frame, no peaks) still reaches the mapper.
+ * view: the reader never sees it, so three of them in a row leave its state as it was, and the next good frame continues
+ * the scan. A real empty view (good frame, no peaks) is a read frame, which the reader does see.
  */
 class ContinuousScanPipelineSkippedFrameTest {
     private val face = faceFor(left = FACE_LEFT.toDouble(), top = FACE_TOP.toDouble(), size = FACE_SIZE.toDouble())
@@ -78,19 +77,21 @@ class ContinuousScanPipelineSkippedFrameTest {
 
     private class RecordingTap : ContinuousFrameTap {
         val events = mutableListOf<String>()
+        val steps = mutableListOf<FreeFaceStep?>()
 
         override fun modelInputBuffer(frameIndex: Int): ByteArray? = null
 
         override fun onFrame(
             frameIndex: Int,
             observations: List<QuadObservation>,
-            snapshot: ContinuousScanSnapshot,
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
-            frameIntervalMs: Long?,
             preview: SessionInputRegion?,
+            step: FreeFaceStep?,
+            sidesSeen: Int,
         ) {
             events += "frame $frameIndex"
+            steps += step
         }
 
         override fun onSkippedFrame(frameIndex: Int) {
@@ -110,109 +111,90 @@ class ContinuousScanPipelineSkippedFrameTest {
         ) = Unit
     }
 
+    /** Frame [index], 400 ms after the one before, so the reader (one decode a second) decodes on frames 0 and 5. */
     private fun ContinuousScanPipeline.frame(index: Int) =
-        processFrame(index, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
+        processFrame(
+            index,
+            goodFrame(),
+            rotationDegrees = 0,
+            viewWidth = 480,
+            viewHeight = 480,
+            sensorTimestampNs = (1_000L + index * 400L) * 1_000_000L,
+        )
 
     @Test
-    fun `three skipped frames between good frames leave the mapper untouched and the next good frame continues the master`() {
-        val mapper = ContinuousFaceletMapper()
+    fun `three skipped frames between good frames leave the reader untouched and the next good frame continues the scan`() {
         val detector = ScriptedDetector(face, missFrames = setOf(2, 3, 4), miss = StickerCenterDetection.SKIPPED)
         val tap = RecordingTap()
-        val pipeline = ContinuousScanPipeline(detector, mapper = mapper).apply { this.tap = tap }
+        val pipeline = ContinuousScanPipeline(detector).apply { this.tap = tap }
 
         pipeline.frame(0)
         val frame1 = pipeline.frame(1)
-        assertTrue(frame1.snapshot.trackedQuads.isNotEmpty())
-        assertEquals(0, mapper.emptyFrameStreak)
+        assertEquals(1, frame1.free.facesRead)
 
         for (i in 2..4) {
             val skipped = pipeline.frame(i)
-            assertSame(frame1.snapshot, skipped.snapshot)
+            assertTrue(skipped.skipped)
+            assertSame(frame1.free.progress, skipped.free.progress)
+            assertEquals(0, skipped.free.facesRead)
             assertTrue(skipped.fittedFaces.isEmpty())
             assertTrue(skipped.viewOverlays.isEmpty())
-            assertEquals(0, mapper.emptyFrameStreak)
         }
         assertFalse(pipeline.detectorUnavailable)
         // The detector counts its own skipped frames; the pipeline adds no second count.
         assertEquals(0, detector.failedFrames)
 
         val frame5 = pipeline.frame(5)
-        assertEquals(0, mapper.emptyFrameStreak)
-        assertEquals(frame1.snapshot.trackedQuads.map { it.face }, frame5.snapshot.trackedQuads.map { it.face })
-        assertEquals(0, frame5.snapshot.pendingFragmentFaces)
+        assertFalse(frame5.skipped)
+        assertEquals(1, frame5.free.facesRead)
+        assertEquals(1, frame5.viewOverlays.size)
         assertEquals(listOf("frame 0", "frame 1", "skipped 2", "skipped 3", "skipped 4", "frame 5"), tap.events)
+        assertEquals(listOf(true, false, true), tap.steps.map { it != null })
 
-        // A control scan that never saw frames 2-4 ends in an equal snapshot.
+        // A control scan that never saw frames 2-4 ends in an equal state, with an equal decode.
+        val controlTap = RecordingTap()
         val control = ContinuousScanPipeline(ScriptedDetector(face, emptySet(), StickerCenterDetection.SKIPPED))
+        control.tap = controlTap
+        // Its detector counts calls, not frame indices, so it is asked for a face on each of its three frames.
         val controlLast = listOf(0, 1, 5).map { control.frame(it) }.last()
-        assertEquals(controlLast.snapshot, frame5.snapshot)
+        assertEquals(controlLast.free, frame5.free)
+        assertEquals(controlTap.steps.last(), tap.steps.last())
     }
 
     @Test
-    fun `three real empty views still reach the mapper and clear tracking`() {
-        val mapper = ContinuousFaceletMapper()
+    fun `three real empty views are read frames that reach the reader, with no face read`() {
         val empty = StickerCenterDetection(emptyList(), WIDTH, HEIGHT)
         assertFalse(empty.skipped)
         val tap = RecordingTap()
-        val pipeline =
-            ContinuousScanPipeline(ScriptedDetector(face, setOf(2, 3, 4), empty), mapper = mapper).apply { this.tap = tap }
+        val pipeline = ContinuousScanPipeline(ScriptedDetector(face, setOf(2, 3, 4), empty)).apply { this.tap = tap }
 
         pipeline.frame(0)
-        assertTrue(
-            pipeline
-                .frame(1)
-                .snapshot.trackedQuads
-                .isNotEmpty(),
-        )
-        val last = (2..4).map { pipeline.frame(it) }.last()
-        assertEquals(3, mapper.emptyFrameStreak)
-        assertTrue(last.snapshot.trackedQuads.isEmpty())
+        assertEquals(1, pipeline.frame(1).free.facesRead)
+        val views = (2..4).map { pipeline.frame(it) }
+        for (view in views) {
+            assertFalse(view.skipped)
+            assertEquals(0, view.free.facesRead)
+            assertTrue(view.viewOverlays.isEmpty())
+        }
         assertEquals(listOf("frame 0", "frame 1", "frame 2", "frame 3", "frame 4"), tap.events)
-    }
-
-    @Test
-    fun `a skip inside a run of real empty views neither resets nor bumps the empty-frame streak`() {
-        val mapper = ContinuousFaceletMapper()
-        val empty = StickerCenterDetection(emptyList(), WIDTH, HEIGHT)
-        val misses = mapOf(2 to empty, 3 to empty, 4 to StickerCenterDetection.SKIPPED, 5 to empty)
-        val tap = RecordingTap()
-        val pipeline =
-            ContinuousScanPipeline(ScriptedDetector(face, emptySet(), empty, misses), mapper = mapper).apply { this.tap = tap }
-
-        pipeline.frame(0)
-        assertTrue(
-            pipeline
-                .frame(1)
-                .snapshot.trackedQuads
-                .isNotEmpty(),
-        )
-        val streaks =
-            (2..5).map { i ->
-                val out = pipeline.frame(i)
-                if (i == 5) assertTrue(out.snapshot.trackedQuads.isEmpty())
-                mapper.emptyFrameStreak
-            }
-        assertEquals(listOf(1, 2, 2, 3), streaks)
-        assertEquals(listOf("frame 0", "frame 1", "frame 2", "frame 3", "skipped 4", "frame 5"), tap.events)
     }
 
     @Test
     fun `the LiteRT detector's short frame is a skipped frame in the pipeline, counted once`() {
         val session = CountingStickerCenterSession()
-        val mapper = ContinuousFaceletMapper()
         val tap = RecordingTap()
-        val pipeline = ContinuousScanPipeline(session.detector, mapper = mapper).apply { this.tap = tap }
+        val pipeline = ContinuousScanPipeline(session.detector).apply { this.tap = tap }
 
-        // A good frame with no cube: an empty view, which the mapper sees.
+        // A good frame with no cube: an empty view, which is read.
         val first = pipeline.processFrame(0, makeBlankYuv(64, 48), rotationDegrees = 0)
-        assertEquals(1, mapper.emptyFrameStreak)
+        assertFalse(first.skipped)
 
         val short = makeBlankYuv(64, 48).apply { y.buffer.limit(1) }
         val skipped = pipeline.processFrame(1, short, rotationDegrees = 0)
-        assertSame(first.snapshot, skipped.snapshot)
+        assertTrue(skipped.skipped)
+        assertSame(first.free.progress, skipped.free.progress)
         assertTrue(skipped.fittedFaces.isEmpty())
         assertTrue(skipped.viewOverlays.isEmpty())
-        assertEquals(1, mapper.emptyFrameStreak)
         assertEquals(1, session.detector.failedFrames)
         assertFalse(pipeline.detectorUnavailable)
         assertEquals(1, session.runs)

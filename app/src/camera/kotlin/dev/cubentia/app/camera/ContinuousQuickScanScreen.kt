@@ -3,7 +3,6 @@ package dev.cubentia.app.camera
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -71,13 +69,11 @@ import dev.cubentia.app.ui.theme.DarkTokens
 import dev.cubentia.app.ui.theme.SecondaryButton
 import dev.cubentia.domain.appearance.StickerAppearance
 import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
-import dev.cubentia.domain.recognition.continuous.FaceSlot
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import dev.cubentia.domain.text.Text as ContentText
 
-/** Below this height (the compact window height class, AD-17) the two-pane panel pairs *Review and Correct* with *Enter colors instead*. */
+/** Below this height (the compact window height class, AD-17) the two-pane panel pairs the place kept for *Review and Correct* with *Enter colors instead*. */
 private val SHORT_PANEL_HEIGHT = WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
 
 @Composable
@@ -92,7 +88,7 @@ internal fun ContinuousQuickScanScreen(
      * camera area; null in every non-debuggable build, so no Rec node exists there.
      */
     sessionOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    /** Story 10.34: false during the session recording's baseline run (Reset, Scan face by face, Review and Correct, Enter colors instead). */
+    /** Story 10.34: false during the session recording's baseline run (Reset, Scan face by face, Enter colors instead). */
     actionsEnabled: Boolean = true,
 ) {
     val highlight = CubentiaTheme.tokens.stickerHighlight
@@ -101,7 +97,7 @@ internal fun ContinuousQuickScanScreen(
             preview()
             // GH #415: outlines may reach past the visible preview; drawing stays inside the camera pane.
             Canvas(Modifier.fillMaxSize().clipToBounds()) {
-                state.outlines.values.forEach { outline ->
+                state.outlines.forEach { outline ->
                     val path = Path()
                     outline.corners.forEachIndexed { i, corner ->
                         val x = corner.x.toFloat() * size.width
@@ -194,10 +190,8 @@ internal fun ContinuousQuickScanScreen(
                 }.testTag("quickScan:announcement"),
         )
     }
-    // Story 10.40: a free-order scan shows the six side tiles where the mapper's net is.
-    val net: @Composable (
-        Modifier,
-    ) -> Unit = { place -> if (state.freeOrder) FreeOrderTiles(state, place) else ContinuousNet(state, place) }
+    // Story 10.40: the six side tiles.
+    val net: @Composable (Modifier) -> Unit = { place -> FreeOrderTiles(state, place) }
     val cue: @Composable () -> Unit = { styledCue(null) }
     val count: @Composable () -> Unit = { styledCount(null) }
     val label: @Composable (String, PanelLook?) -> Unit = { key, look ->
@@ -208,24 +202,13 @@ internal fun ContinuousQuickScanScreen(
         )
     }
     val styledReset: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
-        val padding = look?.padding
-        if (state.snapshot?.twistDetected == true) {
-            Button(
-                actions.onReset,
-                place.testTag("quickScan:reset"),
-                enabled = actionsEnabled,
-                shape = look?.shape ?: MaterialTheme.shapes.medium,
-                contentPadding = padding ?: ButtonDefaults.ContentPadding,
-            ) { label("btn.quick-scan.reset", look) }
-        } else {
-            SecondaryButton(
-                actions.onReset,
-                place.testTag("quickScan:reset"),
-                enabled = actionsEnabled,
-                shape = look?.shape ?: MaterialTheme.shapes.medium,
-                contentPadding = padding ?: ButtonDefaults.ContentPadding,
-            ) { label("btn.quick-scan.reset", look) }
-        }
+        SecondaryButton(
+            actions.onReset,
+            place.testTag("quickScan:reset"),
+            enabled = actionsEnabled,
+            shape = look?.shape ?: MaterialTheme.shapes.medium,
+            contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
+        ) { label("btn.quick-scan.reset", look) }
     }
     val styledFaceByFace: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
         SecondaryButton(
@@ -238,16 +221,15 @@ internal fun ContinuousQuickScanScreen(
     }
     val resetButton: @Composable (Modifier) -> Unit = { styledReset(it, null) }
     val faceByFaceButton: @Composable (Modifier) -> Unit = { styledFaceByFace(it, null) }
-    // *Review and Correct* (Q8): shown or gone at once, with no animation or announcement; never the emphasised
-    // action. Hidden, it still takes its place (not drawn, not tappable, and no node for TalkBack), so no other
-    // action moves under a finger when it appears or goes. On a short panel (a phone in landscape, or a portrait
-    // window under 480 dp tall) it shares the last row, so the net keeps a readable cell.
-    val offered = state.reviewAndCorrectOffered() && actionsEnabled
+    // Story 10.42: the place *Review and Correct* took. The action went with the continuous mapper (the free-order
+    // reader has no partial cube to review), but its place is kept exactly as the free-order screen always had it: not
+    // drawn, not tappable, no node for TalkBack, sized by its label. So the tiles and the other actions sit where they
+    // sat before the removal. Whether the place itself goes is a layout decision for the product owner.
     val styledReview: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
         SecondaryButton(
-            actions.onReviewAndCorrect,
-            if (offered) place.testTag("quickScan:reviewAndCorrect") else place.alpha(0f).clearAndSetSemantics { },
-            enabled = offered,
+            {},
+            place.alpha(0f).clearAndSetSemantics { },
+            enabled = false,
             shape = look?.shape ?: MaterialTheme.shapes.medium,
             contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
         ) { label("btn.quick-scan.review-and-correct", look) }
@@ -281,7 +263,7 @@ internal fun ContinuousQuickScanScreen(
                 camera(Modifier.weight(1f).fillMaxHeight())
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().testTag("quickScan:panel")) {
                     val arrangement =
-                        rememberSidePanelArrangement(strings, constraints.maxWidth, constraints.maxHeight, short, state.freeOrder)
+                        rememberSidePanelArrangement(strings, constraints.maxWidth, constraints.maxHeight, short)
                     val look = (arrangement as? SidePanelArrangement.Compact)?.look
                     Column(
                         Modifier.fillMaxSize().padding(horizontal = if (look == null) PANEL_PADDING else COMPACT_PANEL_PADDING),
@@ -327,9 +309,7 @@ internal fun ContinuousQuickScanScreen(
             // cue shown: a stationary cube never makes the cue oscillate.
             val cueMeasurer = rememberTextMeasurer()
             val cueStyle = LocalTextStyle.current
-            val freeOrder = state.freeOrder
-            val cueTexts =
-                remember(strings, freeOrder) { ContinuousQuickScanFlow.allCueTexts(freeOrder).map(strings::resolve).distinct() }
+            val cueTexts = remember(strings) { ContinuousQuickScanFlow.allCueTexts().map(strings::resolve).distinct() }
             // GH #415 (SCP 2026-11-28 quickscan-square-window): the cue, count and actions are measured first; the
             // preview keeps its share only while a readable net still fits below it, else it gets wider (shallower),
             // down to the height that keeps *Close* and the torch at their touch size.
@@ -422,17 +402,16 @@ private fun rememberSidePanelArrangement(
     width: Int,
     height: Int,
     short: Boolean,
-    freeOrder: Boolean,
 ): SidePanelArrangement {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val base = LocalTextStyle.current
     val type = MaterialTheme.typography
     val shapes = MaterialTheme.shapes
-    return remember(strings, width, height, short, freeOrder, measurer, density, base, type, shapes) {
+    return remember(strings, width, height, short, measurer, density, base, type, shapes) {
         with(density) {
-            val cues = ContinuousQuickScanFlow.allCueTexts(freeOrder).map(strings::resolve).distinct()
-            val count = strings.resolve(ContinuousQuickScanFlow(freeOrder = freeOrder).countLabel(Face.entries.size))
+            val cues = ContinuousQuickScanFlow.allCueTexts().map(strings::resolve).distinct()
+            val count = strings.resolve(ContinuousQuickScanFlow().countLabel(Face.entries.size))
             val (reset, faceByFace, review, enterColors) =
                 listOf(
                     "btn.quick-scan.reset",
@@ -647,9 +626,8 @@ internal fun quickScanCameraHeight(
     }
 
 /**
- * The haptic of a Quick Scan [pulse] on Android [sdk]: a light tick, a confirm and a reject. `Confirm` and `Reject` do
- * nothing below API 30 (the app's minSdk is 29), where a long-press pulse stands in for both, played
- * [hapticPlays] times.
+ * The haptic of a Quick Scan [pulse] on Android [sdk]: a light tick and a confirm. `Confirm` does nothing below API 30
+ * (the app's minSdk is 29), where a long-press pulse stands in for it.
  */
 internal fun hapticFor(
     pulse: ContinuousQuickScanFlow.Pulse,
@@ -669,28 +647,9 @@ internal fun hapticFor(
                 HapticFeedbackType.LongPress
             }
         }
-
-        ContinuousQuickScanFlow.Pulse.Reject -> {
-            if (sdk >=
-                Build.VERSION_CODES.R
-            ) {
-                HapticFeedbackType.Reject
-            } else {
-                HapticFeedbackType.LongPress
-            }
-        }
     }
 
-/** GH #499: below API 30 a reject is two long presses, so it never feels like the completion's one. */
-internal fun hapticPlays(
-    pulse: ContinuousQuickScanFlow.Pulse,
-    sdk: Int = Build.VERSION.SDK_INT,
-): Int = if (pulse == ContinuousQuickScanFlow.Pulse.Reject && sdk < Build.VERSION_CODES.R) 2 else 1
-
-/** GH #499: the pause between the two long presses of a reject below API 30. */
-internal const val REJECT_REPEAT_GAP_MS = 150L
-
-/** Plays each of [pulses], [hapticPlays] times each, and only while the app's haptics setting ([LocalHaptics]) is on. */
+/** Plays each of [pulses], and only while the app's haptics setting ([LocalHaptics]) is on. */
 @Composable
 internal fun ContinuousQuickScanHaptics(
     pulses: ReceiveChannel<ContinuousQuickScanFlow.Pulse>,
@@ -700,52 +659,12 @@ internal fun ContinuousQuickScanHaptics(
     val enabled by rememberUpdatedState(LocalHaptics.current)
     LaunchedEffect(pulses, feedback) {
         for (pulse in pulses) {
-            repeat(hapticPlays(pulse, sdk)) { play ->
-                if (play > 0) delay(REJECT_REPEAT_GAP_MS)
-                if (enabled) feedback.performHapticFeedback(hapticFor(pulse, sdk))
-            }
+            if (enabled) feedback.performHapticFeedback(hapticFor(pulse, sdk))
         }
     }
 }
 
-@Composable
-private fun ContinuousNet(
-    state: ContinuousQuickScanFlow,
-    modifier: Modifier,
-) {
-    BoxWithConstraints(modifier.testTag("quickScan:net").clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        val cell = minOf(maxWidth / 12, maxHeight / 9, 24.dp)
-        if (cell < NET_LEAST_CELL) return@BoxWithConstraints
-        val glyphs = LocalRenderStyle.current.colorBlindGlyphs
-        Box(Modifier.size(cell * 12, cell * 9)) {
-            for ((face, position) in NET_POSITION) {
-                for (index in 0 until 9) {
-                    val color =
-                        state.snapshot
-                            ?.net
-                            ?.get(face)
-                            ?.get(index)
-                    val appearance = color?.let(StickerAppearance::of)
-                    val shape = RoundedCornerShape(2.dp)
-                    val conflict = FaceSlot(face, index) in state.snapshot?.conflictedSlots.orEmpty()
-                    Box(
-                        Modifier
-                            .offset(cell * (position.first * 3 + index % 3), cell * (position.second * 3 + index / 3))
-                            .size(cell)
-                            .padding(0.5.dp)
-                            .background(appearance?.let { Color(it.fill) } ?: DarkTokens.surfaceStage, shape)
-                            .then(if (conflict) Modifier.border(2.dp, CubentiaTheme.tokens.stickerHighlight, shape) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (appearance != null && glyphs) StickerGlyph(appearance, cell)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Story 10.40: the tiles of a free-order scan: three columns by two rows of sides, or all six in a row. */
+/** Story 10.40: the side tiles: three columns by two rows of sides, or all six in a row. */
 internal const val FREE_TILES = 6
 private const val TILE_CELLS = 3
 

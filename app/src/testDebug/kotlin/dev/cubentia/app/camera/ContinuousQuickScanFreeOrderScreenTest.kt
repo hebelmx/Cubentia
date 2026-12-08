@@ -29,8 +29,6 @@ import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
 import dev.cubentia.domain.cube.CubeState
-import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,8 +42,8 @@ import kotlin.math.roundToInt
 import dev.cubentia.domain.cube.Color as CubeColor
 
 /**
- * Story 10.40: the Quick Scan screen for a free-order scan: six side tiles in the net's place, "Sides seen: N/6", the
- * new cues and no *Review and Correct*. A mapper state shows the screen of Story 10.32, whose own tests are unchanged.
+ * Story 10.40: the Quick Scan screen of the free-order reader: six side tiles in the net's place, "Sides seen: N/6", its
+ * cues and no *Review and Correct*. [ContinuousQuickScanScreenTest] holds the rest of the screen.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w411dp-h891dp-port-xxhdpi")
@@ -54,7 +52,7 @@ class ContinuousQuickScanFreeOrderScreenTest {
     @get:Rule val rule = createComposeRule()
     private val strings = ContentStrings((ContentLoader.load(ContentSource.SHIPPED) as ContentLoadResult.Loaded).bundle.strings)
     private val glyphs = mutableStateOf(false)
-    private val state = mutableStateOf(ContinuousQuickScanFlow(freeOrder = true))
+    private val state = mutableStateOf(ContinuousQuickScanFlow())
     private val taps = mutableListOf<String>()
 
     private fun show(flow: ContinuousQuickScanFlow = state.value) {
@@ -69,7 +67,6 @@ class ContinuousQuickScanFreeOrderScreenTest {
                             onReset = { taps += "reset" },
                             onFaceByFace = { taps += "guided" },
                             onEnterColors = { taps += "editor" },
-                            onReviewAndCorrect = { taps += "review" },
                         ),
                         continuous = state.value,
                     )
@@ -79,7 +76,7 @@ class ContinuousQuickScanFreeOrderScreenTest {
     }
 
     private fun after(vararg frames: ContinuousFrame) =
-        frames.foldIndexed(ContinuousQuickScanFlow(freeOrder = true)) { i, flow, frame ->
+        frames.foldIndexed(ContinuousQuickScanFlow()) { i, flow, frame ->
             flow.next(
                 frame,
                 i * 1000L,
@@ -124,6 +121,7 @@ class ContinuousQuickScanFreeOrderScreenTest {
         rule.runOnIdle { glyphs.value = true }
         val ink = Color(seen.glyphInk)
         assertTrue("glyph ink on a seen tile", middle(1, 4).any { close(it, ink) })
+        assertColor("the fill stays under the glyph", Color(seen.fill), fill(1, 4))
         assertEquals("no glyph on an empty tile", listOf(DarkTokens.surfaceStage.toArgb()), middle(5, 4).map { it.toArgb() }.distinct())
     }
 
@@ -140,7 +138,7 @@ class ContinuousQuickScanFreeOrderScreenTest {
         rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
     }
 
-    /** As with the mapper: a cue is announced once it has stood a while, and never right after a count increase. */
+    /** A cue is announced once it has stood a while, and never right after a count increase. */
     @Test fun talkBackIsToldTheCueAndTheCompletion() {
         rule.mainClock.autoAdvance = false
         show(after(testFreeFrame(3)))
@@ -169,13 +167,6 @@ class ContinuousQuickScanFreeOrderScreenTest {
         assertColor("first tile centre", Color(StickerAppearance.of(CubeColor.entries[0]).fill), fill(0, 4))
     }
 
-    @Test fun aMapperStateStillShowsTheNetAndSidesMapped() {
-        show(ContinuousQuickScanFlow(snapshot = testSnapshot(testHandoff(Face.entries.take(2)), ContinuousScanCue.TiltAdjacent)))
-        rule.onNodeWithTag("quickScan:net").assertIsDisplayed()
-        rule.onNodeWithTag("quickScan:tiles").assertDoesNotExist()
-        rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides mapped: 2/6")
-    }
-
     @Test fun theTilesSitThreeByTwoOrSixInARowWhicheverGivesTheLargerCell() {
         // A wide, low slot (a phone in portrait): six in a row.
         assertEquals(6 to 387.dp / 20.5f, freeTileLayout(387.dp, 72.dp).let { it.first to it.second })
@@ -190,7 +181,7 @@ class ContinuousQuickScanFreeOrderScreenTest {
         }
     }
 
-    /** The pixels of cell [index] of tile [tile], from the tiles as drawn (they clear their semantics, like the net). */
+    /** The pixels of cell [index] of tile [tile], from the tiles as drawn (they clear their semantics). */
     private fun cell(
         tile: Int,
         index: Int,

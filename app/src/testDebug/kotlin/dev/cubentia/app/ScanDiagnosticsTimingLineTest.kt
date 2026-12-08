@@ -16,7 +16,7 @@ import java.io.File
 class ScanDiagnosticsTimingLineTest {
     private val body =
         "frames=120 read=110 fps=29.8 detectorMs=21.0/30.5/41.2 inferenceMs=18.0/26.1/37.9 fitMs=0.4/0.9/2.1 " +
-            "sampleMs=1.2/2.0/3.3 mapMs=0.3/0.6/1.0 analyzerMs=24.0/33.8/45.0 fitted=140 observations=135"
+            "sampleMs=1.2/2.0/3.3 mapMs=- analyzerMs=24.0/33.8/45.0 fitted=140 observations=135 decodeMs=2.1/6.4/9.0 decodes=31"
 
     @Before fun clear() = ShadowLog.clear()
 
@@ -33,18 +33,22 @@ class ScanDiagnosticsTimingLineTest {
     }
 
     /**
-     * GH #498: the producer side of the shared fixture. `QuickScanMeasurementTest` parses the same lines, so a change to
-     * the line's format fails here, and a change to the fixture or the parser fails there.
+     * GH #498: the producer side of the shared fixture. `QuickScanMeasurementTest` parses the same file, so a change to
+     * the line's format fails here, and a change to the fixture or the parser fails there. Story 10.42: the fixture also
+     * keeps the lines logged before the mapper was removed (a timed `mapMs`, no `decodeMs`), which older logs have and
+     * the parser must still read; the accumulator produces the lines that carry `decodes=`.
      */
     @Test fun `the run lines the accumulator produces are the shared fixture lines up to the device`() {
         val full = timings()
         for (i in 1..10) {
             val startNs = (i - 1) * 100 * MS
-            full.record(startNs, startNs + (20 + i) * MS, (10 + i) * MS, (8 + i) * MS, i * MS / 10, i * MS / 5, i * MS / 10, 2, 3)
+            // The reader decodes on every second read frame.
+            val decodeNs = if (i % 2 == 0) i * MS else -1
+            full.record(startNs, startNs + (20 + i) * MS, (10 + i) * MS, (8 + i) * MS, i * MS / 10, i * MS / 5, 2, 3, decodeNs, true)
         }
-        full.record(1_000 * MS, 1_004 * MS, -1, -1, -1, -1, -1, 0, 0)
+        full.record(1_000 * MS, 1_004 * MS, -1, -1, -1, -1, 0, 0, -1, false)
         val skippedOnly = timings()
-        skippedOnly.record(5 * MS, 5 * MS, -1, -1, -1, -1, -1, 0, 0)
+        skippedOnly.record(5 * MS, 5 * MS, -1, -1, -1, -1, 0, 0, -1, false)
 
         ScanDiagnostics.onQuickScanTimingRun(full.runLine())
         ScanDiagnostics.onQuickScanTimingRun(skippedOnly.runLine())
@@ -63,7 +67,7 @@ class ScanDiagnosticsTimingLineTest {
             .map { File(it, FIXTURE) }
             .first { it.isFile }
             .readLines()
-            .filter { it.isNotBlank() }
+            .filter { " decodes=" in it }
 
     private companion object {
         const val MS = 1_000_000L

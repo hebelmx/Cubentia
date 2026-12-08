@@ -17,8 +17,6 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.continuous.ContinuousScanEngineModule
 import dev.cubentia.app.camera.continuous.StickerCenterModelTransform
-import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
-import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.SessionGeometry
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
@@ -173,12 +171,7 @@ class QuickScanRecGeometryTest {
             val small = List(3) { Image(640, 480, Rect(0, 0, 640, 480), 90, 1_000_000_000L + it * 33_000_000L) }
             val large = List(3) { Image(1280, 960, Rect(0, 120, 1280, 840), 90, 2_000_000_000L + it * 33_000_000L) }
             (small + large).forEach { image -> executor.submit { source.read(image) }.get() }
-            val saved =
-                writer.save(
-                    ContinuousScanExport.Partial(ContinuousScanHandoff(emptyMap())),
-                    ContinuousSessionTags("c", "l", SessionPartition.UNASSIGNED),
-                    null,
-                )
+            val saved = writer.save(ContinuousSessionTags("c", "l", SessionPartition.UNASSIGNED), null)
             val manifest = ContinuousSessionJson.readManifest(File(saved.path))
 
             assertEquals(6, used.size)
@@ -201,7 +194,7 @@ class QuickScanRecGeometryTest {
             // Every frame was written with the sensor timestamp; the PNG of every third frame is the model input.
             val frames = ContinuousSessionJson.readFrames(File(saved.path))
             assertEquals(listOf(1000L, 1033L, 1066L, 2000L, 2033L, 2066L), frames.map { it.timestampMs })
-            // GH #412: frame-interval scaling is off, so no interval is applied or recorded.
+            // GH #412, Story 10.42: the free-order reader uses no frame interval, so none is recorded.
             assertEquals(List(6) { null }, frames.map { it.frameIntervalMs })
             assertEquals(listOf(0, 3), frames.filter { it.image != null }.map { it.frameIndex })
         } finally {

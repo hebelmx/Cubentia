@@ -14,7 +14,8 @@ import androidx.camera.core.impl.TagBundle
 import androidx.camera.core.impl.utils.ExifData
 import com.google.common.util.concurrent.ListenableFuture
 import dev.cubentia.app.ScanDiagnostics
-import dev.cubentia.domain.recognition.CalibrationCenters
+import dev.cubentia.domain.recognition.freeface.FreeFaceCue
+import dev.cubentia.domain.recognition.freeface.FreeFaceProgress
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -116,12 +117,11 @@ class CubeMeteringSourceTest {
                 rotationDegrees: Int,
                 viewWidth: Int,
                 viewHeight: Int,
-                savedCalibration: CalibrationCenters?,
-                torchLit: Boolean,
                 sensorTimestampNs: Long,
             ): ContinuousFrame {
                 holds += held
-                return ContinuousFrame(testSnapshot(testHandoff(emptyList())), emptyList(), analysed = analysed, cubeRegion = seen)
+                val free = FreeOrderFrame(FreeFaceProgress(emptyList(), FreeFaceCue.TurnToShowEverySide(0)))
+                return ContinuousFrame(free, emptyList(), analysed = analysed, cubeRegion = seen)
             }
 
             override fun reset() = Unit

@@ -99,9 +99,10 @@ class ContinuousScanPipelineTimingTest {
 
         val first = pipeline.analyse(0, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
         assertEquals(1, first.fittedFaces.size)
-        assertEquals(8, clock.reads)
+        // Start, detector (2), fit, sample, the reader (2, with its decode: the first frame of a scan decodes) and end.
+        assertEquals(9, clock.reads)
         pipeline.analyse(1, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
-        assertEquals(12, clock.reads)
+        assertEquals(13, clock.reads)
         // reset() starts a new scan; the run line covers the pipeline's whole life.
         pipeline.reset()
         pipeline.analyse(0, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
@@ -114,9 +115,12 @@ class ContinuousScanPipelineTimingTest {
         assertEquals("4.3/6.3/6.3", field(line, "inferenceMs"))
         assertEquals("1.0/1.0/1.0", field(line, "fitMs"))
         assertEquals("1.0/1.0/1.0", field(line, "sampleMs"))
-        assertEquals("1.0/1.0/1.0", field(line, "mapMs"))
-        // Read frames 7 ms, the skipped frame 3 ms.
-        assertEquals("7.0/7.0/7.0", field(line, "analyzerMs"))
+        // Story 10.42: the removed mapper's field stays, always without a value; the reader's decode has its own.
+        assertEquals("-", field(line, "mapMs"))
+        assertEquals("1.0/1.0/1.0", field(line, "decodeMs"))
+        assertEquals("2", field(line, "decodes"))
+        // Read frames 8 ms, the skipped frame 3 ms.
+        assertEquals("8.0/8.0/8.0", field(line, "analyzerMs"))
         assertEquals("2", field(line, "fitted"))
         assertTrue(field(line, "observations").toInt() >= 1, line)
         assertTrue(windows.isEmpty())
@@ -130,7 +134,8 @@ class ContinuousScanPipelineTimingTest {
             ContinuousScanPipeline(ScriptedDetector(face, skipFrames = setOf(0)), timings = ContinuousStageTimings(clock, {}))
         pipeline.analyse(0, goodFrame(), rotationDegrees = 0)
         assertEquals(
-            "frames=1 read=0 fps=333.3 detectorMs=- inferenceMs=- fitMs=- sampleMs=- mapMs=- analyzerMs=3.0/3.0/3.0 fitted=0 observations=0",
+            "frames=1 read=0 fps=333.3 detectorMs=- inferenceMs=- fitMs=- sampleMs=- mapMs=- analyzerMs=3.0/3.0/3.0 " +
+                "fitted=0 observations=0 decodeMs=- decodes=0",
             pipeline.timingRunLine(),
         )
     }
@@ -152,6 +157,8 @@ class ContinuousScanPipelineTimingTest {
         assertEquals("-", field(line, "fitMs"))
         assertEquals("-", field(line, "sampleMs"))
         assertEquals("-", field(line, "mapMs"))
+        assertEquals("-", field(line, "decodeMs"))
+        assertEquals("0", field(line, "decodes"))
         assertEquals("0", field(line, "fitted"))
         assertEquals("0", field(line, "observations"))
     }
@@ -175,7 +182,7 @@ class ContinuousScanPipelineTimingTest {
         // Work after processing (frameDone, delivery) is part of the analyzer stage: 2 more ms.
         clock.now += 2_000_000L
         pipeline.analyzerEnd()
-        assertEquals("9.0/9.0/9.0", field(checkNotNull(pipeline.timingRunLine()), "analyzerMs"))
+        assertEquals("10.0/10.0/10.0", field(checkNotNull(pipeline.timingRunLine()), "analyzerMs"))
         // A second end without a start records nothing.
         pipeline.analyzerEnd()
         assertEquals("1", field(checkNotNull(pipeline.timingRunLine()), "frames"))
@@ -204,7 +211,7 @@ class ContinuousScanPipelineTimingTest {
             }
         val pipeline = ContinuousScanPipeline(detector, timings = ContinuousStageTimings(clock, {}))
 
-        // Frame 0 succeeds and populates detector/fit/sample/map stage timings.
+        // Frame 0 succeeds and populates detector/fit/sample/decode stage timings.
         pipeline.analyse(0, goodFrame(), rotationDegrees = 0)
         // Frame 1 fails conversion before processFrame(): analyzerStart -> countFailedFrame -> analyzerEnd.
         pipeline.analyzerStart()
@@ -221,7 +228,9 @@ class ContinuousScanPipelineTimingTest {
         assertEquals("4.3/4.3/4.3", field(line, "inferenceMs"))
         assertEquals("1.0/1.0/1.0", field(line, "fitMs"))
         assertEquals("1.0/1.0/1.0", field(line, "sampleMs"))
-        assertEquals("1.0/1.0/1.0", field(line, "mapMs"))
+        // One decode, frame 0's: the failed frame adds none.
+        assertEquals("1.0/1.0/1.0", field(line, "decodeMs"))
+        assertEquals("1", field(line, "decodes"))
     }
 
     private companion object {

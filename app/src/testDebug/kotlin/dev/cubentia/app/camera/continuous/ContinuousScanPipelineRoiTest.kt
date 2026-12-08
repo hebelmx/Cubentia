@@ -8,7 +8,6 @@ import dev.cubentia.app.camera.YuvPlane
 import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.app.camera.debugview.overlay
 import dev.cubentia.domain.recognition.continuous.Point2D
-import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -17,7 +16,8 @@ import org.junit.jupiter.api.Test
 import java.nio.ByteBuffer
 
 /**
- * GH #407: tracked-cube ROI cropping, all three full-frame fallbacks (nothing tracked, periodic full-frame interval,
+ * GH #407: tracked-cube ROI cropping (the region of the faces fitted on the last analysed frame), all three full-frame
+ * fallbacks (no face fitted on the last analysed frame, periodic full-frame interval,
  * cropped read fits fewer faces than last full-frame read), skipped-frame preservation, reset, and full-frame scaled
  * sticker spacing (`cubeSpacingPx`).
  */
@@ -148,7 +148,7 @@ class ContinuousScanPipelineRoiTest {
     private fun isFull(read: RecordedRead) = read.left == 0 && read.top == 0 && read.right == W && read.bottom == H
 
     @Test
-    fun `tracks ROI once mapper emits tracked quads, maps peaks and thumbnail back, and falls back periodically`() {
+    fun `reads the ROI of the faces fitted on the last analysed frame, maps peaks and thumbnail back, and falls back periodically`() {
         assertEquals(15, ContinuousScanPipeline.FULL_FRAME_INTERVAL)
         val face = facePeaks(originX = 240.0, originY = 160.0, pitch = 40.0)
         val detector = RegionAwareDetector(exposeModelInput = true) { _, _ -> face }
@@ -158,9 +158,9 @@ class ContinuousScanPipelineRoiTest {
 
         val results = (0..9).map { i -> pipeline.processFrame(i, frame, rotationDegrees = 0, viewWidth = W, viewHeight = H) }
 
-        // Mapper starts tracking on frame 1 (full); with fullFrameInterval=4, 3 cropped reads (2, 3, 4) are followed
-        // by a periodic full-frame read (5), then 3 cropped reads (6, 7, 8), then periodic full-frame (9).
-        val expectedFull = setOf(0, 1, 5, 9)
+        // Frame 0 (full) fits the face; with fullFrameInterval=4, 3 cropped reads (1, 2, 3) are followed by a periodic
+        // full-frame read (4), then 3 cropped reads (5, 6, 7), a periodic full-frame read (8), and a cropped one (9).
+        val expectedFull = setOf(0, 4, 8)
         for (i in 0..9) {
             val read = detector.reads[i]
             if (i in expectedFull) {
@@ -229,13 +229,15 @@ class ContinuousScanPipelineRoiTest {
                 bottom = H,
             )
 
-        // Frames 0-1 full (tracks on 1), frame 2 ROI (croppedSinceFullFrame = 1).
+        // Frame 0 full (fits the face), frames 1-2 ROI (croppedSinceFullFrame = 2).
         pipeline.processFrame(0, frame, 0, W, H)
         pipeline.processFrame(1, frame, 0, W, H)
         pipeline.processFrame(2, frame, 0, W, H)
+        assertTrue(isFull(detector.reads[0]), "frame 0 full")
+        assertTrue(!isFull(detector.reads[1]), "frame 1 ROI")
         assertTrue(!isFull(detector.reads[2]), "frame 2 ROI")
 
-        // Rotation changes 0 -> 180 while trackedQuads is non-empty: must fall back to full frame and reset cadence.
+        // Rotation changes 0 -> 180 after a frame with a fitted face: must fall back to full frame and reset cadence.
         pipeline.processFrame(3, frame, 180, W, H)
         assertTrue(isFull(detector.reads[3]), "frame 3 falls back to full frame on rotation change")
 
@@ -258,9 +260,9 @@ class ContinuousScanPipelineRoiTest {
     }
 
     @Test
-    fun `falls back to full frame when nothing is tracked and after reset`() {
+    fun `falls back to full frame when no face was fitted on the last frame and after reset`() {
         val face = facePeaks(originX = 240.0, originY = 160.0, pitch = 40.0)
-        // Frames 0..2 see face (frame 1 tracks, frame 2 uses ROI), frame 3 sees nothing, frame 4 sees face again.
+        // Frames 0..2 see face (frames 1 and 2 use its ROI), frame 3 sees nothing, frame 4 sees face again.
         val detector =
             RegionAwareDetector { idx, _ ->
                 if (idx == 3) emptyList() else face
@@ -276,34 +278,30 @@ class ContinuousScanPipelineRoiTest {
         val f4 = pipeline.processFrame(4, frame, 0, W, H)
 
         assertTrue(isFull(detector.reads[0]), "frame 0 full")
-        assertTrue(isFull(detector.reads[1]), "frame 1 full (nothing tracked on frame 0)")
+        assertTrue(!isFull(detector.reads[1]), "frame 1 ROI (face fitted on frame 0)")
         assertTrue(!isFull(detector.reads[2]), "frame 2 ROI")
         assertTrue(!isFull(detector.reads[3]), "frame 3 ROI (loses face)")
+        assertTrue(f3.fittedFaces.isEmpty())
         assertNull(f3.cubeSpacingPx)
-        assertTrue(isFull(detector.reads[4]), "frame 4 falls back to full frame after nothing tracked")
+        assertTrue(isFull(detector.reads[4]), "frame 4 falls back to full frame after a frame with no fitted face")
         assertNotNull(f0.cubeSpacingPx)
         assertNotNull(f1.cubeSpacingPx)
         assertNotNull(f2.cubeSpacingPx)
         assertNotNull(f4.cubeSpacingPx)
 
-        // Ensure frame 5 tracks again, then reset() clears ROI state so the next frame reads the full frame.
+        // Frame 4 fitted the face again, so frame 5 is cropped; then reset() clears ROI state and the next frame reads
+        // the full frame.
+        assertEquals(1, f4.fittedFaces.size)
         pipeline.processFrame(5, frame, 0, W, H)
-        assertTrue(
-            f4.snapshot.trackedQuads.isNotEmpty() ||
-                pipeline
-                    .processFrame(6, frame, 0, W, H)
-                    .snapshot.trackedQuads
-                    .isNotEmpty(),
-        )
+        assertTrue(!isFull(detector.reads[5]), "frame 5 ROI")
         pipeline.reset()
-        val beforeResetReadCount = detector.reads.size
-        pipeline.processFrame(7, frame, 0, W, H)
-        assertTrue(isFull(detector.reads[beforeResetReadCount]), "frame after reset reads full frame")
+        pipeline.processFrame(6, frame, 0, W, H)
+        assertTrue(isFull(detector.reads[6]), "frame after reset reads full frame")
     }
 
     @Test
     fun `falls back to full frame when a cropped read fits fewer faces than the last full-frame read`() {
-        // Two faces with distinct colors (separated horizontally) so the mapper tracks both on frame 0.
+        // Two faces separated horizontally, both fitted on frame 0.
         val faceA = facePeaks(originX = 180.0, originY = 160.0, pitch = 40.0)
         val faceB = facePeaks(originX = 304.0, originY = 160.0, pitch = 40.0)
         // Call 0 (full frame): 2 faces. Call 1 (ROI): 2 faces. Call 2 (ROI): only 1 face -> triggers fallback on call 3.
@@ -320,7 +318,7 @@ class ContinuousScanPipelineRoiTest {
         assertEquals(2, r0.fittedFaces.size)
         assertTrue(isFull(detector.reads[0]), "frame 0 full")
 
-        // Advance until the mapper tracks both faces so the next read is a cropped ROI covering both.
+        // Advance to the first cropped read (the frame after both faces were fitted), a ROI covering both.
         var nextIdx = 1
         while (pipeline.processFrame(nextIdx, frame, 0, W, H).let { isFull(detector.reads[nextIdx]) }) {
             nextIdx++
@@ -354,7 +352,7 @@ class ContinuousScanPipelineRoiTest {
     @Test
     fun `skipped frames neither advance the periodic counter nor reset ROI state`() {
         val face = facePeaks(originX = 240.0, originY = 160.0, pitch = 40.0)
-        // Calls 0-1: good (analysed 0, 1; tracked after 1). Call 2: detector SKIPPED. Call 3: sampler throws.
+        // Calls 0-1: good (analysed 0 full, analysed 1 cropped). Call 2: detector SKIPPED. Call 3: sampler throws.
         val detector =
             RegionAwareDetector { idx, _ ->
                 if (idx == 2) null else face
@@ -364,7 +362,7 @@ class ContinuousScanPipelineRoiTest {
         val good = solidFrame()
         val badSampler = shortYFrame()
 
-        // Analysed 0 -> full frame; Analysed 1 -> full frame (mapper starts tracking, croppedSinceFullFrame = 0).
+        // Analysed 0 -> full frame; analysed 1 -> cropped (croppedSinceFullFrame = 1).
         pipeline.processFrame(0, good, 0, W, H)
         pipeline.processFrame(1, good, 0, W, H)
         // Detector skipped -> does not advance croppedSinceFullFrame or clear ROI.
@@ -375,35 +373,74 @@ class ContinuousScanPipelineRoiTest {
         val skippedSampler = pipeline.processFrame(3, badSampler, 0, W, H)
         assertTrue(skippedSampler.skipped)
         assertNull(skippedSampler.cubeSpacingPx)
-        // 3 cropped reads (croppedSinceFullFrame = 1, 2, 3), then periodic full frame on next read (fullFrameInterval = 4).
+        // 2 more cropped reads (croppedSinceFullFrame = 2, 3), then the periodic full frame (fullFrameInterval = 4), then
+        // cropped again.
         pipeline.processFrame(4, good, 0, W, H)
         pipeline.processFrame(5, good, 0, W, H)
         pipeline.processFrame(6, good, 0, W, H)
         pipeline.processFrame(7, good, 0, W, H)
 
         assertTrue(isFull(detector.reads[0]), "analysed 0: full")
-        assertTrue(isFull(detector.reads[1]), "analysed 1: full")
+        assertTrue(!isFull(detector.reads[1]), "cropped 1: ROI")
         assertTrue(!isFull(detector.reads[2]), "skipped detector call still saw ROI")
         assertTrue(!isFull(detector.reads[3]), "skipped sampler call still saw ROI")
-        assertTrue(!isFull(detector.reads[4]), "cropped 1: ROI")
-        assertTrue(!isFull(detector.reads[5]), "cropped 2: ROI")
-        assertTrue(!isFull(detector.reads[6]), "cropped 3: ROI")
-        assertTrue(isFull(detector.reads[7]), "periodic full frame after 3 cropped reads")
+        assertTrue(!isFull(detector.reads[4]), "cropped 2: ROI")
+        assertTrue(!isFull(detector.reads[5]), "cropped 3: ROI")
+        assertTrue(isFull(detector.reads[6]), "periodic full frame after 3 cropped reads: the skipped frames did not count")
+        assertTrue(!isFull(detector.reads[7]), "cropped again after the periodic full frame")
     }
 
-    /** Story 10.40: the free-order reader tracks nothing, so the region read next is that of the faces fitted last. */
+    /**
+     * Story 10.40: the reader tracks nothing, so the region the detector is handed is that of the faces fitted on the last
+     * analysed frame: centred on them, holding them, and moving with the cube.
+     */
     @Test
-    fun `the free-order reader crops after a frame with fitted faces, reads the periodic full frame, and a full frame after reset`() {
+    fun `the region read is that of the faces fitted on the last analysed frame and follows them as the cube moves`() {
+        // The face moves 12 px to the right on every call; call 3 is a frame the detector could not read.
+        val detector =
+            RegionAwareDetector { idx, _ ->
+                if (idx == 3) null else facePeaks(originX = 200.0 + idx * 12.0, originY = 160.0, pitch = 40.0)
+            }
+        val pipeline =
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }), fullFrameInterval = 15)
+        val frame = solidFrame()
+
+        val results = (0..6).map { i -> pipeline.processFrame(i, frame, rotationDegrees = 0, viewWidth = W, viewHeight = H) }
+
+        assertTrue(isFull(detector.reads[0]), "frame 0 full")
+        var lastAnalysed = results[0]
+        for (i in 1..6) {
+            val read = detector.reads[i]
+            assertTrue(!isFull(read), "frame $i ROI, got $read")
+            val corners = lastAnalysed.fittedFaces.single().let { it.quad.corners }
+            val centreX = (corners.minOf { it.x } + corners.maxOf { it.x }) / 2.0
+            val centreY = (corners.minOf { it.y } + corners.maxOf { it.y }) / 2.0
+            assertEquals(centreX, (read.left + read.right) / 2.0, 1.0, "frame $i ROI centre x: $read")
+            assertEquals(centreY, (read.top + read.bottom) / 2.0, 1.0, "frame $i ROI centre y: $read")
+            assertTrue(
+                corners.all { it.x >= read.left && it.x <= read.right && it.y >= read.top && it.y <= read.bottom },
+                "frame $i ROI holds the last fitted face: $read",
+            )
+            assertEquals(i == 3, results[i].skipped, "frame $i skipped")
+            // A skipped frame fits nothing and changes nothing: the next read is still around the face of frame 2.
+            if (!results[i].skipped) {
+                assertEquals(1, results[i].fittedFaces.size, "frame $i fitted faces")
+                lastAnalysed = results[i]
+            }
+        }
+        assertEquals(detector.reads[3], detector.reads[4], "the frame after a skipped one reads the same region")
+        // The face moved 12 px a frame, and the region with it: frame 6 reads around frame 5's face, frame 4 around frame 2's.
+        assertEquals(12, detector.reads[2].left - detector.reads[1].left)
+        assertEquals(36, detector.reads[6].left - detector.reads[4].left)
+        assertEquals(detector.reads[1].top, detector.reads[6].top)
+    }
+
+    @Test
+    fun `crops after a frame with fitted faces, reads the periodic full frame, and a full frame after reset`() {
         val face = facePeaks(originX = 240.0, originY = 160.0, pitch = 40.0)
         val detector = RegionAwareDetector { _, _ -> face }
         val pipeline =
-            ContinuousScanPipeline(
-                detector,
-                timings = null,
-                probe = QuickScanDebugProbe(debugView = { false }),
-                fullFrameInterval = 4,
-                freeScan = FreeFaceScan(),
-            )
+            ContinuousScanPipeline(detector, timings = null, probe = QuickScanDebugProbe(debugView = { false }), fullFrameInterval = 4)
         val frame = solidFrame()
 
         val results = (0..8).map { i -> pipeline.processFrame(i, frame, rotationDegrees = 0, viewWidth = W, viewHeight = H) }
@@ -412,9 +449,7 @@ class ContinuousScanPipelineRoiTest {
         val expectedFull = setOf(0, 4, 8)
         for (i in 0..8) {
             val read = detector.reads[i]
-            assertNotNull(results[i].free, "frame $i is the free-order reader's")
             assertEquals(1, results[i].fittedFaces.size, "frame $i fitted faces")
-            assertTrue(results[i].snapshot.trackedQuads.isEmpty(), "frame $i: nothing is tracked")
             if (i in expectedFull) {
                 assertTrue(isFull(read), "frame $i should read full frame, got $read")
             } else {

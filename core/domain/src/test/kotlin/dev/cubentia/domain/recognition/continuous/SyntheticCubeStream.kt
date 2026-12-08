@@ -285,18 +285,72 @@ internal object SyntheticCubeStream {
         )
     }
 
+    // Story 10.42: the cube geometry the renderer needs, carried here since `ContinuousCubeGeometry` and
+    // `ContinuousColorModel` went with the continuous mapper.
+    private data class Vec3(
+        val x: Double,
+        val y: Double,
+        val z: Double,
+    ) {
+        operator fun plus(o: Vec3): Vec3 = Vec3(x + o.x, y + o.y, z + o.z)
+
+        operator fun minus(o: Vec3): Vec3 = Vec3(x - o.x, y - o.y, z - o.z)
+
+        operator fun times(s: Double): Vec3 = Vec3(x * s, y * s, z * s)
+
+        fun dot(o: Vec3): Double = x * o.x + y * o.y + z * o.z
+    }
+
+    private data class FaceBasis(
+        val normal: Vec3,
+        val right: Vec3,
+        val down: Vec3,
+    )
+
+    private val FACE_BASIS: Map<Face, FaceBasis> =
+        mapOf(
+            Face.U to FaceBasis(Vec3(0.0, 1.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0)),
+            Face.R to FaceBasis(Vec3(1.0, 0.0, 0.0), Vec3(0.0, 0.0, -1.0), Vec3(0.0, -1.0, 0.0)),
+            Face.F to FaceBasis(Vec3(0.0, 0.0, 1.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, -1.0, 0.0)),
+            Face.D to FaceBasis(Vec3(0.0, -1.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 0.0, -1.0)),
+            Face.L to FaceBasis(Vec3(-1.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), Vec3(0.0, -1.0, 0.0)),
+            Face.B to FaceBasis(Vec3(0.0, 0.0, -1.0), Vec3(-1.0, 0.0, 0.0), Vec3(0.0, -1.0, 0.0)),
+        )
+
+    /** 3D corners `[TL, TR, BR, BL]` of [face] on `[-1, 1]^3`. */
+    private fun faceQuad3d(face: Face): List<Vec3> {
+        val b = FACE_BASIS.getValue(face)
+        return listOf(
+            b.normal - b.right - b.down,
+            b.normal + b.right - b.down,
+            b.normal + b.right + b.down,
+            b.normal - b.right + b.down,
+        )
+    }
+
+    /** Roll [quad] corners left by [shiftLeft] (`np.roll(corners, -shiftLeft, axis=0)`). */
+    private fun rollQuad(
+        quad: Quad2D,
+        shiftLeft: Int,
+    ): Quad2D {
+        val s = Math.floorMod(shiftLeft, 4)
+        if (s == 0) return quad
+        val c = quad.corners
+        return Quad2D(List(4) { i -> c[(i + s) % 4] })
+    }
+
     private fun rotVec(
         r: DoubleArray,
-        v: ContinuousCubeGeometry.Vec3,
-    ): ContinuousCubeGeometry.Vec3 =
-        ContinuousCubeGeometry.Vec3(
+        v: Vec3,
+    ): Vec3 =
+        Vec3(
             r[0] * v.x + r[1] * v.y + r[2] * v.z,
             r[3] * v.x + r[4] * v.y + r[5] * v.z,
             r[6] * v.x + r[7] * v.y + r[8] * v.z,
         )
 
     private fun projectPoint(
-        p: ContinuousCubeGeometry.Vec3,
+        p: Vec3,
         r: DoubleArray,
         tx: Double,
         ty: Double,
@@ -357,7 +411,7 @@ internal object SyntheticCubeStream {
         val cx0 = width / 2.0
         val cy0 = height / 2.0
         val lightLen = sqrt(0.22 * 0.22 + 0.42 * 0.42 + 0.88 * 0.88)
-        val toLight = ContinuousCubeGeometry.Vec3(-0.22 / lightLen, 0.42 / lightLen, 0.88 / lightLen)
+        val toLight = Vec3(-0.22 / lightLen, 0.42 / lightLen, 0.88 / lightLen)
 
         val eulers = ArrayList<Euler>(cfg.nFrames)
         val segs = waypoints.size - 1
@@ -446,7 +500,7 @@ internal object SyntheticCubeStream {
             val tx = 0.35 * sin(2.0 * Math.PI * i / max(1, cfg.nFrames) * 1.7)
             val ty = 0.25 * cos(2.0 * Math.PI * i / max(1, cfg.nFrames) * 1.3)
             val tz = 6.2 + 0.45 * sin(2.0 * Math.PI * i / max(1, cfg.nFrames) * 1.1)
-            val camWorld = ContinuousCubeGeometry.Vec3(-tx, -ty, tz)
+            val camWorld = Vec3(-tx, -ty, tz)
 
             val awbR: Double
             val awbG: Double
@@ -468,14 +522,14 @@ internal object SyntheticCubeStream {
             val rawDetQuads = ArrayList<Pair<Quad2D, Double>>()
 
             for (f in Face.entries) {
-                val nWorld = rotVec(rMat, ContinuousCubeGeometry.FACE_BASIS.getValue(f).normal)
+                val nWorld = rotVec(rMat, FACE_BASIS.getValue(f).normal)
                 val vRaw = camWorld - nWorld
                 val vLen = sqrt(vRaw.dot(vRaw))
                 val viewDir = vRaw * (1.0 / vLen)
                 val cosView = nWorld.dot(viewDir)
                 if (cosView <= 0.22) continue
 
-                val q3 = ContinuousCubeGeometry.faceQuad3d(f)
+                val q3 = faceQuad3d(f)
                 val q2Pts = q3.map { p -> projectPoint(p, rMat, tx, ty, tz, fx, cx0, cy0) }
                 val q2 = Quad2D(q2Pts)
                 val q2Cw = ProjectiveGeometry.ensureClockwise(q2)
@@ -511,7 +565,7 @@ internal object SyntheticCubeStream {
 
                 if (rng.nextDouble() >= cfg.dropProb) {
                     val shift = rng.nextInt(4)
-                    val shifted = ContinuousColorModel.rollQuad(q2Cw, -shift)
+                    val shifted = rollQuad(q2Cw, -shift)
                     val jittered =
                         if (cfg.jitterPx > 0.0) {
                             Quad2D(

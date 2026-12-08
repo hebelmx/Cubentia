@@ -5,9 +5,9 @@ import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -40,7 +40,8 @@ class ContinuousFrameTapTest {
         val buffer = ByteArray(StickerCenterModelContract.INPUT_BYTES)
         val events = mutableListOf<String>()
         val filled = mutableListOf<Boolean>()
-        val snapshots = mutableListOf<ContinuousScanSnapshot>()
+        val steps = mutableListOf<FreeFaceStep?>()
+        val sidesSeen = mutableListOf<Int>()
         val analyzerNs = mutableListOf<Long>()
 
         override fun modelInputBuffer(frameIndex: Int) = buffer.takeIf { frameIndex % 3 == 0 }
@@ -48,15 +49,16 @@ class ContinuousFrameTapTest {
         override fun onFrame(
             frameIndex: Int,
             observations: List<QuadObservation>,
-            snapshot: ContinuousScanSnapshot,
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
-            frameIntervalMs: Long?,
             preview: SessionInputRegion?,
+            step: FreeFaceStep?,
+            sidesSeen: Int,
         ) {
             events += "frame $frameIndex"
             filled += modelInputFilled
-            snapshots += snapshot
+            steps += step
+            this.sidesSeen += sidesSeen
             assertTrue(observations.isEmpty())
         }
 
@@ -112,12 +114,14 @@ class ContinuousFrameTapTest {
         assertEquals(listOf("frame 0", "done 100", "frame 1", "done 101", "frame 2", "done 102", "frame 3", "done 103"), tap.events)
         assertEquals(listOf(true, false, false, true), tap.filled)
         assertEquals(7, tap.buffer[100].toInt())
-        assertEquals(listOf(0, 1, 2, 3), tap.snapshots.map { it.frameIndex })
+        // Nothing was read on these frames, so the reader decoded nothing and has seen no side.
+        assertEquals(listOf<FreeFaceStep?>(null, null, null, null), tap.steps)
+        assertEquals(listOf(0, 0, 0, 0), tap.sidesSeen)
         assertEquals(listOf(5L, 5L, 5L, 5L), tap.analyzerNs)
     }
 
     @Test
-    fun `a frame the pipeline does not read is a skipped frame, never a stale snapshot`() {
+    fun `a frame the pipeline does not read is a skipped frame, never a read one`() {
         val tap = RecordingTap()
         val engine = ContinuousScanEngineModule.factory(detector(copies = false), Optional.empty()).create()
         engine.record(tap)

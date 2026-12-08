@@ -34,7 +34,7 @@ import dev.cubentia.domain.recognition.Coaching
 import dev.cubentia.domain.recognition.FaceSample
 import dev.cubentia.domain.recognition.GuidedScanPlan
 import dev.cubentia.domain.recognition.Lab
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
+import dev.cubentia.domain.recognition.freeface.FreeFaceCue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -88,15 +88,15 @@ class ContinuousQuickScanLargeFontTest {
     /**
      * GH #415: a small near-square portrait window (300×300 dp, below the named fit sizes): the preview gets wider (down
      * to the height that keeps *Close* and the torch at their touch size) and the actions pair up in two rows, so the cue,
-     * count and every action stay on the screen, unclipped, at their touch height. The net may hide there (PO 2026-11-28).
+     * count and every action stay on the screen, unclipped, at their touch height. The tiles may hide there (PO 2026-11-28).
      */
     @Test
     @Config(qualifiers = "w300dp-h300dp", fontScale = 1f)
-    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, netShown = false)
+    fun smallSquarePortraitWindow() = fits(pairedLastRow = true, tilesShown = false)
 
     /**
      * GH #415 (PO 2026-11-28): the preview's height never depends on the cue shown. In a height-constrained portrait
-     * window a wrapped mapper cue replaced by the shorter framing cue (and back) leaves the preview's bounds unchanged,
+     * window a wrapped reader cue replaced by the shorter framing cue (and back) leaves the preview's bounds unchanged,
      * so a stationary cube never makes the framing cue oscillate. Native graphics, so the text really wraps.
      */
     @Test
@@ -111,9 +111,9 @@ class ContinuousQuickScanLargeFontTest {
     fun theFramingCueNeverMovesThePreviewInASmallWindow() = theCueNeverMovesThePreview()
 
     private fun theCueNeverMovesThePreview() {
-        val wrapped = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.KeepTurningRealign
-        val handoff = testHandoff(Face.entries.take(3))
-        val state = mutableStateOf(ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, wrapped)))
+        // "Turn the cube to show every side (3 of 6 seen).": a cue that wraps here.
+        val state = mutableStateOf(seen(3))
+        val wrapped = strings.resolve(state.value.cueText)
         rule.setContent {
             CubentiaTheme {
                 GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, torch = false)
@@ -121,16 +121,25 @@ class ContinuousQuickScanLargeFontTest {
         }
 
         fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        val cue = bounds("quickScan:cue")
         val camera = bounds("scanViewfinder")
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(wrapped.toText()))
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(wrapped)
         rule.runOnIdle { state.value = state.value.copy(framingShown = true) }
         rule.onNodeWithTag("quickScan:cue").assertTextEquals("Move the cube into the frame.")
-        assertTrue("the framing cue is shorter than the wrapped cue", bounds("quickScan:cue").height < cue.height)
         assertEquals(camera, bounds("scanViewfinder"))
         rule.runOnIdle { state.value = state.value.copy(framingShown = false) }
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(wrapped.toText()))
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(wrapped)
         assertEquals(camera, bounds("scanViewfinder"))
+        // The same under every cue the line can show, the one-line cues and the wrapped ones alike.
+        val heights =
+            everyCueState().map { shown ->
+                rule.runOnIdle { state.value = shown }
+                val cue = strings.resolve(shown.cueText)
+                rule.onNodeWithTag("quickScan:cue").assertTextEquals(cue)
+                assertEquals("the preview under $cue", camera, bounds("scanViewfinder"))
+                cue to bounds("quickScan:cue").height
+            }
+        val framing = heights.first { it.first == "Move the cube into the frame." }.second
+        assertTrue("the cues differ in height from the framing cue ($framing px): $heights", heights.any { it.second != framing })
     }
 
     /**
@@ -141,9 +150,9 @@ class ContinuousQuickScanLargeFontTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h640dp-port", fontScale = 2.0f)
     fun moveCloserCueDisplaysAtDoubleFontWithoutMovingPreviewOrClippingControls() {
-        val wrapped = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.KeepTurningRealign
-        val handoff = testHandoff(Face.entries.take(3))
-        val state = mutableStateOf(ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, wrapped)))
+        // "Turn the cube to show every side (3 of 6 seen).": a cue that wraps here.
+        val state = mutableStateOf(ContinuousQuickScanFlow().next(testFreeFrame(3), 0))
+        val wrapped = strings.resolve(state.value.cueText)
         rule.setContent {
             CubentiaTheme {
                 GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value, torch = false)
@@ -189,7 +198,7 @@ class ContinuousQuickScanLargeFontTest {
             )
         }
         rule.runOnIdle { state.value = state.value.copy(moveCloserShown = false) }
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(wrapped.toText()))
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(wrapped)
         assertEquals(camera, bounds("scanViewfinder"))
     }
 
@@ -251,28 +260,13 @@ class ContinuousQuickScanLargeFontTest {
     fun wideLandscapePhoneInsideItsBarsAtDoubleFont() = everyControlFitsWithoutScrolling()
 
     /**
-     * Under every cue the line can show, with every action offered: nothing scrolls, and *Close*, the torch, the count,
-     * the cue and each action are wholly on the screen, no text cut off or broken inside a word, each button at its touch
-     * height and in the same place under every cue.
+     * Under every cue the line can show: nothing scrolls, and *Close*, the torch, the count, the cue and each action are
+     * wholly on the screen, no text cut off or broken inside a word, each button at its touch height and in the same
+     * place under every cue, with the place of *Review and Correct* kept empty among them.
      */
     private fun everyControlFitsWithoutScrolling() {
         var touch = 0f
-        val handoff = testHandoff(Face.entries)
-        val cues =
-            listOf(
-                ContinuousScanCue.BringIntoView,
-                ContinuousScanCue.TiltAdjacent,
-                ContinuousScanCue.KeepTurningRealign,
-                ContinuousScanCue.TiltAwayLight,
-                ContinuousScanCue.LayerTwistDetected,
-                ContinuousScanCue.AllVerified,
-            ) + (0..6).map(ContinuousScanCue::TurnRemaining) + (0..6).map(ContinuousScanCue::TiltAwayLightRemaining) +
-                Face.entries.map(ContinuousScanCue::ResolveConflict) +
-                listOf(0, 23, 54).map(ContinuousScanCue::TiltRemainingStickers)
-        val tilting = ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, ContinuousScanCue.TiltAdjacent))
-        val states =
-            cues.map { ContinuousQuickScanFlow(snapshot = testSnapshot(handoff, it)) } +
-                tilting.copy(framingShown = true) + tilting.copy(moveCloserShown = true) + freeOrderStates()
+        val states = everyCueState()
         val state = mutableStateOf(states.first())
         rule.setContent {
             touch = with(LocalDensity.current) { 48.dp.toPx() }
@@ -286,7 +280,6 @@ class ContinuousQuickScanLargeFontTest {
                 "quickScan:torch" to "Torch off",
                 "quickScan:reset" to "Reset",
                 "quickScan:faceByFace" to "Scan face by face",
-                "quickScan:reviewAndCorrect" to "Review and Correct",
                 "scanEnterColors" to "Enter colors instead",
             )
         val places = mutableMapOf<String, Rect>()
@@ -296,9 +289,7 @@ class ContinuousQuickScanLargeFontTest {
             assertNothingScrolls()
             assertTextWhole("quickScan:cue", cue)
             assertTextWhole("quickScan:count", strings.resolve(shown.countLabel()))
-            // A completed scan offers no *Review and Correct*: its Review opens by itself.
-            val offered = buttons.filterKeys { it != "quickScan:reviewAndCorrect" || shown.reviewAndCorrectOffered() }
-            for ((tag, label) in offered) {
+            for ((tag, label) in buttons) {
                 val bounds = assertWhole(rule.onNodeWithTag(tag), "$tag under $cue")
                 assertTrue("$tag touch height $bounds", bounds.height >= touch - 0.5f)
                 // The torch toggle is on the preview, which this change leaves as it was; its label is not a layout of the panel.
@@ -308,23 +299,85 @@ class ContinuousQuickScanLargeFontTest {
                         "$tag under $cue",
                     )
                 }
-                // Story 10.40: the panel is arranged for the texts of its own mode, so a place is one per mode.
-                val place = if (shown.freeOrder) "free-order $tag" else tag
-                if (tag != "quickScan:torch") assertEquals("$tag moved under $cue", places.getOrPut(place) { bounds }, bounds)
+                if (tag != "quickScan:torch") assertEquals("$tag moved under $cue", places.getOrPut(tag) { bounds }, bounds)
             }
+            val place = assertThePlaceOfReviewAndCorrectIsKept(paired = null, touch, "under $cue")
+            assertEquals("the place of Review and Correct moved under $cue", places.getOrPut("place") { place }, place)
             val cueBounds = rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().boundsInRoot
             val firstRow = rule.onNodeWithTag("quickScan:reset").fetchSemanticsNode().boundsInRoot
             assertTrue("cue $cueBounds above the actions $firstRow", cueBounds.bottom <= firstRow.top + 0.5f)
         }
     }
 
-    /** Story 10.40: the free-order screen's states: 0, 3 and 6 sides seen, six with "Still not sure", and an accepted cube. */
-    private fun freeOrderStates(): List<ContinuousQuickScanFlow> {
-        fun seen(
-            sides: Int,
-            accepted: CubeState? = null,
-        ) = ContinuousQuickScanFlow(freeOrder = true).next(testFreeFrame(sides, accepted = accepted), 0)
-        return listOf(seen(0), seen(3), seen(6), seen(6).copy(stillUnsure = true), seen(6, accepted = CubeState.SOLVED))
+    /** The states of a scan: 0, 3 and 6 sides seen, six with "Still not sure", and an accepted cube. */
+    private fun scanStates(): List<ContinuousQuickScanFlow> =
+        listOf(seen(0), seen(3), seen(6), seen(6).copy(stillUnsure = true), accepted())
+
+    private fun seen(
+        sides: Int,
+        cue: FreeFaceCue? = null,
+        glareShare: Double = 0.0,
+    ) = ContinuousQuickScanFlow().next(testFreeFrame(sides, cue = cue, glareShare = glareShare), 0)
+
+    private fun accepted() = ContinuousQuickScanFlow().next(testFreeFrame(6, accepted = CubeState.SOLVED), 0)
+
+    /** One state for each text the cue line can show ([ContinuousQuickScanFlow.allCueTexts]). */
+    private fun everyCueState(): List<ContinuousQuickScanFlow> {
+        val states =
+            listOf(ContinuousQuickScanFlow()) + (0..5).map { seen(it) } + seen(6, FreeFaceCue.TurnToShowEverySide(6)) + seen(6) +
+                seen(6).copy(stillUnsure = true) + seen(3, glareShare = 1.0) + seen(3).copy(framingShown = true) +
+                seen(3).copy(moveCloserShown = true) + accepted()
+        assertEquals(ContinuousQuickScanFlow.allCueTexts().toSet(), states.map { it.cueText }.toSet())
+        return states
+    }
+
+    /**
+     * Story 10.42: *Review and Correct* is no node of the tree the tests and TalkBack read, and its invisible place stays
+     * where it was: [paired] beside *Enter colors instead*, on its left in the last row; else a row of its own between
+     * *Scan face by face* and *Enter colors instead*; null accepts either. The place is found by its label, which only
+     * the unmerged tree still holds, and is wholly on the screen at a touch target's height ([touch] px). Returns it.
+     */
+    private fun assertThePlaceOfReviewAndCorrectIsKept(
+        paired: Boolean?,
+        touch: Float,
+        what: String,
+    ): Rect {
+        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
+        rule.onNodeWithTag("quickScan:reviewAndCorrect", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Review and Correct").assertDoesNotExist()
+        val label = rule.onNodeWithText("Review and Correct", useUnmergedTree = true).fetchSemanticsNode()
+        val button = checkNotNull(label.parent) { "$what: the label of the place has no button" }
+        val review = button.boundsInRoot
+
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val faceByFace = bounds("quickScan:faceByFace")
+        val enterColors = bounds("scanEnterColors")
+        val where = "$what: faceByFace $faceByFace, the place $review, enterColors $enterColors"
+        assertTrue(
+            "$where, root $root, measured ${button.size}",
+            root.contains(review.topLeft) && review.right <= root.right && review.bottom <= root.bottom &&
+                review.width >= button.size.width - 0.5f && review.height >= button.size.height - 0.5f &&
+                review.height >= touch - 0.5f,
+        )
+        assertTrue(where, review.top >= faceByFace.bottom && enterColors.top >= faceByFace.bottom)
+        // One row: the place on the left, *Enter colors instead* on the right, not overlapping.
+        val beside =
+            review.top < enterColors.bottom && enterColors.top < review.bottom &&
+                review.right <= enterColors.left && review.width > 0f && enterColors.width > 0f
+        // A row of its own, as wide as *Scan face by face*, above *Enter colors instead*.
+        val above = enterColors.top >= review.bottom && review.left == faceByFace.left && review.right == faceByFace.right
+        assertTrue(
+            where,
+            if (paired == null) {
+                beside != above
+            } else if (paired) {
+                beside && !above
+            } else {
+                above && !beside
+            },
+        )
+        return review
     }
 
     private fun assertNothingScrolls() = rule.onAllNodes(hasScrollAction()).assertCountEquals(0)
@@ -377,18 +430,20 @@ class ContinuousQuickScanLargeFontTest {
 
     /**
      * [twoPane]: whether the panel sits right of the preview (any landscape window) or below it (any portrait window,
-     * GH #415; then the preview is never taller than wide). [pairedLastRow]: whether *Review and Correct* shares the last row with
-     * *Enter colors instead* (the short landscape panel) or sits above it (every other layout); null leaves the
-     * arrangement unchecked. [netShown]: false only where the window leaves the net no room (GH #415, 300×300 dp).
+     * GH #415; then the preview is never taller than wide). [pairedLastRow]: whether the place of *Review and Correct*
+     * shares the last row with *Enter colors instead* (the short landscape panel) or is a row above it (every other
+     * layout); null leaves the arrangement unchecked. [tilesShown]: false only where the window leaves the tiles no room
+     * (GH #415, 300×300 dp).
      */
     private fun fits(
         twoPane: Boolean = false,
         pairedLastRow: Boolean? = null,
-        netShown: Boolean = true,
+        tilesShown: Boolean = true,
     ) {
         var touch = 0f
-        val twist = dev.cubentia.domain.recognition.continuous.ContinuousScanCue.LayerTwistDetected
-        val state = mutableStateOf(ContinuousQuickScanFlow(snapshot = testSnapshot(testHandoff(Face.entries), twist)))
+        // Six sides seen and no cube yet: the fullest count line, under a cue that wraps where the window is narrow.
+        val states = listOf(seen(6).copy(stillUnsure = true)) + scanStates() + seen(3).copy(framingShown = true)
+        val state = mutableStateOf(states.first())
         rule.setContent {
             touch = with(LocalDensity.current) { 48.dp.toPx() }
             CubentiaTheme {
@@ -401,116 +456,88 @@ class ContinuousQuickScanLargeFontTest {
                 )
             }
         }
-        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
-        val camera =
-            rule
-                .onNodeWithTag("scanViewfinder")
-                .assertIsDisplayed()
-                .fetchSemanticsNode()
-                .boundsInRoot
-        // Six sides under a latched twist: *Review and Correct* is on the screen too, the fullest panel there is.
-        val buttons = listOf("quickScan:reset", "quickScan:faceByFace", "quickScan:reviewAndCorrect", "scanEnterColors")
-        val tags = listOf("quickScan:count", "quickScan:cue") + listOfNotNull("quickScan:net".takeIf { netShown }) + buttons
-        // The net's cells never shrink to nothing: its cell is the smaller of a twelfth of its width and a ninth of its height.
-        val net = rule.onNodeWithTag("quickScan:net").fetchSemanticsNode().boundsInRoot
-        if (netShown) assertTrue("net cell in $net (8 dp = ${touch / 6} px)", minOf(net.width / 12, net.height / 9) >= touch / 6 - 0.5f)
-        for (tag in tags + listOf("scanClose", "quickScan:torch")) {
-            val node =
-                rule
-                    .onNodeWithTag(tag)
-                    .assertIsDisplayed()
-                    .fetchSemanticsNode()
-            val bounds = node.boundsInRoot
-            assertTrue(
-                "$tag $bounds, root $root",
-                root.contains(bounds.topLeft) && bounds.right <= root.right && bounds.bottom <= root.bottom && bounds.height > 0f,
-            )
-            // Visible (clipped) bounds equal the measured size: no control is partly cut off by its parent.
-            assertTrue(
-                "$tag visible $bounds, measured ${node.size}",
-                bounds.width >= node.size.width - 0.5f && bounds.height >= node.size.height - 0.5f,
-            )
-            if (tag in
-                tags
-            ) {
-                assertTrue("$tag $bounds, camera $camera", if (twoPane) bounds.left >= camera.right else bounds.top >= camera.bottom)
-            }
-            if (tag in buttons + listOf("scanClose", "quickScan:torch")) {
-                assertTrue("$tag touch height", bounds.height >= touch - 0.5f)
-            }
-        }
 
         fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-        // The preview takes the whole first pane, and *Close* and the torch on it never overlap, however narrow the pane.
-        assertTrue("camera $camera, root $root", if (twoPane) camera.height == root.height else camera.width == root.width)
-        if (!twoPane) {
-            assertEquals(root.top, camera.top)
-            assertTrue("stacked camera $camera is never tall", camera.height <= camera.width)
-        }
-        // Top to bottom: in any portrait window (GH #415, PO 2026-11-28) cue, count, net, then the actions; side by side
-        // the panel keeps net, count, cue above the actions.
-        val order =
-            if (twoPane) {
-                listOf("quickScan:net", "quickScan:count", "quickScan:cue", "quickScan:reset")
-            } else {
-                listOf("quickScan:cue", "quickScan:count", "quickScan:net", "quickScan:reset")
-            }.filter { netShown || it != "quickScan:net" }
-        order.zipWithNext().forEach { (above, below) ->
-            assertTrue("$above ${bounds(above)} above $below ${bounds(below)}", bounds(above).bottom <= bounds(below).top + 0.5f)
-        }
-        assertTrue(
-            "scanClose ${bounds("scanClose")}, torch ${bounds("quickScan:torch")}",
-            bounds("scanClose").right <= bounds("quickScan:torch").left,
-        )
-        // Hidden (six sides, but only the six centres set), *Review and Correct* keeps its place: nothing else in the
-        // panel moves when it goes or comes back, so every layout here fits the same way with and without it.
-        val others = tags - "quickScan:reviewAndCorrect"
-        val shown = others.associateWith(::bounds)
-        rule.runOnIdle {
-            state.value =
-                ContinuousQuickScanFlow(snapshot = testSnapshot(testHandoff(Face.entries, centresOnly = true), twist))
-        }
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
-        assertEquals(shown, others.associateWith(::bounds))
-        rule.runOnIdle { state.value = ContinuousQuickScanFlow(snapshot = testSnapshot(testHandoff(Face.entries), twist)) }
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertIsDisplayed()
-        assertEquals(shown, others.associateWith(::bounds))
-        // Story 10.40: the free-order states fit the same window: the count, the cue, the tiles (where the net shows) and
-        // each action it offers wholly on the screen.
-        for (free in freeOrderStates()) {
-            rule.runOnIdle { state.value = free }
-            val cue = strings.resolve(free.cueText)
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val buttons = listOf("quickScan:reset", "quickScan:faceByFace", "scanEnterColors")
+        val tags = listOf("quickScan:count", "quickScan:cue") + listOfNotNull("quickScan:tiles".takeIf { tilesShown }) + buttons
+        var places: Map<String, Rect>? = null
+        // Under every state of the scan the window fits the same way: the invisible place of *Review and Correct* and
+        // the cue line's kept height leave the preview and every action where they are.
+        for (shown in states) {
+            rule.runOnIdle { state.value = shown }
+            val cue = strings.resolve(shown.cueText)
             rule.onNodeWithTag("quickScan:cue").assertTextEquals(cue)
-            rule.onNodeWithTag("quickScan:count").assertTextEquals(strings.resolve(free.countLabel()))
-            val shownTags =
-                listOf("quickScan:count", "quickScan:cue") + listOfNotNull("quickScan:tiles".takeIf { netShown }) +
-                    listOf("quickScan:reset", "quickScan:faceByFace", "scanEnterColors", "scanClose", "quickScan:torch")
-            for (tag in shownTags) {
-                val shownBounds = assertWhole(rule.onNodeWithTag(tag), "$tag under $cue")
+            rule.onNodeWithTag("quickScan:count").assertTextEquals(strings.resolve(shown.countLabel()))
+            val camera =
+                rule
+                    .onNodeWithTag("scanViewfinder")
+                    .assertIsDisplayed()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            // The tiles' cells never shrink to nothing: at least 8 dp where they show.
+            val tiles = bounds("quickScan:tiles")
+            if (tilesShown) {
+                val cell = with(rule.density) { freeTileLayout(tiles.width.toDp(), tiles.height.toDp()).second.toPx() }
+                assertTrue("tile cell $cell px in $tiles (8 dp = ${touch / 6} px) under $cue", cell >= touch / 6 - 0.5f)
+            }
+            for (tag in tags + listOf("scanClose", "quickScan:torch")) {
+                val node =
+                    rule
+                        .onNodeWithTag(tag)
+                        .assertIsDisplayed()
+                        .fetchSemanticsNode()
+                val bounds = node.boundsInRoot
                 assertTrue(
-                    "$tag $shownBounds under $cue",
-                    shownBounds.height > 0f && shownBounds.left >= root.left && shownBounds.top >= root.top,
+                    "$tag $bounds, root $root under $cue",
+                    root.contains(bounds.topLeft) && bounds.right <= root.right && bounds.bottom <= root.bottom && bounds.height > 0f,
                 )
-                if (tag !in listOf("quickScan:count", "quickScan:cue", "quickScan:tiles")) {
-                    assertTrue("$tag touch height under $cue", shownBounds.height >= touch - 0.5f)
+                // Visible (clipped) bounds equal the measured size: no control is partly cut off by its parent.
+                assertTrue(
+                    "$tag visible $bounds, measured ${node.size} under $cue",
+                    bounds.width >= node.size.width - 0.5f && bounds.height >= node.size.height - 0.5f,
+                )
+                if (tag in tags) {
+                    assertTrue(
+                        "$tag $bounds, camera $camera under $cue",
+                        if (twoPane) bounds.left >= camera.right else bounds.top >= camera.bottom,
+                    )
+                }
+                if (tag in buttons + listOf("scanClose", "quickScan:torch")) {
+                    assertTrue("$tag touch height under $cue", bounds.height >= touch - 0.5f)
                 }
             }
-        }
-        rule.runOnIdle { state.value = ContinuousQuickScanFlow(snapshot = testSnapshot(testHandoff(Face.entries), twist)) }
-        if (pairedLastRow == null) return
-
-        val faceByFace = bounds("quickScan:faceByFace")
-        val review = bounds("quickScan:reviewAndCorrect")
-        val enterColors = bounds("scanEnterColors")
-        val where = "faceByFace $faceByFace, reviewAndCorrect $review, enterColors $enterColors"
-        assertTrue(where, review.top >= faceByFace.bottom && enterColors.top >= faceByFace.bottom)
-        if (pairedLastRow) {
-            // One row: *Review and Correct* on the left, *Enter colors instead* on the right, not overlapping.
-            assertTrue(where, review.top < enterColors.bottom && enterColors.top < review.bottom)
-            assertTrue(where, review.right <= enterColors.left && review.width > 0f && enterColors.width > 0f)
-        } else {
-            assertTrue(where, enterColors.top >= review.bottom)
-            assertTrue(where, review.left == faceByFace.left && review.right == faceByFace.right)
+            // The preview takes the whole first pane, and *Close* and the torch on it never overlap, however narrow the pane.
+            assertTrue("camera $camera, root $root", if (twoPane) camera.height == root.height else camera.width == root.width)
+            if (!twoPane) {
+                assertEquals(root.top, camera.top)
+                assertTrue("stacked camera $camera is never tall", camera.height <= camera.width)
+            }
+            // Top to bottom: in any portrait window (GH #415, PO 2026-11-28) cue, count, tiles, then the actions; side by
+            // side the panel keeps tiles, count, cue above the actions.
+            val order =
+                if (twoPane) {
+                    listOf("quickScan:tiles", "quickScan:count", "quickScan:cue", "quickScan:reset")
+                } else {
+                    listOf("quickScan:cue", "quickScan:count", "quickScan:tiles", "quickScan:reset")
+                }.filter { tilesShown || it != "quickScan:tiles" }
+            order.zipWithNext().forEach { (above, below) ->
+                assertTrue(
+                    "$above ${bounds(above)} above $below ${bounds(below)} under $cue",
+                    bounds(above).bottom <= bounds(below).top + 0.5f,
+                )
+            }
+            assertTrue(
+                "scanClose ${bounds("scanClose")}, torch ${bounds("quickScan:torch")}",
+                bounds("scanClose").right <= bounds("quickScan:torch").left,
+            )
+            // Story 10.42: the place *Review and Correct* took is still there, empty, in the arrangement of this window.
+            val place = assertThePlaceOfReviewAndCorrectIsKept(pairedLastRow, touch, "under $cue")
+            assertTrue("the place $place, camera $camera", if (twoPane) place.left >= camera.right else place.top >= camera.bottom)
+            // Nothing moves from one state to the next: the preview, each action and the place keep their place.
+            val here = (buttons + "scanViewfinder").associateWith(::bounds) + ("place" to place)
+            assertEquals("under $cue", places ?: here, here)
+            places = here
         }
     }
 

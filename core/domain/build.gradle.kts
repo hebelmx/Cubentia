@@ -20,7 +20,7 @@ tasks.test {
     systemProperty("junit.jupiter.execution.parallel.enabled", "true")
     systemProperty("junit.jupiter.execution.parallel.mode.default", "same_thread")
     systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
-    // Story 10.34: the golden state-replay test reads the checked-in continuous sessions.
+    // Story 10.34: the session-format and lattice-fitter tests read the checked-in sessions.
     inputs
         .dir(rootProject.layout.projectDirectory.dir("Fixtures/continuous"))
         .optional()
@@ -180,29 +180,18 @@ tasks.register<JavaExec>("evaluateQuickScan") {
     argumentProviders.add { listOf(report.get().asFile.absolutePath) }
 }
 
-// Story 10.34: state replay of recorded continuous Quick Scan sessions (AD-9 Frames). On demand only, never in check.
-// Args: [root] [--session <dir>] [--report <file>] [--refresh-golden]; default root Fixtures/continuous.
-tasks.register<JavaExec>("replayContinuousSession") {
-    group = "verification"
-    description = "Replays recorded continuous Quick Scan sessions through a fresh mapper and reports snapshot/cue diffs."
-    classpath = evaluation.runtimeClasspath
-    mainClass.set("dev.cubentia.domain.recognition.evaluation.continuous.ContinuousSessionReplayMainKt")
-    workingDir = rootDir
-    args("Fixtures/continuous")
-}
-
 // Free-order face scan spike, step 2: replays recorded sessions through the Kotlin FreeFaceScan. On demand only.
 // Args: OUT.jsonl REPO_ROOT SESSION_ROOT... ; compare with tools/quick-scan-freeface-spike/compare_golden.py.
 tasks.register<JavaExec>("replayFreeFace") {
     group = "verification"
-    description = "Replays recorded continuous sessions through the free-order face scan and writes its decodes."
+    description = "Replays recorded Quick Scan sessions through the free-order face scan and writes its decodes."
     classpath = evaluation.runtimeClasspath
     mainClass.set("dev.cubentia.domain.recognition.evaluation.freeface.FreeFaceReplayMainKt")
     workingDir = rootDir
 }
 
-// Story 10.41: scores sessions recorded with the free-order reader against their written scramble and the mapper on the
-// same frames; prints the per-device pass line. On demand only. Args: ROOT TRUTH.json (FreeOrderGate documents the file).
+// Story 10.41: scores sessions recorded with the free-order reader against their written scramble; prints the per-device
+// pass line. On demand only. Args: ROOT TRUTH.json (FreeOrderGate documents the file).
 tasks.register<JavaExec>("scoreFreeOrderSessions") {
     group = "verification"
     description = "Scores recorded free-order sessions against a truth file and reports the pass line per device."
@@ -220,27 +209,6 @@ tasks.register<JavaExec>("compareFreeFaceSimulation") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.cubentia.domain.recognition.freeface.FreeFaceSimulationKt")
     workingDir = rootDir
-}
-
-// GH #498: replays the committed real-phone sessions with each mapper deviation switched off. On demand only, never in check.
-// The switches are internal to the main sources, so this runs on the test classpath.
-tasks.register<JavaExec>("reportMapperDeviations") {
-    group = "verification"
-    description = "Replays recorded continuous sessions with each mapper deviation off and writes the comparison report."
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("dev.cubentia.domain.recognition.evaluation.continuous.MapperDeviationReportMainKt")
-    workingDir = rootDir
-    args("docs/evidence/quick-scan-2026-12", "docs/evidence/gh-498/real-session-deviations.md")
-}
-
-// Story 10.34: regenerates the synthetic stand-in sessions under Fixtures/continuous from SyntheticCubeStream. On demand.
-tasks.register<JavaExec>("generateSyntheticSessions") {
-    group = "verification"
-    description = "Writes Fixtures/continuous/synthetic-*-v1 from SyntheticCubeStream (honestly labelled synthetic)."
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("dev.cubentia.domain.recognition.continuous.session.SyntheticSessionGeneratorKt")
-    workingDir = rootDir
-    args("Fixtures/continuous")
 }
 
 tasks.register<JavaExec>("evaluateMatrix") {

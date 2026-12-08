@@ -1,11 +1,9 @@
 package dev.cubentia.app.camera
 
 import dev.cubentia.domain.cube.Color
-import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabels
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
-import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
 
 /*
@@ -20,8 +18,6 @@ internal data class ContinuousSessionSetup(
     val deviceModel: String,
     val deviceManufacturer: String,
     val model: ContinuousModelIdentity?,
-    /** Story 10.40: the reader the scan runs on; it decides what the session records beside its frames. */
-    val reader: SessionReader = SessionReader.CONTINUOUS,
 )
 
 /** What the operator sets on the session sheet before Save. */
@@ -52,10 +48,7 @@ internal data class ContinuousSessionSaved(
     val outcome: SessionOutcome,
     val defectReasons: List<String>,
     val path: String,
-    /**
-     * The labeller's pre-fill: a complete export's canonical net, else the last written snapshot's (54, URFDLB; null =
-     * unknown). Story 10.40: for a free-order session the cube it accepted, else all unknown.
-     */
+    /** The labeller's pre-fill (54, URFDLB; null = unknown): the cube the session accepted (Story 10.40), else all unknown. */
     val net: List<Color?> = List(54) { null },
 )
 
@@ -79,15 +72,23 @@ internal interface ContinuousSessionCapture : ContinuousFrameTap {
 
     fun latency(): ContinuousCaptureLatency
 
+    /** Whether every offered frame has been written or dropped. */
+    val drained: Boolean
+
+    /**
+     * The outcome of the data as written, from its decodes (Story 10.40). GH #497: never from the engine, which may have
+     * read frames the session does not hold.
+     */
+    fun writtenOutcome(): SessionOutcome
+
     /** Stops capturing with [reason] (the first reason sticks); nothing is written after it except by [save]. */
     fun stop(reason: SessionStopReason)
 
     /**
      * Drains the queue, writes the manifest last with [tags] and the device's no-capture [baselineP50Ms] (null: none yet,
-     * judged on skips only) and renames the group complete; [export] is the engine's export at the stop.
+     * judged on skips only) and renames the group complete.
      */
     fun save(
-        export: ContinuousScanExport,
         tags: ContinuousSessionTags,
         baselineP50Ms: Double?,
     ): ContinuousSessionSaved

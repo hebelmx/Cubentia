@@ -91,15 +91,11 @@ class ContinuousScanPipelineDebugViewTest {
         val line = checkNotNull(debug.counts)
         assertTrue(line.startsWith("peaks=9 fitted=1 sampled="), line)
         assertEquals(
-            listOf("peaks", "fitted", "sampled", "kept", "tracked"),
+            listOf("peaks", "fitted", "sampled"),
             line.split(" ").map { it.substringBefore("=") },
         )
-        assertEquals(
-            result.snapshot.trackedQuads.size
-                .toString(),
-            field(line, "tracked"),
-        )
-        assertTrue(field(line, "kept").toInt() <= field(line, "sampled").toInt(), line)
+        assertEquals(result.free.facesRead.toString(), field(line, "sampled"))
+        assertEquals(result.viewOverlays.size.toString(), field(line, "sampled"))
     }
 
     @Test
@@ -127,14 +123,12 @@ class ContinuousScanPipelineDebugViewTest {
                 detection = StickerCenterDetection(listOf(StickerCenterPeak(peak.x, peak.y, 0.9f, 0.5, 0.5)), WIDTH, HEIGHT),
                 fittedFaces = listOf(face),
                 sampled = 0,
-                kept = 0,
-                snapshot = ContinuousScanPipeline(ScriptedDetector(emptyList()), timings = null).processFrame(0, frame, 0).snapshot,
                 outlines = emptyList(),
                 timed = false,
                 detectorNs = -1L,
                 fitNs = -1L,
                 sampleNs = -1L,
-                mapNs = -1L,
+                decodeNs = -1L,
                 recordedInput = null,
                 copyModelInput = { false },
             )
@@ -154,7 +148,8 @@ class ContinuousScanPipelineDebugViewTest {
         assertEquals("1.0", field(line, "detectMs"))
         assertEquals("1.0", field(line, "fitMs"))
         assertEquals("1.0", field(line, "sampleMs"))
-        assertEquals("1.0", field(line, "mapMs"))
+        // The first frame of a scan with a face read is decoded at once.
+        assertEquals("1.0", field(line, "decodeMs"))
         assertEquals("1", field(line, "fitted"))
     }
 

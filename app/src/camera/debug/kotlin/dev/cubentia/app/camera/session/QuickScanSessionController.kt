@@ -18,15 +18,14 @@ import dev.cubentia.app.camera.QuickScanLeave
 import dev.cubentia.app.camera.QuickScanSession
 import dev.cubentia.app.camera.QuickScanSessionHost
 import dev.cubentia.app.camera.StickerCenterDetection
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabels
 import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
-import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import java.time.LocalDateTime
 import java.util.Locale
 import java.util.concurrent.Executor
@@ -109,11 +108,11 @@ internal class BaselineTimingTap(
     override fun onFrame(
         frameIndex: Int,
         observations: List<QuadObservation>,
-        snapshot: ContinuousScanSnapshot,
         detection: StickerCenterDetection,
         modelInputFilled: Boolean,
-        frameIntervalMs: Long?,
         preview: SessionInputRegion?,
+        step: FreeFaceStep?,
+        sidesSeen: Int,
     ) = Unit
 
     override fun onSkippedFrame(frameIndex: Int) = Unit
@@ -395,7 +394,6 @@ internal class QuickScanSessionController(
                 deviceModel,
                 deviceManufacturer,
                 host.modelIdentity,
-                if (host.freeOrderReader) SessionReader.FREE_ORDER else SessionReader.CONTINUOUS,
             )
         phase = SessionPhase.Starting
         sync()
@@ -451,10 +449,11 @@ internal class QuickScanSessionController(
         saveSubmitted = false
         sync()
         val asked =
-            host.export { export ->
+            // The export only waits for the analyzer: the session is judged by what it wrote (Story 10.40).
+            host.export {
                 saveSubmitted = true
                 io.execute {
-                    val result = runCatching { stopped.capture.save(export, tags, writers.baseline(deviceModel)?.p50Ms) }
+                    val result = runCatching { stopped.capture.save(tags, writers.baseline(deviceModel)?.p50Ms) }
                     main.execute {
                         result.fold(
                             onSuccess = { saved ->
@@ -707,30 +706,15 @@ internal class QuickScanSessionController(
 
     /**
      * Once per stopped session, with the sheet on the live scan and every queued frame handled by the writer (a queued frame
-     * can still trip the size cap): its derived outcome (W3), from the engine's export, or for a cap-stopped session from
-     * its last written snapshot (GH #497). Story 10.40: a free-order session is always judged by what it wrote, its decodes.
+     * can still trip the size cap): its derived outcome (W3), judged by what the session wrote, its decodes (GH #497,
+     * Story 10.40), never by an engine that may have read frames the session does not hold.
      */
     private fun askOutcome(capture: ContinuousSessionCapture) {
         if (outcomeAsked === capture || !sheetShown) return
-        val writer = capture as? ContinuousSessionWriter
         // Asked again on the next tick while frames are still queued.
-        if (writer?.drained == false) return
-        if (writer?.capStopped == true || writer?.freeOrder == true) {
-            outcomeAsked = capture
-            outcome = writer.writtenOutcome()
-            return
-        }
+        if (!capture.drained) return
         outcomeAsked = capture
-        val last = writer?.lastSnapshot
-        val asked =
-            host.export { export ->
-                if ((phase as? SessionPhase.Stopped)?.capture ===
-                    capture
-                ) {
-                    outcome = SessionOutcome.derive(export, last)
-                }
-            }
-        if (!asked) outcomeAsked = null
+        outcome = capture.writtenOutcome()
     }
 
     private fun loadBaseline() {

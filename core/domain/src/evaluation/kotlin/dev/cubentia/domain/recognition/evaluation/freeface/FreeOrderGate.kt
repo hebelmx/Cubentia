@@ -9,13 +9,11 @@ import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.FreeOrderSessionCheck
-import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionSnapshot
 import dev.cubentia.domain.recognition.continuous.session.readDecodes
 import dev.cubentia.domain.recognition.continuous.session.readFrames
 import dev.cubentia.domain.recognition.continuous.session.readManifest
-import dev.cubentia.domain.recognition.evaluation.continuous.ContinuousSessionReplay
 import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -59,9 +57,6 @@ import java.util.Locale
  *   finished and never wrong.
  * - Time to accept: sensor time (`timestampMs` in `frames.jsonl`) from the first frame the pipeline read that holds
  *   at least one face read to the frame of the accepting decode, so the time before the cube is in view does not count.
- * - The mapper on the same frames: [ContinuousSessionReplay.replay], an offline replay of the recorded face reads,
- *   not the mapper running live with its own cues. Finished is the outcome `COMPLETE`, right or wrong against the
- *   same truth; a session with frames missing is marked inexact.
  * - The current reader on the same frames (Story 10.41 fix): the session's `frames.jsonl` replayed on the PC through
  *   the reader as it is in this build, fed as the device fed it ([FreeOrderSessionCheck.replay]). Accepted right or
  *   wrong against the same truth, or not accepted within the recording: a recording ends when the device's reader
@@ -71,20 +66,31 @@ import java.util.Locale
  * - The replay check of the session ([FreeOrderSessionCheck]): the recorded decodes against that replay. A session
  *   recorded by an earlier revision of the reader is expected to differ, and its cell says so.
  *
- * A session recorded by the mapper, marked `defective`, without `decodes.jsonl` or without a usable truth entry is
- * unscorable: listed with its reason and left out of every count.
+ * A mapper-era session (recorded while the continuous mapper read Quick Scan, before Story 10.42 removed it), a session
+ * marked `defective`, one without `decodes.jsonl` or one without a usable truth entry is unscorable: listed with its
+ * reason and left out of every count. A mapper-era session is not replayed.
  *
  * ## The pass line, per device
  *
- * No wrong accepted scan (layer-turned scans included), more scans accepted than the mapper finishes, and a median
- * time to accept under [MEDIAN_LIMIT_SECONDS] s. The last two are counted on the scans without a turned layer: a
- * layer-turned scan has no single right cube, and refusing it is a right answer. Those scans have a row of their own.
+ * No wrong accepted scan (layer-turned scans included) and a median time to accept under [MEDIAN_LIMIT_SECONDS] s. The
+ * median is counted on the scans without a turned layer: a layer-turned scan has no single right cube, and refusing it
+ * is a right answer. Those scans have a row of their own.
+ *
+ * The gate does not judge how many scans finish: with the mapper rule gone nothing checks the number accepted, so a
+ * device with few accepted scans still passes when those are right and fast. Read the Accepted column.
+ *
+ * Story 10.42: the mapper columns and the rule "more scans accepted than the mapper finishes" went with the mapper. The
+ * comparison of record with it is in the Story 10.41 evidence (`docs/evidence/quick-scan-2026-12/free-order-2026-12-07/`
+ * and `free-order-2026-12-07-rerecord/`, each folder's README).
  */
 object FreeOrderGate {
     /** The median time to accept must be under this many seconds. */
     const val MEDIAN_LIMIT_SECONDS = 15.0
 
     private const val MS_PER_SECOND = 1000.0
+
+    /** Why a session recorded while the continuous mapper read Quick Scan is unscorable. */
+    const val MAPPER_ERA = "a mapper-era session (recorded with the continuous mapper, removed in Story 10.42); not replayed"
 
     /** The tags a truth entry may carry. */
     enum class Tag(
@@ -133,16 +139,6 @@ object FreeOrderGate {
         val valid: Boolean get() = errors.isEmpty() && fileError == null
     }
 
-    /** What the mapper did with the session's frames, offline. [right] is null when it did not finish. */
-    data class MapperRun(
-        val outcome: SessionOutcome,
-        val right: Boolean?,
-        val missingFrames: Int,
-    ) {
-        val finished: Boolean get() = outcome == SessionOutcome.COMPLETE
-        val exact: Boolean get() = missingFrames == 0
-    }
-
     /**
      * What the current reader does with the session's frames, replayed on the PC. [right] is null when it accepted
      * nothing within the recording; [exact] is false when the recording lacks frames or times the device's reader had.
@@ -170,7 +166,6 @@ object FreeOrderGate {
         val truth: Truth,
         val acceptedNet: String?,
         val timeToAcceptMs: Long?,
-        val mapper: MapperRun,
         val check: FreeOrderSessionCheck.Result,
         val replay: ReplayRun,
         val recordedRevision: Int,
@@ -195,9 +190,6 @@ object FreeOrderGate {
     ) {
         val accepted: Int get() = scans.count { it.accepted }
         val wrongAccepted: Int get() = scans.count { it.wrongAccepted }
-        val mapperFinished: Int get() = scans.count { it.mapper.finished }
-        val mapperWrong: Int get() = scans.count { it.mapper.right == false }
-        val mapperInexact: Int get() = scans.count { !it.mapper.exact }
         val replayRight: Int get() = scans.count { it.replay.right == true }
         val replayWrong: Int get() = scans.count { it.replay.wrongAccepted }
         val replayNotAccepted: Int get() = scans.count { !it.replay.accepted }
@@ -224,9 +216,6 @@ object FreeOrderGate {
             get() =
                 buildList {
                     if (wrongAccepted > 0) add("$wrongAccepted wrong accepted")
-                    if (plain.accepted <= plain.mapperFinished) {
-                        add("accepted ${plain.accepted}, not more than the mapper's ${plain.mapperFinished}")
-                    }
                     val median = plain.medianMs
                     when {
                         median == null -> add("no time to accept")
@@ -358,7 +347,7 @@ object FreeOrderGate {
             val defects = manifest.defectReasons.joinToString("; ").ifEmpty { "no reason given" }
             val reason =
                 when {
-                    manifest.reader != SessionReader.FREE_ORDER -> "recorded with the mapper, not the free-order reader"
+                    manifest.reader != SessionReader.FREE_ORDER -> MAPPER_ERA
                     manifest.defective -> "defective recording ($defects)"
                     id in truth.errors -> "truth entry not usable: ${truth.errors.getValue(id)}"
                     entry == null -> "no truth entry"
@@ -370,8 +359,6 @@ object FreeOrderGate {
                 continue
             }
             val accept = decodes.firstOrNull { it.accepted }
-            val replay = ContinuousSessionReplay.replay(dir)
-            val mapperNet = SessionSnapshot.netString(replay.net)
             val frames = ContinuousSessionJson.readFrames(dir)
             val check = FreeOrderSessionCheck.check(dir)
             val replayedAccept = FreeOrderSessionCheck.replay(frames).firstOrNull { it.accepted }
@@ -384,12 +371,6 @@ object FreeOrderGate {
                     truth = entry,
                     acceptedNet = accept?.net,
                     timeToAcceptMs = accept?.let { timeToAcceptMs(frames, it.frameIndex) },
-                    mapper =
-                        MapperRun(
-                            outcome = replay.outcome,
-                            right = (mapperNet in entry.nets).takeIf { replay.outcome == SessionOutcome.COMPLETE },
-                            missingFrames = replay.missingFrames,
-                        ),
                     check = check,
                     replay =
                         ReplayRun(
@@ -428,12 +409,9 @@ object FreeOrderGate {
         gate: String,
     ): String {
         val name = if (row.layerTurned) "${row.device}, layer turned" else row.device
-        val inexact = if (row.mapperInexact > 0) " (${row.mapperInexact} inexact)" else ""
         val times = row.timesMs
         return "| $name | ${row.scans.size} | ${row.accepted} | ${row.wrongAccepted} | ${seconds(row.medianMs)} | " +
-            "${seconds(
-                times.firstOrNull(),
-            )} | ${seconds(times.lastOrNull())} | ${row.mapperFinished}$inexact | ${row.mapperWrong} | $gate |"
+            "${seconds(times.firstOrNull())} | ${seconds(times.lastOrNull())} | $gate |"
     }
 
     private fun reader(scan: Scan): String =
@@ -442,16 +420,6 @@ object FreeOrderGate {
             true -> "accepted, right"
             false -> "accepted, WRONG"
         }
-
-    private fun mapper(run: MapperRun): String {
-        val result =
-            when (run.right) {
-                null -> "not finished (${run.outcome})"
-                true -> "finished, right"
-                false -> "finished, WRONG"
-            }
-        return if (run.exact) result else "$result; inexact, ${run.missingFrames} frames missing"
-    }
 
     private fun replayRow(row: Row): String {
         val name = if (row.layerTurned) "${row.device}, layer turned" else row.device
@@ -487,7 +455,7 @@ object FreeOrderGate {
         val check = FreeFaceReplay.describe(scan.check, scan.recordedRevision).removePrefix("check: ")
         return "| `${scan.sessionId}` | ${scan.device} | ${scan.cube} | ${scan.lighting} | $tags | $scramble | " +
             "${scan.truth.turn ?: "-"} | ${reader(scan)} | ${seconds(scan.timeToAcceptMs)} | ${replayed(scan.replay, scan.check)} | " +
-            "${mapper(scan.mapper)} | $check |"
+            "$check |"
     }
 
     /** The Markdown report of [result]. */
@@ -520,11 +488,8 @@ object FreeOrderGate {
             if (result.devices.isEmpty()) {
                 appendLine("No scan was scored.")
             } else {
-                appendLine(
-                    "| Device | Scans | Accepted | Wrong accepted | Time to accept, median | min | max | Mapper finished | " +
-                        "Mapper wrong | Gate |",
-                )
-                appendLine("|---|---|---|---|---|---|---|---|---|---|")
+                appendLine("| Device | Scans | Accepted | Wrong accepted | Time to accept, median | min | max | Gate |")
+                appendLine("|---|---|---|---|---|---|---|---|")
                 for (device in result.devices) {
                     val gate = if (device.passed) "PASS" else "FAIL: ${device.failures.joinToString("; ")}"
                     appendLine(row(device.plain, gate))
@@ -533,8 +498,9 @@ object FreeOrderGate {
             }
             appendLine()
             appendLine(
-                "Pass line per device: 0 wrong accepted scans (layer-turned scans included), more scans accepted than the mapper " +
-                    "finishes, and a median time to accept under 15 s; the last two on the scans without a turned layer.",
+                "Pass line per device: 0 wrong accepted scans (layer-turned scans included) and a median time to accept under " +
+                    "15 s, the median on the scans without a turned layer. The gate does not judge how many scans finish; " +
+                    "read the Accepted column.",
             )
             appendLine()
             appendLine(
@@ -546,8 +512,8 @@ object FreeOrderGate {
                     "the cube is in view does not count.",
             )
             appendLine(
-                "- The mapper columns are an offline replay of the same recorded face reads, not the mapper running live with " +
-                    "its own cues. Inexact: the recording lacks frames the device read.",
+                "- The continuous mapper was removed in Story 10.42, so it is no longer replayed on these frames; its " +
+                    "numbers on them are in the Story 10.41 evidence READMEs.",
             )
             val wrong = result.scans.filter { it.wrongAccepted }
             if (wrong.isNotEmpty()) {
@@ -602,9 +568,9 @@ object FreeOrderGate {
             } else {
                 appendLine(
                     "| Session | Device | Cube | Lighting | Tags | Scramble | Turn | Reader, on the device | Time to accept | " +
-                        "Current reader, PC replay | Mapper, same frames | Replay check |",
+                        "Current reader, PC replay | Replay check |",
                 )
-                appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|")
+                appendLine("|---|---|---|---|---|---|---|---|---|---|---|")
                 result.scans.forEach { appendLine(sessionRow(it)) }
             }
             appendLine()

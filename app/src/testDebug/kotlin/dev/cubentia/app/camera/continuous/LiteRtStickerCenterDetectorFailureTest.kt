@@ -341,12 +341,12 @@ class LiteRtStickerCenterDetectorFailureTest {
         val bad = pipeline.processFrame(frameIndex = 0, frame = short, rotationDegrees = 0)
         assertEquals(StickerCenterDetection.EMPTY, bad.detection)
         assertTrue(bad.fittedFaces.isEmpty())
-        assertEquals(0, bad.snapshot.frameIndex)
+        assertTrue(bad.skipped)
         assertEquals(0, session.runs)
 
         val good = pipeline.processFrame(frameIndex = 1, frame = validFrame, rotationDegrees = 0)
         assertEquals(validFrame.width, good.detection.uprightWidth)
-        assertEquals(1, good.snapshot.frameIndex)
+        assertFalse(good.skipped)
         assertEquals(1, session.runs)
     }
 
@@ -393,12 +393,14 @@ class LiteRtStickerCenterDetectorFailureTest {
         assertTrue(pipeline.detectorUnavailable)
         assertEquals(StickerCenterDetection.EMPTY, out.detection)
         assertTrue(out.fittedFaces.isEmpty())
-        assertEquals(0, out.snapshot.committedCount)
+        assertTrue(out.skipped)
+        val progress = out.free.progress
+        assertTrue(progress.sides.isEmpty())
         assertEquals(0, loads)
     }
 
     @Test
-    fun `closing a healthy detector mid-scan leaves the pipeline's last snapshot untouched`() {
+    fun `closing a healthy detector mid-scan leaves the reader's state untouched`() {
         val session = CountingStickerCenterSession()
         val pipeline = ContinuousScanPipeline(session.detector)
         val first = pipeline.processFrame(frameIndex = 0, frame = validFrame, rotationDegrees = 0)
@@ -408,8 +410,9 @@ class LiteRtStickerCenterDetectorFailureTest {
         session.detector.close()
         assertTrue(pipeline.detectorUnavailable)
         val next = pipeline.processFrame(frameIndex = 1, frame = validFrame, rotationDegrees = 0)
-        // The skipped-frame path hands back the same snapshot instance: the mapper never saw frame 1.
-        assertSame(first.snapshot, next.snapshot)
+        // The skipped-frame path hands back the reader's state as it was: the reader never saw frame 1.
+        assertTrue(next.skipped)
+        assertSame(first.free.progress, next.free.progress)
         assertEquals(StickerCenterDetection.EMPTY, next.detection)
         assertTrue(next.fittedFaces.isEmpty())
         assertEquals(1, session.runs)

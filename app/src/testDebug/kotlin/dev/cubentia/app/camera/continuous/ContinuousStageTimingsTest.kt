@@ -14,19 +14,19 @@ class ContinuousStageTimingsTest {
     private fun timings(runCapacity: Int = ContinuousStageTimings.RUN_CAPACITY) =
         ContinuousStageTimings(NanoClock { 0L }, { windows += it }, runCapacity = runCapacity)
 
-    /** A frame that reached the mapper, every stage [stageMs] long, the analyzer [analyzerMs], starting at [startMs]. */
+    /** A frame that reached the reader without a decode, every stage [stageMs] long, the analyzer [analyzerMs], starting at [startMs]. */
     private fun ContinuousStageTimings.read(
         startMs: Long,
         analyzerMs: Long,
         stageMs: Long = 1,
         fitted: Int = 1,
         observations: Int = 1,
-    ) = record(ms(startMs), ms(startMs + analyzerMs), ms(stageMs), ms(stageMs), ms(stageMs), ms(stageMs), ms(stageMs), fitted, observations)
+    ) = record(ms(startMs), ms(startMs + analyzerMs), ms(stageMs), ms(stageMs), ms(stageMs), ms(stageMs), fitted, observations, -1, true)
 
     private fun ContinuousStageTimings.skipped(
         startMs: Long,
         analyzerMs: Long,
-    ) = record(ms(startMs), ms(startMs + analyzerMs), -1, -1, -1, -1, -1, 0, 0)
+    ) = record(ms(startMs), ms(startMs + analyzerMs), -1, -1, -1, -1, 0, 0, -1, false)
 
     private fun ms(value: Long) = value * 1_000_000L
 
@@ -42,25 +42,25 @@ class ContinuousStageTimingsTest {
         for (i in 1..10) t.read(startMs = (i - 1) * 100L, analyzerMs = i.toLong(), stageMs = 2, fitted = 2, observations = 3)
         assertEquals(
             "frames=10 read=10 fps=11.0 detectorMs=2.0/2.0/2.0 inferenceMs=2.0/2.0/2.0 fitMs=2.0/2.0/2.0 sampleMs=2.0/2.0/2.0 " +
-                "mapMs=2.0/2.0/2.0 analyzerMs=5.0/9.0/10.0 fitted=20 observations=30",
+                "mapMs=- analyzerMs=5.0/9.0/10.0 fitted=20 observations=30 decodeMs=- decodes=0",
             t.runLine(),
         )
         assertTrue(windows.isEmpty())
     }
 
     /**
-     * Story 10.40 part B: with the free-order reader a read frame has no mapper stage but still counts as read, and the
-     * line ends with the decode time (p50/p95/max over the frames that decoded) and the number of decodes.
+     * Story 10.40 part B: the line ends with the decode time (p50/p95/max over the frames that decoded) and the number
+     * of decodes. Story 10.42: the removed mapper's stage keeps its field, always without a value.
      */
     @Test
-    fun `with the free-order reader the lines count its read frames and end with the decode time`() {
-        val t = timings().apply { decodeStage = true }
+    fun `the lines count the read frames and end with the decode time`() {
+        val t = timings()
         // 40 read frames 100 ms apart; every other one decodes, taking 1..20 ms. One skipped frame at the end.
         for (i in 1..40) {
             val decodeNs = if (i % 2 == 0) ms(i / 2L) else -1L
-            t.record(ms((i - 1) * 100L), ms((i - 1) * 100L + 5), ms(2), ms(2), ms(2), ms(2), -1, 2, 3, decodeNs, freeOrderRead = true)
+            t.record(ms((i - 1) * 100L), ms((i - 1) * 100L + 5), ms(2), ms(2), ms(2), ms(2), 2, 3, decodeNs, true)
         }
-        t.record(ms(4000), ms(4005), -1, -1, -1, -1, -1, 0, 0)
+        t.skipped(startMs = 4000, analyzerMs = 5)
         val line = t.runLine()!!
         assertEquals("41", field(line, "frames"))
         assertEquals("40", field(line, "read"))
@@ -76,26 +76,19 @@ class ContinuousStageTimingsTest {
     }
 
     @Test
-    fun `a free-order window line has the decode fields, with a dash when no frame of the window decoded`() {
-        val t = timings().apply { decodeStage = true }
-        t.record(ms(0), ms(5), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, ms(30), freeOrderRead = true)
-        t.record(ms(2000), ms(2005), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, -1, freeOrderRead = true)
+    fun `a window line has the decode fields, with a dash when no frame of the window decoded`() {
+        val t = timings()
+        t.record(ms(0), ms(5), ms(2), ms(2), ms(2), ms(2), 1, 1, ms(30), true)
+        t.record(ms(2000), ms(2005), ms(2), ms(2), ms(2), ms(2), 1, 1, -1, true)
         assertEquals(1, windows.size)
         assertTrue(windows[0].startsWith("frames=2 read=2 "), windows[0])
         assertTrue(windows[0].endsWith(" decodeMs=30.0/30.0/30.0 decodes=1"), windows[0])
-        t.record(ms(2100), ms(2105), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, -1, freeOrderRead = true)
-        t.record(ms(4200), ms(4205), ms(2), ms(2), ms(2), ms(2), -1, 1, 1, -1, freeOrderRead = true)
+        t.record(ms(2100), ms(2105), ms(2), ms(2), ms(2), ms(2), 1, 1, -1, true)
+        t.record(ms(4200), ms(4205), ms(2), ms(2), ms(2), ms(2), 1, 1, -1, true)
         assertEquals(2, windows.size)
         assertTrue(windows[1].endsWith(" decodeMs=- decodes=0"), windows[1])
         // The run line keeps counting over the windows.
         assertEquals("1", field(t.runLine()!!, "decodes"))
-    }
-
-    @Test
-    fun `without the free-order reader the lines have no decode fields`() {
-        val t = timings()
-        t.read(startMs = 0, analyzerMs = 7)
-        assertTrue(t.runLine()!!.endsWith("fitted=1 observations=1"))
     }
 
     @Test
@@ -113,7 +106,8 @@ class ContinuousStageTimingsTest {
         val t = timings()
         t.skipped(startMs = 0, analyzerMs = 4)
         assertEquals(
-            "frames=1 read=0 fps=250.0 detectorMs=- inferenceMs=- fitMs=- sampleMs=- mapMs=- analyzerMs=4.0/4.0/4.0 fitted=0 observations=0",
+            "frames=1 read=0 fps=250.0 detectorMs=- inferenceMs=- fitMs=- sampleMs=- mapMs=- analyzerMs=4.0/4.0/4.0 " +
+                "fitted=0 observations=0 decodeMs=- decodes=0",
             t.runLine(),
         )
         t.read(startMs = 10, analyzerMs = 6)
@@ -227,9 +221,9 @@ class ContinuousStageTimingsTest {
         bean!!.isThreadAllocatedMemoryEnabled = true
         val t = timings()
         // Warm up (class loading, JIT) without reaching the 2 s window.
-        for (i in 0 until 1_000) t.record(i.toLong(), i + 1L, 1, 1, 1, 1, 1, 1, 9)
+        for (i in 0 until 1_000) t.record(i.toLong(), i + 1L, 1, 1, 1, 1, 1, 9, 1, true)
         val before = bean.currentThreadAllocatedBytes
-        for (i in 0 until 10_000) t.record(i.toLong(), i + 1L, 1, 1, 1, 1, 1, 1, 9)
+        for (i in 0 until 10_000) t.record(i.toLong(), i + 1L, 1, 1, 1, 1, 1, 9, 1, true)
         val allocated = bean.currentThreadAllocatedBytes - before
         assertTrue(windows.isEmpty())
         assertTrue(allocated < 64 * 1024, "allocated $allocated bytes")

@@ -81,12 +81,6 @@ internal interface ScanFrameSource {
         analyzing: () -> Boolean,
     ) = Unit
 
-    /**
-     * Story 10.37 E9: where the continuous Quick Scan reads the Learner's persisted calibration, on the analyzer thread for
-     * every frame (so a late load or a mid-screen save reaches the next frame, whatever engine runs).
-     */
-    fun savedCalibration(calibration: () -> dev.cubentia.domain.recognition.CalibrationCenters?) = Unit
-
     /** Story 10.21: the calibration phase is shown; the torch may be lit in it as in the continuous Quick Scan. */
     fun calibrationMode(enabled: Boolean) = Unit
 
@@ -188,12 +182,6 @@ internal class CameraXFrameSource
         @Volatile private var continuous: ContinuousScanEngine? = null
 
         @Volatile private var analyzing: () -> Boolean = { false }
-
-        @Volatile private var savedCalibration: () -> dev.cubentia.domain.recognition.CalibrationCenters? = { null }
-
-        override fun savedCalibration(calibration: () -> dev.cubentia.domain.recognition.CalibrationCenters?) {
-            savedCalibration = calibration
-        }
 
         override fun continuousMode(
             engine: ContinuousScanEngine?,
@@ -603,12 +591,6 @@ internal class CameraXFrameSource
 
         override fun torchApplied(): Boolean? = appliedTorch
 
-        /** Test hook (Story 10.37 E9): the torch state as if the camera had reported it applied. */
-        @VisibleForTesting
-        internal fun applyTorchForTest(lit: Boolean?) {
-            appliedTorch = lit
-        }
-
         /** Obtains the provider off the main thread, then binds on main once the preview has a viewport. */
         private fun startCamera() {
             val view = previewView ?: return
@@ -760,18 +742,7 @@ internal class CameraXFrameSource
                         // GH #415: the detector, fitter and sampler read the whole frame; the crop only maps points to the preview.
                         val frame = with(FrameReader) { image.asFullYuvFrame() }
                         engine.holdColor(cubeColorHeld)
-                        // Story 10.37 E9: the persisted calibration and the torch state the camera last reported applied, when
-                        // the frame is processed, go with the frame.
-                        val result =
-                            engine.processFrame(
-                                frame,
-                                rotation,
-                                width,
-                                height,
-                                savedCalibration(),
-                                appliedTorch == true,
-                                timestamp,
-                            )
+                        val result = engine.processFrame(frame, rotation, width, height, timestamp)
                         val analyzerNs = System.nanoTime() - start
                         // The recorded geometry is the region the detector read.
                         engine.frameDone(
@@ -795,7 +766,7 @@ internal class CameraXFrameSource
                         )
                         cubeFrameWidth = imageWidth
                         cubeFrameHeight = imageHeight
-                        // GH #477: a completion or twist delivered just now holds analysis, so the metering goes at once.
+                        // GH #477: a completion delivered just now holds analysis, so the metering goes at once.
                         cube =
                             when {
                                 !analyzing() -> CubeFrame.Held

@@ -12,16 +12,9 @@ import dev.cubentia.app.camera.QuickScanLeave
 import dev.cubentia.app.camera.QuickScanSessionHost
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterPeak
-import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
-import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
-import dev.cubentia.domain.recognition.continuous.Point2D
-import dev.cubentia.domain.recognition.continuous.Quad2D
-import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabels
@@ -61,9 +54,6 @@ class QuickScanSessionControllerTest {
     private val inline = Executor { it.run() }
     private var nowMs = 1_000L
     private val logs = mutableListOf<String>()
-    private val partial = ContinuousScanExport.Partial(ContinuousScanHandoff(emptyMap()))
-    private val complete = ContinuousScanExport.Complete(CubeState.SOLVED, CubeState.SOLVED.toFacelets(), ContinuousScanHandoff(emptyMap()))
-    private val quad = Quad2D(listOf(Point2D(10.0, 10.0), Point2D(60.0, 12.0), Point2D(58.0, 62.0), Point2D(9.0, 60.0)))
     private val detection = StickerCenterDetection(emptyList(), 480, 640, 1.0, 0.4, 32, 0)
 
     /** The Quick Scan screen as the session sees it: what it was asked to do, and the taps it handed out. */
@@ -71,7 +61,6 @@ class QuickScanSessionControllerTest {
         var live = true
         var dialog = false
         var busy = false
-        var export: ContinuousScanExport = ContinuousScanExport.Partial(ContinuousScanHandoff(emptyMap()))
         val calls = mutableListOf<String>()
         var tap: ContinuousFrameTap? = null
         var baselineTap: ContinuousFrameTap? = null
@@ -79,10 +68,6 @@ class QuickScanSessionControllerTest {
         override val liveScanShown get() = live
         override val hostDialogShown get() = dialog
         override val modelIdentity = ContinuousModelIdentity("sticker_centers_v2_int8.tflite", "d18f", 256, "XNNPACK", 2)
-
-        /** Story 10.40: whether the screen's engine runs the free-order reader. */
-        var free = false
-        override val freeOrderReader get() = free
 
         override fun startCapture(
             tap: ContinuousFrameTap,
@@ -102,7 +87,8 @@ class QuickScanSessionControllerTest {
         override fun export(consume: (ContinuousScanExport) -> Unit): Boolean {
             if (busy) return false
             calls += "export"
-            val result = export
+            // The session only waits for the export; it is judged by the decodes it wrote, so its content is not used.
+            val result = ContinuousScanExport.Partial(ContinuousScanHandoff(emptyMap()))
             if (holdExports) heldExport = { consume(result) } else consume(result)
             return true
         }
@@ -137,6 +123,8 @@ class QuickScanSessionControllerTest {
         private val frameCap: Int = ContinuousSessionFormat.FRAME_CAP,
         private val sizeCap: Long = ContinuousSessionFormat.SIZE_CAP_BYTES,
         private val threads: ThreadFactory = ThreadFactory { Thread(it) },
+        /** Hands the controller a capture that is not a [ContinuousSessionWriter], only one that behaves as it. */
+        private val wrapped: Boolean = false,
     ) : ContinuousSessionWriterFactory {
         val made = mutableListOf<ContinuousSessionWriter>()
         private val files = DebugContinuousSessionWriterFactory({ root }, "c".repeat(40), "2.3.2")
@@ -151,6 +139,7 @@ class QuickScanSessionControllerTest {
                 sizeCapBytes = sizeCap,
                 threadFactory = threads,
             ).also { made += it }
+                .let { writer -> if (wrapped) object : ContinuousSessionCapture by writer {} else writer }
 
         override fun baseline(deviceModel: String) = files.baseline(deviceModel)
 
@@ -191,21 +180,13 @@ class QuickScanSessionControllerTest {
     @AfterEach
     fun stopWriters() = writers.made.forEach { if (it.tempDir.exists() || it.recording) runCatching { it.discard() } }
 
-    private fun snapshot(index: Int) =
-        ContinuousScanSnapshot.Scanning(
-            index,
-            Face.entries.associateWith { List(9) { null } },
-            emptyList(),
-            listOf(TrackedQuadOverlay(null, Face.F, quad)),
-            false,
-            ContinuousScanCue.TurnRemaining(6),
-            0,
-            3,
-            0,
-            0,
-        )
+    /** A decode that found too few faces, and the one that accepts the solved cube. */
+    private val few = FreeFaceStep(FreeFaceDecode.NotEnoughFaces(), accepted = null)
+    private val solvedNet = "WRGYOB".toList().joinToString("") { it.toString().repeat(9) }
+    private val accepting =
+        FreeFaceStep(FreeFaceDecode.Legal(solvedNet, 1, false, 6, List(6) { 9 }, 20.0, emptyList()), accepted = CubeState.SOLVED)
 
-    /** Frames as the engine hands them to the recording tap. */
+    /** Frames as the engine hands them to the recording tap: a scan under way, one side seen and no cube yet. */
     private fun frames(
         count: Int,
         from: Int = 0,
@@ -214,10 +195,27 @@ class QuickScanSessionControllerTest {
         repeat(count) {
             val i = from + it
             val buffer = tap.modelInputBuffer(i)
-            tap.onFrame(i, emptyList(), snapshot(i), detection, buffer != null)
+            tap.onFrame(i, emptyList(), detection, buffer != null, null, null, 1)
             tap.frameDone(i * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
         }
         (tap as ContinuousSessionWriter).awaitWritten()
+    }
+
+    /** One frame to the recording tap, without waiting for the writer: by default the one whose decode accepts the cube. */
+    private fun offer(
+        index: Int,
+        step: FreeFaceStep? = accepting,
+        detected: StickerCenterDetection = detection,
+    ) {
+        val tap = checkNotNull(host.tap)
+        tap.onFrame(index, emptyList(), detected, false, null, step, if (step?.accepted != null) 6 else 1)
+        tap.frameDone(index * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+    }
+
+    /** The frame on which the reader accepts the cube: the scan completes with it. */
+    private fun acceptingFrame(index: Int) {
+        offer(index)
+        (checkNotNull(host.tap) as ContinuousSessionWriter).awaitWritten()
     }
 
     private val QuickScanSessionController.capture get() = writers.made.last()
@@ -349,7 +347,7 @@ class QuickScanSessionControllerTest {
     fun `completion stops the recording and opens the sheet before the hand-off, Save holds it until the notice is dismissed`() {
         val c = recording()
         frames(3)
-        host.export = complete
+        acceptingFrame(3)
         assertTrue(c.onCompleted())
         assertEquals(SessionStopReason.COMPLETE, (c.phase as SessionPhase.Stopped).reason)
         assertTrue(c.holdsHandOff)
@@ -372,13 +370,13 @@ class QuickScanSessionControllerTest {
     fun `after a completed session's Save, closing the labeller continues the hand-off`() {
         val c = recording()
         frames(3)
-        host.export = complete
+        acceptingFrame(3)
         c.onCompleted()
         c.save()
         c.openLabeller()
         assertNotNull(c.labeller)
         assertTrue(c.holdsAnalysis)
-        // Pre-filled from the complete export's canonical net.
+        // Pre-filled from the cube the session accepted.
         assertEquals(CubeState.SOLVED.toFacelets().colors, sessionTruth(checkNotNull(c.labeller).faces).map { it.color })
         c.closeLabeller()
         assertNull(c.labeller)
@@ -443,11 +441,12 @@ class QuickScanSessionControllerTest {
     }
 
     @Test
-    fun `a cap-stopped session is judged by its last written snapshot, not by an engine that read on`() {
-        // The engine is ahead of the data: it exports a completed scan the written frames never reached.
-        host.export = complete
+    fun `a cap-stopped session is judged by the decodes it wrote, not by a reader that read on`() {
         val c = recording(controller(Writers(frameCap = 5)))
-        frames(7)
+        frames(5)
+        // The reader is ahead of the data: it accepts a cube on a frame the capped session does not hold.
+        acceptingFrame(5)
+        frames(1, from = 6)
         c.tick()
         c.tick()
         assertEquals(SessionOutcome.PARTIAL, c.outcome)
@@ -458,22 +457,19 @@ class QuickScanSessionControllerTest {
         val manifest = ContinuousSessionJson.readManifest(File(saved.path))
         assertEquals(SessionStopReason.FRAME_CAP, manifest.stopReason)
         assertEquals(SessionOutcome.PARTIAL, manifest.outcome)
+        assertEquals(5, manifest.frameCount)
     }
 
     /**
-     * Story 10.40 part B: a session of the free-order reader is set up as one, and the sheet shows the outcome of the
-     * decodes it wrote, not that of a mapper snapshot it never had nor of an engine that read on.
+     * Story 10.40 part B: the sheet shows the outcome of the decodes the session wrote, without asking the engine, and
+     * the saved session names the free-order reader.
      */
     @Test
-    fun `a free-order session is judged by the decodes it wrote`() {
-        host.free = true
-        host.export = complete
+    fun `a session is judged by the decodes it wrote`() {
         val c = recording()
-        assertTrue(c.capture.freeOrder)
         val tap = checkNotNull(host.tap)
-        val few = FreeFaceStep(FreeFaceDecode.NotEnoughFaces(), accepted = null)
         repeat(3) { i ->
-            tap.onFreeOrderFrame(i, emptyList(), detection, false, null, null, few.takeIf { i == 0 }, sidesSeen = i)
+            tap.onFrame(i, emptyList(), detection, false, null, few.takeIf { i == 0 }, sidesSeen = i)
             tap.frameDone(i * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
         }
         c.capture.awaitWritten()
@@ -492,16 +488,12 @@ class QuickScanSessionControllerTest {
     }
 
     @Test
-    fun `a mapper session is set up without the free-order reader`() {
-        val c = recording()
-        assertFalse(c.capture.freeOrder)
-    }
-
-    @Test
-    fun `a size-capped session is judged by its last written snapshot too`() {
-        host.export = complete
+    fun `a size-capped session is judged by the decodes it wrote too`() {
         val c = recording(controller(Writers(sizeCap = ContinuousSessionWriter.MANIFEST_RESERVE_BYTES + 2_000)))
         frames(30)
+        // The size cap stopped the session before this frame, on which the reader accepts a cube.
+        assertFalse(c.capture.recording)
+        acceptingFrame(30)
         c.tick()
         c.tick()
         assertEquals(SessionOutcome.PARTIAL, c.outcome)
@@ -512,24 +504,9 @@ class QuickScanSessionControllerTest {
     }
 
     @Test
-    fun `a cap on the completing frame keeps the written scan's completion and canonical net`() {
+    fun `a cap on the accepting frame keeps the written scan's completion and canonical net`() {
         val c = recording(controller(Writers(frameCap = 1)))
-        val tap = checkNotNull(host.tap)
-        val solved = CubeState.SOLVED.toFacelets().colors
-        val done =
-            ContinuousScanSnapshot.Complete(
-                0,
-                CubeState.SOLVED,
-                Face.entries.associateWith { List(9) { null } },
-                emptyList(),
-                emptyList(),
-                ContinuousScanCue.AllVerified,
-                54,
-                6,
-                0,
-            )
-        tap.onFrame(0, emptyList(), done, detection, false)
-        tap.frameDone(0L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+        offer(0)
         c.tick()
         c.capture.awaitWritten()
         c.tick()
@@ -537,31 +514,18 @@ class QuickScanSessionControllerTest {
         c.save()
         val saved = checkNotNull(c.notice).saved
         assertEquals(SessionOutcome.COMPLETE, saved.outcome)
-        assertEquals(solved, saved.net)
+        assertEquals(CubeState.SOLVED.toFacelets().colors, saved.net)
     }
 
-    private fun completeSnapshot(index: Int) =
-        ContinuousScanSnapshot.Complete(
-            index,
-            CubeState.SOLVED,
-            Face.entries.associateWith { List(9) { null } },
-            emptyList(),
-            emptyList(),
-            ContinuousScanCue.AllVerified,
-            54,
-            6,
-            0,
-        )
-
-    /** One frame to the recording tap, without waiting for the writer. */
-    private fun offer(
-        index: Int,
-        shown: ContinuousScanSnapshot,
-        detected: StickerCenterDetection = detection,
-    ) {
-        val tap = checkNotNull(host.tap)
-        tap.onFrame(index, emptyList(), shown, detected, false)
-        tap.frameDone(index * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+    /** The outcome comes through [ContinuousSessionCapture], whatever class records: no capture is left without one. */
+    @Test
+    fun `a capture that is not the debug writer is asked for its outcome too`() {
+        val c = recording(controller(Writers(frameCap = 1, wrapped = true)))
+        offer(0)
+        c.tick()
+        c.capture.awaitWritten()
+        c.tick()
+        assertEquals(SessionOutcome.COMPLETE, c.outcome)
     }
 
     @Test
@@ -576,7 +540,7 @@ class QuickScanSessionControllerTest {
             }
         val c = recording(controller(Writers(frameCap = 1, threads = gated)))
         try {
-            offer(0, completeSnapshot(0))
+            offer(0)
             c.tick()
             c.tick()
             assertTrue(c.phase is SessionPhase.Stopped)
@@ -590,17 +554,14 @@ class QuickScanSessionControllerTest {
     }
 
     @Test
-    fun `a size-capped session takes outcome and net from the last written snapshot, not the last staged one`() {
-        host.export = complete
+    fun `a size-capped session takes outcome and net from the last written frame, not the last staged one`() {
         val c = recording(controller(Writers(sizeCap = ContinuousSessionWriter.MANIFEST_RESERVE_BYTES + 20_000)))
-        val face = listOf(Color.RED, Color.GREEN, Color.BLUE) + List(6) { null }
-        val written = Face.entries.associateWith { if (it == Face.F) face else List(9) { null } }
-        repeat(2) { offer(it, snapshot(it).copy(net = written)) }
+        repeat(2) { offer(it, few) }
         c.capture.awaitWritten()
         assertTrue(c.capture.recording)
-        // The completing frame is staged but its line alone is past the cap, so it is never written.
+        // The accepting frame is staged but its line alone is past the cap, so it is never written.
         val peaks = List(2_000) { StickerCenterPeak(100.0, 200.0, 0.9f, 0.5, 0.5) }
-        offer(2, completeSnapshot(2), detection.copy(peaks = peaks))
+        offer(2, detected = detection.copy(peaks = peaks))
         c.capture.awaitWritten()
         c.tick()
         c.tick()
@@ -609,8 +570,10 @@ class QuickScanSessionControllerTest {
         c.save()
         val saved = checkNotNull(c.notice).saved
         assertEquals(SessionOutcome.PARTIAL, saved.outcome)
-        assertEquals(Face.entries.flatMap { written.getValue(it) }, saved.net)
-        assertEquals(2, ContinuousSessionJson.readManifest(File(saved.path)).frameCount)
+        assertEquals(List(54) { null }, saved.net)
+        val dir = File(saved.path)
+        assertEquals(2, ContinuousSessionJson.readManifest(dir).frameCount)
+        assertEquals(listOf(false, false), ContinuousSessionJson.readDecodes(dir)?.map { it.accepted })
     }
 
     @Test
@@ -708,7 +671,7 @@ class QuickScanSessionControllerTest {
     fun `Reset on a saved completed scan's notice drops the held hand-off, so the live scan runs again`() {
         val c = recording()
         frames(3)
-        host.export = complete
+        acceptingFrame(3)
         c.onCompleted()
         c.save()
         assertTrue(c.holdsHandOff)
@@ -725,7 +688,7 @@ class QuickScanSessionControllerTest {
     fun `Close on a saved completed scan's notice keeps the hand-off held, so a cancelled discard returns to the notice`() {
         val c = recording()
         frames(3)
-        host.export = complete
+        acceptingFrame(3)
         c.onCompleted()
         c.save()
         assertFalse(c.onLeaving(QuickScanLeave.CLOSE))
@@ -763,27 +726,17 @@ class QuickScanSessionControllerTest {
         leaving(QuickScanLeave.ENTER_COLORS)
 
     @Test
-    fun `Review and Correct stops the recording, and Back returns to the sheet as it was`() {
+    fun `the screen's own discard question hides the sheet until it is answered, and it returns as it was`() {
         val c = recording()
         frames(2)
         c.updateFields { it.copy(cube = "stkb") }
-        assertFalse(c.onLeaving(QuickScanLeave.REVIEW_AND_CORRECT))
-        host.live = false
-        assertFalse(c.sheetShown)
-        host.live = true
-        assertTrue(c.sheetShown)
-        assertEquals("stkb", c.fields.cube)
-        assertEquals("Stopped: operator", QuickScanSessionController.stopLine((c.phase as SessionPhase.Stopped).reason))
-    }
-
-    @Test
-    fun `the screen's own discard question hides the sheet until it is answered`() {
-        val c = recording()
         c.onLeaving(QuickScanLeave.CLOSE)
         host.dialog = true
         assertFalse(c.sheetShown)
         host.dialog = false
         assertTrue(c.sheetShown)
+        assertEquals("stkb", c.fields.cube)
+        assertEquals("Stopped: operator", QuickScanSessionController.stopLine((c.phase as SessionPhase.Stopped).reason))
     }
 
     @Test
@@ -811,7 +764,7 @@ class QuickScanSessionControllerTest {
     private fun baselineRun(): QuickScanSessionController {
         val c = recording()
         frames(3)
-        host.export = complete
+        acceptingFrame(3)
         c.onCompleted()
         c.runBaseline()
         assertTrue(c.phase is SessionPhase.Baseline)
@@ -833,10 +786,9 @@ class QuickScanSessionControllerTest {
         assertTrue(c.holdsHandOff)
         assertTrue(c.locksActions)
         assertEquals("● Baseline 30 s", QuickScanSessionController.baselineIndicator(c.baselineSecondsLeft))
-        // Reset, Scan face by face, Review and Correct and Enter colors instead are disabled during it.
+        // Reset, Scan face by face and Enter colors instead are disabled during it.
         assertTrue(c.onReset())
         assertTrue(c.onLeaving(QuickScanLeave.FACE_BY_FACE))
-        assertTrue(c.onLeaving(QuickScanLeave.REVIEW_AND_CORRECT))
         assertTrue(c.onLeaving(QuickScanLeave.ENTER_COLORS))
         assertTrue(c.phase is SessionPhase.Baseline)
         timeBaseline(30)
@@ -907,7 +859,7 @@ class QuickScanSessionControllerTest {
     fun `labels are written beside the predictions through StickerTruthCheck, and closing returns to the notice`() {
         val c = recording()
         frames(3)
-        host.export = complete
+        acceptingFrame(3)
         c.stop()
         c.save()
         c.openLabeller()
@@ -928,7 +880,7 @@ class QuickScanSessionControllerTest {
     fun `a refused count offers Override with a reason or Keep as refused`() {
         val c = recording()
         frames(3)
-        host.export = complete
+        acceptingFrame(3)
         c.stop()
         c.save()
         c.openLabeller()

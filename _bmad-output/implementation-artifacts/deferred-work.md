@@ -19,15 +19,19 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md`
   summary: The continuous session recorder stores neither the torch state nor the saved calibration of each frame, so a scan anchored by the saved calibration does not replay identically (replayContinuousSession runs the calibration-less path).
   evidence: `frames.jsonl` has no torch or calibration field; changing the session format is out of scope for E9. Add both if a calibration-anchored recording must replay.
+  closed: 2026-12-07, superseded by Story 10.42. The saved-calibration anchor and the mapper replay (`replayContinuousSession`) are removed; the free-order reader reads no saved calibration and no torch state, so a recording has nothing of them to replay.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md`
   summary: The exported `CalibrationCenters` of a continuous scan (`ContinuousScanHandoff.calibration`) carries no torch tag. Today it is only read in memory, by the review's calibration and the Guided hand-over, and no path persists it.
   evidence: `exportHandoff` builds `CalibrationCenters` without `torchOn`. Risk only for a future save path: a calibration saved from it under a lit torch would count as torch-off and never match with the torch on.
+  closed: 2026-12-07, superseded by Story 10.42. The mapper's `exportHandoff` is removed; the free-order scan's export carries no calibration (`ContinuousScanHandoff.calibration` is null), so there is nothing untagged to save.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md`
   summary: A printed logo on a centre sticker may make the saved-calibration match fail, because every observed centre is judged and none is skipped as guarded.
   evidence: Unverified (medium if true; it fails safe). Settle with a device recording of a logo cube, comparing the logo centre's standard Lab with its saved centre against `MAX_CENTRE_DELTA_E`.
+  closed: 2026-12-07, superseded by Story 10.42. The saved-calibration match (`SavedCalibrationAnchor`, `MAX_CENTRE_DELTA_E`) is removed; the live scan compares no centre with a saved calibration.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-37-e9-saved-calibration-anchor.md`
   summary: No test or measurement shows that a calibration saved by the calibration screen passes the continuous scan's match, whose Lab comes from a different sampling path.
   evidence: Unverified (medium if it never passes). The tests build calibrations from the mapper's own Lab. Settle with a calibration saved on the Lenovo and a recording of the same cube under the same light.
+  closed: 2026-12-07, superseded by Story 10.42. The continuous scan's match is removed with the mapper; the live scan no longer reads the saved calibration at all.
 
 - source_spec: `{project-root}/_bmad-output/implementation-artifacts/spec-10-11-raise-a-camera-feature-above-off-for-a-release.md`
   summary: AGENTS.md summary and policy still say release camera flags stay OFF; refresh through bmad-project-context after 0.11.0 merges.
@@ -74,3 +78,22 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-41-fix-mirror-pair-accept.md`
   summary: The session recorder now writes the reader revision (`readerRevision`) into the manifest and `uniqueByVotes` into a decode line; neither has been written by a device yet, and the decode time with the second search is not measured on a device.
   evidence: Unit tests only (`FreeOrderSessionTest` for the format; `ContinuousSessionWriterTest` in the app asserts that a saved free-order session has `readerRevision` equal to the reader's and is not excused from its replay check). Check the first re-recorded session: manifest `"readerRevision": 2`, replay check 0 differing, and `decodeMs` in the stage timings against the 10.40 numbers.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
+  summary: The kept-face hand-over from Quick Scan to the Guided scan is fed by no live path. *Scan face by face* still opens the hand-over viewfinder, but always with an empty hand-off (the free-order reader places no face before it accepts the cube), so Guided asks for all six faces.
+  evidence: Still in the code, but never reached with a kept face (the `:core:domain` parts keep their tests in `ContinuousHandoffTest`; the app's tests of a kept-face hand-over went with the mapper): the kept-face branches of `ScanAssembler.assembleHandover`, `GuidedScanController.handOver` and `handoverReview`/`handoverCenters`, `ContinuousScanHandoff.toFallbackStickers`, and `keptColors` on the viewfinder. Left in place because Story 10.42 may not change the Guided 6-face Scan; removing them is a separate decision.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
+  summary: Scan Review keeps two things only the removed *Review and Correct* route used: `ScanReview.checkFirst` (the stickers to check first) and `ScanReviewScreen`'s `onBack` (Back leaves an early review at once). No caller passes either any more.
+  evidence: `GuidedScanActivity` was their only caller. They are in `:core:domain` and `app/src/main` with their own tests; removing them changes Scan Review, which was outside Story 10.42.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
+  summary: Mapper-era sessions (44 device recordings under `docs/evidence/quick-scan-2026-12/` and the two synthetic sessions in `Fixtures/continuous/`) can no longer be replayed to their recorded `snapshots.jsonl`: nothing reproduces the mapper's snapshots.
+  evidence: Their files still decode (`ContinuousSessionJsonTest`), their frames still run through the free-order reader (`FreeFaceParityTest`, `replayFreeFace`), and `scoreFreeOrderSessions` names them as mapper-era and does not score them. A question about what the mapper did on a frame can only be answered from the recorded snapshots or from a checkout before Story 10.42.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
+  summary: The Quick Scan screen keeps the place of *Review and Correct* as an invisible, disabled button (not drawn, not tappable, no TalkBack node), so the tiles and the other actions sit where they sat before; `btn.quick-scan.review-and-correct` stays in `en.json` because that place is sized by its label.
+  evidence: The free-order screen already had the hidden button taking its place (Story 10.40). Removing the place moves the tiles and buttons on screen, which Story 10.42 may not decide: it needs a product-owner call and new layout and large-font evidence.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
+  summary: The debug timing lines (`quickScan timing`) keep a `mapMs=` field that is now always `-`.
+  evidence: `evaluateQuickScan` (`QuickScanMeasurement`) parses the fixed field order and older logs have a value there; dropping the field needs the parser and its fixture changed together.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
+  summary: The device test `LiteRtStickerCenterDetectorDeviceTest` keeps its p50 limits (50 ms on the Lenovo, 20 ms on the Galaxy) over 60 frames, although the free-order reader decodes at most about once a second, so a slow decode cannot fail it.
+  evidence: A median over 60 frames holds only one or two frames with a decode. In Story 10.42 the test was moved to the free-order pipeline and compiled (`:app:compileDebugAndroidTestKotlin`), not run on a device. A limit on the decode needs a p95 or a per-decode check and a device run.

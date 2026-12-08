@@ -36,7 +36,7 @@ internal data class StickerCenterDetection(
     val inputPadTop: Int = 0,
     /**
      * GH #403: the detector could not read this frame (its model input could not be filled, or conversion or peak
-     * decoding threw); a skipped frame, not an empty view. The pipeline leaves the mapper untouched for it. A degenerate
+     * decoding threw); a skipped frame, not an empty view. The pipeline leaves the reader untouched for it. A degenerate
      * crop or an unavailable detector returns [EMPTY] instead.
      */
     val skipped: Boolean = false,

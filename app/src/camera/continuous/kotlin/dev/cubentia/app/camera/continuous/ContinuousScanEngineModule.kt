@@ -1,11 +1,9 @@
 package dev.cubentia.app.camera.continuous
 
-import android.os.SystemClock
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.cubentia.app.ScanDiagnostics
 import dev.cubentia.app.camera.ContinuousFrame
 import dev.cubentia.app.camera.ContinuousFrameProbeFactory
 import dev.cubentia.app.camera.ContinuousFrameTap
@@ -14,11 +12,6 @@ import dev.cubentia.app.camera.ContinuousScanEngine
 import dev.cubentia.app.camera.ContinuousScanEngineFactory
 import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
-import dev.cubentia.app.flags.QuickScanReaderSwitch
-import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.CalibrationCenters
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
-import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import java.util.Optional
 
 @Module
@@ -35,43 +28,27 @@ internal object ContinuousScanEngineModule {
         )
 
     /**
-     * Story 10.40: the build's engines, on the reader the build type's one switch names: the free-order reader in the
-     * debug build, the continuous mapper in every other. GH #498: [probes] is bound only in the debug build
-     * ([ContinuousFrameProbeFactory]).
+     * The build's engines over [detector], each with a pipeline and free-order reader of its own (Story 10.42: in every
+     * build). GH #498: [probes] is bound only in the debug build ([ContinuousFrameProbeFactory]).
      */
     @Provides
-    fun buildFactory(
-        detector: StickerCenterDetector,
-        probes: Optional<ContinuousFrameProbeFactory>,
-    ): ContinuousScanEngineFactory = factory(detector, probes, freeOrder = QuickScanReaderSwitch.freeOrder)
-
-    /** Engines over [detector]: on the free-order reader when [freeOrder], else (the default) on the continuous mapper. */
     fun factory(
         detector: StickerCenterDetector,
         probes: Optional<ContinuousFrameProbeFactory>,
-        freeOrder: Boolean = false,
     ): ContinuousScanEngineFactory =
         object : ContinuousScanEngineFactory {
             override fun create(): ContinuousScanEngine =
-                PipelineEngine(
-                    ContinuousScanPipeline(
-                        detector,
-                        probe = probes.map { it.create() }.orElse(null),
-                        freeScan = if (freeOrder) FreeFaceScan() else null,
-                    ),
-                )
+                PipelineEngine(ContinuousScanPipeline(detector, probe = probes.map { it.create() }.orElse(null)))
 
             override val modelIdentity: ContinuousModelIdentity get() = MODEL_IDENTITY
         }
 }
 
-/** Internal for tests (Story 10.37 E9): the module's engine over [pipeline]. */
+/** Internal for tests: the module's engine over [pipeline]. */
 internal class PipelineEngine(
     internal val pipeline: ContinuousScanPipeline,
 ) : ContinuousScanEngine {
     override val detectorUnavailable get() = pipeline.detectorUnavailable
-
-    override val freeOrder get() = pipeline.freeOrder
 
     private var frameIndex = 0
     private var open = true
@@ -86,43 +63,16 @@ internal class PipelineEngine(
         rotationDegrees: Int,
         viewWidth: Int,
         viewHeight: Int,
-        savedCalibration: CalibrationCenters?,
-        torchLit: Boolean,
         sensorTimestampNs: Long,
     ): ContinuousFrame {
-        val result =
-            pipeline.processFrame(
-                frameIndex++,
-                frame,
-                rotationDegrees,
-                viewWidth,
-                viewHeight,
-                savedCalibration,
-                torchLit,
-                sensorTimestampNs,
-            )
-        // GH #405: debug builds log why stickers stay unread once all six sides are mapped; release never calls the supplier.
-        // The clock is read only for an anchored six-side frame, the only kind the log considers.
-        val snapshot = result.snapshot
-        if (snapshot.globalAnchored && snapshot.mappedFacesCount == Face.entries.size) {
-            // AD-13, GH #415: only numbers cross into the diagnostics, never the snapshot or its net.
-            ScanDiagnostics.onQuickScanUnread(
-                SystemClock.elapsedRealtime(),
-                snapshot.frameIndex,
-                snapshot.committedCount,
-                scanning = snapshot is ContinuousScanSnapshot.Scanning,
-                globalAnchored = snapshot.globalAnchored,
-                mappedFacesCount = snapshot.mappedFacesCount,
-            ) { pipeline.unreadSlots() }
-        }
+        val result = pipeline.processFrame(frameIndex++, frame, rotationDegrees, viewWidth, viewHeight, sensorTimestampNs)
         return ContinuousFrame(
-            result.snapshot,
+            result.free,
             result.viewOverlays,
             result.layer,
             analysed = !result.skipped,
             cubeSpacingPx = result.cubeSpacingPx,
             cubeRegion = result.cubeRegion,
-            free = result.free,
         )
     }
 
