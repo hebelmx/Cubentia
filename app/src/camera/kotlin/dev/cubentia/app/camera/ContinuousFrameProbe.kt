@@ -47,6 +47,8 @@ internal class ProbedContinuousFrame(
     val fitNs: Long,
     val sampleNs: Long,
     val mapNs: Long,
+    /** Story 10.40: how long the free-order reader's last decode took, in ns; -1 before its first, and with the mapper. */
+    val decodeNs: Long = -1L,
     /** GH #498: this frame's model input where a recording tap already had it copied; read only, never kept. */
     val recordedInput: ByteArray?,
     /** Copies the detector's last model input into the given buffer; false when there is none. Never throws. */

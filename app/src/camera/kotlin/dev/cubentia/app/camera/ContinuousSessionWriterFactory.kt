@@ -5,6 +5,7 @@ import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabels
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
 
 /*
@@ -19,6 +20,8 @@ internal data class ContinuousSessionSetup(
     val deviceModel: String,
     val deviceManufacturer: String,
     val model: ContinuousModelIdentity?,
+    /** Story 10.40: the reader the scan runs on; it decides what the session records beside its frames. */
+    val reader: SessionReader = SessionReader.CONTINUOUS,
 )
 
 /** What the operator sets on the session sheet before Save. */
@@ -49,7 +52,10 @@ internal data class ContinuousSessionSaved(
     val outcome: SessionOutcome,
     val defectReasons: List<String>,
     val path: String,
-    /** The labeller's pre-fill: a complete export's canonical net, else the last written snapshot's (54, URFDLB; null = unknown). */
+    /**
+     * The labeller's pre-fill: a complete export's canonical net, else the last written snapshot's (54, URFDLB; null =
+     * unknown). Story 10.40: for a free-order session the cube it accepted, else all unknown.
+     */
     val net: List<Color?> = List(54) { null },
 )
 

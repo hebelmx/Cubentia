@@ -9,6 +9,7 @@ import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
 import dev.cubentia.domain.recognition.freeface.FreeFaceProgress
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 
 /**
  * Live tracked face quad projected to normalized `PreviewView` coordinates: `[0..1]` on the visible preview; GH #415: a
@@ -176,7 +177,9 @@ internal interface ContinuousFrameTap {
 
     /**
      * Story 10.40: a read frame of the free-order reader, which has no mapper snapshot; the other arguments are those of
-     * [onFrame]. A tap that does not record does nothing.
+     * [onFrame]. [step] is the decode this frame triggered (null on most frames: the reader decodes at most once a
+     * second, and never after it accepted a cube) and [sidesSeen] the number of sides the reader has seen so far. A tap
+     * that does not record does nothing.
      */
     fun onFreeOrderFrame(
         frameIndex: Int,
@@ -185,6 +188,8 @@ internal interface ContinuousFrameTap {
         modelInputFilled: Boolean,
         frameIntervalMs: Long? = null,
         preview: SessionInputRegion? = null,
+        step: FreeFaceStep? = null,
+        sidesSeen: Int = 0,
     ) = Unit
 
     /** A frame the pipeline did not read: no observation, and the mapper was not called. */

@@ -19,8 +19,11 @@ import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.RgbColor
 import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
+import dev.cubentia.domain.recognition.freeface.FreeFaceDecode
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -33,6 +36,9 @@ import kotlinx.serialization.json.Json
  * A session directory holds `manifest.json` (written last), `frames.jsonl` (one [ContinuousSessionFrame] per line),
  * `snapshots.jsonl` (one [SessionSnapshot] per line, the mapper's prediction), optional `labels.json` (operator truth,
  * kept apart from predictions) and optional `images/frame-<idx>.png` model inputs.
+ *
+ * Story 10.40: a session read by the free-order reader ([SessionReader.FREE_ORDER]) holds `decodes.jsonl` (one
+ * [SessionDecode] per line, what the reader decoded) instead of `snapshots.jsonl`.
  */
 
 /** Which split a whole session directory (and everything derived from it) belongs to. */
@@ -71,6 +77,21 @@ enum class SessionOutcome {
                 is ContinuousScanExport.TwistDetected -> FAILED
                 is ContinuousScanExport.Partial -> if (last == null || last.trackedQuads.isEmpty()) LOST_TRACKING else PARTIAL
             }
+
+        /**
+         * Story 10.40: the outcome of a session read by the free-order reader, which has no snapshot: `COMPLETE` when
+         * the reader [accepted] a cube, `PARTIAL` when it stopped before that with at least one side seen
+         * ([sidesSeen]), else `LOST_TRACKING`. It is never `FAILED`.
+         */
+        fun deriveFreeOrder(
+            accepted: Boolean,
+            sidesSeen: Int,
+        ): SessionOutcome =
+            when {
+                accepted -> COMPLETE
+                sidesSeen > 0 -> PARTIAL
+                else -> LOST_TRACKING
+            }
     }
 }
 
@@ -80,6 +101,19 @@ enum class SessionOutcome {
  */
 @Serializable
 enum class SessionStopReason { OPERATOR, COMPLETE, RESET, FRAME_CAP, SIZE_CAP }
+
+/**
+ * Story 10.40: which reader read the session's frames: the continuous mapper, whose states are in `snapshots.jsonl`,
+ * or the free-order face scan, whose decodes are in `decodes.jsonl`.
+ */
+@Serializable
+enum class SessionReader {
+    @SerialName("continuous")
+    CONTINUOUS,
+
+    @SerialName("free-order")
+    FREE_ORDER,
+}
 
 @Serializable
 data class SessionDevice(
@@ -184,6 +218,12 @@ data class ContinuousSessionManifest(
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val imagesBlankedOutsidePreview: Boolean = false,
+    /**
+     * Story 10.40: the reader that read the frames. Not written for the continuous mapper, so a mapper session's
+     * manifest is as it was before the field, and a session recorded before it reads as a mapper session.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val reader: SessionReader = SessionReader.CONTINUOUS,
 )
 
 /** One detected sticker centre in model-input pixels (`0..inputSize`). */
@@ -461,6 +501,57 @@ data class SessionSnapshot(
     }
 }
 
+/**
+ * Story 10.40: one `decodes.jsonl` line, a decode of the free-order reader on frame [frameIndex], in the fields of
+ * `tools/quick-scan-freeface-spike/export_golden.py`. [kind] is `few` (fewer than six faces), `none` (no legal cube)
+ * or `legal`; [fixedFaces] the faces fixed by two-face frames; [alternatives] the number of legal cubes; [accepted]
+ * whether the scan accepted the cube; [net] its 54 characters in URFDLB row-major order, empty when there is none;
+ * [colorMargin] is null for `few`.
+ */
+@Serializable
+data class SessionDecode(
+    val frameIndex: Int,
+    val kind: String,
+    val fixedFaces: Int,
+    val alternatives: Int,
+    val accepted: Boolean,
+    val net: String,
+    val colorMargin: Double?,
+) {
+    companion object {
+        const val FEW = "few"
+        const val NONE = "none"
+        const val LEGAL = "legal"
+
+        /** The line of [step], the decode frame [frameIndex] triggered. */
+        fun of(
+            frameIndex: Int,
+            step: FreeFaceStep,
+        ): SessionDecode =
+            when (val decode = step.decode) {
+                is FreeFaceDecode.NotEnoughFaces -> {
+                    SessionDecode(frameIndex, FEW, 0, 0, false, "", null)
+                }
+
+                is FreeFaceDecode.NoLegalCube -> {
+                    SessionDecode(frameIndex, NONE, decode.fixedFaces, 0, false, "", decode.colorMargin)
+                }
+
+                is FreeFaceDecode.Legal -> {
+                    SessionDecode(
+                        frameIndex,
+                        LEGAL,
+                        decode.fixedFaces,
+                        decode.alternatives,
+                        step.accepted != null,
+                        decode.net,
+                        decode.colorMargin,
+                    )
+                }
+            }
+    }
+}
+
 /** One `labels.json` sticker: operator truth (null = explicit unknown), where it came from and whether it was reviewed. */
 @Serializable
 data class SessionLabel(
@@ -514,6 +605,9 @@ object ContinuousSessionFormat {
     const val MANIFEST = "manifest.json"
     const val FRAMES = "frames.jsonl"
     const val SNAPSHOTS = "snapshots.jsonl"
+
+    /** Story 10.40: the free-order reader's decodes; a mapper session has no such file. */
+    const val DECODES = "decodes.jsonl"
     const val LABELS = "labels.json"
     const val IMAGES = "images"
     const val TEMP_PREFIX = ".tmp-"
@@ -565,6 +659,10 @@ object ContinuousSessionJson {
     fun encodeSnapshot(snapshot: SessionSnapshot): String = line.encodeToString(SessionSnapshot.serializer(), snapshot)
 
     fun decodeSnapshot(text: String): SessionSnapshot = line.decodeFromString(SessionSnapshot.serializer(), text)
+
+    fun encodeDecode(decode: SessionDecode): String = line.encodeToString(SessionDecode.serializer(), decode)
+
+    fun decodeDecode(text: String): SessionDecode = line.decodeFromString(SessionDecode.serializer(), text)
 
     private fun requireSchema(version: Int) =
         require(version == ContinuousSessionFormat.SCHEMA_VERSION) {

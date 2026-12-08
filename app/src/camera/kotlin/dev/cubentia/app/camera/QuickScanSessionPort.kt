@@ -30,6 +30,9 @@ internal interface QuickScanSessionHost {
     /** The detector the engines run, for the session manifest. */
     val modelIdentity: ContinuousModelIdentity?
 
+    /** Story 10.40: whether the scan's engine runs the free-order reader, for the session manifest and its decodes. */
+    val freeOrderReader: Boolean get() = false
+
     /**
      * Clears the map as Reset does and, on the analyzer executor, makes the engine [ContinuousScanEngine.record] into [tap]
      * (frame index 0); [started] runs on main once frames go to [tap]. False (nothing done) while the screen is busy.

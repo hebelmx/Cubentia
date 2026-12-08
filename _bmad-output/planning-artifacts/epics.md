@@ -3276,7 +3276,7 @@ Depends on 10.39. Human gate: a main-app pass from the Solve tab on the Lenovo T
 - The screen shows the outlines, tiles, count and cues of section 4.3 of the proposal, all text from `en.json`; framing cues keep their order ahead of the reader's cues; TalkBack announces count milestones, cues and completion.
 - Given an accepted cube, then Scan Review opens with it and *Accept* returns the standard `ScanOutcome`; a solved cube shows the Solve tab's already-solved message as today.
 - *Reset*, *Scan face by face* (all six faces), *Enter colors instead* (empty), torch, Close and Back behave as in section 4.3 of the proposal; the unavailable card is unchanged.
-- The decode runs at most once a second and its time is in the debug timing line; on the Lenovo its p95 is under 100 ms and the analyser's frame rate does not drop by more than 10% against the current reader (measured in this story's evidence).
+- The decode runs at most once a second and its time is in the debug timing line; on the Lenovo its p95 is under 100 ms and the analyser's frame rate does not drop by more than 10% against the current reader (measured in this story's evidence). *(PO decision 2026-12-07, device session: the 100 ms limit on the decode p95 is dropped; the decode time is measured and reported, and the frame-rate limit stays.)*
 - The debug session recording still writes `frames.jsonl` in the current format, and each session records which reader ran and what it decoded.
 - Layout and 200% font tests of Story 10.32 pass unchanged.
 

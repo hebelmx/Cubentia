@@ -122,7 +122,8 @@ internal class QuickScanDebugProbe(
                     add("detectMs=${ms(probed.detectorNs)}")
                     add("fitMs=${ms(probed.fitNs)}")
                     add("sampleMs=${ms(probed.sampleNs)}")
-                    add("mapMs=${ms(probed.mapNs)}")
+                    // Story 10.40: the free-order reader has no mapper stage; its last decode's time stands there.
+                    add(if (probed.snapshot != null) "mapMs=${ms(probed.mapNs)}" else "decodeMs=${ms(probed.decodeNs)}")
                 }
             }.joinToString(" ")
         return ContinuousDebugOverlay(peaks, lattices, counts, modelInputThumbnail(probed))

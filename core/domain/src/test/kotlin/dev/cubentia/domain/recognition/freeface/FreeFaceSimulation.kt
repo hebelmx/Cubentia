@@ -1,6 +1,6 @@
 package dev.cubentia.domain.recognition.freeface
 
-import dev.cubentia.domain.recognition.evaluation.freeface.FreeFaceReplay
+import dev.cubentia.domain.recognition.continuous.session.SessionDecode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -33,7 +33,7 @@ object FreeFaceSimulation {
         val target: String,
         val reads: List<Read>,
         val decodeAt: List<Int>,
-        val expected: List<FreeFaceReplay.Row>,
+        val expected: List<SessionDecode>,
     )
 
     /** [families]: scans per cube family; [differences]: one line per decode that is not the Python's. */
@@ -69,14 +69,14 @@ object FreeFaceSimulation {
     }
 
     /** Decode rows as `export_golden.py` writes them: a net of `=` repeats the previous net. */
-    fun rows(decodes: JsonArray): List<FreeFaceReplay.Row> {
+    fun rows(decodes: JsonArray): List<SessionDecode> {
         var previous = ""
         return decodes.map { element ->
             val row = element.jsonArray
             val written = row[NET].jsonPrimitive.content
             val net = if (written == "=") previous else written
             if (net.isNotEmpty()) previous = net
-            FreeFaceReplay.Row(
+            SessionDecode(
                 frameIndex = row[FRAME].jsonPrimitive.int,
                 kind = row[KIND].jsonPrimitive.content,
                 fixedFaces = row[FIXED].jsonPrimitive.int,
@@ -89,10 +89,10 @@ object FreeFaceSimulation {
     }
 
     /** The Kotlin's decodes of [scan], taken after the same reads as the Python's. */
-    fun replay(scan: Scan): List<FreeFaceReplay.Row> {
+    fun replay(scan: Scan): List<SessionDecode> {
         val assembler = FreeFaceAssembler()
         val acceptance = FreeFaceAcceptance()
-        val rows = ArrayList<FreeFaceReplay.Row>()
+        val rows = ArrayList<SessionDecode>()
         for ((index, read) in scan.reads.withIndex()) {
             assembler.addLab(read.frameIndex, read.quad, read.lab, read.colorOk)
             while (rows.size < scan.decodeAt.size && scan.decodeAt[rows.size] == index + 1) {
@@ -101,15 +101,15 @@ object FreeFaceSimulation {
                 rows +=
                     when (decode) {
                         is FreeFaceDecode.NotEnoughFaces -> {
-                            FreeFaceReplay.Row(read.frameIndex, "few", 0, 0, false, "", null)
+                            SessionDecode(read.frameIndex, "few", 0, 0, false, "", null)
                         }
 
                         is FreeFaceDecode.NoLegalCube -> {
-                            FreeFaceReplay.Row(read.frameIndex, "none", decode.fixedFaces, 0, false, "", decode.colorMargin)
+                            SessionDecode(read.frameIndex, "none", decode.fixedFaces, 0, false, "", decode.colorMargin)
                         }
 
                         is FreeFaceDecode.Legal -> {
-                            FreeFaceReplay.Row(
+                            SessionDecode(
                                 read.frameIndex,
                                 "legal",
                                 decode.fixedFaces,
@@ -126,8 +126,8 @@ object FreeFaceSimulation {
     }
 
     fun same(
-        a: FreeFaceReplay.Row,
-        b: FreeFaceReplay.Row,
+        a: SessionDecode,
+        b: SessionDecode,
     ): Boolean {
         val marginA = a.colorMargin
         val marginB = b.colorMargin

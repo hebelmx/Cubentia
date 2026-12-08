@@ -28,10 +28,14 @@ import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionLabel
 import dev.cubentia.domain.recognition.continuous.session.SessionCountCheck
 import dev.cubentia.domain.recognition.continuous.session.SessionOutcome
 import dev.cubentia.domain.recognition.continuous.session.SessionPartition
+import dev.cubentia.domain.recognition.continuous.session.SessionReader
 import dev.cubentia.domain.recognition.continuous.session.SessionStopReason
 import dev.cubentia.domain.recognition.continuous.session.isComplete
+import dev.cubentia.domain.recognition.continuous.session.readDecodes
 import dev.cubentia.domain.recognition.continuous.session.readLabels
 import dev.cubentia.domain.recognition.continuous.session.readManifest
+import dev.cubentia.domain.recognition.freeface.FreeFaceDecode
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -75,6 +79,10 @@ class QuickScanSessionControllerTest {
         override val liveScanShown get() = live
         override val hostDialogShown get() = dialog
         override val modelIdentity = ContinuousModelIdentity("sticker_centers_v2_int8.tflite", "d18f", 256, "XNNPACK", 2)
+
+        /** Story 10.40: whether the screen's engine runs the free-order reader. */
+        var free = false
+        override val freeOrderReader get() = free
 
         override fun startCapture(
             tap: ContinuousFrameTap,
@@ -450,6 +458,43 @@ class QuickScanSessionControllerTest {
         val manifest = ContinuousSessionJson.readManifest(File(saved.path))
         assertEquals(SessionStopReason.FRAME_CAP, manifest.stopReason)
         assertEquals(SessionOutcome.PARTIAL, manifest.outcome)
+    }
+
+    /**
+     * Story 10.40 part B: a session of the free-order reader is set up as one, and the sheet shows the outcome of the
+     * decodes it wrote, not that of a mapper snapshot it never had nor of an engine that read on.
+     */
+    @Test
+    fun `a free-order session is judged by the decodes it wrote`() {
+        host.free = true
+        host.export = complete
+        val c = recording()
+        assertTrue(c.capture.freeOrder)
+        val tap = checkNotNull(host.tap)
+        val few = FreeFaceStep(FreeFaceDecode.NotEnoughFaces(), accepted = null)
+        repeat(3) { i ->
+            tap.onFreeOrderFrame(i, emptyList(), detection, false, null, null, few.takeIf { i == 0 }, sidesSeen = i)
+            tap.frameDone(i * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
+        }
+        c.capture.awaitWritten()
+        c.stop()
+        c.tick()
+        assertEquals(SessionOutcome.PARTIAL, c.outcome)
+        // The engine's export was not asked for: the written decodes judge the session.
+        assertFalse("export" in host.calls)
+        c.save()
+        val saved = checkNotNull(c.notice).saved
+        assertEquals(SessionOutcome.PARTIAL, saved.outcome)
+        assertEquals(List(54) { null }, saved.net)
+        val dir = File(saved.path)
+        assertEquals(SessionReader.FREE_ORDER, ContinuousSessionJson.readManifest(dir).reader)
+        assertEquals(1, ContinuousSessionJson.readDecodes(dir)?.size)
+    }
+
+    @Test
+    fun `a mapper session is set up without the free-order reader`() {
+        val c = recording()
+        assertFalse(c.capture.freeOrder)
     }
 
     @Test
