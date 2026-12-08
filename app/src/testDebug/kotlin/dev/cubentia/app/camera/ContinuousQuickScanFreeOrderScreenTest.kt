@@ -104,7 +104,7 @@ class ContinuousQuickScanFreeOrderScreenTest {
             assertColor("tile $tile corner", Color(StickerAppearance.of(CubeColor.WHITE).fill), fill(tile, 0))
         }
         for (tile in 4 until FREE_TILES) assertColor("tile $tile is empty", DarkTokens.surfaceStage, fill(tile, 4))
-        // *Review and Correct* keeps its place in the layout but is never offered; the other actions are as ever.
+        // *Review and Correct* is gone, place and all; the other actions are as ever.
         rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
         rule.onNodeWithText("Review and Correct").assertDoesNotExist()
         rule.onNodeWithTag("quickScan:reset").assertIsEnabled().performClick()

@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -72,9 +71,6 @@ import dev.cubentia.domain.cube.Face
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import dev.cubentia.domain.text.Text as ContentText
-
-/** Below this height (the compact window height class, AD-17) the two-pane panel pairs the place kept for *Review and Correct* with *Enter colors instead*. */
-private val SHORT_PANEL_HEIGHT = WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
 
 @Composable
 internal fun ContinuousQuickScanScreen(
@@ -221,49 +217,22 @@ internal fun ContinuousQuickScanScreen(
     }
     val resetButton: @Composable (Modifier) -> Unit = { styledReset(it, null) }
     val faceByFaceButton: @Composable (Modifier) -> Unit = { styledFaceByFace(it, null) }
-    // Story 10.42: the place *Review and Correct* took. The action went with the continuous mapper (the free-order
-    // reader has no partial cube to review), but its place is kept exactly as the free-order screen always had it: not
-    // drawn, not tappable, no node for TalkBack, sized by its label. So the tiles and the other actions sit where they
-    // sat before the removal. Whether the place itself goes is a layout decision for the product owner.
-    val styledReview: @Composable (Modifier, PanelLook?) -> Unit = { place, look ->
-        SecondaryButton(
-            {},
-            place.alpha(0f).clearAndSetSemantics { },
-            enabled = false,
-            shape = look?.shape ?: MaterialTheme.shapes.medium,
-            contentPadding = look?.padding ?: ButtonDefaults.ContentPadding,
-        ) { label("btn.quick-scan.review-and-correct", look) }
-    }
-    val reviewAndCorrect: @Composable (Modifier) -> Unit = { styledReview(it, null) }
-    val actionRows: @Composable (Boolean) -> Unit = { short ->
+    // The three actions of a panel with room for them, one per row: Reset, *Scan face by face*, *Enter colors instead*.
+    val actionRows: @Composable () -> Unit = {
         resetButton(Modifier.fillMaxWidth())
         faceByFaceButton(Modifier.fillMaxWidth())
-        if (short) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The minimum touch height, which *Enter colors instead* beside it sets for itself too.
-                reviewAndCorrect(Modifier.weight(1f).heightIn(min = 48.dp))
-                Box(Modifier.weight(1f)) { EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled) }
-            }
-        } else {
-            reviewAndCorrect(Modifier.fillMaxWidth())
-            EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled)
-        }
+        EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled)
     }
     // GH #415: portrait or landscape is read from the window itself, before safe-area insets reduce the content area.
     val window = LocalWindowInfo.current.containerDpSize
     BoxWithConstraints(Modifier.fillMaxSize().testTag("quickScan:continuous")) {
-        val short = maxHeight < SHORT_PANEL_HEIGHT
         // AD-17, GH #415: Quick Scan's own rule (not the Guided viewfinder's scanTwoPane): side by side only in landscape.
         if (quickScanSideBySide(window.width, window.height)) {
             Row(Modifier.fillMaxSize()) {
                 camera(Modifier.weight(1f).fillMaxHeight())
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().testTag("quickScan:panel")) {
                     val arrangement =
-                        rememberSidePanelArrangement(strings, constraints.maxWidth, constraints.maxHeight, short)
+                        rememberSidePanelArrangement(strings, constraints.maxWidth, constraints.maxHeight)
                     val look = (arrangement as? SidePanelArrangement.Compact)?.look
                     Column(
                         Modifier.fillMaxSize().padding(horizontal = if (look == null) PANEL_PADDING else COMPACT_PANEL_PADDING),
@@ -274,7 +243,7 @@ internal fun ContinuousQuickScanScreen(
                         styledCue(look)
                         when (arrangement) {
                             SidePanelArrangement.Normal -> {
-                                actionRows(short)
+                                actionRows()
                             }
 
                             is SidePanelArrangement.Compact -> {
@@ -284,18 +253,11 @@ internal fun ContinuousQuickScanScreen(
                                     { styledFaceByFace(it, look) },
                                 )
                                 Spacer(Modifier.height(COMPACT_ROW_GAP))
-                                ButtonPair(
-                                    arrangement.reviewWidth,
-                                    { styledReview(it, look) },
-                                    { place ->
-                                        EnterColorsButton(
-                                            strings,
-                                            actions.onEnterColors,
-                                            place,
-                                            enabled = actionsEnabled,
-                                            look = look,
-                                        )
-                                    },
+                                EnterColorsButton(
+                                    strings,
+                                    actions.onEnterColors,
+                                    enabled = actionsEnabled,
+                                    look = look,
                                 )
                             }
                         }
@@ -322,11 +284,9 @@ internal fun ContinuousQuickScanScreen(
                         { net(Modifier.padding(horizontal = 12.dp)) },
                         {
                             StackedActions(
-                                short,
                                 Modifier.padding(horizontal = 12.dp),
                                 resetButton,
                                 faceByFaceButton,
-                                { reviewAndCorrect(it.heightIn(min = 48.dp)) },
                                 { Box(it) { EnterColorsButton(strings, actions.onEnterColors, enabled = actionsEnabled) } },
                             )
                         },
@@ -380,13 +340,12 @@ private sealed interface SidePanelArrangement {
     data object Normal : SidePanelArrangement
 
     /**
-     * Two rows of two: Reset ([resetWidth]) beside *Scan face by face*, *Review and Correct* ([reviewWidth]) beside
-     * *Enter colors instead*, the right one of each taking the rest of the row.
+     * Two rows: Reset ([resetWidth]) beside *Scan face by face*, which takes the rest of the row, then *Enter colors
+     * instead* alone at the row's full width.
      */
     data class Compact(
         val look: PanelLook,
         val resetWidth: Dp,
-        val reviewWidth: Dp,
     ) : SidePanelArrangement
 }
 
@@ -401,22 +360,20 @@ private fun rememberSidePanelArrangement(
     strings: ContentStrings,
     width: Int,
     height: Int,
-    short: Boolean,
 ): SidePanelArrangement {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val base = LocalTextStyle.current
     val type = MaterialTheme.typography
     val shapes = MaterialTheme.shapes
-    return remember(strings, width, height, short, measurer, density, base, type, shapes) {
+    return remember(strings, width, height, measurer, density, base, type, shapes) {
         with(density) {
             val cues = ContinuousQuickScanFlow.allCueTexts().map(strings::resolve).distinct()
             val count = strings.resolve(ContinuousQuickScanFlow().countLabel(Face.entries.size))
-            val (reset, faceByFace, review, enterColors) =
+            val (reset, faceByFace, enterColors) =
                 listOf(
                     "btn.quick-scan.reset",
                     "btn.quick-scan.face-by-face",
-                    "btn.quick-scan.review-and-correct",
                     "btn.scan.enter-colors-instead",
                 ).map { strings.resolve(ContentText(it)) }
 
@@ -440,7 +397,6 @@ private fun rememberSidePanelArrangement(
             ) = maxOf(48.dp.roundToPx(), textHeight(text, style, buttonWidth - 2 * horizontal.roundToPx()) + 2 * vertical.roundToPx())
 
             val normalWidth = width - 2 * PANEL_PADDING.roundToPx()
-            val half = (normalWidth - NORMAL_BUTTON_GAP.roundToPx()) / 2
             val normalLabel = base.merge(type.labelLarge)
 
             fun normal(
@@ -448,13 +404,8 @@ private fun rememberSidePanelArrangement(
                 buttonWidth: Int,
             ) = buttonHeight(text, normalLabel, buttonWidth, NORMAL_BUTTON_HORIZONTAL, NORMAL_BUTTON_VERTICAL)
 
-            val lastRows =
-                if (short) {
-                    maxOf(normal(review, half), normal(enterColors, half))
-                } else {
-                    normal(review, normalWidth) + normal(enterColors, normalWidth)
-                }
-            if (head(base, normalWidth) + normal(reset, normalWidth) + normal(faceByFace, normalWidth) + lastRows <= height) {
+            val actions = listOf(reset, faceByFace, enterColors).sumOf { normal(it, normalWidth) }
+            if (head(base, normalWidth) + actions <= height) {
                 return@remember SidePanelArrangement.Normal
             }
             val compactWidth = width - 2 * COMPACT_PANEL_PADDING.roundToPx()
@@ -493,9 +444,9 @@ private fun rememberSidePanelArrangement(
             var chosen: SidePanelArrangement.Compact? = null
             for (look in looks) {
                 val first = split(reset, faceByFace, look.label)
-                val second = split(review, enterColors, look.label)
-                chosen = SidePanelArrangement.Compact(look, first.first.toDp(), second.first.toDp())
-                if (head(look.body, compactWidth) + first.second + COMPACT_ROW_GAP.roundToPx() + second.second <= height) break
+                val second = buttonHeight(enterColors, look.label, compactWidth, COMPACT_BUTTON_HORIZONTAL, COMPACT_BUTTON_VERTICAL)
+                chosen = SidePanelArrangement.Compact(look, first.first.toDp())
+                if (head(look.body, compactWidth) + first.second + COMPACT_ROW_GAP.roundToPx() + second <= height) break
             }
             checkNotNull(chosen)
         }
@@ -520,7 +471,6 @@ private fun ButtonPair(
 }
 
 private val PANEL_PADDING = 12.dp
-private val NORMAL_BUTTON_GAP = 8.dp
 private val COMPACT_PANEL_PADDING = 4.dp
 private val COMPACT_BUTTON_GAP = 4.dp
 private val COMPACT_ROW_GAP = 4.dp
@@ -535,25 +485,21 @@ private val NORMAL_BUTTON_VERTICAL = 8.dp
 private val NET_LEAST_CELL = 4.dp
 
 /**
- * GH #415: a portrait window's actions, [reset], [faceByFace], [reviewAndCorrect], [enterColors] top to bottom (the last
- * two share a row when [short]) while that leaves a readable net ([STACKED_NET_MIN_HEIGHT]) in the height it is given;
- * else the compact arrangement pairs them in two rows (reset beside face by face, review beside enter colors), each
- * still at its touch height.
+ * GH #415: a portrait window's actions, [reset], [faceByFace], [enterColors] top to bottom, one per row, while that
+ * leaves a readable net ([STACKED_NET_MIN_HEIGHT]) in the height it is given; else the compact arrangement sets them in
+ * two rows (reset beside face by face, then enter colors alone at full width), each still at its touch height.
  */
 @Composable
 private fun StackedActions(
-    short: Boolean,
     modifier: Modifier,
     reset: @Composable (Modifier) -> Unit,
     faceByFace: @Composable (Modifier) -> Unit,
-    reviewAndCorrect: @Composable (Modifier) -> Unit,
     enterColors: @Composable (Modifier) -> Unit,
 ) {
     Layout(
         content = {
             reset(Modifier)
             faceByFace(Modifier)
-            reviewAndCorrect(Modifier)
             enterColors(Modifier)
         },
         modifier = modifier,
@@ -561,7 +507,7 @@ private fun StackedActions(
         val width = constraints.maxWidth
         val gap = 8.dp.roundToPx()
         val half = ((width - gap) / 2).coerceAtLeast(0)
-        val stacked = if (short) listOf(listOf(0), listOf(1), listOf(2, 3)) else listOf(listOf(0), listOf(1), listOf(2), listOf(3))
+        val stacked = listOf(listOf(0), listOf(1), listOf(2))
         val cellWidth = { row: List<Int> -> if (row.size == 1) width else half }
         val height = { rows: List<List<Int>> -> rows.sumOf { row -> row.maxOf { buttons[it].minIntrinsicHeight(cellWidth(row)) } } }
         val rows =
@@ -570,7 +516,7 @@ private fun StackedActions(
             ) {
                 stacked
             } else {
-                listOf(listOf(0, 1), listOf(2, 3))
+                listOf(listOf(0, 1), listOf(2))
             }
         val placed = rows.map { row -> row.map { buttons[it].measure(Constraints(minWidth = cellWidth(row), maxWidth = cellWidth(row))) } }
         val total = placed.sumOf { row -> row.maxOf { it.height } }
