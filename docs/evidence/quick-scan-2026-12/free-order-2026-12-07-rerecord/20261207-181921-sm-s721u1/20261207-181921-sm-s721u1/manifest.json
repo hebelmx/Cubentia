@@ -1,0 +1,62 @@
+{
+    "schemaVersion": 1,
+    "sessionId": "20261207-181921-sm-s721u1",
+    "synthetic": false,
+    "createdAt": "2026-12-08T00:19:21.382723Z",
+    "device": {
+        "model": "SM-S721U1",
+        "manufacturer": "samsung"
+    },
+    "cube": "unknown",
+    "lighting": "unknown",
+    "partition": "UNASSIGNED",
+    "model": {
+        "file": "sticker_centers_v2_int8.tflite",
+        "sha256": "d18fb2c2fe2bb975cf646877f811718c16775ce6bcde907f12547d143174be7c",
+        "litertVersion": "2.3.2",
+        "delegate": "XNNPACK",
+        "threads": 2,
+        "peakThreshold": 0.25,
+        "maxPeaks": 64
+    },
+    "buildCommit": "f778380b530b8cf431b4cd1fe25fb11c80be54b0",
+    "frameCount": 174,
+    "framesWithObservations": 157,
+    "imageEvery": 3,
+    "imageFrames": 58,
+    "geometry": {
+        "rotationDegrees": 90,
+        "analysisWidth": 1440,
+        "analysisHeight": 1080,
+        "cropLeft": 0,
+        "cropTop": 0,
+        "cropRight": 1440,
+        "cropBottom": 1080,
+        "uprightWidth": 1080,
+        "uprightHeight": 1440,
+        "inputSize": 256,
+        "letterboxScale": 0.17777777777777778,
+        "padLeft": 32,
+        "padTop": 0
+    },
+    "geometryChanges": [],
+    "timing": {
+        "firstTimestampMs": 367837586,
+        "lastTimestampMs": 367844253,
+        "durationMs": 6667,
+        "meanFrameIntervalMs": 38.53757225433526
+    },
+    "captureSkips": 0,
+    "droppedFrames": 28,
+    "stopReason": "COMPLETE",
+    "outcome": "COMPLETE",
+    "latencyP50Ms": 34.653672,
+    "latencyP95Ms": 50.667031,
+    "latencyBaselineP50Ms": null,
+    "defective": false,
+    "defectReasons": [],
+    "bytes": 8162797,
+    "goldenRevision": null,
+    "reader": "free-order",
+    "readerRevision": 2
+}

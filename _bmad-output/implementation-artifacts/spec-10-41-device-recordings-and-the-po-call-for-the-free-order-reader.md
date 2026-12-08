@@ -2,7 +2,7 @@
 title: 'Story 10.41: device recordings and the PO call for the free-order reader'
 type: 'feature'
 created: '2026-12-07'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'cf1b585857d22f2260fb76af3b4766222183400c'
@@ -69,6 +69,7 @@ context:
 ## Spec Change Log
 
 - 2026-12-07, first round: 19 sessions recorded (8 Lenovo, 11 Galaxy). The operator could not record more, so the round is short of the story's counts: 8 scored scans on the Lenovo, new lighting on one state only, one turned-layer scan with known truth, no new cube brand. Result: the gate fails on the Lenovo (1 wrong accepted scan, the mirror of a cube one move from solved); the Galaxy passes. PO call: fix and re-record. The fix round is separate work; this story stays in progress until the re-record.
+- 2026-12-07, second round (after the fix, reader revision 2): 28 sessions in `docs/evidence/quick-scan-2026-12/free-order-2026-12-07-rerecord/` (16 Lenovo, 12 Galaxy), four cubes, states `R`, `R U`, `R U F'` and `R U F' M2 E2 S2`. 0 wrong accepted on both devices; Galaxy 10 of 12 accepted, median 9.7 s, pass; Lenovo 14 of 16, median 16.0 s, which misses the 15 s line. PO call: the Lenovo time is accepted as the minimal device; switch (Story 10.42). The round is not a full round by the story's counts (no turned layer, no new lighting).
 - Scoring rules the worker settled and the PO was told: turned-layer scans count only toward wrong accepted scans; a round with nothing scored fails; a session without truth is unscorable.
 - Outside the Code Map: `FreeFaceParityTest` and `MapperDeviationReportMain` also had to learn to skip free-order sessions.
 

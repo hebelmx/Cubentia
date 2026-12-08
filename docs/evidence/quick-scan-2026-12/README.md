@@ -20,6 +20,7 @@ Replay a session with `:core:domain:replayContinuousSession` (see `Fixtures/cont
 | `477-before`, `477-after-97e2c085`, `477-focus-off-b808305b` | 4, 4, 7 | Exposure/focus metering on the cube (#477): before, metering on, focus off |
 | `436-sessions` | 2 | Sampler replay inputs (#436) |
 | `device-2026-11-30` | 2 | Device sessions from the white-glare work |
+| `free-order-2026-12-07-rerecord` | 28 | Free-order reader, revision 2 (Story 10.41, second round): 0 wrong accepted; written scrambles in `truth.json`; see its README |
 | `free-order-2026-12-07` | 19 | Free-order reader (Story 10.41, first round): `decodes.jsonl` in place of `snapshots.jsonl`, written scrambles in `truth.json`; see its README |
 
 ## Truth for the `R F L U R F` recordings

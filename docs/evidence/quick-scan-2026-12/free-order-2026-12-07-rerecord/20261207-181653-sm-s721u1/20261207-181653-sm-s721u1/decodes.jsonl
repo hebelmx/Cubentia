@@ -1,0 +1,10 @@
+{"frameIndex":18,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":42,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":64,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":88,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":114,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":141,"kind":"few","fixedFaces":0,"alternatives":0,"accepted":false,"net":"","colorMargin":null}
+{"frameIndex":165,"kind":"none","fixedFaces":4,"alternatives":0,"accepted":false,"net":"","colorMargin":-18.954143921026336}
+{"frameIndex":192,"kind":"legal","fixedFaces":4,"alternatives":1,"accepted":false,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":22.701822632168405,"uniqueByVotes":true}
+{"frameIndex":218,"kind":"legal","fixedFaces":4,"alternatives":1,"accepted":false,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":22.71119017338831,"uniqueByVotes":true}
+{"frameIndex":243,"kind":"legal","fixedFaces":4,"alternatives":1,"accepted":true,"net":"WWGWWGWWGRRRRRRRRRGGYGGYGGYYYBYYBYYBOOOOOOOOOWBBWBBWBB","colorMargin":23.000235654186582,"uniqueByVotes":true}
