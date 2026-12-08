@@ -11,14 +11,9 @@ import dev.cubentia.app.camera.YuvPlane
 import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.app.camera.debugview.overlay
 import dev.cubentia.app.camera.session.ContinuousSessionWriter
-import dev.cubentia.app.flags.QuickScanReaderSwitch
-import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
-import dev.cubentia.domain.recognition.CalibrationCenters
-import dev.cubentia.domain.recognition.Lab
 import dev.cubentia.domain.recognition.ScanReview
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
@@ -111,28 +106,18 @@ class ContinuousScanPipelineFreeOrderTest {
     private val sampler = ScriptedSampler()
 
     private fun pipeline(probe: QuickScanDebugProbe? = null) =
-        ContinuousScanPipeline(detector, sampler, timings = null, probe = probe, fullFrameInterval = 1, freeScan = FreeFaceScan())
+        ContinuousScanPipeline(detector, sampler, timings = null, probe = probe, fullFrameInterval = 1)
 
     private fun ContinuousScanPipeline.feed(
         index: Int,
         timestampMs: Long,
         reads: List<QuadObservation>,
-        saved: CalibrationCenters? = null,
         extraNs: Long = 0L,
     ): ContinuousPipelineFrame {
         detector.faces = reads.size
         sampler.reads.clear()
         sampler.reads.addAll(reads)
-        return processFrame(
-            index,
-            frame(),
-            0,
-            WIDTH,
-            HEIGHT,
-            saved,
-            torchLit = true,
-            sensorTimestampNs = timestampMs * 1_000_000L + extraNs,
-        )
+        return processFrame(index, frame(), 0, WIDTH, HEIGHT, sensorTimestampNs = timestampMs * 1_000_000L + extraNs)
     }
 
     /** Story 10.40 part B: a clock that moves 1 ms each time it is read, so a timed decode is 1 ms long. */
@@ -160,7 +145,7 @@ class ContinuousScanPipelineFreeOrderTest {
         val expected = FreeOrderSessionCheck.replay(recorded)
         val acceptedAt = expected.last().frameIndex
         assertTrue(expected.last().accepted && expected.size > 3)
-        val setup = ContinuousSessionSetup("20261207-101500-tb128xu-free", "TB128XU", "LENOVO", null, SessionReader.FREE_ORDER)
+        val setup = ContinuousSessionSetup("20261207-101500-tb128xu-free", "TB128XU", "LENOVO", null)
         val writer = ContinuousSessionWriter(sessions, setup, "c".repeat(40), "2.3.2", imageEvery = 0)
         val pipeline = pipeline()
         pipeline.tap = writer
@@ -178,12 +163,12 @@ class ContinuousScanPipelineFreeOrderTest {
             if (frame.frameIndex > acceptedAt + 3) break
             // Never a whole millisecond, and a different part of one on every frame.
             val extraNs = 1L + (n * 379_123L) % 999_998L
-            val free = checkNotNull(pipeline.feed(frame.frameIndex + 1, frame.timestampMs, reads(frame), extraNs = extraNs).free)
+            val free = pipeline.feed(frame.frameIndex + 1, frame.timestampMs, reads(frame), extraNs = extraNs).free
             cube = free.accepted
             done(frame.timestampMs * 1_000_000L + extraNs)
         }
         assertNotNull(cube)
-        val saved = writer.save(pipeline.export(), ContinuousSessionTags("stla", "studio", SessionPartition.TUNING), null)
+        val saved = writer.save(ContinuousSessionTags("stla", "studio", SessionPartition.TUNING), null)
         val dir = File(saved.path)
 
         assertEquals(SessionOutcome.COMPLETE, saved.outcome)
@@ -211,7 +196,7 @@ class ContinuousScanPipelineFreeOrderTest {
         val clock = StepClock()
         val timings = ContinuousStageTimings(clock, {})
         val pipeline =
-            ContinuousScanPipeline(detector, sampler, timings = timings, fullFrameInterval = 1, freeScan = FreeFaceScan())
+            ContinuousScanPipeline(detector, sampler, timings = timings, fullFrameInterval = 1)
         val expected = FreeOrderSessionCheck.replay(recorded)
         for (frame in recorded) {
             pipeline.analyzerStart()
@@ -240,18 +225,10 @@ class ContinuousScanPipelineFreeOrderTest {
                     "(?: [A-Za-z][A-Za-z0-9]*=[^\\s=]+)*\\s*$",
             )
         assertTrue(parsed.containsMatchIn("quickScan timing run $line device=TB128XU"), line)
-
-        // The mapper's lines are as they were: no decode fields.
-        val mapper = ContinuousScanPipeline(detector, sampler, timings = ContinuousStageTimings(StepClock(), {}), fullFrameInterval = 1)
-        mapper.analyzerStart()
-        detector.faces = 0
-        mapper.processFrame(0, frame(), 0, WIDTH, HEIGHT)
-        mapper.analyzerEnd()
-        assertFalse(checkNotNull(mapper.timingRunLine()).contains("decode"))
     }
 
     @Test
-    fun `the debug view shows the last decode's time where the mapper's stage was`() {
+    fun `the debug view shows the last decode's time`() {
         val pipeline =
             ContinuousScanPipeline(
                 detector,
@@ -259,7 +236,6 @@ class ContinuousScanPipelineFreeOrderTest {
                 timings = ContinuousStageTimings(StepClock(), {}),
                 probe = QuickScanDebugProbe(debugView = { true }),
                 fullFrameInterval = 1,
-                freeScan = FreeFaceScan(),
             )
         val empty = checkNotNull(pipeline.feed(0, 1_000L, emptyList()).overlay?.counts)
         assertEquals("peaks=0 fitted=0 sampled=0 detectMs=1.0 fitMs=1.0 sampleMs=1.0 decodeMs=-", empty)
@@ -280,7 +256,7 @@ class ContinuousScanPipelineFreeOrderTest {
     }
 
     @Test
-    fun `a recorded scan is accepted as the reader alone accepts it, nothing is fed after, and the mapper is never called`() {
+    fun `a recorded scan is accepted as the reader alone accepts it and nothing is fed after`() {
         assertTrue(recorded.all { it.observations.size <= 3 })
         val alone = FreeFaceScan()
         var acceptedAt = -1
@@ -296,39 +272,25 @@ class ContinuousScanPipelineFreeOrderTest {
         assertNotNull(cube, "the session is one the reader accepts")
 
         val pipeline = pipeline()
-        val saved = CalibrationCenters(Color.entries.associateWith { Lab(50.0, it.ordinal * 10.0, 0.0) }, torchOn = true)
-        val results = recorded.map { it to pipeline.feed(it.frameIndex, it.timestampMs, reads(it), saved) }
+        val results = recorded.map { it to pipeline.feed(it.frameIndex, it.timestampMs, reads(it)) }
         for ((frame, result) in results) {
-            val free = checkNotNull(result.free)
+            val free = result.free
             assertFalse(result.skipped)
             assertEquals(frame.observations.size, free.facesRead, "frame ${frame.frameIndex}")
             assertEquals(if (frame.frameIndex >= acceptedAt) cube else null, free.accepted, "frame ${frame.frameIndex}")
-            // The mapper's snapshot is an empty one.
-            assertTrue(result.snapshot is ContinuousScanSnapshot.Scanning)
-            assertTrue(result.snapshot.trackedQuads.isEmpty() && result.snapshot.mappedFacesCount == 0)
             // The outlines are the faces read in this frame, as read.
             assertEquals(frame.observations.size, result.viewOverlays.size)
             reads(frame).zip(result.viewOverlays).forEach { (read, outline) ->
-                assertNull(outline.face)
                 assertEquals(read.quad.corners[0].x / WIDTH, outline.viewCorners[0].x, 1e-6)
                 assertEquals(read.quad.corners[2].y / HEIGHT, outline.viewCorners[2].y, 1e-6)
             }
         }
-        val last = checkNotNull(results.last().second.free)
+        val last = results.last().second.free
         assertEquals(FreeFaceCue.AllVerified, last.progress.cue)
         assertEquals(6, last.progress.sides.size)
         // After the accept the reader was not fed: its state is that of the accepting decode.
-        val atAccept = checkNotNull(results.first { it.first.frameIndex == acceptedAt }.second.free)
+        val atAccept = results.first { it.first.frameIndex == acceptedAt }.second.free
         assertEquals(atAccept.progress, last.progress)
-
-        assertNull(pipeline.mapper.frameCalibration)
-        assertNull(pipeline.mapper.frameTorchLit)
-        assertTrue(
-            pipeline.mapper
-                .export()
-                .handoff.faces
-                .isEmpty(),
-        )
 
         val exported = pipeline.export() as ContinuousScanExport.Complete
         assertEquals(cube, exported.state)
@@ -340,7 +302,6 @@ class ContinuousScanPipelineFreeOrderTest {
             exported.handoff.faces.values
                 .all { face -> face.labs.all { it == null } },
         )
-        assertEquals(exported.handoff, pipeline.exportHandoff())
         assertEquals(cube.toFacelets().colors, ScanReview.from(exported.handoff).stickers)
 
         pipeline.reset()
@@ -348,7 +309,7 @@ class ContinuousScanPipelineFreeOrderTest {
         assertTrue(empty is ContinuousScanExport.Partial)
         assertTrue(empty.handoff.faces.isEmpty())
         assertFalse(empty.handoff.globalAnchored)
-        val fresh = checkNotNull(pipeline.feed(0, 0L, emptyList()).free)
+        val fresh = pipeline.feed(0, 0L, emptyList()).free
         assertNull(fresh.accepted)
         assertTrue(fresh.progress.sides.isEmpty())
         assertEquals(FreeFaceCue.TurnToShowEverySide(0), fresh.progress.cue)
@@ -358,13 +319,13 @@ class ContinuousScanPipelineFreeOrderTest {
     fun `a frame that is not read carries the reader's state as it was`() {
         val pipeline = pipeline()
         val busy = recorded.first { it.observations.size >= 2 }
-        val before = checkNotNull(pipeline.feed(0, 0L, reads(busy)).free)
+        val before = pipeline.feed(0, 0L, reads(busy)).free
         assertEquals(busy.observations.size, before.facesRead)
         detector.faces = 1
         val skipped = pipeline.processFrame(1, frame(right = 0), 0, WIDTH, HEIGHT, sensorTimestampNs = 33_000_000L)
         assertTrue(skipped.skipped)
         assertTrue(skipped.viewOverlays.isEmpty())
-        val free = checkNotNull(skipped.free)
+        val free = skipped.free
         assertEquals(before.progress, free.progress)
         assertEquals(0, free.facesRead)
     }
@@ -373,7 +334,7 @@ class ContinuousScanPipelineFreeOrderTest {
     fun `a frame that is not read reports no glare, however much the last reads had`() {
         val pipeline = pipeline()
         val glare = reads(recorded.first { it.observations.isNotEmpty() }).first().copy(hasGlare = true)
-        assertEquals(1.0, checkNotNull(pipeline.feed(0, 5_000L, listOf(glare)).free).glareShare)
+        assertEquals(1.0, pipeline.feed(0, 5_000L, listOf(glare)).free.glareShare)
         detector.faces = 1
         // Unread frames do not age the reads, so they must not go on reporting them: the glare cue would stay up.
         for (index in 1..3) {
@@ -388,7 +349,7 @@ class ContinuousScanPipelineFreeOrderTest {
                         (5_000L + index * 2_000L) * 1_000_000L,
                 )
             assertTrue(skipped.skipped)
-            assertEquals(0.0, checkNotNull(skipped.free).glareShare)
+            assertEquals(0.0, skipped.free.glareShare)
         }
     }
 
@@ -401,7 +362,6 @@ class ContinuousScanPipelineFreeOrderTest {
                 sampler,
                 timings = null,
                 fullFrameInterval = 1,
-                freeScan = FreeFaceScan(),
                 fallbackClock = { nowNs },
             )
         // The recorded scan at its own pace, every frame with the default (unavailable) timestamp of -1. An accepted cube
@@ -414,7 +374,7 @@ class ContinuousScanPipelineFreeOrderTest {
             detector.faces = frame.observations.size
             sampler.reads.clear()
             sampler.reads.addAll(reads(frame))
-            val free = checkNotNull(pipeline.processFrame(frame.frameIndex, frame(), 0, WIDTH, HEIGHT).free)
+            val free = pipeline.processFrame(frame.frameIndex, frame(), 0, WIDTH, HEIGHT).free
             if (free.progress.sides.size > sides) sidesGrew++
             sides = free.progress.sides.size
             last = free
@@ -426,10 +386,27 @@ class ContinuousScanPipelineFreeOrderTest {
         pipeline.reset()
         detector.faces = 1
         sampler.reads.add(glare)
-        assertEquals(1.0, checkNotNull(pipeline.processFrame(0, frame(), 0, WIDTH, HEIGHT).free).glareShare)
+        assertEquals(1.0, pipeline.processFrame(0, frame(), 0, WIDTH, HEIGHT).free.glareShare)
         nowNs += 1_500_000_000L
         detector.faces = 0
-        assertEquals(0.0, checkNotNull(pipeline.processFrame(1, frame(), 0, WIDTH, HEIGHT).free).glareShare)
+        assertEquals(0.0, pipeline.processFrame(1, frame(), 0, WIDTH, HEIGHT).free.glareShare)
+    }
+
+    /** GH #412: the sensor timestamp is the reader's clock, through the engine too. */
+    @Test
+    fun `the engine hands each frame's sensor timestamp to the reader`() {
+        // The fallback clock stands still: on it the reader would decode once and never accept the cube.
+        val pipeline =
+            ContinuousScanPipeline(detector, sampler, timings = null, fullFrameInterval = 1, fallbackClock = { 7_000_000_000L })
+        val engine = PipelineEngine(pipeline)
+        var accepted: CubeState? = null
+        for (frame in recorded) {
+            detector.faces = frame.observations.size
+            sampler.reads.clear()
+            sampler.reads.addAll(reads(frame))
+            accepted = engine.processFrame(frame(), 0, WIDTH, HEIGHT, sensorTimestampNs = frame.timestampMs * 1_000_000L).free.accepted
+        }
+        assertNotNull(accepted)
     }
 
     @Test
@@ -438,16 +415,16 @@ class ContinuousScanPipelineFreeOrderTest {
         val read = reads(recorded.first { it.observations.isNotEmpty() }).first()
         val glare = read.copy(hasGlare = true)
         val clear = read.copy(hasGlare = false)
-        assertEquals(0.0, checkNotNull(pipeline.feed(0, 5_000L, emptyList()).free).glareShare)
-        assertEquals(1.0, checkNotNull(pipeline.feed(1, 5_100L, listOf(glare, glare)).free).glareShare)
-        assertEquals(2.0 / 3.0, checkNotNull(pipeline.feed(2, 5_600L, listOf(clear)).free).glareShare, 1e-9)
+        assertEquals(0.0, pipeline.feed(0, 5_000L, emptyList()).free.glareShare)
+        assertEquals(1.0, pipeline.feed(1, 5_100L, listOf(glare, glare)).free.glareShare)
+        assertEquals(2.0 / 3.0, pipeline.feed(2, 5_600L, listOf(clear)).free.glareShare, 1e-9)
         // The two glare reads are a second old and no longer count.
-        assertEquals(0.0, checkNotNull(pipeline.feed(3, 6_100L, listOf(clear)).free).glareShare)
-        assertEquals(0.0, checkNotNull(pipeline.feed(4, 9_000L, emptyList()).free).glareShare)
+        assertEquals(0.0, pipeline.feed(3, 6_100L, listOf(clear)).free.glareShare)
+        assertEquals(0.0, pipeline.feed(4, 9_000L, emptyList()).free.glareShare)
     }
 
     @Test
-    fun `a recording tap gets the free-order frame without a mapper snapshot, and skipped frames as before`() {
+    fun `a recording tap gets each read frame with its decode and the sides seen, and skipped frames as before`() {
         val events = mutableListOf<String>()
         val decodes = mutableListOf<FreeFaceStep?>()
         val sides = mutableListOf<Int>()
@@ -458,21 +435,8 @@ class ContinuousScanPipelineFreeOrderTest {
                 override fun onFrame(
                     frameIndex: Int,
                     observations: List<QuadObservation>,
-                    snapshot: ContinuousScanSnapshot,
                     detection: StickerCenterDetection,
                     modelInputFilled: Boolean,
-                    frameIntervalMs: Long?,
-                    preview: SessionInputRegion?,
-                ) {
-                    events += "mapper $frameIndex"
-                }
-
-                override fun onFreeOrderFrame(
-                    frameIndex: Int,
-                    observations: List<QuadObservation>,
-                    detection: StickerCenterDetection,
-                    modelInputFilled: Boolean,
-                    frameIntervalMs: Long?,
                     preview: SessionInputRegion?,
                     step: FreeFaceStep?,
                     sidesSeen: Int,
@@ -509,7 +473,8 @@ class ContinuousScanPipelineFreeOrderTest {
         // The first frame after a reset decodes at once; the next, 66 ms later, does not.
         assertNotNull(decodes[0])
         assertNull(decodes[1])
-        assertEquals(checkNotNull(pipeline.feed(3, 99L, emptyList()).free).progress.sides.size, sides.last())
+        val after = pipeline.feed(3, 99L, emptyList()).free
+        assertEquals(after.progress.sides.size, sides.last())
 
         // A side is seen once enough reads agree on it, which the frames above are too few for: the recorded scan is fed
         // until the reader has seen one, and every frame's tap call carries the number the reader then had.
@@ -518,7 +483,8 @@ class ContinuousScanPipelineFreeOrderTest {
         sides.clear()
         var seen = 0
         for (frame in recorded) {
-            seen = checkNotNull(seeing.feed(frame.frameIndex, frame.timestampMs, reads(frame)).free).progress.sides.size
+            val free = seeing.feed(frame.frameIndex, frame.timestampMs, reads(frame)).free
+            seen = free.progress.sides.size
             assertEquals(seen, sides.last(), "frame ${frame.frameIndex}")
             if (seen >= 2) break
         }
@@ -529,7 +495,7 @@ class ContinuousScanPipelineFreeOrderTest {
     }
 
     @Test
-    fun `the debug view's counts line leaves out what only the mapper has`() {
+    fun `the debug view's counts line has the peaks, the fitted faces and the sampled ones`() {
         val pipeline = pipeline(QuickScanDebugProbe(debugView = { true }))
         val busy = recorded.first { it.observations.size == 2 }
         val line = checkNotNull(pipeline.feed(0, 0L, reads(busy)).overlay?.counts)
@@ -537,22 +503,14 @@ class ContinuousScanPipelineFreeOrderTest {
     }
 
     @Test
-    fun `the module builds engines on the free-order reader only when asked, and the build's switch decides`() {
-        val mapper = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
-        assertFalse(mapper.freeOrder)
-        assertNull(mapper.processFrame(frame(), 0, WIDTH, HEIGHT).free)
-
-        val free = ContinuousScanEngineModule.factory(detector, Optional.empty(), freeOrder = true).create()
-        assertTrue(free.freeOrder)
-        assertNotNull(free.processFrame(frame(), 0, WIDTH, HEIGHT).free)
-        assertTrue(free.export() is ContinuousScanExport.Partial)
-        free.reset()
-        assertNotNull(free.processFrame(frame(), 0, WIDTH, HEIGHT).free)
-
-        // The debug build's value is FREE_ORDER unless -PquickScanReader chose the mapper for an evidence run.
-        assertTrue(QuickScanReaderSwitch.reader in setOf("FREE_ORDER", "CONTINUOUS"))
-        val built = ContinuousScanEngineModule.buildFactory(detector, Optional.empty()).create()
-        assertEquals(QuickScanReaderSwitch.freeOrder, built.freeOrder)
+    fun `the module builds engines on the free-order reader`() {
+        val engine = ContinuousScanEngineModule.factory(detector, Optional.empty()).create()
+        val first = engine.processFrame(frame(), 0, WIDTH, HEIGHT).free
+        assertEquals(FreeFaceCue.TurnToShowEverySide(0), first.progress.cue)
+        assertTrue(engine.export() is ContinuousScanExport.Partial)
+        engine.reset()
+        val afterReset = engine.processFrame(frame(), 0, WIDTH, HEIGHT).free
+        assertTrue(afterReset.progress.sides.isEmpty())
     }
 
     private companion object {

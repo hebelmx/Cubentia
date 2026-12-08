@@ -2,9 +2,6 @@ package dev.cubentia.app.camera
 
 import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.CubeState
-import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
-import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.freeface.FreeFaceCue
 import dev.cubentia.domain.recognition.freeface.FreeFaceProgress
@@ -40,25 +37,25 @@ internal fun testFreeFrame(
             else -> FreeFaceCue.TurnToShowEverySide(sides)
         }
     return ContinuousFrame(
-        testSnapshot(testHandoff(emptyList(), anchored = false)),
+        FreeOrderFrame(FreeFaceProgress(List(sides, ::testFreeSide), shown), accepted, if (analysed) facesRead else 0, glareShare),
         overlays,
         analysed = analysed,
         cubeSpacingPx = cubeSpacingPx,
-        free = FreeOrderFrame(FreeFaceProgress(List(sides, ::testFreeSide), shown), accepted, if (analysed) facesRead else 0, glareShare),
     )
 }
 
 /**
  * Story 10.40: the Quick Scan screen state on the free-order reader, one test per row of the spec's I/O matrix that the
- * state decides (the screen, the activity and the recording have their own tests).
+ * state decides (the screen, the activity and the recording have their own tests). [ContinuousQuickScanFlowTest] holds
+ * the framing cues, the stale frames and the hand-overs.
  */
 class ContinuousQuickScanFreeOrderFlowTest {
-    private val start = ContinuousQuickScanFlow(freeOrder = true)
+    private val start = ContinuousQuickScanFlow()
 
     private fun quad(
         left: Double,
         right: Double,
-    ) = ContinuousOverlayQuad(null, Face.U, listOf(Point2D(left, 0.2), Point2D(right, 0.2), Point2D(right, 0.6), Point2D(left, 0.6)))
+    ) = ContinuousOverlayQuad(listOf(Point2D(left, 0.2), Point2D(right, 0.2), Point2D(right, 0.6), Point2D(left, 0.6)))
 
     private fun text(flow: ContinuousQuickScanFlow) = flow.cueText
 
@@ -73,7 +70,6 @@ class ContinuousQuickScanFreeOrderFlowTest {
         assertEquals(Text("msg.quick-scan.sides-seen", mapOf("n" to 0)), start.countLabel())
         assertFalse(start.confirmClose)
         assertFalse(start.complete)
-        assertFalse(start.reviewAndCorrectOffered())
         // Frames that read no face keep it so.
         val empty = start.next(testFreeFrame(0, facesRead = 0), 0).next(testFreeFrame(0, facesRead = 0), 33)
         assertEquals(bring, text(empty))
@@ -84,14 +80,6 @@ class ContinuousQuickScanFreeOrderFlowTest {
                 .isEmpty(),
         )
         assertNull(empty.announcement)
-    }
-
-    @Test fun aMapperFlowBecomesAFreeOrderOneOnTheFirstFreeOrderFrame() {
-        val flow = ContinuousQuickScanFlow().next(testFreeFrame(2), 0)
-        assertTrue(flow.freeOrder)
-        assertNull(flow.snapshot)
-        assertEquals(2, flow.count)
-        assertEquals(Text("msg.quick-scan.sides-seen", mapOf("n" to 2)), flow.countLabel())
     }
 
     @Test fun bringIntoViewReturnsAfterThreeAnalysedFramesWithNoFaceRead() {
@@ -150,7 +138,6 @@ class ContinuousQuickScanFreeOrderFlowTest {
         val same = flow.next(testFreeFrame(5), 6000)
         assertEquals(flow.announcement, same.announcement)
         assertTrue(same.pulsesSince(flow).isEmpty())
-        assertFalse(same.reviewAndCorrectOffered())
     }
 
     @Test fun sixSidesWithoutACubeAskForTwoSidesAtOnce() {
@@ -159,7 +146,6 @@ class ContinuousQuickScanFreeOrderFlowTest {
         assertEquals(twoSides, text(flow))
         assertFalse(flow.complete)
         assertNull(flow.reviewAtMs)
-        assertFalse(flow.reviewAndCorrectOffered())
         // Six tiles stay while a later decode has fewer sides: the reader's own cue then names all six as seen.
         val fewer = flow.next(testFreeFrame(6, cue = FreeFaceCue.TurnToShowEverySide(6)), 2000)
         assertEquals(turn(6), text(fewer))
@@ -182,15 +168,17 @@ class ContinuousQuickScanFreeOrderFlowTest {
         assertEquals(twoSides, text(flow))
         flow = flow.next(testFreeFrame(6), 50_000)
         assertEquals(unsure, text(flow))
+        val before = flow
         // It stays over the reader's cue and the glare cue.
         flow = flow.next(testFreeFrame(6, cue = FreeFaceCue.TurnToShowEverySide(6), glareShare = 1.0), 51_000)
         assertEquals(unsure, text(flow))
-        assertTrue(flow.pulsesSince(start).none { it == ContinuousQuickScanFlow.Pulse.Reject })
+        // It is a cue only: no pulse comes with it.
+        assertTrue(flow.pulsesSince(before).isEmpty())
         // An accepted cube ends it.
         val accepted = flow.next(testFreeFrame(6, accepted = CubeState.SOLVED), 60_000)
         assertEquals(Text("msg.quick-scan.free.all-verified"), text(accepted))
         // Reset is a new state: no clock, no cue.
-        val reset = ContinuousQuickScanFlow(freeOrder = true).next(testFreeFrame(6), 61_000)
+        val reset = ContinuousQuickScanFlow().next(testFreeFrame(6), 61_000)
         assertEquals(twoSides, text(reset))
         assertEquals(61_000L, reset.sixSeenAtMs)
     }
@@ -227,7 +215,6 @@ class ContinuousQuickScanFreeOrderFlowTest {
         assertEquals(6000L, accepted.reviewAtMs)
         // The analysis stops there, so no outline is left on the screen.
         assertTrue(accepted.outlines.isEmpty())
-        assertFalse(accepted.reviewAndCorrectOffered())
         val again = accepted.next(testFreeFrame(6, accepted = CubeState.SOLVED), 5500)
         assertEquals(6000L, again.reviewAtMs)
         assertTrue(again.pulsesSince(accepted).isEmpty())
@@ -240,15 +227,15 @@ class ContinuousQuickScanFreeOrderFlowTest {
 
     @Test fun theOutlinesAreTheFacesReadInTheFrameAsReadWithNoSmoothing() {
         val first = start.next(testFreeFrame(1, overlays = listOf(quad(0.1, 0.3), quad(0.5, 0.7))), 0)
-        assertEquals(listOf(quad(0.1, 0.3).viewCorners, quad(0.5, 0.7).viewCorners), first.outlines.values.map { it.corners })
+        assertEquals(listOf(quad(0.1, 0.3).viewCorners, quad(0.5, 0.7).viewCorners), first.outlines.map { it.corners })
         // The next frame's faces replace them: not averaged, none kept.
         val second = first.next(testFreeFrame(1, overlays = listOf(quad(0.2, 0.4))), 33)
-        assertEquals(listOf(quad(0.2, 0.4).viewCorners), second.outlines.values.map { it.corners })
+        assertEquals(listOf(quad(0.2, 0.4).viewCorners), second.outlines.map { it.corners })
         // A face wholly outside the preview has no outline; a frame that was not read keeps what is drawn.
         val outside = second.next(testFreeFrame(1, overlays = listOf(quad(1.2, 1.6))), 66)
         assertTrue(outside.outlines.isEmpty())
         val skipped = second.next(testFreeFrame(1, analysed = false), 66)
-        assertEquals(second.outlines.values.map { it.corners }, skipped.outlines.values.map { it.corners })
+        assertEquals(second.outlines.map { it.corners }, skipped.outlines.map { it.corners })
         // GH #558: outlines from a preview that has since changed are kept only until the next current frame.
         val stale = second.next(testFreeFrame(1, overlays = listOf(quad(0.6, 0.8))), 99, viewCurrent = false)
         assertEquals(second.outlines, stale.outlines)
@@ -262,7 +249,7 @@ class ContinuousQuickScanFreeOrderFlowTest {
         val two = one.next(testFreeFrame(1, analysed = false), 66)
         assertEquals(1, one.outlines.size)
         assertEquals(1, two.outlines.size)
-        // As the mapper's outlines: drawn through two frames without a read, gone on the next.
+        // Drawn through two frames without a read, gone on the next.
         val three = two.next(testFreeFrame(1, analysed = false), 99)
         assertTrue(three.outlines.isEmpty())
         assertTrue(three.next(testFreeFrame(1, analysed = false), 132).outlines.isEmpty())
@@ -279,36 +266,20 @@ class ContinuousQuickScanFreeOrderFlowTest {
         )
     }
 
-    @Test fun theFallbacksStartEmptyWhateverTheEngineExports() {
-        val seen = start.next(testFreeFrame(5), 0)
-        val full = testHandoff(Face.entries)
-        assertNull(seen.fallback(full))
-        assertEquals(ContinuousScanHandoff(emptyMap(), globalAnchored = false), seen.keptForGuided(full))
-        val accepted = seen.next(testFreeFrame(6, accepted = CubeState.SOLVED), 1000)
-        assertNull(accepted.fallback(full))
-        assertTrue(accepted.keptForGuided(full).faces.isEmpty())
-        // The mapper's scan keeps its hand-over.
-        val mapper = ContinuousQuickScanFlow(snapshot = testSnapshot(full, ContinuousScanCue.AllVerified))
-        assertEquals(full.toFallbackStickers(), mapper.fallback(full))
-        assertEquals(full, mapper.keptForGuided(full))
-    }
-
     @Test fun closeAsksFirstFromOneSideSeen() {
         assertFalse(start.next(testFreeFrame(0, facesRead = 0), 0).confirmClose)
         assertTrue(start.next(testFreeFrame(1), 0).confirmClose)
     }
 
     @Test fun everyFreeOrderCueIsAmongTheTextsTheCueLineIsMeasuredFor() {
-        val all = ContinuousQuickScanFlow.allCueTexts(freeOrder = true)
+        val all = ContinuousQuickScanFlow.allCueTexts()
         for (seen in 0..6) assertTrue(turn(seen) in all)
         for (shared in listOf(bring, Text(ContinuousQuickScanFlow.MOVE_INTO_FRAME_KEY), Text(ContinuousQuickScanFlow.MOVE_CLOSER_KEY))) {
             assertTrue(shared in all)
         }
-        // Each mode's screen is measured for its own texts only: the mapper's are as they were before the story.
-        val mapper = ContinuousQuickScanFlow.allCueTexts()
-        assertTrue(mapper.none { it.key.startsWith("msg.quick-scan.free.") })
-        assertEquals(6 + 7 + 7 + 6 + 55 + 2, mapper.size)
+        // None of the removed mapper's cues is measured for: seven turn cues, four more of the reader's, three shared.
         assertTrue(all.none { it.key.contains("remaining") || it.key.contains("conflict") })
+        assertEquals(7 + 4 + 3, all.size)
         for (key in listOf("show-two-sides", "all-verified", "still-unsure", "tilt-away-light")) {
             assertTrue(key, Text("msg.quick-scan.free.$key") in all)
         }

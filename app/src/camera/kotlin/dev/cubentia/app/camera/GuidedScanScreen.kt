@@ -121,14 +121,6 @@ internal sealed interface GuidedScanPhase {
          * mismatch, as when none exists); a retake from it reads with the same one.
          */
         val calibration: dev.cubentia.domain.recognition.CalibrationCenters? = null,
-        /**
-         * Story 10.32, *Review and Correct*: this review was opened from a continuous Quick Scan that is not complete.
-         * Back from it returns to that live scan with nothing of the review kept, and *Close* always asks first. Kept by
-         * `copy` through edits, a retake and a calibration that is opened and left by Back. A calibration that is saved
-         * from it restarts the scan with an empty map, and (GH #499) the review's own corrections are not carried on; those
-         * an earlier completed review's save kept stay.
-         */
-        val early: Boolean = false,
     ) : GuidedScanPhase {
         /** GH #415: how many corrections changed a sticker from what the scan read; the only number a run line logs (AD-13). */
         val changedStickers: Int get() = corrections.count { (index, color) -> color != initialStickers.getOrNull(index) }
@@ -151,7 +143,7 @@ internal sealed interface GuidedScanPhase {
 
     /**
      * The sticker detector cannot run (GH #390): a card in place of the live scan, with *Scan face by
-     * face* and *Enter colors instead*. No camera, no torch; the map built so far is kept for both actions.
+     * face* and *Enter colors instead*. No camera, no torch; both actions start empty, whatever the scan had read.
      */
     data object QuickScanUnavailable : QuickScan
 
@@ -225,10 +217,8 @@ internal class GuidedScanActions(
     val onDiscardCancel: () -> Unit = {},
     /** The torch toggle of Quick Scan and the calibration phase, shown only on a camera with a flash unit. */
     val onToggleTorch: () -> Unit = {},
-    /** Quick Scan's *Reset* (Story 10.32): clears the map in place, with no confirmation. */
+    /** Quick Scan's *Reset* (Story 10.32): clears the scan in place, with no confirmation. */
     val onReset: () -> Unit = {},
-    /** Quick Scan's *Review and Correct* (Story 10.32, Q8): opens Scan Review before the scan is complete. */
-    val onReviewAndCorrect: () -> Unit = {},
 )
 
 /**

@@ -6,7 +6,6 @@ import dagger.BindsOptionalOf
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 
 /*
@@ -23,7 +22,7 @@ internal interface ContinuousFrameLayer {
     fun Draw(scope: BoxScope)
 }
 
-/** One read frame of the continuous pipeline as a [ContinuousFrameProbe] sees it, valid only during the call. */
+/** One read frame of the Quick Scan pipeline as a [ContinuousFrameProbe] sees it, valid only during the call. */
 internal class ProbedContinuousFrame(
     /** The analysis frame; its view region maps points to the preview. */
     val frame: YuvFrame,
@@ -36,19 +35,14 @@ internal class ProbedContinuousFrame(
     val fittedFaces: List<FittedFace>,
     /** Faces the sampler returned an observation for. */
     val sampled: Int,
-    /** Quads the mapper kept as plausible on this frame; null with the free-order reader (Story 10.40). */
-    val kept: Int?,
-    /** The mapper's snapshot; null with the free-order reader, which has none. */
-    val snapshot: ContinuousScanSnapshot?,
     val outlines: List<ContinuousOverlayQuad>,
-    /** GH #406: whether stages are timed; the four durations are in ns, -1 for a stage that did not run. */
+    /** GH #406: whether stages are timed; the durations are in ns, -1 for a stage that did not run. */
     val timed: Boolean,
     val detectorNs: Long,
     val fitNs: Long,
     val sampleNs: Long,
-    val mapNs: Long,
-    /** Story 10.40: how long the free-order reader's last decode took, in ns; -1 before its first, and with the mapper. */
-    val decodeNs: Long = -1L,
+    /** Story 10.40: how long the reader's last decode took, in ns; -1 before its first. */
+    val decodeNs: Long,
     /** GH #498: this frame's model input where a recording tap already had it copied; read only, never kept. */
     val recordedInput: ByteArray?,
     /** Copies the detector's last model input into the given buffer; false when there is none. Never throws. */
@@ -63,7 +57,7 @@ internal interface ContinuousFrameProbe {
     fun skipped(): ContinuousFrameLayer?
 }
 
-/** One probe per continuous pipeline. */
+/** One probe per Quick Scan pipeline. */
 internal fun interface ContinuousFrameProbeFactory {
     fun create(): ContinuousFrameProbe
 }

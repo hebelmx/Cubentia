@@ -7,7 +7,6 @@ import dev.cubentia.domain.cube.Facelets
 import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.Lab
 import dev.cubentia.domain.recognition.StickerConfidence
-import dev.cubentia.domain.text.Text
 
 /** Neutral 2D point in image coordinates (X right, Y down). */
 data class Point2D(
@@ -72,10 +71,8 @@ data class RgbColor(
  *
  * [quad] holds 4 clockwise corners; [cellRgbs] and [cellQualities] hold 9 row-major patches in
  * [quad]'s raw corner order (index 0 near corner 0, index 2 near corner 1, index 8 near corner 2,
- * index 6 near corner 3, index 4 center). When [ContinuousFaceletMapper] aligns [quad] by rolling
- * corners left by `shift`, it rotates [cellRgbs] and [cellQualities] counter-clockwise by `shift`
- * quarter turns. A nonpositive [cellQualities] value marks an unavailable patch; its RGB is a
- * placeholder and carries no colour evidence.
+ * index 6 near corner 3, index 4 center). A nonpositive [cellQualities] value marks an unavailable
+ * patch; its RGB is a placeholder and carries no colour evidence.
  */
 data class QuadObservation(
     val quad: Quad2D,
@@ -108,138 +105,10 @@ data class FaceSlot(
     override fun compareTo(other: FaceSlot): Int = compareValuesBy(this, other, { it.face.ordinal }, { it.cellIndex })
 }
 
-/** One live tracked quad overlay for viewfinder rendering. */
-data class TrackedQuadOverlay(
-    /** Canonical `Orientation.HOME` face when anchored on master, else null. */
-    val face: Face?,
-    /** Local fragment face identifier. */
-    val localFace: Face,
-    /** Aligned clockwise quad in image coordinates. */
-    val quad: Quad2D,
-)
-
-/** Sealed inline guidance cues emitted by [ContinuousFaceletMapper] (AD-12). */
-sealed interface ContinuousScanCue {
-    fun toText(): Text
-
-    data object BringIntoView : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.bring-into-view")
-    }
-
-    data class TurnRemaining(
-        val remainingSides: Int,
-    ) : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.turn-remaining", mapOf("count" to remainingSides))
-    }
-
-    data object TiltAdjacent : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.tilt-adjacent")
-    }
-
-    data object KeepTurningRealign : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.keep-turning-realign")
-    }
-
-    data object TiltAwayLight : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.tilt-away-light")
-    }
-
-    data class TiltAwayLightRemaining(
-        val remainingSides: Int,
-    ) : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.tilt-away-light-remaining", mapOf("count" to remainingSides))
-    }
-
-    data class ResolveConflict(
-        val face: Face,
-    ) : ContinuousScanCue {
-        override fun toText(): Text =
-            Text(
-                "msg.quick-scan.continuous.resolve-conflict",
-                mapOf("color" to Color.home(face).name.lowercase()),
-            )
-    }
-
-    data object LayerTwistDetected : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.layer-twist")
-    }
-
-    data object AllVerified : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.all-verified")
-    }
-
-    data class TiltRemainingStickers(
-        val committedCount: Int,
-    ) : ContinuousScanCue {
-        override fun toText(): Text = Text("msg.quick-scan.continuous.tilt-remaining-stickers", mapOf("committed" to committedCount))
-    }
-}
-
-/** Immutable per-frame snapshot returned by [ContinuousFaceletMapper.processFrame]. */
-sealed interface ContinuousScanSnapshot {
-    val frameIndex: Int
-    val net: Map<Face, List<Color?>>
-    val conflictedSlots: List<FaceSlot>
-    val trackedQuads: List<TrackedQuadOverlay>
-    val globalAnchored: Boolean
-    val twistDetected: Boolean
-    val cue: ContinuousScanCue
-    val committedCount: Int
-    val mappedFacesCount: Int
-    val invariantViolationCount: Int
-    val pendingFragmentFaces: Int
-
-    data class Scanning(
-        override val frameIndex: Int,
-        override val net: Map<Face, List<Color?>>,
-        override val conflictedSlots: List<FaceSlot>,
-        override val trackedQuads: List<TrackedQuadOverlay>,
-        override val globalAnchored: Boolean,
-        override val cue: ContinuousScanCue,
-        override val committedCount: Int,
-        override val mappedFacesCount: Int,
-        override val invariantViolationCount: Int,
-        override val pendingFragmentFaces: Int,
-    ) : ContinuousScanSnapshot {
-        override val twistDetected: Boolean get() = false
-    }
-
-    data class TwistDetected(
-        override val frameIndex: Int,
-        val twistFrame: Int,
-        override val net: Map<Face, List<Color?>>,
-        override val conflictedSlots: List<FaceSlot>,
-        override val trackedQuads: List<TrackedQuadOverlay>,
-        override val globalAnchored: Boolean,
-        override val cue: ContinuousScanCue,
-        override val committedCount: Int,
-        override val mappedFacesCount: Int,
-        override val invariantViolationCount: Int,
-        override val pendingFragmentFaces: Int,
-    ) : ContinuousScanSnapshot {
-        override val twistDetected: Boolean get() = true
-    }
-
-    data class Complete(
-        override val frameIndex: Int,
-        val state: CubeState,
-        override val net: Map<Face, List<Color?>>,
-        override val conflictedSlots: List<FaceSlot>,
-        override val trackedQuads: List<TrackedQuadOverlay>,
-        override val cue: ContinuousScanCue,
-        override val committedCount: Int,
-        override val mappedFacesCount: Int,
-        override val pendingFragmentFaces: Int,
-    ) : ContinuousScanSnapshot {
-        override val globalAnchored: Boolean get() = true
-        override val twistDetected: Boolean get() = false
-        override val invariantViolationCount: Int get() = 0
-    }
-}
-
 /**
- * One confirmed face exported from a continuous scan for Review, Guided Scan handover (Story 10.17),
- * or Solve-tab Editor seeding (#321).
+ * One confirmed face of a Quick Scan for Review, and of the kept-face Guided Scan handover (Story 10.17) and
+ * Solve-tab Editor seeding (#321) that `ScanAssembler` and `ScanReview` still accept. Story 10.42: the free-order
+ * reader exports all six faces of an accepted cube or none, so no live path hands over a partial set.
  */
 data class ContinuousFaceHandoff(
     val face: Face,
@@ -256,7 +125,7 @@ data class ContinuousFaceHandoff(
 }
 
 /**
- * Typed domain handoff payload from [ContinuousFaceletMapper].
+ * Typed domain handoff payload of a Quick Scan.
  *
  * When [globalAnchored] is true, every entry in [faces] is canonicalized to `Orientation.HOME`
  * (`U=WHITE, F=GREEN, R=RED, D=YELLOW, L=ORANGE, B=BLUE`) and [calibration] carries the six
@@ -308,7 +177,7 @@ data class ContinuousScanHandoff(
     }
 }
 
-/** Exported outcome of a continuous scan session. */
+/** Exported outcome of a Quick Scan session: the accepted cube, or nothing confirmed yet. */
 sealed interface ContinuousScanExport {
     val handoff: ContinuousScanHandoff
 
@@ -319,11 +188,6 @@ sealed interface ContinuousScanExport {
     ) : ContinuousScanExport
 
     data class Partial(
-        override val handoff: ContinuousScanHandoff,
-    ) : ContinuousScanExport
-
-    data class TwistDetected(
-        val twistFrame: Int?,
         override val handoff: ContinuousScanHandoff,
     ) : ContinuousScanExport
 }

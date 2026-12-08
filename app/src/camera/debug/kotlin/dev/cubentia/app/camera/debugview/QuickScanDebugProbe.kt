@@ -115,15 +115,12 @@ internal class QuickScanDebugProbe(
                 add("peaks=${detection.peaks.size}")
                 add("fitted=${fittedFaces.size}")
                 add("sampled=${probed.sampled}")
-                // Story 10.40: the free-order reader keeps and tracks no quads.
-                probed.kept?.let { add("kept=$it") }
-                probed.snapshot?.let { add("tracked=${it.trackedQuads.size}") }
                 if (probed.timed) {
                     add("detectMs=${ms(probed.detectorNs)}")
                     add("fitMs=${ms(probed.fitNs)}")
                     add("sampleMs=${ms(probed.sampleNs)}")
-                    // Story 10.40: the free-order reader has no mapper stage; its last decode's time stands there.
-                    add(if (probed.snapshot != null) "mapMs=${ms(probed.mapNs)}" else "decodeMs=${ms(probed.decodeNs)}")
+                    // Story 10.40: the reader's last decode's time.
+                    add("decodeMs=${ms(probed.decodeNs)}")
                 }
             }.joinToString(" ")
         return ContinuousDebugOverlay(peaks, lattices, counts, modelInputThumbnail(probed))

@@ -27,7 +27,8 @@ import java.io.File
 /**
  * Story 10.41: the scoring of free-order sessions against their written scramble, one test per row of the story's
  * matrix. The sessions are made in a temp directory from the frames of one recording of the `R F L U R F` scramble,
- * which the free-order reader accepts and the mapper finishes; nothing is added to the repository.
+ * which the free-order reader accepts; nothing is added to the repository. Story 10.42: the mapper columns and the rule
+ * "more than the mapper" went with the mapper.
  */
 class FreeOrderGateTest {
     @TempDir lateinit var temp: File
@@ -39,7 +40,7 @@ class FreeOrderGateTest {
     private val decodes: List<SessionDecode> by lazy { FreeOrderSessionCheck.replay(frames) }
     private val acceptFrame: Int by lazy { decodes.single { it.accepted }.frameIndex }
 
-    /** The recording up to the frame the reader accepts on: the mapper has not finished by then. */
+    /** The recording up to the frame the reader accepts on. */
     private val framesToAccept: List<ContinuousSessionFrame> by lazy { frames.filter { it.frameIndex <= acceptFrame } }
 
     /** A session in the temp directory: [frames] of the recording, with [decodes] as its `decodes.jsonl` (none when null). */
@@ -113,17 +114,12 @@ class FreeOrderGateTest {
         assertEquals(expected, full.timeToAcceptMs)
         assertTrue(expected in 1 until 15_000, "$expected ms")
         assertEquals(FreeOrderSessionCheck.Result.Compared(decodes.size, emptyList()), full.check)
-        // The mapper finishes the whole recording, and has not when the reader accepts.
-        assertEquals(FreeOrderGate.MapperRun(SessionOutcome.COMPLETE, true, 0), full.mapper)
-        val early = result.scans.single { it.sessionId == "to-accept" }
-        assertFalse(early.mapper.finished)
-        assertNull(early.mapper.right)
         val device = result.devices.single()
         assertEquals(LENOVO, device.name)
         assertEquals(
-            listOf(2, 2, 0, 1, 0),
+            listOf(2, 2, 0),
             device.plain.let {
-                listOf(it.scans.size, it.accepted, it.wrongAccepted, it.mapperFinished, it.mapperWrong)
+                listOf(it.scans.size, it.accepted, it.wrongAccepted)
             },
         )
         assertEquals(emptyList<String>(), device.failures)
@@ -131,9 +127,12 @@ class FreeOrderGateTest {
         assertEquals(0, result.exitCode)
         val text = FreeOrderGate.markdown(result)
         assertTrue("| $LENOVO | 2 | 2 | 0 | " in text, text)
-        assertTrue(" | 1 | 0 | PASS |" in text, text)
+        assertTrue(" s | PASS |" in text, text)
+        // Story 10.42: no mapper column, and the pass line no longer names the mapper.
+        assertTrue("| Device | Scans | Accepted | Wrong accepted | Time to accept, median | min | max | Gate |" in text, text)
+        assertFalse("Mapper finished" in text || "Mapper, same frames" in text || "more scans accepted than the mapper" in text, text)
         assertTrue("| `full` | $LENOVO | " in text && "| new-brand | R F L U R F | - | accepted, right | " in text, text)
-        assertTrue("| finished, right | 0 differing of ${decodes.size} decodes |" in text, text)
+        assertTrue(Regex("""\| accepted, right, [0-9.]+ s \| 0 differing of ${decodes.size} decodes \|""").containsMatchIn(text), text)
         assertTrue("**Gate: PASS**" in text, text)
         // The current reader replayed on the same frames accepts the same cube at the same frame.
         assertEquals(FreeOrderGate.ReplayRun(R_F_L_U_R_F, true, expected, exact = true), full.replay)
@@ -189,9 +188,9 @@ class FreeOrderGateTest {
         assertNull(scan.timeToAcceptMs)
         val device = result.devices.single()
         assertEquals(0, device.wrongAccepted)
-        assertEquals(listOf("accepted 0, not more than the mapper's 0", "no time to accept"), device.failures)
+        assertEquals(listOf("no time to accept"), device.failures)
         assertEquals(1, result.exitCode)
-        assertTrue("| not accepted | - | not accepted within the recording | not finished (" in FreeOrderGate.markdown(result))
+        assertTrue("| not accepted | - | not accepted within the recording | 0 differing of " in FreeOrderGate.markdown(result))
         assertEquals(FreeOrderGate.ReplayRun(null, null, null, exact = true), scan.replay)
         assertEquals(1, device.plain.replayNotAccepted)
     }
@@ -250,31 +249,25 @@ class FreeOrderGateTest {
     }
 
     @Test
-    fun `the mapper on the same frames is finished or not, right or wrong against the same truth, inexact with frames missing`() {
+    fun `the current reader replayed on the PC is right or wrong against the same truth, inexact with frames missing`() {
         val quarterTurn = checkNotNull(FreeOrderGate.netOf("U"))
-        // The reader's decode is made up as the cube of the truth; the mapper finishes the recording as its real cube.
-        session("mapper-wrong", decodes = acceptedAs(quarterTurn))
+        // The device's decode is made up as the cube of the truth; the replay reads the recording as its real cube.
+        session("replay-wrong", decodes = acceptedAs(quarterTurn))
         // One frame the device read after the accept is not in the recording.
         session("gap", frames.filterNot { it.frameIndex == acceptFrame + 3 })
-        val result = score(truth("mapper-wrong" to scramble("U"), "gap" to scramble("R F L U R F")))
-        val wrong = result.scans.single { it.sessionId == "mapper-wrong" }
+        val result = score(truth("replay-wrong" to scramble("U"), "gap" to scramble("R F L U R F")))
+        val wrong = result.scans.single { it.sessionId == "replay-wrong" }
         assertEquals(true, wrong.right)
-        assertEquals(FreeOrderGate.MapperRun(SessionOutcome.COMPLETE, false, 0), wrong.mapper)
         val gap = result.scans.single { it.sessionId == "gap" }
-        assertEquals(1, gap.mapper.missingFrames)
-        assertFalse(gap.mapper.exact)
         assertEquals(FreeOrderSessionCheck.Result.NotCheckable("1 frames the reader read are not recorded"), gap.check)
         val row = result.devices.single().plain
-        assertEquals(1, row.mapperWrong)
-        assertEquals(1, row.mapperInexact)
         val text = FreeOrderGate.markdown(result)
-        assertTrue("| finished, WRONG |" in text, text)
-        assertTrue("inexact, 1 frames missing | not checkable (1 frames the reader read are not recorded) |" in text, text)
+        assertTrue("| not checkable (1 frames the reader read are not recorded) |" in text, text)
         // The replay of a recording with frames missing is marked too; against the truth `U` it reads another cube.
         assertFalse(gap.replay.exact)
         assertTrue(
             "| accepted, right, " in text &&
-                "; inexact, 1 frames the reader read are not recorded | finished, right; inexact, 1 frames missing |" in text,
+                "; inexact, 1 frames the reader read are not recorded | not checkable (" in text,
             text,
         )
         assertEquals(1, row.replayInexact)
@@ -282,14 +275,13 @@ class FreeOrderGateTest {
         assertTrue("- Inexact: the recording lacks frames, or sensor times, that the device's reader had" in text, text)
         // A wrong accept of the current reader in the replay is named at the top of the report; the exit code is the device's.
         val head = text.lineSequence().take(6).joinToString("\n")
-        assertTrue("**WRONG ACCEPT IN THE PC REPLAY: the current reader" in head && "of `mapper-wrong`.**" in head, text)
+        assertTrue("**WRONG ACCEPT IN THE PC REPLAY: the current reader" in head && "of `replay-wrong`.**" in head, text)
         assertEquals(false, wrong.replay.right)
         assertTrue(wrong.replay.wrongAccepted)
-        assertTrue("- WRONG in the replay: `mapper-wrong` ($LENOVO) accepted `$R_F_L_U_R_F`, truth `$quarterTurn`" in text, text)
+        assertTrue("- WRONG in the replay: `replay-wrong` ($LENOVO) accepted `$R_F_L_U_R_F`, truth `$quarterTurn`" in text, text)
         assertTrue("| accepted, WRONG, " in text, text)
         // Replay numbers are not the device's: the device's reader was right here, and the pass line is the device's.
         assertEquals(0, result.devices.single().wrongAccepted)
-        assertTrue("${row.mapperFinished} (1 inexact) | 1 |" in text, text)
     }
 
     @Test
@@ -339,7 +331,7 @@ class FreeOrderGateTest {
     }
 
     @Test
-    fun `a session without truth, defective, of the mapper or without decodes is unscorable, named and in no count`() {
+    fun `a session without truth, defective, of the mapper era or without decodes is unscorable, named and in no count`() {
         session("scored", framesToAccept)
         session("no-truth", framesToAccept)
         session("defective", framesToAccept, acceptedAs(checkNotNull(FreeOrderGate.netOf("U"))), defectReasons = listOf("latency"))
@@ -352,7 +344,7 @@ class FreeOrderGateTest {
         assertEquals(
             mapOf(
                 "defective" to "defective recording (latency)",
-                "mapper" to "recorded with the mapper, not the free-order reader",
+                "mapper" to FreeOrderGate.MAPPER_ERA,
                 "no-decodes" to "no decodes.jsonl",
                 "no-truth" to "no truth entry",
             ),
@@ -488,7 +480,7 @@ class FreeOrderGateTest {
     }
 
     private companion object {
-        /** A Lenovo recording of the `R F L U R F` scramble that the free-order reader accepts and the mapper finishes. */
+        /** A Lenovo recording of the `R F L U R F` scramble (a mapper-era session) whose frames the free-order reader accepts. */
         const val SOURCE = "docs/evidence/quick-scan-2026-12/473-recordings-b790ea56/lenovo/20261201-124303-lenovo-tb128xu"
 
         /** The cube after `R F L U R F` from solved, as `docs/evidence/quick-scan-2026-12/README.md` writes it. */

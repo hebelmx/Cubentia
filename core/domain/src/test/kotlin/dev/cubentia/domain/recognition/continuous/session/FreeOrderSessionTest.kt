@@ -107,8 +107,9 @@ class FreeOrderSessionTest {
                 "Fixtures/continuous",
             ).flatMap { FreeFaceReplay.sessionsUnder(File(repo, it)) }
         assertTrue(sessions.size > MANY_SESSIONS)
-        // Story 10.41: free-order sessions may be among them; the mapper sessions recorded before stay as they were.
-        assertTrue(assertReadByTheirReader(sessions).getOrDefault(SessionReader.CONTINUOUS, 0) > MANY_SESSIONS)
+        // Story 10.41: free-order sessions are among them; the mapper sessions recorded before stay as they were.
+        // Story 10.42: the mapper is removed, so their number is final.
+        assertEquals(MAPPER_ERA_SESSIONS, assertReadByTheirReader(sessions).getOrDefault(SessionReader.CONTINUOUS, 0))
     }
 
     @Test
@@ -361,5 +362,8 @@ class FreeOrderSessionTest {
         /** A Lenovo TB128XU recording the free-order reader accepts (`FreeFaceParityTest` replays it too). */
         const val LENOVO = "docs/evidence/quick-scan-2026-12/477-before/lenovo/20261201-100441-lenovo-tb128xu"
         const val MANY_SESSIONS = 50
+
+        /** The 44 device recordings of the mapper era in the December evidence and the two frozen synthetic sessions. */
+        const val MAPPER_ERA_SESSIONS = 46
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -57,9 +58,9 @@ import dev.cubentia.app.ui.theme.CubentiaTheme
 import dev.cubentia.domain.content.ContentLoadResult
 import dev.cubentia.domain.content.ContentLoader
 import dev.cubentia.domain.content.ContentSource
-import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
+import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.recognition.continuous.Point2D
+import dev.cubentia.domain.recognition.freeface.FreeFaceCue
 import kotlinx.coroutines.channels.Channel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -114,7 +115,7 @@ class ContinuousQuickScanScreenTest {
         rule.onNodeWithText("Enter colors instead").performClick()
         rule.onNodeWithText("Close").performClick()
         assertEquals(listOf("guided", "editor", "close"), taps)
-        val absent = listOf("continuous", "count", "cue", "cueAnnouncement", "net", "announcement", "reset", "torch", "reviewAndCorrect")
+        val absent = listOf("continuous", "count", "cue", "cueAnnouncement", "tiles", "announcement", "reset", "torch", "reviewAndCorrect")
         for (tag in absent) {
             rule.onNodeWithTag("quickScan:$tag").assertDoesNotExist()
         }
@@ -175,7 +176,7 @@ class ContinuousQuickScanScreenTest {
         val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
         rule
             .onNodeWithTag("quickScan:count")
-            .assertTextEquals("Sides mapped: 0/6")
+            .assertTextEquals("Sides seen: 0/6")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
         // GH #499: the cue line is not read itself; its paced announcer is.
         val unspoken = SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion)
@@ -194,50 +195,60 @@ class ContinuousQuickScanScreenTest {
                 .id
 
         fun assertTheSameAnnouncer() = assertEquals(announcer, rule.onNodeWithTag("quickScan:announcement").fetchSemanticsNode().id)
-        val cues =
-            listOf(
-                ContinuousScanCue.TurnRemaining(3),
-                ContinuousScanCue.TiltAdjacent,
-                ContinuousScanCue.KeepTurningRealign,
-                ContinuousScanCue.TiltAwayLight,
-                ContinuousScanCue.TiltAwayLightRemaining(3),
-                ContinuousScanCue.ResolveConflict(Face.F),
-                ContinuousScanCue.LayerTwistDetected,
-                ContinuousScanCue.TiltRemainingStickers(42),
-                ContinuousScanCue.AllVerified,
-            )
-        for (cue in cues) {
-            rule.runOnIdle {
-                state.value =
-                    state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(3)), cue), emptyList()), 0)
-            }
-            rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText())).assert(unspoken)
+
+        fun feed(frame: ContinuousFrame) = rule.runOnIdle { state.value = state.value.next(frame, 0) }
+        // Every cue the line can show while three sides are seen, the accepted cube's last.
+        val outside = listOf(ContinuousOverlayQuad(listOf(Point2D(0.9, 0.2), Point2D(1.3, 0.2), Point2D(1.3, 0.6), Point2D(0.9, 0.6))))
+        val frames =
+            listOf(testFreeFrame(3), testFreeFrame(3, glareShare = 1.0), testFreeFrame(3, cue = FreeFaceCue.ShowTwoSides)) +
+                List(ContinuousQuickScanFlow.FRAMING_CUE_FRAMES) { testFreeFrame(3, overlays = outside) } +
+                List(ContinuousQuickScanFlow.FRAMING_CUE_FRAMES) { testFreeFrame(3, cubeSpacingPx = 8.0) } +
+                List(ContinuousQuickScanFlow.FRAMING_CUE_FRAMES) { testFreeFrame(3, facesRead = 0) } +
+                testFreeFrame(3, accepted = CubeState.SOLVED)
+        val shown = mutableSetOf<String>()
+        for (frame in frames) {
+            feed(frame)
+            val cue = strings.resolve(state.value.cueText)
+            shown += cue
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals(cue).assert(unspoken)
             rule.onNodeWithTag("quickScan:cueAnnouncement").assert(polite)
             rule
                 .onNodeWithTag(
                     "quickScan:announcement",
                 ).assert(polite)
-                .assertContentDescriptionEquals("Sides mapped: ${state.value.count}/6")
+                .assertContentDescriptionEquals("Sides seen: ${state.value.count}/6")
             assertTheSameAnnouncer()
         }
-        rule.runOnIdle { state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(2))), emptyList()), 0) }
-        rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides mapped: 2/6")
+        assertEquals(
+            setOf(
+                "Turn the cube to show every side (3 of 6 seen).",
+                "Tilt the cube away from the light.",
+                "Tilt the cube so two sides show at once.",
+                "Move the cube into the frame.",
+                "Move the cube closer.",
+                "Bring the cube into view.",
+                "All 54 stickers verified.",
+            ),
+            shown,
+        )
+        feed(testFreeFrame(2))
+        rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides seen: 2/6")
         // The count fell: nothing is announced, and the old number is no longer readable beside the visible one.
         rule
             .onNodeWithTag("quickScan:announcement")
             .assert(polite)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
         assertTheSameAnnouncer()
-        rule.runOnIdle { state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(4))), emptyList()), 0) }
-        rule.onNodeWithTag("quickScan:announcement").assert(polite).assertContentDescriptionEquals("Sides mapped: 4/6")
+        feed(testFreeFrame(4))
+        rule.onNodeWithTag("quickScan:announcement").assert(polite).assertContentDescriptionEquals("Sides seen: 4/6")
         assertTheSameAnnouncer()
         // The next increase changes the description of that same node.
-        rule.runOnIdle { state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(5))), emptyList()), 0) }
-        rule.onNodeWithTag("quickScan:announcement").assert(polite).assertContentDescriptionEquals("Sides mapped: 5/6")
+        feed(testFreeFrame(5))
+        rule.onNodeWithTag("quickScan:announcement").assert(polite).assertContentDescriptionEquals("Sides seen: 5/6")
         assertTheSameAnnouncer()
         assertTrue(
             rule
-                .onNodeWithTag("quickScan:net")
+                .onNodeWithTag("quickScan:tiles")
                 .assertIsDisplayed()
                 .fetchSemanticsNode()
                 .children
@@ -245,90 +256,29 @@ class ContinuousQuickScanScreenTest {
         )
     }
 
-    @Test fun reviewAndCorrectIsOnTheScreenOnlyWhileBothLimitsAreMet() {
+    /**
+     * Story 10.42: *Review and Correct* went with the continuous mapper, and its place stays: under every state of the
+     * scan it is no node and no button (a tap there does nothing), and *Reset*, *Scan face by face* and *Enter colors
+     * instead* are where they always were, so a tap aimed at one of them never lands on another.
+     */
+    private fun thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut(paired: Boolean) {
         val state = mutableStateOf(ContinuousQuickScanFlow())
-        var taps = 0
+        val taps = mutableListOf<String>()
         rule.setContent {
             CubentiaTheme {
                 GuidedScanScreen(
                     GuidedScanPhase.Continuous,
                     strings,
-                    GuidedScanActions(onReviewAndCorrect = { taps++ }),
+                    GuidedScanActions(
+                        onClose = { taps += "close" },
+                        onReset = { taps += "reset" },
+                        onFaceByFace = { taps += "guided" },
+                        onEnterColors = { taps += "editor" },
+                    ),
                     continuous = state.value,
                 )
             }
         }
-
-        fun feed(
-            faces: Int,
-            cue: ContinuousScanCue = ContinuousScanCue.TiltAdjacent,
-        ) = rule.runOnIdle {
-            state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(faces)), cue), emptyList()), 0)
-        }
-        // Hidden, not disabled: no frame yet, then three sides (27 stickers).
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
-        feed(3)
-        rule.onNodeWithTag("quickScan:count").assertTextEquals("Sides mapped: 3/6")
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
-        // Four sides and 36 stickers: on the screen, between *Scan face by face* and *Enter colors instead*.
-        feed(4)
-        val action =
-            rule
-                .onNodeWithTag("quickScan:reviewAndCorrect")
-                .assertIsDisplayed()
-                .assertIsEnabled()
-                .assertTextEquals("Review and Correct")
-                // It appears with no announcement: it is no live region, and the count's announcement is the count's own.
-                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
-                .fetchSemanticsNode()
-                .boundsInRoot
-        assertTrue(
-            rule
-                .onNodeWithTag("quickScan:faceByFace")
-                .fetchSemanticsNode()
-                .boundsInRoot.bottom <= action.top,
-        )
-        assertTrue(
-            action.bottom <=
-                rule
-                    .onNodeWithTag("scanEnterColors")
-                    .fetchSemanticsNode()
-                    .boundsInRoot.top,
-        )
-        rule.onNodeWithTag("quickScan:announcement").assertContentDescriptionEquals("Sides mapped: 4/6")
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").performClick()
-        assertEquals(1, taps)
-        // The same label under a latched twist; it hides again when a number falls back, and for the completion hold.
-        feed(4, ContinuousScanCue.LayerTwistDetected)
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertIsDisplayed().assertTextEquals("Review and Correct")
-        feed(3)
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
-        // Hidden, its place is kept but is no button: a tap there does nothing.
-        rule.onRoot().performTouchInput { click(action.center) }
-        rule.waitForIdle()
-        assertEquals(1, taps)
-        feed(6)
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertIsDisplayed()
-        feed(6, ContinuousScanCue.AllVerified)
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals("All 54 stickers verified.")
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
-    }
-
-    /**
-     * *Reset*, *Scan face by face* and *Enter colors instead* are where they were when *Review and Correct* appears and
-     * when it hides, so a tap aimed at one of them never lands on another. Hidden, the action is no node at all.
-     */
-    private fun theOtherActionsStayPut() {
-        val state = mutableStateOf(ContinuousQuickScanFlow())
-        rule.setContent {
-            CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
-        }
-
-        fun feed(faces: Int) =
-            rule.runOnIdle {
-                val snapshot = testSnapshot(testHandoff(Face.entries.take(faces)), ContinuousScanCue.TiltAdjacent)
-                state.value = state.value.next(ContinuousFrame(snapshot, emptyList()), 0)
-            }
 
         fun others() =
             listOf("quickScan:reset", "quickScan:faceByFace", "scanEnterColors").associateWith {
@@ -338,25 +288,64 @@ class ContinuousQuickScanScreenTest {
                     .fetchSemanticsNode()
                     .boundsInRoot
             }
-        feed(3)
-        val hidden = others()
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
-        rule.onNodeWithText("Review and Correct").assertDoesNotExist()
-        feed(4)
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertIsDisplayed()
-        assertEquals(hidden, others())
-        feed(3)
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
-        rule.onNodeWithText("Review and Correct").assertDoesNotExist()
-        assertEquals(hidden, others())
+        val first = others()
+        val faceByFace = first.getValue("quickScan:faceByFace")
+        val enterColors = first.getValue("scanEnterColors")
+        val touch = with(rule.density) { 48.dp.toPx() }
+
+        // The place is no node of the tree the tests and TalkBack read; only the unmerged tree still holds its label.
+        fun place(): Rect {
+            rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
+            rule.onNodeWithTag("quickScan:reviewAndCorrect", useUnmergedTree = true).assertDoesNotExist()
+            rule.onNodeWithText("Review and Correct").assertDoesNotExist()
+            val label = rule.onNodeWithText("Review and Correct", useUnmergedTree = true).fetchSemanticsNode()
+            return checkNotNull(label.parent).boundsInRoot
+        }
+        // A row of its own between *Scan face by face* and *Enter colors instead*, or (the short landscape panel) the
+        // left of the last row, beside *Enter colors instead*. A touch target's height either way.
+        val place = place()
+        val where = "the place $place among $first"
+        assertTrue(where, place.height >= touch - 0.5f && place.width >= touch - 0.5f)
+        assertTrue(where, place.top >= faceByFace.bottom && enterColors.top >= faceByFace.bottom)
+        if (paired) {
+            assertTrue(where, place.top < enterColors.bottom && enterColors.top < place.bottom && place.right <= enterColors.left)
+        } else {
+            assertTrue(where, enterColors.top >= place.bottom && place.left == faceByFace.left && place.right == faceByFace.right)
+        }
+        assertTrue(where, first.values.none { it.overlaps(place) })
+        val frames =
+            listOf(
+                testFreeFrame(3),
+                testFreeFrame(4),
+                testFreeFrame(6),
+                testFreeFrame(6, cue = FreeFaceCue.TurnToShowEverySide(6)),
+                testFreeFrame(3, facesRead = 0),
+                testFreeFrame(6, accepted = CubeState.SOLVED),
+            )
+        for (frame in frames) {
+            rule.runOnIdle { state.value = state.value.next(frame, 0) }
+            val under = strings.resolve(state.value.cueText)
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals(under)
+            assertEquals("the place under $under", place, place())
+            assertEquals("under $under", first, others())
+            rule.onRoot().performTouchInput { click(place.center) }
+            rule.waitForIdle()
+            assertEquals("a tap on the place under $under", emptyList<String>(), taps)
+        }
+        // The actions beside the place are live all the while.
+        rule.onNodeWithTag("quickScan:faceByFace").performClick()
+        rule.onNodeWithTag("scanEnterColors").performClick()
+        assertEquals(listOf("guided", "editor"), taps)
     }
 
-    @Test fun theOtherActionsStayPutWhenReviewAndCorrectAppearsOrHides() = theOtherActionsStayPut()
+    @Test fun thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut() =
+        thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut(paired = false)
 
-    /** The short landscape panel, where the action shares the last row with *Enter colors instead*. */
+    /** The short landscape panel, where the place shares the last row with *Enter colors instead*. */
     @Test
     @Config(qualifiers = "w640dp-h360dp-land")
-    fun theOtherActionsStayPutOnALandscapePhoneWhenReviewAndCorrectAppearsOrHides() = theOtherActionsStayPut()
+    fun thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPutOnALandscapePhone() =
+        thePlaceOfReviewAndCorrectStaysEmptyAndTheOtherActionsStayPut(paired = true)
 
     /** The fill of the button [tag], sampled inside its left end, clear of its label. */
     private fun fill(tag: String): Color {
@@ -365,26 +354,24 @@ class ContinuousQuickScanScreenTest {
         return image.toPixelMap()[x, image.height / 2]
     }
 
+    /** Story 10.42: with the mapper's twist cue gone, *Reset* is outlined like *Scan face by face* under every cue. */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun reviewAndCorrectIsNeverTheEmphasisedAction() {
+    fun resetIsNeverTheEmphasisedAction() {
         val state = mutableStateOf(ContinuousQuickScanFlow())
         rule.setContent {
             CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
         }
-
-        fun feed(cue: ContinuousScanCue) =
-            rule.runOnIdle {
-                state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(5)), cue), emptyList()), 0)
-            }
-        // Scanning: every action is outlined, so all three look alike.
-        feed(ContinuousScanCue.TiltAdjacent)
-        assertEquals(fill("quickScan:faceByFace"), fill("quickScan:reviewAndCorrect"))
-        assertEquals(fill("quickScan:reset"), fill("quickScan:reviewAndCorrect"))
-        // A latched twist: *Reset* alone is filled; *Review and Correct* stays outlined like *Scan face by face*.
-        feed(ContinuousScanCue.LayerTwistDetected)
-        assertEquals(fill("quickScan:faceByFace"), fill("quickScan:reviewAndCorrect"))
-        assertTrue(fill("quickScan:reset") != fill("quickScan:reviewAndCorrect"))
+        val outlined = fill("quickScan:faceByFace")
+        assertEquals(outlined, fill("quickScan:reset"))
+        val frames =
+            listOf(testFreeFrame(5), testFreeFrame(6), testFreeFrame(6, glareShare = 1.0), testFreeFrame(6, accepted = CubeState.SOLVED))
+        for ((index, frame) in frames.withIndex()) {
+            rule.runOnIdle { state.value = state.value.next(frame, index * ContinuousQuickScanFlow.STILL_UNSURE_MS) }
+            rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(state.value.cueText))
+            assertEquals("faceByFace under ${state.value.cueText}", outlined, fill("quickScan:faceByFace"))
+            assertEquals("reset under ${state.value.cueText}", outlined, fill("quickScan:reset"))
+        }
     }
 
     /**
@@ -397,7 +384,7 @@ class ContinuousQuickScanScreenTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun faceOutlinesStayOnThePreviewInTheStackedLayoutAtSixHundredDpPortrait() {
         val corners = listOf(Point2D(0.2, 0.25), Point2D(0.8, 0.25), Point2D(0.8, 0.75), Point2D(0.2, 0.75))
-        val state = ContinuousQuickScanFlow(outlines = mapOf(OutlineKey(Face.F, anchored = false) to TrackedOutline(corners)))
+        val state = ContinuousQuickScanFlow(outlines = listOf(TrackedOutline(corners)))
         rule.setContent {
             CubentiaTheme {
                 GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state) {
@@ -413,7 +400,7 @@ class ContinuousQuickScanScreenTest {
         assertEquals(preview, rule.onNodeWithTag("scanViewfinder").fetchSemanticsNode().boundsInRoot)
         assertTrue(
             rule
-                .onNodeWithTag("quickScan:net")
+                .onNodeWithTag("quickScan:tiles")
                 .fetchSemanticsNode()
                 .boundsInRoot.top >= preview.bottom,
         )
@@ -478,7 +465,7 @@ class ContinuousQuickScanScreenTest {
             ContinuousDebugOverlay(
                 peaks = listOf(DebugPeak(0.25, 0.2, 1f), DebugPeak(0.75, 0.3, 0.2f)),
                 lattices = listOf(DebugLattice(cells, List(9) { it != 8 })),
-                counts = "peaks=2 fitted=1 sampled=1 kept=1 tracked=0",
+                counts = "peaks=2 fitted=1 sampled=1",
             )
         rule.setContent {
             CubentiaTheme {
@@ -504,7 +491,7 @@ class ContinuousQuickScanScreenTest {
                                 .hasTestTag("scanViewfinder"),
                         ),
             ).assertIsDisplayed()
-            .assertTextEquals("peaks=2 fitted=1 sampled=1 kept=1 tracked=0")
+            .assertTextEquals("peaks=2 fitted=1 sampled=1")
         val pixels = rule.onNodeWithTag("scanViewfinder").captureToImage().toPixelMap()
 
         fun at(
@@ -577,7 +564,7 @@ class ContinuousQuickScanScreenTest {
             }
         val peak = Point2D(64.0, 192.0)
         val thumbnail = ModelInputThumbnail(size, pixels, listOf(peak), "input=256x192 crop=640x480 spacing=-")
-        val debug = ContinuousDebugOverlay(emptyList(), emptyList(), "peaks=1 fitted=0 sampled=0 kept=0 tracked=0", thumbnail)
+        val debug = ContinuousDebugOverlay(emptyList(), emptyList(), "peaks=1 fitted=0 sampled=0", thumbnail)
         rule.setContent {
             CubentiaTheme {
                 GuidedScanScreen(
@@ -649,7 +636,7 @@ class ContinuousQuickScanScreenTest {
         assertEquals(content.left to content.right, viewfinder.left to viewfinder.right)
         assertTrue(
             rule
-                .onNodeWithTag("quickScan:net")
+                .onNodeWithTag("quickScan:tiles")
                 .fetchSemanticsNode()
                 .boundsInRoot.top >= viewfinder.bottom,
         )
@@ -676,19 +663,17 @@ class ContinuousQuickScanScreenTest {
         val node = announcer().fetchSemanticsNode().id
         // Past the least interval, so only the count increase holds the next cue.
         rule.mainClock.advanceTimeBy(CueAnnouncer.MIN_INTERVAL_MS)
-        val cue = ContinuousScanCue.TiltAdjacent
-        rule.runOnIdle {
-            state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(3)), cue), emptyList()), 0)
-        }
+        val cue = "Turn the cube to show every side (3 of 6 seen)."
+        rule.runOnIdle { state.value = state.value.next(testFreeFrame(3), 0) }
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(50)
-        rule.onNodeWithTag("quickScan:cue").assertTextEquals(strings.resolve(cue.toText()))
-        rule.onNodeWithTag("quickScan:announcement").assertContentDescriptionEquals("Sides mapped: 3/6")
+        rule.onNodeWithTag("quickScan:cue").assertTextEquals(cue)
+        rule.onNodeWithTag("quickScan:announcement").assertContentDescriptionEquals("Sides seen: 3/6")
         announcer().assertContentDescriptionEquals("Bring the cube into view.")
         rule.mainClock.advanceTimeBy(CueAnnouncer.QUIET_AFTER_COUNT_MS - 200)
         announcer().assertContentDescriptionEquals("Bring the cube into view.")
         rule.mainClock.advanceTimeBy(300)
-        announcer().assertContentDescriptionEquals(strings.resolve(cue.toText()))
+        announcer().assertContentDescriptionEquals(cue)
         assertEquals(node, announcer().fetchSemanticsNode().id)
         assertEquals(
             rule.onNodeWithTag("quickScan:cue").fetchSemanticsNode().boundsInRoot,
@@ -728,6 +713,10 @@ class ContinuousQuickScanScreenTest {
 
         val before = reachableNodes(host)
         assertEquals("the line alone reads the cue: ${before.keys}", setOf(line), before.reading())
+        // Story 10.42: the invisible place of *Review and Correct* is nothing TalkBack can reach.
+        val labels = before.values.flatMap { listOf("${it.text}", "${it.contentDescription}") }
+        assertTrue("Scan face by face is reachable: $labels", "Scan face by face" in labels)
+        assertTrue("Review and Correct is not reachable: $labels", "Review and Correct" !in labels)
         val waiting = checkNotNull(before[announcer]) { "the announcer is not on the tree before its first cue: ${before.keys}" }
         assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, waiting.liveRegion)
         assertEquals(null, waiting.contentDescription)
@@ -762,20 +751,17 @@ class ContinuousQuickScanScreenTest {
     @Test fun theFinalCueOfACompleteScanIsAnnouncedAtOnce() {
         val state = mutableStateOf(ContinuousQuickScanFlow())
 
-        fun feed(cue: ContinuousScanCue) =
-            rule.runOnIdle {
-                state.value = state.value.next(ContinuousFrame(testSnapshot(testHandoff(Face.entries), cue), emptyList()), 0)
-            }
+        fun feed(accepted: CubeState?) = rule.runOnIdle { state.value = state.value.next(testFreeFrame(6, accepted = accepted), 0) }
         rule.mainClock.autoAdvance = false
         rule.setContent {
             CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
         }
-        feed(ContinuousScanCue.TiltAdjacent)
+        feed(null)
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(CueAnnouncer.QUIET_AFTER_COUNT_MS + 200)
         val announcer = rule.onNodeWithTag("quickScan:cueAnnouncement")
-        announcer.assertContentDescriptionEquals(strings.resolve(ContinuousScanCue.TiltAdjacent.toText()))
-        feed(ContinuousScanCue.AllVerified)
+        announcer.assertContentDescriptionEquals("Tilt the cube so two sides show at once.")
+        feed(CubeState.SOLVED)
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(100)
         announcer.assertContentDescriptionEquals("All 54 stickers verified.")
@@ -787,12 +773,10 @@ class ContinuousQuickScanScreenTest {
         rule.setContent {
             CubentiaTheme { GuidedScanScreen(GuidedScanPhase.Continuous, strings, GuidedScanActions(), continuous = state.value) }
         }
-        val snap = testSnapshot(testHandoff(listOf(Face.U)), ContinuousScanCue.TiltAdjacent)
-        val mostlyOff =
-            listOf(ContinuousOverlayQuad(null, Face.F, listOf(Point2D(0.9, 0.2), Point2D(1.3, 0.2), Point2D(1.3, 0.6), Point2D(0.9, 0.6))))
+        val mostlyOff = listOf(ContinuousOverlayQuad(listOf(Point2D(0.9, 0.2), Point2D(1.3, 0.2), Point2D(1.3, 0.6), Point2D(0.9, 0.6))))
         val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
         repeat(ContinuousQuickScanFlow.FRAMING_CUE_FRAMES) {
-            rule.runOnIdle { state.value = state.value.next(ContinuousFrame(snap, mostlyOff), 0) }
+            rule.runOnIdle { state.value = state.value.next(testFreeFrame(1, overlays = mostlyOff), 0) }
         }
         rule.onNodeWithTag("quickScan:cue").assertTextEquals("Move the cube into the frame.")
         rule.mainClock.advanceTimeBy(CueAnnouncer.MIN_INTERVAL_MS + CueAnnouncer.QUIET_AFTER_COUNT_MS)
@@ -809,7 +793,7 @@ class ContinuousQuickScanScreenTest {
         val corners = listOf(Point2D(0.2, 0.5), Point2D(0.8, 0.5), Point2D(0.8, 1.6), Point2D(0.2, 1.6))
         val state =
             ContinuousQuickScanFlow(
-                outlines = mapOf(OutlineKey(Face.F, anchored = false) to TrackedOutline(corners)),
+                outlines = listOf(TrackedOutline(corners)),
                 layer = ContinuousDebugOverlay(listOf(DebugPeak(0.5, 1.2, 1f)), emptyList(), "peaks=1"),
             )
         rule.setContent {
@@ -840,19 +824,20 @@ class ContinuousQuickScanScreenTest {
         assertTrue("peak below the pane", pixels[peakX, peakY].toArgb() != DEBUG_PEAK_COLOR.toArgb())
     }
 
-    @Test fun confirmAndRejectFallBackToALongPressBelowApi30() {
+    @Test fun confirmFallsBackToALongPressBelowApi30() {
         val pulses = ContinuousQuickScanFlow.Pulse.entries
+        assertEquals(listOf(ContinuousQuickScanFlow.Pulse.Tick, ContinuousQuickScanFlow.Pulse.Confirm), pulses)
         assertEquals(
-            listOf(HapticFeedbackType.KeyboardTap, HapticFeedbackType.Confirm, HapticFeedbackType.Reject),
+            listOf(HapticFeedbackType.KeyboardTap, HapticFeedbackType.Confirm),
             pulses.map { hapticFor(it, Build.VERSION_CODES.R) },
         )
         assertEquals(
-            listOf(HapticFeedbackType.KeyboardTap, HapticFeedbackType.LongPress, HapticFeedbackType.LongPress),
+            listOf(HapticFeedbackType.KeyboardTap, HapticFeedbackType.LongPress),
             pulses.map { hapticFor(it, Build.VERSION_CODES.Q) },
         )
     }
 
-    /** Plays the pulses of a count increase, a conflict, a twist and a completion with the haptics setting [enabled]. */
+    /** Plays the pulses of two count increases, cue changes without one, and a completion with the haptics setting [enabled]. */
     private fun played(
         enabled: Boolean,
         sdk: Int,
@@ -870,24 +855,22 @@ class ContinuousQuickScanScreenTest {
                 ContinuousQuickScanHaptics(pulses, sdk)
             }
         }
-        val three = testHandoff(Face.entries.take(3))
-        val full = testHandoff(Face.entries)
         var state = ContinuousQuickScanFlow()
-        val snapshots =
+        val frames =
             listOf(
-                testSnapshot(three),
-                // The same snapshot again: no transition, no pulse.
-                testSnapshot(three),
-                testSnapshot(three, ContinuousScanCue.ResolveConflict(Face.F)),
-                testSnapshot(three, ContinuousScanCue.ResolveConflict(Face.F)),
-                testSnapshot(three, ContinuousScanCue.LayerTwistDetected),
-                testSnapshot(full, ContinuousScanCue.AllVerified),
-                testSnapshot(full, ContinuousScanCue.AllVerified),
+                testFreeFrame(3),
+                // The same count again, under other cues: no transition, no pulse.
+                testFreeFrame(3),
+                testFreeFrame(3, glareShare = 1.0),
+                testFreeFrame(3, facesRead = 0),
+                testFreeFrame(6),
+                testFreeFrame(6, cue = FreeFaceCue.TurnToShowEverySide(6)),
+                testFreeFrame(6, accepted = CubeState.SOLVED),
+                testFreeFrame(6, accepted = CubeState.SOLVED),
             )
-        for ((index, snapshot) in snapshots.withIndex()) {
+        for ((index, frame) in frames.withIndex()) {
             val before = state
-            // A second apart, so the conflict and the twist are past the reject interval (GH #499).
-            state = before.next(ContinuousFrame(snapshot, emptyList()), index * 1000L)
+            state = before.next(frame, index * 1000L)
             state.pulsesSince(before).forEach { pulses.trySend(it) }
         }
         rule.waitForIdle()
@@ -899,59 +882,21 @@ class ContinuousQuickScanScreenTest {
     @Test fun eachTransitionPlaysItsHapticOnce() {
         assertEquals(
             listOf(
-                // 0 → 3 sides.
+                // 0 → 3 sides, then 3 → 6 sides.
                 HapticFeedbackType.KeyboardTap,
-                // The cue becomes a conflict face, then a layer twist.
-                HapticFeedbackType.Reject,
-                HapticFeedbackType.Reject,
-                // 3 → 6 sides, and all 54 verified.
                 HapticFeedbackType.KeyboardTap,
+                // All 54 verified.
                 HapticFeedbackType.Confirm,
             ),
             played(enabled = true, sdk = Build.VERSION_CODES.R),
         )
     }
 
-    @Test fun belowApi30TheConfirmAndRejectPulsesAreLongPresses() {
+    @Test fun belowApi30TheConfirmPulseIsALongPress() {
         assertEquals(
-            listOf(
-                HapticFeedbackType.KeyboardTap,
-                HapticFeedbackType.LongPress,
-                HapticFeedbackType.LongPress,
-                HapticFeedbackType.LongPress,
-                HapticFeedbackType.LongPress,
-                HapticFeedbackType.KeyboardTap,
-                HapticFeedbackType.LongPress,
-            ),
+            listOf(HapticFeedbackType.KeyboardTap, HapticFeedbackType.KeyboardTap, HapticFeedbackType.LongPress),
             played(enabled = true, sdk = Build.VERSION_CODES.Q),
         )
-    }
-
-    /** GH #499: below API 30 a reject is two long presses 150 ms apart, the completion's pulse stays one. */
-    @Test fun belowApi30ARejectIsTwoLongPressesApartAndTheConfirmOne() {
-        val played = mutableListOf<HapticFeedbackType>()
-        val haptics =
-            object : HapticFeedback {
-                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                    played += hapticFeedbackType
-                }
-            }
-        val pulses = Channel<ContinuousQuickScanFlow.Pulse>(Channel.UNLIMITED)
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
-            CompositionLocalProvider(LocalHapticFeedback provides haptics, LocalHaptics provides true) {
-                ContinuousQuickScanHaptics(pulses, Build.VERSION_CODES.Q)
-            }
-        }
-        rule.mainClock.advanceTimeByFrame()
-        pulses.trySend(ContinuousQuickScanFlow.Pulse.Reject)
-        rule.mainClock.advanceTimeBy(100)
-        rule.runOnIdle { assertEquals(listOf(HapticFeedbackType.LongPress), played) }
-        rule.mainClock.advanceTimeBy(100)
-        rule.runOnIdle { assertEquals(List(2) { HapticFeedbackType.LongPress }, played) }
-        pulses.trySend(ContinuousQuickScanFlow.Pulse.Confirm)
-        rule.mainClock.advanceTimeBy(500)
-        rule.runOnIdle { assertEquals(List(3) { HapticFeedbackType.LongPress }, played) }
     }
 
     @Test fun noHapticPlaysWithTheHapticsSettingOff() {
@@ -962,16 +907,14 @@ class ContinuousQuickScanScreenTest {
     @Test fun withoutASessionOverlayThereIsNoRecControlAndWithOneItSitsInTheCameraArea() {
         val overlay = mutableStateOf<(@androidx.compose.runtime.Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)?>(null)
         val enabled = mutableStateOf(true)
-        // Four sides and 36 stickers: a state that offers Review and Correct.
-        val offering = ContinuousQuickScanFlow().next(ContinuousFrame(testSnapshot(testHandoff(Face.entries.take(4))), emptyList()), 0)
-        assertTrue(offering.reviewAndCorrectOffered())
+        val scanning = ContinuousQuickScanFlow().next(testFreeFrame(4), 0)
         rule.setContent {
             CubentiaTheme {
                 GuidedScanScreen(
                     GuidedScanPhase.Continuous,
                     strings,
                     GuidedScanActions(),
-                    continuous = offering,
+                    continuous = scanning,
                     sessionOverlay = overlay.value,
                     quickScanActionsEnabled = enabled.value,
                 )
@@ -980,7 +923,8 @@ class ContinuousQuickScanScreenTest {
         rule.onNodeWithTag("quickScan:continuous").assertIsDisplayed()
         rule.onNodeWithTag("quickScan:rec").assertDoesNotExist()
         rule.onNodeWithTag("quickScan:reset").assertIsEnabled()
-        rule.onNodeWithTag("quickScan:reviewAndCorrect").assertIsDisplayed()
+        rule.onNodeWithTag("quickScan:faceByFace").assertIsEnabled()
+        rule.onNodeWithTag("scanEnterColors").assertIsEnabled()
         rule.runOnIdle {
             overlay.value = {
                 androidx.compose.material3.Text(
@@ -1004,7 +948,6 @@ class ContinuousQuickScanScreenTest {
         rule.onNodeWithTag("quickScan:reset").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
         rule.onNodeWithTag("quickScan:faceByFace").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
         rule.onNodeWithTag("scanEnterColors").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
-        // ... and hides Review and Correct (its place kept, no node), though the state offers it.
         rule.onNodeWithTag("quickScan:reviewAndCorrect").assertDoesNotExist()
     }
 }

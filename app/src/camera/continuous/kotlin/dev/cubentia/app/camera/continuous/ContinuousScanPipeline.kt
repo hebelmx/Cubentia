@@ -12,27 +12,23 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.CalibrationCenters
 import dev.cubentia.domain.recognition.StickerConfidence
 import dev.cubentia.domain.recognition.continuous.ContinuousFaceHandoff
-import dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FaceLatticeFitter
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.ScoredPeak
-import dev.cubentia.domain.recognition.continuous.UnreadSlot
 import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 
-/** Per-frame result of the continuous Quick Scan pipeline (detector -> lattice -> sampler -> mapper). */
+/** Per-frame result of the Quick Scan pipeline (detector -> lattice -> sampler -> free-order reader). */
 internal data class ContinuousPipelineFrame(
-    val snapshot: ContinuousScanSnapshot,
+    /** Story 10.40: the free-order reader's state after this frame. */
+    val free: FreeOrderFrame,
     val detection: StickerCenterDetection,
     val fittedFaces: List<FittedFace>,
     val viewOverlays: List<ContinuousOverlayQuad>,
@@ -44,73 +40,55 @@ internal data class ContinuousPipelineFrame(
     val cubeSpacingPx: Double? = null,
     /** GH #477: the bounding box of this frame's fitted faces in analysis-buffer pixels, clamped; null with none. */
     val cubeRegion: CubeRegion? = null,
-    /** Story 10.40: the free-order reader's state after this frame; null when the mapper reads the scan. */
-    val free: FreeOrderFrame? = null,
 )
 
 /**
- * Connects [StickerCenterDetector] → [FaceLatticeFitter.fit] → [ContinuousFaceSampler.sample] →
- * [ContinuousFaceletMapper.processFrame] and maps tracked quads to `PreviewView` fractions via
- * [dev.cubentia.app.camera.ViewfinderGrid.frameToViewFraction] (Story 10.31, AC4).
+ * Connects [StickerCenterDetector] → [FaceLatticeFitter.fit] → [ContinuousFaceSampler.sample] → [FreeFaceScan.onFrame]
+ * and maps the faces read in the frame to `PreviewView` fractions (Story 10.31, AC4).
  *
- * Story 10.40: with a [freeScan] the observations go to that free-order reader instead and the mapper is never called:
- * the frame carries the reader's state ([ContinuousPipelineFrame.free]) beside an empty snapshot, the outlines are the
- * faces read in the frame, and the saved calibration is not read.
+ * Story 10.40, in every build since Story 10.42: the observations go to the free-order reader. The frame carries the
+ * reader's state ([ContinuousPipelineFrame.free]), the outlines are the faces read in the frame, and the saved
+ * calibration is not read.
  *
  * Single-threaded on `analyzerExecutor`; holds no frames between calls (AD-13).
  */
 internal class ContinuousScanPipeline(
     private val detector: StickerCenterDetector,
     private val sampler: ContinuousFaceSampler = ContinuousFaceSampler(),
-    /** Internal for tests (Story 10.37 E9): the pipeline's mapper. */
-    internal val mapper: ContinuousFaceletMapper = ContinuousFaceletMapper(),
     /** GH #406: per-stage timings (debug only); with null no clock is read. */
     private val timings: ContinuousStageTimings? = ContinuousStageTimings.forBuild(),
     /** GH #409 / GH #498: the debug build's view of each frame; null in every other build. */
     private val probe: ContinuousFrameProbe? = null,
     /** GH #407: fall back to a full upright frame read every this many analysed frames (`<= 1` always reads full frame). */
     private val fullFrameInterval: Int = FULL_FRAME_INTERVAL,
-    /** Story 10.40: the free-order reader; null (every build but debug, and the default) keeps the mapper. */
-    private val freeScan: FreeFaceScan? = null,
-    /** Story 10.40: the free-order reader's time for a frame whose sensor timestamp is unavailable (`<= 0`). */
+    /** Story 10.40: the free-order reader of this pipeline's scan. */
+    private val scan: FreeFaceScan = FreeFaceScan(),
+    /** Story 10.40: the reader's time for a frame whose sensor timestamp is unavailable (`<= 0`). */
     private val fallbackClock: NanoClock = NanoClock.SYSTEM,
 ) {
-    /** Story 10.40: whether the free-order reader reads this pipeline's frames. */
-    val freeOrder get() = freeScan != null
-
-    // Story 10.40, free-order reader only: the cube it accepted (no frame is fed after it), the faces fitted on the last
-    // analysed frame (the region the detector reads next, as the mapper's tracked quads are for it), and the last
-    // second's face reads as `timestampMs * 2 + glare`.
+    // Story 10.40: the cube the reader accepted (no frame is fed after it), the faces fitted on the last analysed frame
+    // (the region the detector reads next), and the last second's face reads as `timestampMs * 2 + glare`.
     private var accepted: CubeState? = null
     private var lastFittedQuads: List<Quad2D> = emptyList()
     private val recentReads = ArrayDeque<Long>()
 
-    // Story 10.40, free-order reader only: the decode the frame in progress triggered (for the recording tap), and how
-    // long the scan's last decode took (ns, -1 before its first; the debug view shows it between decodes).
+    // Story 10.40: the decode the frame in progress triggered (for the recording tap), and how long the scan's last
+    // decode took (ns, -1 before its first; the debug view shows it between decodes).
     private var frameStep: FreeFaceStep? = null
     private var lastDecodeNs = -1L
-
-    init {
-        timings?.decodeStage = freeScan != null
-    }
 
     /** Story 10.34: the debug Quick Scan session recording's neutral frame tap; null unless a session records. */
     var tap: ContinuousFrameTap? = null
 
     /**
-     * GH #477: while true, every observation is made tracking-only (it follows the cube but adds no colour), because the
-     * camera is still metering on the cube. Set by the engine before each frame, on the analyzer thread.
+     * GH #477: while true, every observation is made tracking-only, because the camera is still metering on the cube:
+     * the reader counts no tracking-only read (`FreeFaceScan` skips them), so a face seen during the hold adds no colour.
+     * Set by the engine before each frame, on the analyzer thread.
      */
     var colorHeld = false
 
     /** GH #390: the detector's own state, readable from any thread with or without a frame. */
     val detectorUnavailable get() = detector.unavailable
-
-    private var lastSnapshot: ContinuousScanSnapshot? = null
-
-    // GH #412: monotonic sensor timestamp (ns) of the previous analysed frame; -1 when none yet or after reset().
-    // Untouched on skipped frames so the next analysed frame sees the true elapsed interval.
-    private var lastAnalysedTimestampNs = -1L
 
     // GH #407: tracked-cube ROI state across analysed frames (cleared in reset(), untouched by skipped frames).
     private var croppedSinceFullFrame = 0
@@ -131,11 +109,10 @@ internal class ContinuousScanPipeline(
     private var inferenceNs = -1L
     private var fitNs = -1L
     private var sampleNs = -1L
-    private var mapNs = -1L
 
-    // Story 10.40: the free-order reader's decode on this frame (-1: none), and whether the frame reached that reader.
+    // Story 10.40: the reader's decode on this frame (-1: none), and whether the frame reached the reader.
     private var decodeNs = -1L
-    private var freeOrderRead = false
+    private var frameRead = false
     private var fittedCount = 0
     private var observationCount = 0
 
@@ -146,9 +123,8 @@ internal class ContinuousScanPipeline(
     }
 
     /**
-     * Story 10.37 E9: [savedCalibration] and [torchLit] go to the mapper with the frame ([ContinuousFaceletMapper.processFrame]).
-     * GH #412: [sensorTimestampNs] is the monotonic CameraX sensor timestamp in nanoseconds (`<= 0L` if unavailable);
-     * consecutive analysed timestamps supply `frameIntervalMs` to the mapper while skipped frames leave it untouched.
+     * GH #412: [sensorTimestampNs] is the monotonic CameraX sensor timestamp in nanoseconds (`<= 0L` if unavailable); it
+     * is the time the reader sees the frame at.
      */
     fun processFrame(
         frameIndex: Int,
@@ -156,12 +132,10 @@ internal class ContinuousScanPipeline(
         rotationDegrees: Int,
         viewWidth: Int = 0,
         viewHeight: Int = 0,
-        savedCalibration: CalibrationCenters? = null,
-        torchLit: Boolean = false,
         sensorTimestampNs: Long = -1L,
     ): ContinuousPipelineFrame {
         if (timings != null) resetStageTimings()
-        return analyse(frameIndex, frame, rotationDegrees, viewWidth, viewHeight, savedCalibration, torchLit, sensorTimestampNs)
+        return analyse(frameIndex, frame, rotationDegrees, viewWidth, viewHeight, sensorTimestampNs)
     }
 
     /**
@@ -188,11 +162,10 @@ internal class ContinuousScanPipeline(
             inferenceNs,
             fitNs,
             sampleNs,
-            mapNs,
             fittedCount,
             observationCount,
             decodeNs,
-            freeOrderRead,
+            frameRead,
         )
     }
 
@@ -210,9 +183,8 @@ internal class ContinuousScanPipeline(
         inferenceNs = -1L
         fitNs = -1L
         sampleNs = -1L
-        mapNs = -1L
         decodeNs = -1L
-        freeOrderRead = false
+        frameRead = false
         fittedCount = 0
         observationCount = 0
     }
@@ -226,8 +198,6 @@ internal class ContinuousScanPipeline(
         rotationDegrees: Int,
         viewWidth: Int,
         viewHeight: Int,
-        savedCalibration: CalibrationCenters?,
-        torchLit: Boolean,
         sensorTimestampNs: Long,
     ): ContinuousPipelineFrame {
         if (detectorUnavailable || frame.left < 0 || frame.top < 0 || frame.width <= 0 || frame.height <= 0) {
@@ -242,7 +212,7 @@ internal class ContinuousScanPipeline(
                 fullUprightW != lastFullUprightW ||
                 fullUprightH != lastFullUprightH
         val periodicFull = fullFrameInterval <= 1 || croppedSinceFullFrame >= fullFrameInterval - 1
-        val trackedQuads = if (freeScan != null) lastFittedQuads else lastSnapshot?.trackedQuads.orEmpty().map { it.quad }
+        val trackedQuads = lastFittedQuads
         val roi =
             if (geometryChanged || periodicFull || forceFullFrameNext || trackedQuads.isEmpty()) {
                 null
@@ -256,7 +226,7 @@ internal class ContinuousScanPipeline(
         val detectStart = now()
         val rawDetection = detector.detect(detectorFrame, rotationDegrees, viewWidth, viewHeight)
         val detectEnd = now()
-        // GH #390: the frame that latched the detector is not an empty view of the cube; the map stays as it was.
+        // GH #390: the frame that latched the detector is not an empty view of the cube; the scan stays as it was.
         if (detectorUnavailable) return skippedFrame(frameIndex)
         // GH #403: a frame the detector could not read is not "cube lost"; it already counted it, so no second count here.
         if (rawDetection.skipped) return skippedFrame(frameIndex)
@@ -287,31 +257,17 @@ internal class ContinuousScanPipeline(
                     return skippedFrame(frameIndex)
                 }
             }
-        val previousTimestampNs = lastAnalysedTimestampNs
-        // After an unreadable timestamp, re-anchor on the next frame instead of charging two analysed frames to one.
-        lastAnalysedTimestampNs = if (sensorTimestampNs > maxOf(0L, previousTimestampNs)) sensorTimestampNs else -1L
-        // Frame-interval scaling (I412) caused regressions on Galaxy; fall back to frame-count rules until validated.
-        val frameIntervalMs: Long? = null
-        val mapStart = now()
-        val scan = freeScan
+        val readStart = now()
         frameStep = null
-        val free = scan?.let { readFreeOrder(it, frameIndex, sensorTimestampNs, observations) }
+        val free = readFreeOrder(frameIndex, sensorTimestampNs, observations)
         val step = frameStep
         frameStep = null
-        val snapshot =
-            if (scan == null) {
-                mapper.processFrame(frameIndex, observations, savedCalibration, torchLit, frameIntervalMs)
-            } else {
-                emptySnapshot(frameIndex)
-            }
-        val mapEnd = now()
         fitNs = sampleStart - fitStart
-        sampleNs = mapStart - sampleStart
-        // The mapper's stage only: it did not run with the free-order reader, whose decode has its own stage.
-        if (scan == null) mapNs = mapEnd - mapStart else freeOrderRead = true
+        sampleNs = readStart - sampleStart
+        frameRead = true
         fittedCount = fittedFaces.size
         observationCount = observations.size
-        if (scan == null) lastSnapshot = snapshot else lastFittedQuads = fittedFaces.map { it.quad }
+        lastFittedQuads = fittedFaces.map { it.quad }
         lastRotation = rotationDegrees
         lastCropLeft = frame.left
         lastCropTop = frame.top
@@ -340,21 +296,8 @@ internal class ContinuousScanPipeline(
                 } else {
                     null
                 }
-            if (scan == null) {
-                t.onFrame(frameIndex, observations, snapshot, detection, filled, frameIntervalMs, preview)
-            } else {
-                // Story 10.40: the same frame line, no mapper snapshot, and the decode this frame triggered, if any.
-                t.onFreeOrderFrame(
-                    frameIndex,
-                    observations,
-                    detection,
-                    filled,
-                    frameIntervalMs,
-                    preview,
-                    step,
-                    free?.progress?.sides?.size ?: 0,
-                )
-            }
+            // Story 10.40: the frame line and the decode this frame triggered, if any.
+            t.onFrame(frameIndex, observations, detection, filled, preview, step, free.progress.sides.size)
         }
         val viewCorners = { quad: Quad2D ->
             quad.corners.map { corner ->
@@ -377,16 +320,8 @@ internal class ContinuousScanPipeline(
                 Point2D(vx, vy)
             }
         }
-        val overlays =
-            if (scan == null) {
-                snapshot.trackedQuads.map { ContinuousOverlayQuad(it.face, it.localFace, viewCorners(it.quad)) }
-            } else {
-                // Story 10.40: the faces read in this frame, as read; the reader says nothing of which face each is, so
-                // the label only tells this frame's outlines apart.
-                observations.mapIndexed { index, read ->
-                    ContinuousOverlayQuad(face = null, localFace = Face.entries[index % Face.entries.size], viewCorners(read.quad))
-                }
-            }
+        // Story 10.40: the faces read in this frame, as read; the reader says nothing of which face each is.
+        val overlays = observations.map { read -> ContinuousOverlayQuad(viewCorners(read.quad)) }
         val layer =
             probe?.read(
                 ProbedContinuousFrame(
@@ -398,14 +333,11 @@ internal class ContinuousScanPipeline(
                     detection = detection,
                     fittedFaces = fittedFaces,
                     sampled = observations.size,
-                    kept = if (scan == null) mapper.lastPlausibleQuadCount else null,
-                    snapshot = snapshot.takeIf { scan == null },
                     outlines = overlays,
                     timed = timings != null,
                     detectorNs = detectorNs,
                     fitNs = fitNs,
                     sampleNs = sampleNs,
-                    mapNs = mapNs,
                     decodeNs = lastDecodeNs,
                     recordedInput = recordedInput,
                     copyModelInput = ::copyModelInput,
@@ -413,14 +345,13 @@ internal class ContinuousScanPipeline(
             )
         val result =
             ContinuousPipelineFrame(
-                snapshot = snapshot,
+                free = free,
                 detection = detection,
                 fittedFaces = fittedFaces,
                 viewOverlays = overlays,
                 layer = layer,
                 cubeSpacingPx = cubeSpacingPx,
                 cubeRegion = cubeRegion(fittedFaces, frame, rotationDegrees),
-                free = free,
             )
         // GH #390: only a frame read to the end breaks a run of failed frames; a failed sample or a throw above does not.
         detector.countGoodFrame()
@@ -428,8 +359,8 @@ internal class ContinuousScanPipeline(
     }
 
     /**
-     * GH #477: the box around [fittedFaces]' corners in [frame]'s buffer pixels. From this frame's fits, not the mapper's
-     * tracked quads: held (tracking-only) observations cannot start a face, so no quad would be tracked during a hold.
+     * GH #477: the box around [fittedFaces]' corners in [frame]'s buffer pixels. From this frame's fits, so the cube is
+     * metered during a hold too, while its (tracking-only) observations add nothing to the scan.
      */
     private fun cubeRegion(
         fittedFaces: List<FittedFace>,
@@ -458,38 +389,21 @@ internal class ContinuousScanPipeline(
 
     /**
      * A frame that is not read (an invalid crop, the detector unavailable, a frame the detector could not read, GH #403,
-     * or a frame the sampler cannot read, GH #397): the last snapshot again, the mapper untouched.
+     * or a frame the sampler cannot read, GH #397): the reader's state as it was, the reader untouched.
      */
     private fun skippedFrame(frameIndex: Int): ContinuousPipelineFrame {
-        val snapshot = lastSnapshot ?: emptySnapshot(frameIndex)
-        // Story 10.34: the mapper was not called, so the tap records a skipped frame, never this (stale) snapshot.
+        // Story 10.34: the reader was not fed, so the tap records a skipped frame.
         tap?.onSkippedFrame(frameIndex)
         return ContinuousPipelineFrame(
-            snapshot = snapshot,
+            // Story 10.40: no glare share: the last reads may be older than a second by now, and only a read frame ages them.
+            free = FreeOrderFrame(scan.progress, accepted, facesRead = 0, glareShare = 0.0),
             detection = StickerCenterDetection.EMPTY,
             fittedFaces = emptyList(),
             viewOverlays = emptyList(),
             layer = probe?.skipped(),
             skipped = true,
-            // Story 10.40: the reader was not fed, so its state is as it was. No glare share: the last reads may be older
-            // than a second by now, and only a read frame ages them.
-            free = freeScan?.let { FreeOrderFrame(it.progress, accepted, facesRead = 0, glareShare = 0.0) },
         )
     }
-
-    private fun emptySnapshot(frameIndex: Int) =
-        ContinuousScanSnapshot.Scanning(
-            frameIndex = frameIndex,
-            net = Face.entries.associateWith { List(QuadObservation.CELLS) { null } },
-            conflictedSlots = emptyList(),
-            trackedQuads = emptyList(),
-            globalAnchored = false,
-            cue = ContinuousScanCue.BringIntoView,
-            committedCount = 0,
-            mappedFacesCount = 0,
-            invariantViolationCount = 0,
-            pendingFragmentFaces = 0,
-        )
 
     /**
      * Story 10.40: gives one analysed frame's [observations] to the free-order reader, with the timestamp the session
@@ -498,7 +412,6 @@ internal class ContinuousScanPipeline(
      * a later decode could differ.
      */
     private fun readFreeOrder(
-        scan: FreeFaceScan,
         frameIndex: Int,
         sensorTimestampNs: Long,
         observations: List<QuadObservation>,
@@ -532,11 +445,11 @@ internal class ContinuousScanPipeline(
         if (recentReads.isEmpty()) 0.0 else recentReads.count { it and 1L == 1L }.toDouble() / recentReads.size
 
     /**
-     * Story 10.40: the free-order reader's export. An accepted cube is a complete scan in the mapper's hand-off type: the
+     * Story 10.40: the scan's export. An accepted cube is a complete scan in the hand-off type Scan Review reads: the
      * 54 colours as accepted (`Orientation.HOME`), every one confirmed, with no measured centres, so its review and
      * retakes read the saved calibration. Before that there is nothing to hand over: no face is placed or confirmed.
      */
-    private fun freeOrderExport(): ContinuousScanExport {
+    fun export(): ContinuousScanExport {
         val cube = accepted ?: return ContinuousScanExport.Partial(ContinuousScanHandoff(emptyMap(), globalAnchored = false))
         val facelets = cube.toFacelets()
         val cells = QuadObservation.CELLS
@@ -562,8 +475,6 @@ internal class ContinuousScanPipeline(
         }
 
     fun reset() {
-        lastSnapshot = null
-        lastAnalysedTimestampNs = -1L
         croppedSinceFullFrame = 0
         lastFullFrameFittedCount = 0
         forceFullFrameNext = false
@@ -572,8 +483,7 @@ internal class ContinuousScanPipeline(
         lastCropTop = Int.MIN_VALUE
         lastFullUprightW = 0
         lastFullUprightH = 0
-        mapper.reset()
-        freeScan?.reset()
+        scan.reset()
         accepted = null
         frameStep = null
         lastDecodeNs = -1L
@@ -581,19 +491,11 @@ internal class ContinuousScanPipeline(
         recentReads.clear()
     }
 
-    fun exportHandoff(): ContinuousScanHandoff = if (freeScan == null) mapper.exportHandoff() else freeOrderExport().handoff
-
-    fun export(): ContinuousScanExport = if (freeScan == null) mapper.export() else freeOrderExport()
-
-    /** GH #405 (debug diagnostics): why each unread non-centre slot is unread after the latest mapped frame. */
-    fun unreadSlots(): List<UnreadSlot> = mapper.unreadSlots()
-
     companion object {
         /** GH #407: read the full upright frame every this many analysed frames. */
         const val FULL_FRAME_INTERVAL = 15
         private const val NANOS_PER_MS = 1_000_000.0
         private const val NANOS_PER_MS_LONG = 1_000_000L
-        private const val HALF_MS_NS = 500_000L
 
         /** Story 10.40: the glare cue looks at the face reads of this long. */
         private const val GLARE_WINDOW_MS = 1000L

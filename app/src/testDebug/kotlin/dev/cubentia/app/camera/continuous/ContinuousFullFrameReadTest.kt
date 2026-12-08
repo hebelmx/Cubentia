@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
  * GH #415: in continuous mode a face painted outside the viewport crop is still read. A fake 640x480 image whose crop is
  * a narrow band on the left goes through the real [CameraXFrameSource.read] into the real [ContinuousScanEngineModule]
  * engine, whose stub detector finds bright blobs only within the frame bounds it is handed; the detector gets the whole
- * image, and peaks, a fitted face and a tracked quad come back, the quad's view corners outside the visible preview.
+ * image, and peaks, a fitted face and the face read come back, the read face's view corners outside the visible preview.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
@@ -130,14 +130,12 @@ class ContinuousFullFrameReadTest {
             source.continuousMode(engine) { true }
             repeat(FRAMES) { executor.submit { source.read(FaceImage()) }.get() }
 
-            // Frames 0-1 read the full image (the mapper starts tracking on frame 1); subsequent tracked frames read
-            // the clamped square ROI around the off-screen face while keeping the narrow viewport crop as the view
-            // region (GH #415 + GH #407).
+            // Frame 0 reads the full image; the frames after it read the clamped square ROI around the off-screen face
+            // fitted on the frame before, while keeping the narrow viewport crop as the view region (GH #415 + GH #407).
             val full = listOf(0, 0, W, H, CROP.left, CROP.top, CROP.right, CROP.bottom)
             assertEquals(FRAMES, handed.size)
             assertEquals(full, handed[0])
-            assertEquals(full, handed[1])
-            for (bounds in handed.drop(2)) {
+            for (bounds in handed.drop(1)) {
                 val (l, t, r, b) = bounds
                 assertEquals("ROI is square: $bounds", r - l, b - t)
                 assertTrue("ROI is smaller than full frame: $bounds", r - l < W && b - t < H)
@@ -152,7 +150,7 @@ class ContinuousFullFrameReadTest {
             assertTrue("peaks right of the visible preview: " + debug.peaks, debug.peaks.all { it.viewX > 1.0 })
             assertEquals(1, debug.lattices.size)
             val quads = delivered.flatMap { it.viewOverlays }
-            assertTrue("a tracked quad came back", quads.isNotEmpty())
+            assertTrue("a read face came back", quads.isNotEmpty())
             assertTrue("its view corners lie outside [0, 1]", quads.all { q -> q.viewCorners.all { it.x > 1.0 } })
             // On screen: wholly off the preview, so no outline.
             val flow = delivered.fold(ContinuousQuickScanFlow()) { f, frame -> f.next(frame, 0L) }

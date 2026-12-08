@@ -14,7 +14,8 @@ import androidx.camera.core.impl.TagBundle
 import androidx.camera.core.impl.utils.ExifData
 import com.google.common.util.concurrent.ListenableFuture
 import dev.cubentia.app.ScanDiagnostics
-import dev.cubentia.domain.recognition.CalibrationCenters
+import dev.cubentia.domain.recognition.freeface.FreeFaceCue
+import dev.cubentia.domain.recognition.freeface.FreeFaceProgress
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,10 +104,11 @@ class ExposureOffsetSourceTest {
                 rotationDegrees: Int,
                 viewWidth: Int,
                 viewHeight: Int,
-                savedCalibration: CalibrationCenters?,
-                torchLit: Boolean,
                 sensorTimestampNs: Long,
-            ): ContinuousFrame = ContinuousFrame(testSnapshot(testHandoff(emptyList())), emptyList(), analysed = true, cubeRegion = null)
+            ): ContinuousFrame {
+                val free = FreeOrderFrame(FreeFaceProgress(emptyList(), FreeFaceCue.TurnToShowEverySide(0)))
+                return ContinuousFrame(free, emptyList(), analysed = true, cubeRegion = null)
+            }
 
             override fun reset() = Unit
 

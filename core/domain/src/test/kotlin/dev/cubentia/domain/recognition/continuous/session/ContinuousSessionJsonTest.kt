@@ -4,18 +4,12 @@ import dev.cubentia.domain.cube.Color
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.recognition.StickerTruth
 import dev.cubentia.domain.recognition.TruthSource
-import dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
-import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
-import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
-import dev.cubentia.domain.recognition.continuous.FaceSlot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.SyntheticCubeStream
-import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -121,118 +115,116 @@ class ContinuousSessionJsonTest {
         }
     }
 
+    private val repo: File =
+        generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "Fixtures/continuous").isDirectory }
+
+    /**
+     * Story 10.42: the continuous mapper and its cue type are removed; the cue of a mapper-era snapshot line is plain
+     * data. Every cue the mapper could write still decodes, with its argument.
+     */
     @Test
-    fun `every cue round-trips`() {
+    fun `every cue of a mapper-era snapshot line decodes as plain data`() {
         val cues =
-            listOf(
-                ContinuousScanCue.BringIntoView,
-                ContinuousScanCue.TurnRemaining(3),
-                ContinuousScanCue.TiltAdjacent,
-                ContinuousScanCue.KeepTurningRealign,
-                ContinuousScanCue.TiltAwayLight,
-                ContinuousScanCue.TiltAwayLightRemaining(2),
-                ContinuousScanCue.ResolveConflict(Face.L),
-                ContinuousScanCue.LayerTwistDetected,
-                ContinuousScanCue.AllVerified,
-                ContinuousScanCue.TiltRemainingStickers(40),
+            mapOf(
+                """{"type":"BringIntoView","count":null,"face":null}""" to "BringIntoView",
+                """{"type":"TurnRemaining","count":3,"face":null}""" to "TurnRemaining(3)",
+                """{"type":"TiltAdjacent","count":null,"face":null}""" to "TiltAdjacent",
+                """{"type":"KeepTurningRealign","count":null,"face":null}""" to "KeepTurningRealign",
+                """{"type":"TiltAwayLight","count":null,"face":null}""" to "TiltAwayLight",
+                """{"type":"TiltAwayLightRemaining","count":2,"face":null}""" to "TiltAwayLightRemaining(2)",
+                """{"type":"ResolveConflict","count":null,"face":"L"}""" to "ResolveConflict(L)",
+                """{"type":"LayerTwistDetected","count":null,"face":null}""" to "LayerTwistDetected",
+                """{"type":"AllVerified","count":null,"face":null}""" to "AllVerified",
+                """{"type":"TiltRemainingStickers","count":40,"face":null}""" to "TiltRemainingStickers(40)",
             )
-        cues.forEach { assertEquals(it, SessionCue.of(it).toDomain()) }
-        assertEquals("ResolveConflict(L)", SessionCue.of(ContinuousScanCue.ResolveConflict(Face.L)).toString())
-        assertThrows(IllegalArgumentException::class.java) { SessionCue("Nope").toDomain() }
+        val net = ".".repeat(54)
+        cues.forEach { (cue, shown) ->
+            val line =
+                """{"frameIndex":1,"kind":"SCANNING","twistFrame":null,"net":"$net","state":null,"conflictedSlots":[],""" +
+                    """"trackedQuads":[],"globalAnchored":false,"cue":$cue,"committedCount":0,"mappedFacesCount":0,""" +
+                    """"invariantViolationCount":0,"pendingFragmentFaces":0}"""
+            val snapshot = ContinuousSessionJson.decodeSnapshot(line)
+            assertEquals(shown, snapshot.cue.toString())
+            // What was read is written back as it was.
+            assertEquals(line, ContinuousSessionJson.encodeSnapshot(snapshot))
+        }
+        assertEquals(Face.L, SessionCue("ResolveConflict", face = Face.L).face)
     }
 
+    /** Story 10.42: a twist snapshot of a mapper-era session, with conflicts and tracked quads, still reads field by field. */
     @Test
-    fun `scanning and twist snapshots round-trip`() {
-        val net = Face.entries.associateWith { face -> List(9) { if (it == 4) Color.home(face) else null } }
-        val scanning =
-            ContinuousScanSnapshot.Scanning(
-                frameIndex = 7,
-                net = net,
-                conflictedSlots = listOf(FaceSlot(Face.R, 3)),
-                trackedQuads = listOf(TrackedQuadOverlay(null, Face.F, quad), TrackedQuadOverlay(Face.U, Face.U, quad)),
-                globalAnchored = true,
-                cue = ContinuousScanCue.ResolveConflict(Face.R),
-                committedCount = 6,
-                mappedFacesCount = 2,
-                invariantViolationCount = 1,
-                pendingFragmentFaces = 1,
-            )
-        val twist =
-            ContinuousScanSnapshot.TwistDetected(
-                8,
-                5,
-                net,
-                emptyList(),
-                emptyList(),
-                false,
-                ContinuousScanCue.LayerTwistDetected,
-                6,
-                2,
-                0,
-                0,
-            )
-        listOf(scanning, twist).forEach { snapshot ->
-            val dto = ContinuousSessionJson.decodeSnapshot(ContinuousSessionJson.encodeSnapshot(SessionSnapshot.of(snapshot)))
-            assertEquals(snapshot, dto.toDomain())
+    fun `a mapper-era twist snapshot line with conflicts and tracked quads decodes`() {
+        val net = "....W........R........G........Y........O........B...."
+        val line =
+            """{"frameIndex":8,"kind":"TWIST_DETECTED","twistFrame":5,"net":"$net","state":null,"conflictedSlots":["R3"],""" +
+                """"trackedQuads":[{"face":null,"localFace":"F","quad":[1.5,2.25,10.0,2.0,10.125,11.0,0.1,3.5]},""" +
+                """{"face":"U","localFace":"U","quad":[1.5,2.25,10.0,2.0,10.125,11.0,0.1,3.5]}],"globalAnchored":true,""" +
+                """"cue":{"type":"LayerTwistDetected","count":null,"face":null},"committedCount":6,"mappedFacesCount":2,""" +
+                """"invariantViolationCount":1,"pendingFragmentFaces":1}"""
+        val snapshot = ContinuousSessionJson.decodeSnapshot(line)
+        assertEquals(SnapshotKind.TWIST_DETECTED, snapshot.kind)
+        assertEquals(5, snapshot.twistFrame)
+        assertEquals(listOf("R3"), snapshot.conflictedSlots)
+        assertEquals(listOf(null, Face.U), snapshot.trackedQuads.map { it.face })
+        assertEquals(listOf(Face.F, Face.U), snapshot.trackedQuads.map { it.localFace })
+        assertEquals(8, snapshot.trackedQuads[0].quad.size)
+        assertTrue(snapshot.globalAnchored)
+        assertEquals(
+            listOf(6, 2, 1, 1),
+            snapshot.let {
+                listOf(it.committedCount, it.mappedFacesCount, it.invariantViolationCount, it.pendingFragmentFaces)
+            },
+        )
+        Face.entries.forEach { face ->
+            assertEquals(List(9) { if (it == 4) Color.home(face) else null }, snapshot.netColors().getValue(face))
         }
-        assertEquals("R3", SessionSnapshot.of(scanning).conflictedSlots.single())
+        assertEquals(line, ContinuousSessionJson.encodeSnapshot(snapshot))
+        assertEquals(net, SessionSnapshot.netString(Face.entries.flatMap { snapshot.netColors().getValue(it) }))
         assertThrows(IllegalArgumentException::class.java) { SessionSnapshot.colorOf('x') }
     }
 
+    /**
+     * Story 10.42: the two mapper-era sessions kept as frozen files (their generator went with the mapper) still read
+     * whole: the manifest with the outcome it recorded, every frame, and every snapshot line as plain data, the last
+     * one of the complete session with its cube.
+     */
     @Test
-    fun `a complete snapshot keeps its cube state through the facelets string`() {
-        val mapper = ContinuousFaceletMapper()
-        val complete =
-            SyntheticCubeStream
-                .generateSequence(SyntheticCubeStream.buildScenarios()[0])
-                .map { mapper.processFrame(it.frameIndex, it.detections) }
-                .filterIsInstance<ContinuousScanSnapshot.Complete>()
-                .first()
-        val dto = SessionSnapshot.of(complete)
-        assertEquals(SnapshotKind.COMPLETE, dto.kind)
-        assertEquals(54, dto.state?.length)
-        assertEquals(complete, ContinuousSessionJson.decodeSnapshot(ContinuousSessionJson.encodeSnapshot(dto)).toDomain())
+    fun `the frozen mapper-era sessions still decode, with the outcome their manifest recorded`() {
+        val expected = mapOf("synthetic-complete-v1" to SessionOutcome.COMPLETE, "synthetic-partial-v1" to SessionOutcome.PARTIAL)
+        expected.forEach { (name, outcome) ->
+            val dir = File(repo, "Fixtures/continuous/$name")
+            val manifest = ContinuousSessionJson.readManifest(dir)
+            assertEquals(SessionReader.CONTINUOUS, manifest.reader, name)
+            assertEquals(outcome, manifest.outcome, name)
+            assertTrue(manifest.synthetic, name)
+            assertNotNull(manifest.goldenRevision, name)
+            val frames = ContinuousSessionJson.readFrames(dir)
+            assertEquals(manifest.frameCount, frames.size, name)
+            val snapshots = ContinuousSessionJson.readSnapshots(dir)
+            assertEquals(frames.count { !it.skipped }, snapshots.size, name)
+            snapshots.forEach { assertEquals(54, it.net.length, name) }
+            val last = snapshots.last()
+            if (outcome == SessionOutcome.COMPLETE) {
+                assertEquals(SnapshotKind.COMPLETE, last.kind)
+                assertEquals("AllVerified", last.cue.type)
+                assertEquals(54, last.state?.length)
+                assertEquals(last.state, last.net)
+            } else {
+                assertEquals(SnapshotKind.SCANNING, last.kind)
+                assertNull(last.state)
+            }
+            assertNull(ContinuousSessionJson.readDecodes(dir), name)
+        }
     }
 
+    /** Story 10.42: an outcome only the mapper could give (a layer turned mid-scan, or tracking lost) is read from the manifest. */
     @Test
-    fun `outcome is derived from the final export and the last snapshot`() {
-        val handoff = ContinuousScanHandoff(emptyMap())
-        val tracked =
-            ContinuousScanSnapshot.Scanning(
-                1,
-                emptyMap(),
-                emptyList(),
-                listOf(TrackedQuadOverlay(null, Face.F, quad)),
-                false,
-                ContinuousScanCue.TiltAdjacent,
-                0,
-                0,
-                0,
-                0,
-            )
-        val lost = tracked.copy(trackedQuads = emptyList())
-        assertEquals(SessionOutcome.PARTIAL, SessionOutcome.derive(ContinuousScanExport.Partial(handoff), tracked))
-        assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(ContinuousScanExport.Partial(handoff), lost))
-        assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(ContinuousScanExport.Partial(handoff), null))
-        assertEquals(SessionOutcome.FAILED, SessionOutcome.derive(ContinuousScanExport.TwistDetected(3, handoff), tracked))
-        // GH #497: a cap-stopped session is derived from its last snapshot alone.
-        assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(null as ContinuousScanSnapshot?))
-        assertEquals(SessionOutcome.LOST_TRACKING, SessionOutcome.derive(lost))
-        val twisted =
-            ContinuousScanSnapshot.TwistDetected(
-                2,
-                2,
-                emptyMap(),
-                emptyList(),
-                tracked.trackedQuads,
-                false,
-                ContinuousScanCue.TiltAdjacent,
-                0,
-                0,
-                0,
-                0,
-            )
-        assertEquals(SessionOutcome.FAILED, SessionOutcome.derive(twisted))
+    fun `a mapper-era outcome is read from the manifest, never derived`() {
+        listOf(SessionOutcome.FAILED, SessionOutcome.LOST_TRACKING).forEach { outcome ->
+            val text = ContinuousSessionJson.encodeManifest(manifest().copy(outcome = outcome))
+            assertTrue("\"outcome\": \"$outcome\"" in text, text)
+            assertEquals(outcome, ContinuousSessionJson.decodeManifest(text).outcome)
+        }
     }
 
     /** GH #498: recordings and fixtures made before the two fields read and re-encode unchanged. */

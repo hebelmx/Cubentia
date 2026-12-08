@@ -19,7 +19,7 @@ object FreeOrderSessionCheck {
     /** What [check] found for one session. */
     sealed interface Result {
         /**
-         * The session cannot be compared, for [reason]: it has no `decodes.jsonl` ([NO_DECODES]: a mapper session, or
+         * The session cannot be compared, for [reason]: it has no `decodes.jsonl` ([NO_DECODES]: a mapper-era session, or
          * one recorded before decodes were), the device's reader read frames the recording does not hold, or it read
          * frames on a clock the recording does not have. None of these is a difference.
          */

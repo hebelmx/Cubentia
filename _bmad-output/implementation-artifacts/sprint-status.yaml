@@ -168,7 +168,7 @@ development_status:
   10-39-free-order-face-scan-reader-in-core-domain: done
   10-40-quick-scan-screen-runs-on-the-free-order-reader-debug-build: review
   10-41-device-recordings-and-the-po-call-for-the-free-order-reader: review
-  10-42-release-uses-the-free-order-reader-the-continuous-mapper-is: backlog
+  10-42-release-uses-the-free-order-reader-the-continuous-mapper-is: review
   10-22-quick-scan-captures-promptly-once-the-cube-is-in-view: done
   10-23-a-shadow-sticker-reader-runs-beside-the-kotlin-reads: done
   epic-10-retrospective: optional
@@ -4449,7 +4449,7 @@ action_items:
     resolution: "2026-12-05, triage pass 3: deferred to GitHub #559; tracked there."
   - id: "issue-497-deferred-lattice-snap-device-scan"
     epic: 10
-    action: "No physical-device Quick Scan has run with the 2^-20 px peak snapping in FaceLatticeFitter; 35 refitted frames with a different face set and 61 unreproduced frames were not compared through the mapper (medium, unverified)"
+    action: "No physical-device Quick Scan has run with the 2^-20 px peak snapping in FaceLatticeFitter; 35 refitted frames with a different face set and 61 unreproduced frames were never compared through a reader: the continuous mapper they would have gone through was removed in Story 10.42 (2026-12-07), and the free-order reader now reads the fitted faces (medium, unverified)"
     owner: "Dev (Amelia)"
     status: open
     ref: "docs/evidence/10-34/image-replay-emulator.md"

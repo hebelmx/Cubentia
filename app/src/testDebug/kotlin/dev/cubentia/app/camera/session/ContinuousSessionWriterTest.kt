@@ -5,17 +5,10 @@ import dev.cubentia.app.camera.ContinuousSessionSetup
 import dev.cubentia.app.camera.ContinuousSessionTags
 import dev.cubentia.app.camera.StickerCenterDetection
 import dev.cubentia.app.camera.StickerCenterPeak
-import dev.cubentia.domain.cube.CubeState
-import dev.cubentia.domain.cube.Face
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
-import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
-import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.RgbColor
-import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFormat
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionFrame
 import dev.cubentia.domain.recognition.continuous.session.ContinuousSessionJson
@@ -32,8 +25,8 @@ import dev.cubentia.domain.recognition.continuous.session.readDecodes
 import dev.cubentia.domain.recognition.continuous.session.readFrames
 import dev.cubentia.domain.recognition.continuous.session.readLabels
 import dev.cubentia.domain.recognition.continuous.session.readManifest
-import dev.cubentia.domain.recognition.continuous.session.readSnapshots
 import dev.cubentia.domain.recognition.continuous.session.sessions
+import dev.cubentia.domain.recognition.freeface.FreeFaceDecode
 import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -67,23 +60,8 @@ class ContinuousSessionWriterTest {
     private val observation = QuadObservation(quad, List(9) { RgbColor(200.0, 30.0 + it, 40.0) }, List(9) { 0.9 }, 0.8, false, 0.95)
     private val detection = StickerCenterDetection(listOf(StickerCenterPeak(100.0, 50.0, 0.9f, 0.1, 0.2)), 480, 640, 7.5, 0.4, 32, 0)
 
-    private fun snapshot(
-        index: Int,
-        tracked: Boolean = true,
-    ) = ContinuousScanSnapshot.Scanning(
-        index,
-        Face.entries.associateWith { List(9) { null } },
-        emptyList(),
-        if (tracked) listOf(TrackedQuadOverlay(null, Face.F, quad)) else emptyList(),
-        false,
-        ContinuousScanCue.TurnRemaining(6),
-        0,
-        3,
-        0,
-        0,
-    )
-
-    private val partial = ContinuousScanExport.Partial(ContinuousScanHandoff(emptyMap()))
+    /** A decode that found too few faces: a `decodes.jsonl` line, no cube. */
+    private val few = FreeFaceStep(FreeFaceDecode.NotEnoughFaces(), accepted = null)
 
     /** A writer thread that starts only once [gate] opens: a slow writer, so the analyzer side fills every slot. */
     private fun gated(gate: CountDownLatch) =
@@ -98,12 +76,14 @@ class ContinuousSessionWriterTest {
         sizeCap: Long = ContinuousSessionFormat.SIZE_CAP_BYTES,
         imageEvery: Int = ContinuousSessionFormat.IMAGE_EVERY,
         threads: ThreadFactory = ThreadFactory { Thread(it) },
+        frameCap: Int = ContinuousSessionFormat.FRAME_CAP,
     ) = ContinuousSessionWriter(
         root = root,
         setup = setup,
         buildCommit = "c".repeat(40),
         litertVersion = "2.3.2",
         createdAt = "2026-11-26T12:00:00Z",
+        frameCap = frameCap,
         sizeCapBytes = sizeCap,
         imageEvery = imageEvery,
         threadFactory = threads,
@@ -111,19 +91,23 @@ class ContinuousSessionWriterTest {
 
     private val image = ByteArray(256 * 256 * 3).also { Random(7).nextBytes(it) }
 
-    /** One analyzer frame as the pipeline and ScanFrameSource drive the tap: buffer, onFrame, frameDone. */
+    /**
+     * One analyzer frame as the pipeline and ScanFrameSource drive the tap: buffer, onFrame, frameDone. The reader has
+     * seen [sidesSeen] sides by then (one by default: a scan under way), and [step] is the decode the frame triggered.
+     */
     private fun ContinuousSessionWriter.frame(
         index: Int,
         observations: List<QuadObservation> = listOf(observation),
         analyzerMs: Double = 10.0,
-        tracked: Boolean = true,
+        sidesSeen: Int = 1,
         detected: StickerCenterDetection = detection,
         crop: Int = 640,
         preview: SessionInputRegion? = null,
+        step: FreeFaceStep? = null,
     ) {
         val buffer = modelInputBuffer(index)
         buffer?.let { image.copyInto(it) }
-        onFrame(index, observations, snapshot(index, tracked), detected, buffer != null, preview = preview)
+        onFrame(index, observations, detected, buffer != null, preview, step, sidesSeen)
         frameDone(1_000_000_000L + index * 33_000_000L, (analyzerMs * 1_000_000).toLong(), 90, 640, 480, 0, 0, crop, 480)
     }
 
@@ -132,7 +116,7 @@ class ContinuousSessionWriterTest {
         frameDone(1_000_000_000L + index * 33_000_000L, 1_000_000L, 90, 640, 480, 0, 0, 640, 480)
     }
 
-    // ---- Story 10.40 part B: sessions of the free-order reader ----
+    // ---- Story 10.40 part B: what the session holds of the free-order reader ----
 
     private val repo: File =
         generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "Fixtures/continuous").isDirectory }
@@ -155,34 +139,10 @@ class ContinuousSessionWriterTest {
         }
     }
     private val acceptedAt by lazy { lenovo.indexOfFirst { it.step?.accepted != null } }
-    private val freeSetup = setup.copy(reader = SessionReader.FREE_ORDER)
-
-    private fun freeWriter(
-        frameCap: Int = ContinuousSessionFormat.FRAME_CAP,
-        sizeCap: Long = ContinuousSessionFormat.SIZE_CAP_BYTES,
-    ) = ContinuousSessionWriter(
-        root,
-        freeSetup,
-        "c".repeat(40),
-        "2.3.2",
-        "2026-11-26T12:00:00Z",
-        frameCap = frameCap,
-        sizeCapBytes = sizeCap,
-        imageEvery = 0,
-    )
 
     /** One frame of the free-order reader as the pipeline drives the tap, at a sensor time between whole milliseconds. */
     private fun ContinuousSessionWriter.free(fed: Fed) {
-        onFreeOrderFrame(
-            fed.frame.frameIndex,
-            fed.frame.observations.map { it.toDomain() },
-            detection,
-            false,
-            null,
-            null,
-            fed.step,
-            fed.sidesSeen,
-        )
+        onFrame(fed.frame.frameIndex, fed.frame.observations.map { it.toDomain() }, detection, false, null, fed.step, fed.sidesSeen)
         frameDone(fed.frame.timestampMs * 1_000_000L + 617_283L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
         awaitWritten()
     }
@@ -191,14 +151,13 @@ class ContinuousSessionWriterTest {
 
     @Test
     fun `an accepted free-order session names its reader, holds every decode and the accepted cube, and no snapshots`() {
-        val w = freeWriter()
-        assertTrue(w.freeOrder)
+        val w = writer(imageEvery = 0)
         // Three frames more than the scan needed: the recording goes on until the screen stops it.
         val fed = lenovo.take(acceptedAt + 4)
         fed.forEach { w.free(it) }
         val cube = checkNotNull(lenovo[acceptedAt].step?.accepted)
-        // The outcome is that of the decodes the session holds, whatever the engine exports.
-        val saved = w.save(partial, tags, null)
+        // The outcome is that of the decodes the session holds.
+        val saved = w.save(tags, null)
         assertEquals(SessionOutcome.COMPLETE, saved.outcome)
         assertTrue(saved.defectReasons.isEmpty())
         assertEquals(cube.toFacelets().colors, saved.net)
@@ -229,8 +188,7 @@ class ContinuousSessionWriterTest {
         val seen = lenovo.indexOfFirst { it.sidesSeen > 0 }
         assertTrue(seen in 0 until acceptedAt - 5)
         val fed = lenovo.take(acceptedAt - 1)
-        val complete = ContinuousScanExport.Complete(CubeState.SOLVED, CubeState.SOLVED.toFacelets(), ContinuousScanHandoff(emptyMap()))
-        // Stopped by the operator, by Reset, and by the frame cap; an engine that read on to a cube changes nothing.
+        // Stopped by the operator, by Reset, and by the frame cap; a reader that read on to a cube changes nothing.
         val stops =
             listOf<Pair<SessionStopReason, (ContinuousSessionWriter) -> Unit>>(
                 SessionStopReason.OPERATOR to { it.stop(SessionStopReason.OPERATOR) },
@@ -238,13 +196,14 @@ class ContinuousSessionWriterTest {
                 SessionStopReason.FRAME_CAP to {},
             )
         for ((reason, stop) in stops) {
-            val w = freeWriter(frameCap = if (reason == SessionStopReason.FRAME_CAP) fed.size else ContinuousSessionFormat.FRAME_CAP)
+            val cap = if (reason == SessionStopReason.FRAME_CAP) fed.size else ContinuousSessionFormat.FRAME_CAP
+            val w = writer(imageEvery = 0, frameCap = cap)
             fed.forEach { w.free(it) }
             stop(w)
-            // Frames after the stop are not recorded, nor their decodes.
+            // Frames after the stop are not recorded, nor their decodes: not even the one that accepts the cube.
             lenovo.drop(fed.size).forEach { w.free(it) }
             assertEquals(SessionOutcome.PARTIAL, w.writtenOutcome(), reason.name)
-            val saved = w.save(complete, tags, null)
+            val saved = w.save(tags, null)
             assertEquals(SessionOutcome.PARTIAL, saved.outcome, reason.name)
             assertEquals(List(54) { null }, saved.net, reason.name)
             val dir = File(saved.path)
@@ -263,14 +222,14 @@ class ContinuousSessionWriterTest {
 
     @Test
     fun `a free-order session in which no side was seen lost tracking, and a cap on the accepting frame keeps the cube`() {
-        val nothing = freeWriter()
+        val nothing = writer(imageEvery = 0)
         // Frames with no face read: no decode, no side.
         repeat(5) { i ->
-            nothing.onFreeOrderFrame(i, emptyList(), detection, false, null, null, null, 0)
+            nothing.onFrame(i, emptyList(), detection, false, null, null, 0)
             nothing.frameDone(1_000_000_000L + i * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
         }
         nothing.skipped(5)
-        val lost = nothing.save(partial, tags, null)
+        val lost = nothing.save(tags, null)
         assertEquals(SessionOutcome.LOST_TRACKING, lost.outcome)
         assertEquals(List(54) { null }, lost.net)
         val dir = File(lost.path)
@@ -280,10 +239,10 @@ class ContinuousSessionWriterTest {
         assertEquals(FreeOrderSessionCheck.Result.Compared(0, emptyList()), FreeOrderSessionCheck.check(dir))
         assertTrue(dir.deleteRecursively())
 
-        val capped = freeWriter(frameCap = acceptedAt + 1)
+        val capped = writer(imageEvery = 0, frameCap = acceptedAt + 1)
         lenovo.forEach { capped.free(it) }
         assertTrue(capped.capStopped)
-        val saved = capped.save(partial, tags, null)
+        val saved = capped.save(tags, null)
         assertEquals(SessionOutcome.COMPLETE, saved.outcome)
         assertEquals(checkNotNull(lenovo[acceptedAt].step?.accepted).toFacelets().colors, saved.net)
         assertEquals(SessionStopReason.FRAME_CAP, ContinuousSessionJson.readManifest(File(saved.path)).stopReason)
@@ -293,22 +252,21 @@ class ContinuousSessionWriterTest {
     fun `a size cap that drops the accepting frame leaves a free-order session without the cube`() {
         // The bytes of every frame before the accepting one, measured on a session that is thrown away.
         val before = lenovo.take(acceptedAt)
-        val measure = freeWriter()
+        val measure = writer(imageEvery = 0)
         before.forEach { measure.free(it) }
         val bytesBefore = measure.status.bytes
         assertTrue(bytesBefore > 0)
         assertTrue(measure.discard())
 
         // One byte of room past those frames: the accepting frame, with its decode line, does not fit and is dropped.
-        val w = freeWriter(sizeCap = bytesBefore + ContinuousSessionWriter.MANIFEST_RESERVE_BYTES + 1)
+        val w = writer(sizeCap = bytesBefore + ContinuousSessionWriter.MANIFEST_RESERVE_BYTES + 1, imageEvery = 0)
         lenovo.take(acceptedAt + 3).forEach { w.free(it) }
         assertNotNull(lenovo[acceptedAt].step?.accepted)
         assertTrue(w.capStopped)
         assertEquals(bytesBefore, w.status.bytes)
         // The reader accepted a cube the session does not hold: it is judged by what was written.
         assertEquals(SessionOutcome.PARTIAL, w.writtenOutcome())
-        val complete = ContinuousScanExport.Complete(CubeState.SOLVED, CubeState.SOLVED.toFacelets(), ContinuousScanHandoff(emptyMap()))
-        val saved = w.save(complete, tags, null)
+        val saved = w.save(tags, null)
         assertFalse(saved.outcome == SessionOutcome.COMPLETE)
         assertEquals(SessionOutcome.PARTIAL, saved.outcome)
         assertEquals(List(54) { null }, saved.net)
@@ -331,47 +289,28 @@ class ContinuousSessionWriterTest {
     }
 
     /**
-     * Story 10.40: the free-order reader's frames are written as the mapper's are (`frames.jsonl` keeps its format), and a
-     * mapper session is as it was before the reader was recorded: snapshots, no decodes, no reader in its manifest.
+     * Story 10.40: `frames.jsonl` keeps the format it had before the reader was recorded (Story 10.42: no frame interval
+     * is written, and no `snapshots.jsonl`), and frames with observations but no side seen are a scan that lost tracking.
      */
     @Test
-    fun `free-order frames are written as the mapper's are, and a mapper session records no reader and no decodes`() {
-        val mapper = writer()
-        assertFalse(mapper.freeOrder)
-        repeat(4) { i -> mapper.frame(i, observations = if (i == 1) emptyList() else listOf(observation)) }
-        mapper.skipped(4)
-        mapper.awaitWritten()
-        mapper.save(partial, tags, null)
-        val dir = File(root, setup.sessionId)
-        val mapperFrames = File(dir, ContinuousSessionFormat.FRAMES).readText()
-        assertEquals(4, ContinuousSessionJson.readSnapshots(dir).size)
-        assertFalse(File(dir, ContinuousSessionFormat.DECODES).exists())
-        assertNull(ContinuousSessionJson.readDecodes(dir))
-        assertFalse(File(dir, ContinuousSessionFormat.MANIFEST).readText().contains("reader"))
-        assertEquals(SessionReader.CONTINUOUS, ContinuousSessionJson.readManifest(dir).reader)
-        assertEquals(FreeOrderSessionCheck.Result.NotCheckable("no decodes.jsonl"), FreeOrderSessionCheck.check(dir))
-        assertTrue(dir.deleteRecursively())
-
-        val free = ContinuousSessionWriter(root, freeSetup, "c".repeat(40), "2.3.2", "2026-11-26T12:00:00Z")
-        repeat(4) { i ->
-            val buffer = free.modelInputBuffer(i)
-            buffer?.let { image.copyInto(it) }
-            free.onFreeOrderFrame(i, if (i == 1) emptyList() else listOf(observation), detection, buffer != null)
-            free.frameDone(1_000_000_000L + i * 33_000_000L, 10_000_000L, 90, 640, 480, 0, 0, 640, 480)
-        }
-        free.skipped(4)
-        free.awaitWritten()
-        assertNull(free.lastSnapshot)
-        val saved = free.save(partial, tags, null)
+    fun `frames are written in the frames format without a frame interval, and no side seen is lost tracking`() {
+        val w = writer()
+        repeat(4) { i -> w.frame(i, observations = if (i == 1) emptyList() else listOf(observation), sidesSeen = 0) }
+        w.skipped(4)
+        w.awaitWritten()
+        val saved = w.save(tags, null)
         assertEquals(SessionOutcome.LOST_TRACKING, saved.outcome)
         assertTrue(saved.defectReasons.isEmpty())
-        assertEquals(mapperFrames, File(dir, ContinuousSessionFormat.FRAMES).readText())
+        val dir = File(root, setup.sessionId)
         assertFalse(File(dir, ContinuousSessionFormat.SNAPSHOTS).exists())
         val m = ContinuousSessionJson.readManifest(dir)
         assertEquals(5, m.frameCount)
         assertEquals(3, m.framesWithObservations)
         assertEquals(2, m.imageFrames)
-        assertEquals(listOf(0, 3), ContinuousSessionJson.readFrames(dir).filter { it.image != null }.map { it.frameIndex })
+        val frames = ContinuousSessionJson.readFrames(dir)
+        assertEquals(List(5) { null }, frames.map { it.frameIntervalMs })
+        assertEquals(listOf(observation), frames[0].observations.map { it.toDomain() })
+        assertEquals(listOf(0, 3), frames.filter { it.image != null }.map { it.frameIndex })
     }
 
     @Test
@@ -380,7 +319,7 @@ class ContinuousSessionWriterTest {
         repeat(7) { i -> w.frame(i, observations = if (i == 1) emptyList() else listOf(observation)) }
         w.awaitWritten()
         assertTrue(File(w.tempDir, ContinuousSessionFormat.FRAMES).isFile, "frames stream into the temp dir")
-        val saved = w.save(partial, tags, null)
+        val saved = w.save(tags, null)
         assertEquals(SessionOutcome.PARTIAL, saved.outcome)
         assertTrue(saved.defectReasons.isEmpty())
         val dir = File(root, setup.sessionId)
@@ -440,7 +379,11 @@ class ContinuousSessionWriterTest {
             assertEquals(image[at + 1].toInt() and 0xff, rgb shr 8 and 0xff)
             assertEquals(image[at + 2].toInt() and 0xff, rgb and 0xff)
         }
-        assertEquals(7, ContinuousSessionJson.readSnapshots(dir).size)
+        // Every session is one of the free-order reader: its (here empty) decodes, and no mapper snapshots.
+        assertEquals(SessionReader.FREE_ORDER, m.reader)
+        assertEquals(FreeFaceScan.REVISION, m.readerRevision)
+        assertEquals(emptyList<SessionDecode>(), ContinuousSessionJson.readDecodes(dir))
+        assertFalse(File(dir, ContinuousSessionFormat.SNAPSHOTS).exists())
         assertEquals(listOf(dir), ContinuousSessionFormat.sessions(root))
     }
 
@@ -453,7 +396,7 @@ class ContinuousSessionWriterTest {
         w.skipped(4)
         w.frame(6)
         w.awaitWritten()
-        w.save(partial, tags, null)
+        w.save(tags, null)
         val dir = File(root, setup.sessionId)
         val frames = ContinuousSessionJson.readFrames(dir)
         assertEquals(listOf(region, null, null, region, null, null), frames.map { it.preview })
@@ -482,7 +425,7 @@ class ContinuousSessionWriterTest {
                 inputOriginY = 140,
             )
         w.frame(1, detected = roiDetection)
-        val saved = w.save(partial, tags, null)
+        val saved = w.save(tags, null)
         val dir = File(saved.path)
         val m = ContinuousSessionJson.readManifest(dir)
         assertEquals(480, m.geometry?.uprightWidth)
@@ -506,7 +449,7 @@ class ContinuousSessionWriterTest {
         }
         assertEquals(8, w.slotAllocations)
         assertEquals(ContinuousSessionFormat.QUEUE_FRAMES, w.slotAllocations)
-        val m = ContinuousSessionJson.readManifest(File(w.save(partial, tags, null).path))
+        val m = ContinuousSessionJson.readManifest(File(w.save(tags, null).path))
         assertEquals(600, m.frameCount + m.captureSkips)
         assertEquals(8, w.slotAllocations)
     }
@@ -524,7 +467,7 @@ class ContinuousSessionWriterTest {
         assertEquals(8, w.status.frames)
         assertEquals(8, w.slotAllocations)
         gate.countDown()
-        val saved = w.save(partial, tags, null)
+        val saved = w.save(tags, null)
         assertEquals(listOf("captureSkips=1"), saved.defectReasons)
         val m = ContinuousSessionJson.readManifest(File(saved.path))
         assertEquals(1, m.captureSkips)
@@ -543,7 +486,7 @@ class ContinuousSessionWriterTest {
         assertFalse(w.recording)
         assertEquals(SessionStopReason.FRAME_CAP, w.status.stopReason)
         assertEquals(null, w.modelInputBuffer(0))
-        val m = ContinuousSessionJson.readManifest(File(w.save(partial, tags, null).path))
+        val m = ContinuousSessionJson.readManifest(File(w.save(tags, null).path))
         assertEquals(600, m.frameCount)
         assertEquals(SessionStopReason.FRAME_CAP, m.stopReason)
         assertEquals(600, ContinuousSessionFormat.FRAME_CAP)
@@ -559,7 +502,7 @@ class ContinuousSessionWriterTest {
             w.frame(it)
             w.awaitWritten()
         }
-        val saved = w.save(partial, tags, null)
+        val saved = w.save(tags, null)
         val m = ContinuousSessionJson.readManifest(File(saved.path))
         assertEquals(SessionStopReason.SIZE_CAP, m.stopReason)
         assertEquals(1, m.frameCount)
@@ -577,7 +520,7 @@ class ContinuousSessionWriterTest {
         repeat(4) { w.frame(it) }
         assertEquals(4, w.status.frames)
         gate.countDown()
-        val m = ContinuousSessionJson.readManifest(File(w.save(partial, tags, null).path))
+        val m = ContinuousSessionJson.readManifest(File(w.save(tags, null).path))
         assertEquals(1, m.frameCount)
         assertEquals(3, m.captureSkips)
         assertEquals(m.frameCount + m.captureSkips, 4)
@@ -592,7 +535,7 @@ class ContinuousSessionWriterTest {
         // A directory already at the final name makes the rename step fail.
         w.finalDir.mkdirs()
         org.junit.jupiter.api.Assertions
-            .assertThrows(IllegalStateException::class.java) { w.save(partial, tags, null) }
+            .assertThrows(IllegalStateException::class.java) { w.save(tags, null) }
         assertTrue(w.tempDir.isDirectory)
         assertTrue(w.discard())
         assertFalse(w.tempDir.exists())
@@ -612,7 +555,7 @@ class ContinuousSessionWriterTest {
         w.frame(0)
         w.awaitWritten()
         w.finalDir.mkdirs()
-        assertThrows(IllegalStateException::class.java) { w.save(partial, tags, null) }
+        assertThrows(IllegalStateException::class.java) { w.save(tags, null) }
         assertTimeoutPreemptively(Duration.ofSeconds(20)) { assertTrue(w.discard()) }
         assertFalse(w.tempDir.exists())
     }
@@ -626,7 +569,7 @@ class ContinuousSessionWriterTest {
         val first = factory.create(setup) as ContinuousSessionWriter
         assertFalse(orphan.exists())
         assertTrue(kept.isDirectory)
-        first.onFrame(0, emptyList(), snapshot(0), detection, false)
+        first.onFrame(0, emptyList(), detection, false, null, null, 0)
         first.frameDone(1, 1, 90, 640, 480, 0, 0, 640, 480)
         first.awaitWritten()
         // A later session of the same process never sweeps a live one.
@@ -662,45 +605,32 @@ class ContinuousSessionWriterTest {
     fun `p50 more than 10 percent over the device baseline is defective, 10 percent or less is not, and none is null`() {
         val slow = writer()
         repeat(3) { slow.frame(it, analyzerMs = 11.5) }
-        val saved = slow.save(partial, tags, 10.0)
+        val saved = slow.save(tags, 10.0)
         assertEquals(listOf("capture p50 11.50 ms > 1.10 × baseline p50 10.00 ms"), saved.defectReasons)
         assertEquals(10.0, ContinuousSessionJson.readManifest(File(saved.path)).latencyBaselineP50Ms)
         File(saved.path).deleteRecursively()
         val ok = writer()
         repeat(3) { ok.frame(it, analyzerMs = 11.0) }
-        assertTrue(ok.save(partial, tags, 10.0).defectReasons.isEmpty())
+        assertTrue(ok.save(tags, 10.0).defectReasons.isEmpty())
         File(root, setup.sessionId).deleteRecursively()
         val noBaseline = writer()
         repeat(3) { noBaseline.frame(it, analyzerMs = 50.0) }
-        val unjudged = noBaseline.save(partial, tags, null)
+        val unjudged = noBaseline.save(tags, null)
         assertTrue(unjudged.defectReasons.isEmpty())
         assertNull(ContinuousSessionJson.readManifest(File(unjudged.path)).latencyBaselineP50Ms)
     }
 
     @Test
-    fun `outcome follows the export and the last snapshot, and the net is the labeller's pre-fill`() {
-        val lost = writer()
-        lost.frame(0, tracked = false)
-        assertEquals(SessionOutcome.LOST_TRACKING, lost.save(partial, tags, null).outcome)
-        File(root, setup.sessionId).deleteRecursively()
-        val failed = writer()
-        failed.frame(0)
-        val saved = failed.save(ContinuousScanExport.TwistDetected(0, ContinuousScanHandoff(emptyMap())), tags, null)
-        assertEquals(SessionOutcome.FAILED, saved.outcome)
-        assertEquals(54, saved.net.size)
-    }
-
-    @Test
-    fun `a skipped frame is a frames line without observations and without a snapshot line`() {
+    fun `a skipped frame is a frames line without observations and without a decode line`() {
         val w = writer(imageEvery = 0)
-        w.frame(0)
+        w.frame(0, step = few)
         w.skipped(1)
-        w.frame(2)
-        val dir = File(w.save(partial, tags, null).path)
+        w.frame(2, step = few)
+        val dir = File(w.save(tags, null).path)
         val frames = ContinuousSessionJson.readFrames(dir)
         assertEquals(listOf(false, true, false), frames.map { it.skipped })
         assertTrue(frames[1].observations.isEmpty())
-        assertEquals(listOf(0, 2), ContinuousSessionJson.readSnapshots(dir).map { it.frameIndex })
+        assertEquals(listOf(0, 2), ContinuousSessionJson.readDecodes(dir)?.map { it.frameIndex })
         assertEquals(3, ContinuousSessionJson.readManifest(dir).frameCount)
     }
 
@@ -713,7 +643,7 @@ class ContinuousSessionWriterTest {
         val other = StickerCenterDetection(emptyList(), 480, 600, 1.0, 0.4, 0, 8)
         w.frame(3, detected = other, crop = 600)
         w.frame(4, detected = other, crop = 600)
-        val m = ContinuousSessionJson.readManifest(File(w.save(partial, tags, null).path))
+        val m = ContinuousSessionJson.readManifest(File(w.save(tags, null).path))
         assertEquals(0.4, m.geometry?.letterboxScale)
         assertEquals(32, m.geometry?.padLeft)
         assertEquals(640, m.geometry?.cropRight)
@@ -762,9 +692,9 @@ class ContinuousSessionWriterTest {
         assertEquals("continuous-sessions", sessions.name)
         val factory = DebugContinuousSessionWriterFactory({ sessions }, "b".repeat(40), "2.3.2")
         val session = factory.create(setup)
-        session.onFrame(0, emptyList(), snapshot(0), detection, false)
+        session.onFrame(0, emptyList(), detection, false, null, few, 0)
         session.frameDone(1, 1, 90, 640, 480, 0, 0, 640, 480)
-        val saved = session.save(partial, tags, null)
+        val saved = session.save(tags, null)
         assertEquals(File(sessions, setup.sessionId).path, saved.path)
         assertEquals("b".repeat(40), ContinuousSessionJson.readManifest(File(saved.path)).buildCommit)
         assertNull(factory.baseline("TB128XU"))
@@ -781,7 +711,7 @@ class ContinuousSessionWriterTest {
         factory.writeLabels(saved, labels)
         assertEquals(labels, ContinuousSessionJson.readLabels(File(saved.path)))
         // labels.json sits beside the predictions, never inside them.
-        assertEquals(1, ContinuousSessionJson.readSnapshots(File(saved.path)).size)
+        assertEquals(1, ContinuousSessionJson.readDecodes(File(saved.path))?.size)
     }
 
     @Test
@@ -794,7 +724,7 @@ class ContinuousSessionWriterTest {
             w.awaitWritten()
         }
         assertFalse(w.status.recording)
-        val saved = w.save(partial, tags, null)
+        val saved = w.save(tags, null)
         val m = ContinuousSessionJson.readManifest(File(saved.path))
         assertTrue(m.defective)
         assertTrue(m.defectReasons.any { it.startsWith("WRITE_FAILED") }, m.defectReasons.toString())
@@ -811,7 +741,7 @@ class ContinuousSessionWriterTest {
         w.awaitWritten()
         assertFalse(w.status.recording)
         org.junit.jupiter.api.Assertions
-            .assertThrows(Exception::class.java) { w.save(partial, tags, null) }
+            .assertThrows(Exception::class.java) { w.save(tags, null) }
     }
 
     @Test

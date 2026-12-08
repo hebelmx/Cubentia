@@ -1,24 +1,16 @@
 package dev.cubentia.domain.recognition.continuous.session
 
 import dev.cubentia.domain.cube.Color
-import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.Facelets
-import dev.cubentia.domain.cube.Orientation
-import dev.cubentia.domain.cube.ValidationResult
 import dev.cubentia.domain.recognition.StickerTruth
 import dev.cubentia.domain.recognition.StickerTruthCheck
 import dev.cubentia.domain.recognition.StickerTruthDecision
 import dev.cubentia.domain.recognition.TruthSource
-import dev.cubentia.domain.recognition.continuous.ContinuousScanCue
-import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
-import dev.cubentia.domain.recognition.continuous.FaceSlot
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.RgbColor
-import dev.cubentia.domain.recognition.continuous.TrackedQuadOverlay
 import dev.cubentia.domain.recognition.freeface.FreeFaceDecode
 import dev.cubentia.domain.recognition.freeface.FreeFaceScan
 import dev.cubentia.domain.recognition.freeface.FreeFaceStep
@@ -29,24 +21,29 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /*
- * Story 10.34 (AD-9 Frames, amended SCP 2026-11-25): the one neutral, versioned format of a recorded continuous Quick
- * Scan session. The debug Quick Scan session recording writes it, state replay (evaluation source set) and the golden test read it. Only
- * neutral data is here: observations, snapshots, peaks and geometry; pixels stay in the session's `images/` PNGs, which
- * only the instrumented image replay reads.
+ * Story 10.34 (AD-9 Frames, amended SCP 2026-11-25): the one neutral, versioned format of a recorded Quick Scan session.
+ * The debug Quick Scan session recording writes it; the free-order replay (evaluation source set) and its tests read
+ * it. Only neutral data is here: observations, decodes, peaks and geometry; pixels stay in the session's `images/`
+ * PNGs, which only the instrumented image replay reads.
  *
  * A session directory holds `manifest.json` (written last), `frames.jsonl` (one [ContinuousSessionFrame] per line),
- * `snapshots.jsonl` (one [SessionSnapshot] per line, the mapper's prediction), optional `labels.json` (operator truth,
- * kept apart from predictions) and optional `images/frame-<idx>.png` model inputs.
+ * `decodes.jsonl` (one [SessionDecode] per line, what the free-order reader decoded; Story 10.40), optional
+ * `labels.json` (operator truth, kept apart from predictions) and optional `images/frame-<idx>.png` model inputs.
  *
- * Story 10.40: a session read by the free-order reader ([SessionReader.FREE_ORDER]) holds `decodes.jsonl` (one
- * [SessionDecode] per line, what the reader decoded) instead of `snapshots.jsonl`.
+ * Story 10.42: a session recorded while the continuous mapper read Quick Scan ([SessionReader.CONTINUOUS], removed with
+ * the mapper) holds `snapshots.jsonl` (one [SessionSnapshot] per line, the mapper's state) instead of
+ * `decodes.jsonl`. Its manifest, frames and snapshot lines still decode, as plain data; nothing replays it.
  */
 
 /** Which split a whole session directory (and everything derived from it) belongs to. */
 @Serializable
 enum class SessionPartition { TUNING, HELDOUT, UNASSIGNED }
 
-/** The session's derived outcome (never chosen by the operator), see [SessionOutcome.derive]. */
+/**
+ * The session's outcome, never chosen by the operator. A new session's is derived by [deriveFreeOrder]. A mapper-era
+ * session's is whatever its manifest says (Story 10.42: nothing derives it any more): `FAILED` was a layer turned
+ * during the scan, `LOST_TRACKING` a partial scan that tracked no face at its end.
+ */
 @Serializable
 enum class SessionOutcome {
     COMPLETE,
@@ -56,33 +53,10 @@ enum class SessionOutcome {
     ;
 
     companion object {
-        /** The outcome of a session known only by its [last] snapshot, as when a cap ended it (GH #497). */
-        fun derive(last: ContinuousScanSnapshot?): SessionOutcome =
-            when {
-                last is ContinuousScanSnapshot.Complete -> COMPLETE
-                last is ContinuousScanSnapshot.TwistDetected -> FAILED
-                last == null || last.trackedQuads.isEmpty() -> LOST_TRACKING
-                else -> PARTIAL
-            }
-
         /**
-         * `COMPLETE` for [ContinuousScanExport.Complete], `FAILED` for [ContinuousScanExport.TwistDetected],
-         * `LOST_TRACKING` for a partial export whose [last] snapshot tracks no quad (or no frame at all), else `PARTIAL`.
-         */
-        fun derive(
-            export: ContinuousScanExport,
-            last: ContinuousScanSnapshot?,
-        ): SessionOutcome =
-            when (export) {
-                is ContinuousScanExport.Complete -> COMPLETE
-                is ContinuousScanExport.TwistDetected -> FAILED
-                is ContinuousScanExport.Partial -> if (last == null || last.trackedQuads.isEmpty()) LOST_TRACKING else PARTIAL
-            }
-
-        /**
-         * Story 10.40: the outcome of a session read by the free-order reader, which has no snapshot: `COMPLETE` when
-         * the reader [accepted] a cube, `PARTIAL` when it stopped before that with at least one side seen
-         * ([sidesSeen]), else `LOST_TRACKING`. It is never `FAILED`.
+         * Story 10.40: the outcome of a session read by the free-order reader: `COMPLETE` when the reader [accepted] a
+         * cube, `PARTIAL` when it stopped before that with at least one side seen ([sidesSeen]), else `LOST_TRACKING`.
+         * It is never `FAILED`.
          */
         fun deriveFreeOrder(
             accepted: Boolean,
@@ -104,8 +78,9 @@ enum class SessionOutcome {
 enum class SessionStopReason { OPERATOR, COMPLETE, RESET, FRAME_CAP, SIZE_CAP }
 
 /**
- * Story 10.40: which reader read the session's frames: the continuous mapper, whose states are in `snapshots.jsonl`,
- * or the free-order face scan, whose decodes are in `decodes.jsonl`.
+ * Story 10.40: which reader read the session's frames: the free-order face scan, whose decodes are in `decodes.jsonl`,
+ * or the continuous mapper (removed in Story 10.42; only recordings made before that carry it), whose states are in
+ * `snapshots.jsonl`.
  */
 @Serializable
 enum class SessionReader {
@@ -211,7 +186,7 @@ data class ContinuousSessionManifest(
     val defective: Boolean = false,
     val defectReasons: List<String> = emptyList(),
     val bytes: Long = 0,
-    /** The full revision whose mapper produced `snapshots.jsonl`, set by `--refresh-golden`; null as recorded. */
+    /** Mapper-era sessions only: the full revision whose mapper produced `snapshots.jsonl` in a golden refresh; null as recorded. */
     val goldenRevision: String? = null,
     /**
      * GH #498: true only for a repository copy whose images were blanked outside each frame's [ContinuousSessionFrame.preview].
@@ -221,7 +196,8 @@ data class ContinuousSessionManifest(
     val imagesBlankedOutsidePreview: Boolean = false,
     /**
      * Story 10.40: the reader that read the frames. Not written for the continuous mapper, so a mapper session's
-     * manifest is as it was before the field, and a session recorded before it reads as a mapper session.
+     * manifest is as it was before the field, and a session recorded before it reads as a mapper session. Every session
+     * recorded from Story 10.42 on says [SessionReader.FREE_ORDER].
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val reader: SessionReader = SessionReader.CONTINUOUS,
@@ -296,8 +272,8 @@ data class SessionInputRegion(
 
 /**
  * One `frames.jsonl` line: what the analyzer saw on one frame. Frames without observations are kept. A [skipped] frame
- * is one the pipeline did not read (an invalid crop, or the detector unavailable): it has no observation, the mapper was
- * not called for it, so it has no `snapshots.jsonl` line, and replay neither feeds it to the mapper nor counts it as a gap.
+ * is one the pipeline did not read (an invalid crop, or the detector unavailable): it has no observation, the reader was
+ * not given it, and a replay neither feeds it to the reader nor counts it as a gap.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -311,7 +287,7 @@ data class ContinuousSessionFrame(
     /** `images/frame-<idx>.png` when this frame's model input was stored. */
     val image: String? = null,
     val skipped: Boolean = false,
-    /** Elapsed interval passed to the live mapper, if available. Older recordings use fixed frame rules. */
+    /** Mapper-era recordings: the elapsed interval passed to the live mapper, if any. The free-order reader does not use it. */
     val frameIntervalMs: Long? = null,
     /**
      * GH #498: the part of this frame's stored model input that the camera preview showed; null for a frame without an
@@ -322,45 +298,19 @@ data class ContinuousSessionFrame(
     val preview: SessionInputRegion? = null,
 )
 
-/** A [ContinuousScanCue]: [type] is the cue's class name, [count] or [face] its argument when it has one. */
+/**
+ * A cue of the removed continuous mapper, as a mapper-era `snapshots.jsonl` line holds it (Story 10.42: plain data,
+ * no cue type behind it): [type] is the cue's name (`BringIntoView`, `TurnRemaining`, `TiltAdjacent`,
+ * `KeepTurningRealign`, `TiltAwayLight`, `TiltAwayLightRemaining`, `ResolveConflict`, `LayerTwistDetected`,
+ * `AllVerified`, `TiltRemainingStickers`), [count] or [face] its argument when it has one.
+ */
 @Serializable
 data class SessionCue(
     val type: String,
     val count: Int? = null,
     val face: Face? = null,
 ) {
-    fun toDomain(): ContinuousScanCue =
-        when (type) {
-            "BringIntoView" -> ContinuousScanCue.BringIntoView
-            "TurnRemaining" -> ContinuousScanCue.TurnRemaining(checkNotNull(count))
-            "TiltAdjacent" -> ContinuousScanCue.TiltAdjacent
-            "KeepTurningRealign" -> ContinuousScanCue.KeepTurningRealign
-            "TiltAwayLight" -> ContinuousScanCue.TiltAwayLight
-            "TiltAwayLightRemaining" -> ContinuousScanCue.TiltAwayLightRemaining(checkNotNull(count))
-            "ResolveConflict" -> ContinuousScanCue.ResolveConflict(checkNotNull(face))
-            "LayerTwistDetected" -> ContinuousScanCue.LayerTwistDetected
-            "AllVerified" -> ContinuousScanCue.AllVerified
-            "TiltRemainingStickers" -> ContinuousScanCue.TiltRemainingStickers(checkNotNull(count))
-            else -> throw IllegalArgumentException("Unknown cue type $type")
-        }
-
     override fun toString(): String = type + (count?.let { "($it)" } ?: face?.let { "($it)" } ?: "")
-
-    companion object {
-        fun of(cue: ContinuousScanCue): SessionCue =
-            when (cue) {
-                ContinuousScanCue.BringIntoView -> SessionCue("BringIntoView")
-                is ContinuousScanCue.TurnRemaining -> SessionCue("TurnRemaining", count = cue.remainingSides)
-                ContinuousScanCue.TiltAdjacent -> SessionCue("TiltAdjacent")
-                ContinuousScanCue.KeepTurningRealign -> SessionCue("KeepTurningRealign")
-                ContinuousScanCue.TiltAwayLight -> SessionCue("TiltAwayLight")
-                is ContinuousScanCue.TiltAwayLightRemaining -> SessionCue("TiltAwayLightRemaining", count = cue.remainingSides)
-                is ContinuousScanCue.ResolveConflict -> SessionCue("ResolveConflict", face = cue.face)
-                ContinuousScanCue.LayerTwistDetected -> SessionCue("LayerTwistDetected")
-                ContinuousScanCue.AllVerified -> SessionCue("AllVerified")
-                is ContinuousScanCue.TiltRemainingStickers -> SessionCue("TiltRemainingStickers", count = cue.committedCount)
-            }
-    }
 }
 
 @Serializable
@@ -374,8 +324,10 @@ data class SessionTrackedQuad(
 enum class SnapshotKind { SCANNING, TWIST_DETECTED, COMPLETE }
 
 /**
- * One `snapshots.jsonl` line, a [ContinuousScanSnapshot]: [net] is 54 characters in URFDLB row-major order (`W Y G B R O`,
- * `.` = not committed), [state] the 54-character facelets of a complete snapshot's cube, [conflictedSlots] as `U4`-style slots.
+ * One `snapshots.jsonl` line of a mapper-era session: the removed continuous mapper's state after one frame, kept as
+ * plain data so those recordings still decode (Story 10.42). [net] is 54 characters in URFDLB row-major order
+ * (`W Y G B R O`, `.` = not committed), [state] the 54-character facelets of a complete snapshot's cube,
+ * [conflictedSlots] as `U4`-style slots. New sessions have no such file.
  */
 @Serializable
 data class SessionSnapshot(
@@ -399,89 +351,7 @@ data class SessionSnapshot(
             (0 until 9).map { colorOf(net[face.ordinal * 9 + it]) }
         }
 
-    fun toDomain(): ContinuousScanSnapshot {
-        val netMap = netColors()
-        val slots = conflictedSlots.map { FaceSlot(Face.valueOf(it.take(1)), it.drop(1).toInt()) }
-        val quads = trackedQuads.map { TrackedQuadOverlay(it.face, it.localFace, quadOf(it.quad)) }
-        val domainCue = cue.toDomain()
-        return when (kind) {
-            SnapshotKind.SCANNING -> {
-                ContinuousScanSnapshot.Scanning(
-                    frameIndex,
-                    netMap,
-                    slots,
-                    quads,
-                    globalAnchored,
-                    domainCue,
-                    committedCount,
-                    mappedFacesCount,
-                    invariantViolationCount,
-                    pendingFragmentFaces,
-                )
-            }
-
-            SnapshotKind.TWIST_DETECTED -> {
-                ContinuousScanSnapshot.TwistDetected(
-                    frameIndex,
-                    checkNotNull(twistFrame),
-                    netMap,
-                    slots,
-                    quads,
-                    globalAnchored,
-                    domainCue,
-                    committedCount,
-                    mappedFacesCount,
-                    invariantViolationCount,
-                    pendingFragmentFaces,
-                )
-            }
-
-            SnapshotKind.COMPLETE -> {
-                val facelets = Facelets(checkNotNull(state).map { checkNotNull(colorOf(it)) { "state has an unknown sticker" } })
-                val valid = CubeValidator.validate(facelets) as? ValidationResult.Valid ?: error("state is not a valid cube: $state")
-                ContinuousScanSnapshot.Complete(
-                    frameIndex,
-                    valid.state.reoriented(Orientation.HOME),
-                    netMap,
-                    slots,
-                    quads,
-                    domainCue,
-                    committedCount,
-                    mappedFacesCount,
-                    pendingFragmentFaces,
-                )
-            }
-        }
-    }
-
     companion object {
-        fun of(snapshot: ContinuousScanSnapshot): SessionSnapshot =
-            SessionSnapshot(
-                frameIndex = snapshot.frameIndex,
-                kind =
-                    when (snapshot) {
-                        is ContinuousScanSnapshot.Scanning -> SnapshotKind.SCANNING
-                        is ContinuousScanSnapshot.TwistDetected -> SnapshotKind.TWIST_DETECTED
-                        is ContinuousScanSnapshot.Complete -> SnapshotKind.COMPLETE
-                    },
-                twistFrame = (snapshot as? ContinuousScanSnapshot.TwistDetected)?.twistFrame,
-                net = netString(Face.entries.flatMap { snapshot.net[it] ?: List(9) { null } }),
-                state =
-                    (snapshot as? ContinuousScanSnapshot.Complete)
-                        ?.state
-                        ?.toFacelets()
-                        ?.colors
-                        ?.let(::netString),
-                conflictedSlots = snapshot.conflictedSlots.map { "${it.face}${it.cellIndex}" },
-                trackedQuads = snapshot.trackedQuads.map { SessionTrackedQuad(it.face, it.localFace, flat(it.quad)) },
-                globalAnchored = snapshot.globalAnchored,
-                cue = SessionCue.of(snapshot.cue),
-                committedCount = snapshot.committedCount,
-                mappedFacesCount = snapshot.mappedFacesCount,
-                invariantViolationCount = snapshot.invariantViolationCount,
-                pendingFragmentFaces = snapshot.pendingFragmentFaces,
-            )
-
         /** 54 (or any number of) stickers as characters; `.` = null. */
         fun netString(colors: List<Color?>): String = colors.joinToString("") { it?.let(::charOf)?.toString() ?: "." }
 
@@ -617,9 +487,11 @@ object ContinuousSessionFormat {
     const val SCHEMA_VERSION = 1
     const val MANIFEST = "manifest.json"
     const val FRAMES = "frames.jsonl"
+
+    /** The removed continuous mapper's states, in mapper-era sessions only (Story 10.42). */
     const val SNAPSHOTS = "snapshots.jsonl"
 
-    /** Story 10.40: the free-order reader's decodes; a mapper session has no such file. */
+    /** Story 10.40: the free-order reader's decodes; a mapper-era session has no such file. */
     const val DECODES = "decodes.jsonl"
     const val LABELS = "labels.json"
     const val IMAGES = "images"

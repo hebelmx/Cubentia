@@ -60,7 +60,6 @@ import dev.cubentia.domain.recognition.ScanReview
 import dev.cubentia.domain.recognition.StickerClassifier
 import dev.cubentia.domain.recognition.continuous.ContinuousScanExport
 import dev.cubentia.domain.recognition.continuous.ContinuousScanHandoff
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
@@ -156,7 +155,7 @@ class GuidedScanActivity : ComponentActivity() {
             scan.engineFactory = continuousFactory.orElse(null)?.takeIf { featureFlags.isEnabled(FeatureFlag.QUICK_SCAN) }
             scan.engine = scan.engineFactory?.create()
             // Story 10.40: the screen opens in the engine's mode, before its first frame.
-            scan.continuous = scan.newContinuousFlow()
+            scan.continuous = ContinuousQuickScanFlow()
             scan.quickStartedAt = ScanDiagnostics.startRun()
             // Story 10.34: one session per Quick Scan screen, kept by the view model across a rotation (debug only).
             if (scan.engine != null && scan.session == null) scan.session = sessionFactory.orElse(null)?.create(scan)
@@ -181,11 +180,7 @@ class GuidedScanActivity : ComponentActivity() {
                 // the calibration screen takes the latest one here.
                 val load = if (scan.calibrationMode) calibrationRepository.load() else calibrationRepository.loadTorchless()
                 scan.saved = (load as? CalibrationLoad.Loaded)?.calibration
-                // The continuous live fallback takes the latest too: its own rule matches the tag to the lit torch.
-                // Story 10.40: the free-order reader names colours from the scan itself, so nothing is loaded for it.
-                if (scan.quickScanMode && scan.engine?.freeOrder != true) {
-                    scan.liveSaved = (calibrationRepository.load() as? CalibrationLoad.Loaded)?.calibration
-                }
+                // Story 10.40: Quick Scan's reader names colours from the scan itself, so it reads no calibration.
                 // A saved calibration always wins; otherwise a Quick Check may use the run's start-scan colors (GH #172).
                 if (scan.saved == null) scan.runScan = RunScanColorsExtra.get(intent)
                 val faces = intent.getStringArrayExtra(QuickCheckContract.EXTRA_FACES)
@@ -232,15 +227,12 @@ class GuidedScanActivity : ComponentActivity() {
                 // the last capture's freeze (GH #556).
                 onEnterColors = {
                     if (cameraFailedLive()) {
-                        // GH #556: the live scan's faces are only in the engine, so the card exports them first.
-                        scan.exportContinuous { exported ->
-                            scan.editorOutcome = ScanOutcome.FellBackToEditor(scan.continuous.fallback(exported.handoff))
-                        }
+                        // Story 10.40: Quick Scan never seeds the Editor (the Editor opens empty); the export only waits
+                        // for the analyzer, as every other leave of the live scan does.
+                        scan.exportContinuous { scan.editorOutcome = ScanOutcome.FellBackToEditor(null) }
                     } else if (phase is GuidedScanPhase.QuickScan) {
                         if (scan.session?.onLeaving(QuickScanLeave.ENTER_COLORS) != true) {
-                            scan.exportContinuous { exported ->
-                                scan.editorOutcome = ScanOutcome.FellBackToEditor(scan.continuous.fallback(exported.handoff))
-                            }
+                            scan.exportContinuous { scan.editorOutcome = ScanOutcome.FellBackToEditor(null) }
                         }
                     } else if (!scan.saving && !scan.resultHeld) {
                         finishWith(fallBackToEditor())
@@ -285,7 +277,6 @@ class GuidedScanActivity : ComponentActivity() {
                 onReset = {
                     if (phase != GuidedScanPhase.Unavailable && scan.session?.onReset() != true) scan.resetContinuous()
                 },
-                onReviewAndCorrect = { if (scan.session?.onLeaving(QuickScanLeave.REVIEW_AND_CORRECT) != true) scan.reviewAndCorrect() },
                 // Story 10.32: Quick Scan's torch choice survives a Reset and a rotation; hand-over and background turn it off.
                 // Story 10.21: locked in calibration from the first kept swatch until it is saved or left.
                 onToggleTorch = { if (!GuidedScanFlow.torchLocked(phase)) scan.torchOn = !scan.torchOn },
@@ -337,12 +328,8 @@ class GuidedScanActivity : ComponentActivity() {
                             // GH #556: the camera failed under a calibration opened from a review.
                             calibrationFrom != null -> phase = calibrationFrom
 
-                            // Back from Quick Scan's hand-over returns to Quick Scan with the map intact (Stories 10.17, 10.32).
+                            // Back from Quick Scan's hand-over returns to the live Quick Scan (Stories 10.17, 10.32).
                             viewfinder?.handOver == true -> scan.backOutOfHandOver()
-
-                            // Story 10.32: an early review's Back is the review screen's own; this covers the moment
-                            // before that screen is composed, so Back never ends the scan from an early review.
-                            (phase as? GuidedScanPhase.Review)?.early == true -> scan.backOutOfEarlyReview()
 
                             else -> closeOrConfirm()
                         }
@@ -432,7 +419,6 @@ class GuidedScanActivity : ComponentActivity() {
                                 },
                             onAccept = { finishWith(ScanOutcome.Accepted(it, scan.runScanColorsToReturn())) },
                             // GH #321: Close with no change keeps the scan for the Editor; Discard (after a change) cancels.
-                            // An early review (Story 10.32) always asks on Close, so it only ever reaches onDiscard.
                             onClose = { finishWith(fallBackToEditor()) },
                             onDiscard = { finishWith(ScanOutcome.Cancelled) },
                             enterColorsAsks = !seedsEditor,
@@ -450,8 +436,6 @@ class GuidedScanActivity : ComponentActivity() {
                                 scan.coachMarkPending = false
                                 lifecycleScope.launch(Dispatchers.IO) { ScanCoachMarkRecord.markSeen(applicationContext) }
                             },
-                            // Story 10.32: Back from an early review returns to the live scan; Close there always asks.
-                            onBack = if (reviewPhase.early) scan::backOutOfEarlyReview else null,
                         )
                     } else {
                         GuidedScanScreen(
@@ -545,11 +529,10 @@ class GuidedScanActivity : ComponentActivity() {
     }
 
     /**
-     * Close, and system Back when no retake, hand-over, calibration or early review handles it first: asks "Discard this
-     * scan?" when it would drop at least one side Quick Scan mapped, or one face it kept or read in its hand-over (Story
-     * 10.17), and "Discard the faces you captured?" when it would drop a face of a plain Guided 6-face viewfinder
-     * (GH #325); otherwise the scan ends Cancelled at once. An early review (Story 10.32, *Review and Correct*) never
-     * comes here: its Back returns to the live scan, and its *Close* asks in the review screen itself.
+     * Close, and system Back when no retake, hand-over or calibration handles it first: asks "Discard this scan?" when it
+     * would drop at least one side Quick Scan has seen, or one face read in its hand-over (Story 10.17), and "Discard the
+     * faces you captured?" when it would drop a face of a plain Guided 6-face viewfinder (GH #325); otherwise the scan
+     * ends Cancelled at once.
      */
     private fun closeOrConfirm() {
         // GH #501: the finished scan is held behind the last capture's freeze: ignore Close, the review is about to show.
@@ -572,8 +555,8 @@ class GuidedScanActivity : ComponentActivity() {
                     scan.continuous.confirmClose
                 }
 
-                // The hand-over viewfinder: when it would drop the map Back returns to (one or more mapped sides, as on
-                // the continuous screen), a face Quick Scan kept or a face captured here.
+                // The hand-over viewfinder: when it would drop the scan Back returns to (one or more sides seen, as on
+                // the continuous screen), a face handed over or a face captured here.
                 current is GuidedScanPhase.Viewfinder && current.handOver -> {
                     scan.continuous.confirmClose || scan.handoff?.faces?.isNotEmpty() == true || current.captured.isNotEmpty()
                 }
@@ -610,8 +593,7 @@ class GuidedScanActivity : ComponentActivity() {
                 } else {
                     handoverReview(kept, current.captured, scan.saved).review.stickers
                 }
-            val own = kept.faces.keys + current.captured.map { it.face }
-            return ScanOutcome.FellBackToEditor(handOverStickers(scanned, own, scan.handOverFallback))
+            return ScanOutcome.FellBackToEditor(scanned)
         }
         return ScanOutcome.FellBackToEditor(GuidedScanFlow.fallbackStickers(current, scan.saved))
     }
@@ -650,7 +632,6 @@ class GuidedScanActivity : ComponentActivity() {
                 scan.guidedFacesAsked,
                 review?.changedStickers ?: 0,
                 outcome,
-                earlyReview = review?.early == true,
             )
         }
         val (code, data) = ScanFlowContract.encode(capture)
@@ -679,9 +660,6 @@ class GuidedScanActivity : ComponentActivity() {
 
     /** The continuous engine the camera feeds, and when it analyses; again after a session swaps engines (Story 10.34). */
     private fun bindContinuous() {
-        // Story 10.37 E9: only the persisted calibration (never the run's start-scan colours), read per frame: the latest
-        // one, torch-on included.
-        frameSource.savedCalibration { scan.liveSaved }
         frameSource.continuousMode(scan.engine.takeIf { phase == GuidedScanPhase.Continuous }) {
             phase == GuidedScanPhase.Continuous && !scan.analysisHeld && !scan.busy && !scan.confirmDiscard &&
                 // captureEnded first: the session publishes the hold before it clears the ended capture (GH #497).
@@ -714,13 +692,9 @@ class GuidedScanActivity : ComponentActivity() {
                 return
             }
             val continuous = frame.continuous ?: return
-            // Story 10.34: the baseline run times its whole 30 s, so neither a twist nor a completion holds its analysis.
-            scan.analysisHeld = scan.session?.locksActions != true &&
-                // Story 10.40: so does a cube the free-order reader accepted.
-                (
-                    continuous.snapshot.twistDetected || continuous.snapshot is ContinuousScanSnapshot.Complete ||
-                        continuous.free?.accepted != null
-                )
+            // Story 10.34: the baseline run times its whole 30 s, so a completion does not hold its analysis.
+            // Story 10.40: otherwise a cube the reader accepted does.
+            scan.analysisHeld = scan.session?.locksActions != true && continuous.free.accepted != null
             val flash = frameSource.hasFlashUnit()
             ContextCompat.getMainExecutor(this).execute {
                 if (phase == GuidedScanPhase.Continuous && scan.revision == revision && !isFinishing) {
@@ -935,8 +909,6 @@ internal class GuidedScanViewModel :
      */
     @Volatile var saved: CalibrationCenters? = null
 
-    /** The latest saved calibration, torch-on included; read only by the continuous Quick Scan's live fallback. */
-    @Volatile var liveSaved: CalibrationCenters? = null
     var calibrationLoaded by mutableStateOf(false)
     var quickResult by mutableStateOf<dev.cubentia.domain.recognition.PhysicalObservation.Partial?>(null)
     var calibrationMode = false
@@ -971,9 +943,6 @@ internal class GuidedScanViewModel :
 
     var continuous by mutableStateOf(ContinuousQuickScanFlow())
 
-    /** A new scan's screen state: a free-order one (Story 10.40) when [engine] runs the free-order reader. */
-    fun newContinuousFlow() = ContinuousQuickScanFlow(freeOrder = engine?.freeOrder == true)
-
     val pulses = Channel<ContinuousQuickScanFlow.Pulse>(Channel.UNLIMITED)
 
     @Volatile var revision = 0L
@@ -984,12 +953,6 @@ internal class GuidedScanViewModel :
 
     @Volatile var handoff: ContinuousScanHandoff? = null
 
-    /**
-     * GH #499: what Quick Scan had read when the hand-over began, as the live screen's *Enter colors instead* would have
-     * seeded the Editor; it fills the faces the hand-over neither kept nor captured. Main thread only.
-     */
-    var handOverFallback: List<dev.cubentia.domain.cube.Color?>? = null
-
     @Volatile private var handoverController: GuidedScanController? = null
 
     fun resetContinuous() {
@@ -997,7 +960,7 @@ internal class GuidedScanViewModel :
         busy = true
         revision++
         val token = revision
-        continuous = newContinuousFlow()
+        continuous = ContinuousQuickScanFlow()
         // After busy: a frame the analyzer starts from here on is held.
         onMapReset?.invoke()
         viewModelScope.launch {
@@ -1040,41 +1003,6 @@ internal class GuidedScanViewModel :
         }
     }
 
-    /**
-     * Main thread: *Review and Correct* (Story 10.32, Q8). Scan Review opens on a fresh export, with the torch off:
-     * confirmed stickers as read, unread and conflicted ones blank, the shown snapshot's conflicted stickers first to
-     * check. An export that is already complete opens the completed scan's review instead. The engine, the shown
-     * [continuous] state and a latched twist are not touched, so [backOutOfEarlyReview] finds the scan as it was. The one
-     * exception is a calibration saved from this review ([saveCalibration]), which restarts the scan with an empty map.
-     */
-    fun reviewAndCorrect() {
-        // GH #390: never from the detector-unavailable card (a tap left over from the live scan it replaced).
-        if (phase != GuidedScanPhase.Continuous || !continuous.reviewAndCorrectOffered()) return
-        exportContinuous { exported ->
-            torchOn = false
-            val handoff = exported.handoff
-            val early = exported !is ContinuousScanExport.Complete
-            val review = if (early) ScanReview.from(handoff, continuous.conflictedReviewIndices) else ScanReview.from(handoff)
-            publish(GuidedScanPhase.Review(review, calibration = reviewCalibration(handoff), early = early))
-        }
-    }
-
-    /**
-     * Main thread: Back from an early review (Story 10.32, Q8): the live continuous scan again, with its camera-built
-     * map, count and any latched twist as they were, and the torch off. Nothing done in the review is kept: its colours
-     * and retakes go with it (a held or frozen capture and a running retake included). A calibration saved from the
-     * review never comes back here: [saveCalibration] restarts the scan, and the early review's corrections go too
-     * (GH #499).
-     */
-    fun backOutOfEarlyReview() {
-        if ((phase as? GuidedScanPhase.Review)?.early != true) return
-        held = null
-        frozen = null
-        torchOn = false
-        phase = quickScanPhase()
-        analyzerExecutor.execute { retake = null }
-    }
-
     /** The calibration a review of [handoff] is read with: its own six centres when valid, else [saved] (torch-less). */
     private fun reviewCalibration(handoff: ContinuousScanHandoff): CalibrationCenters? =
         handoff.calibration?.takeIf(dev.cubentia.domain.recognition.StickerClassifier::isValid) ?: saved
@@ -1091,19 +1019,16 @@ internal class GuidedScanViewModel :
         if (phase !is GuidedScanPhase.QuickScan) return
         exportContinuous { exported ->
             torchOn = false
-            val kept = continuous.keptForGuided(exported.handoff)
-            val steps = GuidedScanPlan.steps.filter { it.face !in kept.faces }
-            if (steps.isEmpty()) {
-                publish(GuidedScanPhase.Review(ScanReview.from(kept), calibration = reviewCalibration(kept)))
-            } else {
-                // The kept faces are known to the hand-over, and its first automatic capture waits (Story 10.17's guards).
-                val guided = GuidedScanController.handOver(steps, kept)
-                guidedFacesAsked = steps.size
-                handoverController = guided
-                handOverFallback = continuous.fallback(exported.handoff)
-                handoff = kept
-                phase = GuidedScanFlow.phaseOf(guided).copy(handOver = true, keptColors = kept.faces.mapValues { it.value.colors })
-            }
+            // Story 10.40: Guided is asked for all six faces, whatever Quick Scan read: the reader places no face before
+            // it accepts the cube, so nothing is kept.
+            val kept = ContinuousScanHandoff(emptyMap(), globalAnchored = false)
+            val steps = GuidedScanPlan.steps
+            // The hand-over's first automatic capture waits (Story 10.17's guards).
+            val guided = GuidedScanController.handOver(steps, kept)
+            guidedFacesAsked = steps.size
+            handoverController = guided
+            handoff = kept
+            phase = GuidedScanFlow.phaseOf(guided).copy(handOver = true, keptColors = emptyMap())
         }
     }
 
@@ -1141,8 +1066,8 @@ internal class GuidedScanViewModel :
         }
 
     /**
-     * Quick Scan's own phase, for opening it and for every return to it (a camera grant, Back from the hand-over or from
-     * an early review, a calibration saved from a review): the camera-unavailable card with no engine, the
+     * Quick Scan's own phase, for opening it and for every return to it (a camera grant, Back from the hand-over, a
+     * calibration saved from a review): the camera-unavailable card with no engine, the
      * detector-unavailable card once the engine reports it (GH #390; nothing in this screen retries the detector), else
      * the live scan.
      */
@@ -1220,27 +1145,25 @@ internal class GuidedScanViewModel :
         viewModelScope.launch {
             try {
                 if (update(centers) == CalibrationWrite.Saved) {
-                    // GH #501, PO decision 2026-12-03: stored as measured. The live fallback takes it whatever its tag; after
-                    // a torch-on save every run but the calibration screen keeps classifying with its torch-less one.
-                    liveSaved = centers
+                    // GH #501, PO decision 2026-12-03: stored as measured. After a torch-on save every run but the
+                    // calibration screen keeps classifying with its torch-less one.
                     saved = if (calibrationMode) centers else GuidedScanFlow.torchlessCalibration(centers) ?: saved
                     if (calibration.fromReview == null) {
                         calibrationFinished = true
                     } else {
-                        // Saved from a review: the scan restarts (Quick Scan with an empty map), keeping a completed review's
-                        // corrections. GH #499: an early review's own go with it; those kept before it stay.
-                        if (!calibration.fromReview.early) corrections = calibration.fromReview.corrections
+                        // Saved from a review: the scan restarts (Quick Scan with nothing seen), keeping the review's
+                        // corrections.
+                        corrections = calibration.fromReview.corrections
                         // The controller first: the analyzer reads the hand-off, then the controller.
                         handoverController = null
                         handoff = null
-                        handOverFallback = null
                         guidedFacesAsked = 0
                         withContext(analyzerExecutor.asCoroutineDispatcher()) {
                             controller = newController()
                             engine?.reset()
                         }
                         if (quickScanMode) {
-                            continuous = newContinuousFlow()
+                            continuous = ContinuousQuickScanFlow()
                             analysisHeld = false
                             torchOn = false
                         }
@@ -1341,7 +1264,6 @@ internal class GuidedScanViewModel :
         // The controller first: the analyzer reads the hand-off, then the controller.
         handoverController = null
         handoff = null
-        handOverFallback = null
         guidedFacesAsked = 0
         torchOn = false
         phase = quickScanPhase()
@@ -1371,8 +1293,6 @@ internal class GuidedScanViewModel :
 
     override val modelIdentity: ContinuousModelIdentity? get() = engineFactory?.modelIdentity
 
-    override val freeOrderReader: Boolean get() = engine?.freeOrder == true
-
     /** The engine, shown scan and completion hold set aside while a baseline run's fresh engine analyses. */
     private var keptEngine: ContinuousScanEngine? = null
     private var keptFlow: ContinuousQuickScanFlow? = null
@@ -1389,7 +1309,7 @@ internal class GuidedScanViewModel :
         busy = true
         revision++
         val token = revision
-        continuous = newContinuousFlow()
+        continuous = ContinuousQuickScanFlow()
         onMapReset?.invoke()
         viewModelScope.launch {
             withContext(analyzerExecutor.asCoroutineDispatcher()) {
@@ -1420,7 +1340,7 @@ internal class GuidedScanViewModel :
         revision++
         val token = revision
         keptFlow = continuous
-        continuous = newContinuousFlow()
+        continuous = ContinuousQuickScanFlow()
         viewModelScope.launch {
             withContext(analyzerExecutor.asCoroutineDispatcher()) {
                 keptEngine = engine

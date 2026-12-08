@@ -221,8 +221,9 @@ class FreeFaceParityTest {
         const val MANY_DECODES = 1000
 
         /**
-         * Sessions of the 75 in the repository that the scan accepts within the recording: 33 of the 44 device recordings
-         * of the mapper era (no generated one) and 14 of the 19 recorded with the free-order reader on 2026-12-07.
+         * Sessions of the 93 in the file that the scan accepts within the recording: 33 of the 44 device recordings of the
+         * mapper era, neither of the two generated sessions, and 38 of the 47 recorded with the free-order reader on
+         * 2026-12-07 (14 of 19 in the first folder, 24 of 28 in the re-record).
          */
         const val ACCEPTED_SESSIONS = 71
 

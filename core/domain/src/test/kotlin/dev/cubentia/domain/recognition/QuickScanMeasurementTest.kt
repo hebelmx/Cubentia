@@ -49,7 +49,9 @@ class QuickScanMeasurementTest {
 
     /**
      * GH #498: the parser side of the shared fixture of debug `quickScan timing run` lines: a full run, then a run of one
-     * skipped frame. `ScanDiagnosticsTimingLineTest` (`:app`) pins that the app emits exactly these lines.
+     * skipped frame, each in two shapes. Lines 1-2 are the shape logged before Story 10.42 (a timed `mapMs`, no decode
+     * fields), which older logs have; lines 3-4 (with `decodes=`) are what the app logs now, and
+     * `ScanDiagnosticsTimingLineTest` (`:app`) pins that the app emits exactly those.
      */
     private val timingLines: List<String> =
         generateSequence(File("").absoluteFile) { it.parentFile }
@@ -98,6 +100,29 @@ class QuickScanMeasurementTest {
         assertEquals(null, t.sampleMs)
         assertEquals(null, t.mapMs)
         assertEquals(QuickScanMeasurement.Percentiles(0.0, 0.0, 0.0), t.analyzerMs)
+    }
+
+    /**
+     * Story 10.42: every fixture line the app emits now (those with `decodes=`) parses when a run line follows, with no
+     * mapper stage. The parser reads past the decode fields: [QuickScanMeasurement.RunTiming] does not carry them.
+     */
+    @Test
+    fun `every fixture line the app now emits attaches to its run with no mapper stage`() {
+        val emitted = timingLines.filter { " decodes=" in it }
+        assertEquals(2, emitted.size)
+        val timings = emitted.map { QuickScanMeasurement.measure(sequenceOf(it, runLine)).runTimings.single() }
+        timings.forEach { assertEquals(null, it.mapMs) }
+        val (full, skipped) = timings
+        assertEquals(11, full.frames)
+        assertEquals(10, full.read)
+        assertEquals(11.0, full.fps)
+        assertEquals(QuickScanMeasurement.Percentiles(15.0, 19.0, 20.0), full.detectorMs)
+        assertEquals(QuickScanMeasurement.Percentiles(1.0, 1.8, 2.0), full.sampleMs)
+        assertEquals(QuickScanMeasurement.Percentiles(25.0, 29.0, 30.0), full.analyzerMs)
+        assertEquals(1, skipped.frames)
+        assertEquals(0, skipped.read)
+        assertEquals(null, skipped.detectorMs)
+        assertEquals(QuickScanMeasurement.Percentiles(0.0, 0.0, 0.0), skipped.analyzerMs)
     }
 
     /**

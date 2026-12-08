@@ -107,11 +107,14 @@ adb pull /sdcard/Android/data/com.exxerpro.cubentia/files/Fixtures/corner Fixtur
 ### Continuous Quick Scan sessions (Story 10.34)
 
 `continuous/<sessionId>/` holds operator-curated sessions recorded from the debug build's Solve-tab Quick Scan (its Rec
-control): a manifest written last, one neutral observation line per frame and one mapper snapshot line per read frame,
-optional operator `labels.json` (truth, separate from predictions) and every third frame's 256 × 256 model-input PNG.
-`./gradlew :checkFixtureSize` (in `check`) caps each session at 15,000,000 B and the folder at 60,000,000 B. Replay with
-`./gradlew :core:domain:replayContinuousSession`, the replacement for the Quick Scan use of `exportKotlinStickerReads`;
-the format, operator procedure (Rec, sheet, baseline, notice, labeller, adb), partition rule, golden refresh and image
-replay are in [`continuous/README.md`](continuous/README.md). The two checked-in `synthetic-*-v1` sessions are generated
-from `SyntheticCubeStream` and flagged `synthetic: true`. A recording enters the repository only through
+control): a manifest written last, one neutral observation line per frame and one line per decode of the free-order
+reader (`decodes.jsonl`), optional operator `labels.json` (truth, separate from predictions) and every third frame's
+256 × 256 model-input PNG. `./gradlew :checkFixtureSize` (in `check`) caps each session at 15,000,000 B and the folder at
+60,000,000 B. Replay with `./gradlew :core:domain:replayFreeFace`; the format, operator procedure (Rec, sheet, baseline,
+notice, labeller, adb), partition rule and the checks are in [`continuous/README.md`](continuous/README.md).
+
+*Note, 2026-12-07 (Story 10.42):* the continuous mapper is removed. Sessions recorded before that hold one mapper
+snapshot line per read frame (`snapshots.jsonl`) instead of decodes; they still decode as files, but
+`replayContinuousSession` and the golden refresh no longer exist. The two checked-in `synthetic-*-v1` sessions are such
+sessions, frozen as generated and flagged `synthetic: true`. A recording enters the repository only through
 `tools/continuous-session-copy.py`, which blanks its images outside the camera preview (GH #498).

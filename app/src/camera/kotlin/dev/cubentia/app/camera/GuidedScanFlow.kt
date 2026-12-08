@@ -337,7 +337,7 @@ internal object GuidedScanFlow {
     /**
      * The viewfinder of a retake [run]: its controller's step and "Face n of N" over the faces retaken, with the kept
      * faces' samples shown as captured, and the review to restore on back-out. The kept faces also carry the review's
-     * stickers (Story 10.32): a Quick Scan review has no sample for a face the continuous scan mapped.
+     * stickers (Story 10.32): a Quick Scan review has no sample for a face Quick Scan read.
      */
     fun retakePhase(run: RetakeRun): GuidedScanPhase.Viewfinder =
         phaseOf(run.controller).copy(

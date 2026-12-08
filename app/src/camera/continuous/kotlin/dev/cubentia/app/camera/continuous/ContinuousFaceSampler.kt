@@ -44,7 +44,7 @@ internal open class ContinuousFaceSampler {
 
     /**
      * Sample [face] (whose quad is in upright crop pixels) directly from [frame] (at sensor [rotationDegrees])
-     * into a neutral [QuadObservation] ready for `ContinuousFaceletMapper.processFrame`.
+     * into a neutral [QuadObservation] ready for the Quick Scan reader (`FreeFaceScan.onFrame`).
      */
     open fun sample(
         frame: YuvFrame,

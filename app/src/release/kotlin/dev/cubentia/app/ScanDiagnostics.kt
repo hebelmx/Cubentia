@@ -8,7 +8,6 @@ import dev.cubentia.domain.recognition.FaceSample
 import dev.cubentia.domain.recognition.FrameStats
 import dev.cubentia.domain.recognition.PhysicalObservation
 import dev.cubentia.domain.recognition.ScanReview
-import dev.cubentia.domain.recognition.continuous.UnreadSlot
 import dev.cubentia.domain.tutor.Certainty
 import dev.cubentia.domain.tutor.PlacementOutcome
 
@@ -86,17 +85,6 @@ object ScanDiagnostics {
         latticeScore: Double,
     ) = Unit
 
-    /** GH #405: never invokes [unread]. */
-    fun onQuickScanUnread(
-        nowMs: Long,
-        frameIndex: Int,
-        committedCount: Int,
-        scanning: Boolean,
-        globalAnchored: Boolean,
-        mappedFacesCount: Int,
-        unread: () -> List<UnreadSlot>,
-    ) = Unit
-
     fun onAssembly(
         round: String,
         samples: List<FaceSample>,
@@ -116,7 +104,6 @@ object ScanDiagnostics {
         fallbackFaces: Int,
         corrections: Int,
         outcome: String,
-        earlyReview: Boolean = false,
     ) = Unit
 
     fun onGuidedScanRun(

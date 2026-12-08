@@ -21,7 +21,6 @@ import dev.cubentia.domain.cube.Face
 import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.recognition.QuickScanPlan
-import dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper
 import dev.cubentia.domain.recognition.continuous.FaceLatticeFitter
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.ProjectiveGeometry
@@ -49,7 +48,7 @@ import kotlin.math.roundToInt
  *   instrumentation argument `cubentia.allowMissingTuningStills=true`; a partly pushed set always fails
  *   ([TuningStillsPolicy]).
  * - Benchmarks full end-to-end per-frame latency (`YUV→RGB + LiteRT + decode + FaceLatticeFitter + ContinuousFaceSampler +
- *   ContinuousFaceletMapper`) across 60 steady-state frames at both `640×480` and `1280×960`:
+ *   FreeFaceScan`) across 60 steady-state frames at both `640×480` and `1280×960`:
  *   on a non-debug build (cornerR8), `p50 <= 50 ms` on Lenovo TB128XU, `p50 <= 20 ms` on Galaxy S24 FE; zero frames persisted; negative rejection;
  *   `ViewfinderGrid.frameToViewFraction` inverse mapping.
  *
@@ -287,7 +286,7 @@ class LiteRtStickerCenterDetectorDeviceTest {
         longSide: Int,
         shortSide: Int,
     ): PipelineBenchmarkReport {
-        val pipeline = ContinuousScanPipeline(detector, ContinuousFaceSampler(), ContinuousFaceletMapper())
+        val pipeline = ContinuousScanPipeline(detector, ContinuousFaceSampler())
         val scramble =
             CubeState.SOLVED.apply(
                 listOf(FaceTurn(Face.R, Turn.CLOCKWISE), FaceTurn(Face.U, Turn.HALF), FaceTurn(Face.F, Turn.COUNTERCLOCKWISE)),
@@ -354,18 +353,28 @@ class LiteRtStickerCenterDetectorDeviceTest {
                 assertEquals("Peak viewX mismatch vs ViewfinderGrid", expectedVx, peak.viewX, 1e-6)
                 assertEquals("Peak viewY mismatch vs ViewfinderGrid", expectedVy, peak.viewY, 1e-6)
             }
-            assertEquals("Overlays must match trackedQuads 1:1", out.snapshot.trackedQuads.size, out.viewOverlays.size)
-            out.viewOverlays.forEachIndexed { idx, overlay ->
-                val trackedQuad = out.snapshot.trackedQuads[idx].quad
-                assertEquals(4, overlay.viewCorners.size)
-                overlay.viewCorners.forEachIndexed { cIdx, corner ->
-                    assertTrue("Overlay corner must be finite: $corner", corner.isFinite())
-                    val uc = trackedQuad.corners[cIdx]
-                    val (fx, fy) = StickerCenterModelTransform.uprightToFrame(uc.x, uc.y, 0, 0, w, h, rot)
-                    val (expectedVx, expectedVy) = ViewfinderGrid.frameToViewFraction(fx, fy, 1080.0, 1920.0, 0, 0, w, h, rot)
-                    assertEquals("Overlay corner[$cIdx].x mismatch vs ViewfinderGrid", expectedVx, corner.x, 1e-6)
-                    assertEquals("Overlay corner[$cIdx].y mismatch vs ViewfinderGrid", expectedVy, corner.y, 1e-6)
+            assertEquals("Overlays must match the faces read 1:1", out.free.facesRead, out.viewOverlays.size)
+            // An overlay is the quad of a face read in this frame. The sampler may drop a fitted face, so each overlay
+            // must be one of the fitted faces as ViewfinderGrid maps it.
+            val fittedInView =
+                out.fittedFaces.map { face ->
+                    face.quad.corners.map { uc ->
+                        val (fx, fy) = StickerCenterModelTransform.uprightToFrame(uc.x, uc.y, 0, 0, w, h, rot)
+                        ViewfinderGrid.frameToViewFraction(fx, fy, 1080.0, 1920.0, 0, 0, w, h, rot)
+                    }
                 }
+            out.viewOverlays.forEach { overlay ->
+                assertEquals(4, overlay.viewCorners.size)
+                overlay.viewCorners.forEach { corner -> assertTrue("Overlay corner must be finite: $corner", corner.isFinite()) }
+                assertTrue(
+                    "Overlay mismatch vs ViewfinderGrid: $overlay is none of $fittedInView",
+                    fittedInView.any { expected ->
+                        expected.indices.all { cIdx ->
+                            val corner = overlay.viewCorners[cIdx]
+                            hypot(expected[cIdx].first - corner.x, expected[cIdx].second - corner.y) <= 1e-6
+                        }
+                    },
+                )
                 overlaysChecked++
             }
         }

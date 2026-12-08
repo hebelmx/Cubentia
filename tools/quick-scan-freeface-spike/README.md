@@ -121,7 +121,9 @@ same cube. 37 of their 1,088 decodes differ, in 9 sessions, and only in the numb
 net, number of legal cubes or accept changed: `20261201-100513` (1 decode), `100628` (2), `105708` (1), `123745`
 (3), `124017` (2), `124109` (11), `124331` (5), `142952` (10) and the generated `pyspike-d3-regrip-cast-drift-v1` (2).
 The number goes down where weak reads no longer vote. In the generated session it goes up, on both of its decodes
-that differ; each fits no legal cube before and after. Examined vote by vote:
+that differ; each fits no legal cube before and after. (2026-12-07, Story 10.42: ten of these 56, the generated
+`mapper-parity` sessions, `pyspike-d3-regrip-cast-drift-v1` among them, were removed with the mapper; 46 remain, and
+`python-decodes.jsonl` covers those.) Examined vote by vote:
 
 - Frame 93, 1 to 2 faces fixed. Orange against green had 5 bottom, 2 right, 2 top, 1 left (50%, no majority). Three
   weak votes are dropped (1 right, 2 top): 5 of 7 is 71%, and orange is fixed.
@@ -275,14 +277,18 @@ of `snapshots.jsonl`) are scored against the scramble written down for each scan
 - `tags`: any of `near-solved`, `new-lighting`, `new-brand`, `layer-turned`. `note` is free text.
 
 The report (Markdown on stdout) has a table per device (scans, accepted, wrong accepted, median and range of the time
-to accept, what the current mapper does offline with the same frames, pass or fail), a row per session, and the list
-of unscorable sessions (no truth entry, `defective`, a mapper session, no `decodes.jsonl`) with the reason. Pass line
-per device: 0 wrong accepted scans, more scans accepted than the mapper finishes, median time to accept under 15 s;
-layer-turned scans have their own row and count only in the wrong accepted scans. An entry that does not parse fails
-the run. The details are in the KDoc of `FreeOrderGate`.
+to accept, pass or fail), a second table for the current reader replayed on the PC, a row per session, and the list
+of unscorable sessions (no truth entry, `defective`, a mapper-era session, no `decodes.jsonl`) with the reason. Pass
+line per device: 0 wrong accepted scans and a median time to accept under 15 s; layer-turned scans have their own row
+and count only in the wrong accepted scans. An entry that does not parse fails the run. The details are in the KDoc of
+`FreeOrderGate`.
 
-`evaluate.py` skips such sessions with a message: without `snapshots.jsonl` there is no result of the current back end
-to compare with.
+Until Story 10.42 the report also showed what the continuous mapper did offline with the same frames, and the pass
+line asked for more scans accepted than the mapper finished. The mapper is removed; that comparison is on record in the
+READMEs of `docs/evidence/quick-scan-2026-12/free-order-2026-12-07/` and `free-order-2026-12-07-rerecord/`.
+
+`evaluate.py` skips free-order sessions with a message: it compares with the mapper's recorded `snapshots.jsonl`,
+which only mapper-era sessions have.
 
 ## Limits
 

@@ -30,9 +30,8 @@ import java.io.File
  * Item ids match `tools/sticker-model/assemble.py`: `live/<dir>/<FACE>` and `corner/<dir>/corner-<hold>/<FACE>`.
  *
  * Story 10.34: this exporter keeps its legacy readers (`Fixtures/corner` + `tools/sticker-model/holdout.json`, the
- * two-corner hold format). It is **not** the tool for continuous Quick Scan: a recorded continuous session is replayed with
- * `./gradlew :core:domain:replayContinuousSession` (`evaluation/continuous/ContinuousSessionReplay`), which replaces the
- * Quick Scan use of this export (see `Fixtures/continuous/README.md`).
+ * two-corner hold format). It is **not** the tool for continuous Quick Scan: a recorded Quick Scan session is replayed
+ * with `./gradlew :core:domain:replayFreeFace` (see `Fixtures/continuous/README.md`).
  */
 object KotlinStickerReads {
     data class Face(

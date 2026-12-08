@@ -6,21 +6,15 @@ import dev.cubentia.app.camera.StickerCenterDetector
 import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
-import dev.cubentia.domain.cube.Color
-import dev.cubentia.domain.recognition.CalibrationCenters
-import dev.cubentia.domain.recognition.Lab
-import dev.cubentia.domain.recognition.continuous.ContinuousFaceletMapper
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNotSame
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -30,7 +24,7 @@ import kotlin.math.roundToInt
 
 /**
  * GH #397 I/O matrix: a 1280x960 frame whose Y plane stops one row before the crop bottom, a row the detector's 256-px
- * model input never reads (it passes the #389 guard), is skipped by the pipeline when the sampler reaches them: the last snapshot, the mapper untouched,
+ * model input never reads (it passes the #389 guard), is skipped by the pipeline when the sampler reaches them: the reader's state as it was, the reader untouched,
  * the tap told [ContinuousFrameTap.onSkippedFrame], the detector told once ([StickerCenterDetector.countFailedFrame]).
  */
 class ContinuousScanPipelineShortFrameTest {
@@ -81,20 +75,22 @@ class ContinuousScanPipelineShortFrameTest {
     private class RecordingTap : ContinuousFrameTap {
         val events = mutableListOf<String>()
         val observationCounts = mutableListOf<Int>()
+        val steps = mutableListOf<FreeFaceStep?>()
 
         override fun modelInputBuffer(frameIndex: Int): ByteArray? = null
 
         override fun onFrame(
             frameIndex: Int,
             observations: List<QuadObservation>,
-            snapshot: ContinuousScanSnapshot,
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
-            frameIntervalMs: Long?,
             preview: SessionInputRegion?,
+            step: FreeFaceStep?,
+            sidesSeen: Int,
         ) {
             events += "frame $frameIndex"
             observationCounts += observations.size
+            steps += step
         }
 
         override fun onSkippedFrame(frameIndex: Int) {
@@ -133,48 +129,50 @@ class ContinuousScanPipelineShortFrameTest {
     fun `a frame the sampler cannot read is skipped and counted once, and the next valid frame is processed`() {
         val detector = CountingDetector(face)
         val tap = RecordingTap()
-        val mapper = ContinuousFaceletMapper()
-        val pipeline = ContinuousScanPipeline(detector, mapper = mapper).apply { this.tap = tap }
+        val pipeline = ContinuousScanPipeline(detector).apply { this.tap = tap }
 
-        val frame0 = pipeline.processFrame(0, goodFrame(), rotationDegrees = 0, sensorTimestampNs = 1_000_000_000L)
-        val frame1 = pipeline.processFrame(1, goodFrame(), rotationDegrees = 0, sensorTimestampNs = 1_070_000_000L)
+        val frame0 = pipeline.processFrame(0, goodFrame(), rotationDegrees = 0, sensorTimestampNs = TIMES_NS[0])
+        val frame1 = pipeline.processFrame(1, goodFrame(), rotationDegrees = 0, sensorTimestampNs = TIMES_NS[1])
         assertEquals(1, frame0.fittedFaces.size)
-        assertTrue(frame1.snapshot.trackedQuads.isNotEmpty())
+        assertEquals(1, frame1.free.facesRead)
         assertEquals(0, detector.failedFrames)
 
-        val skipped = pipeline.processFrame(2, shortFrame(), rotationDegrees = 0, sensorTimestampNs = 1_140_000_000L)
-        assertSame(frame1.snapshot, skipped.snapshot)
+        val skipped = pipeline.processFrame(2, shortFrame(), rotationDegrees = 0, sensorTimestampNs = TIMES_NS[2])
+        assertTrue(skipped.skipped)
+        assertSame(frame1.free.progress, skipped.free.progress)
+        assertEquals(0, skipped.free.facesRead)
         assertEquals(StickerCenterDetection.EMPTY, skipped.detection)
         assertTrue(skipped.fittedFaces.isEmpty())
         assertTrue(skipped.viewOverlays.isEmpty())
         assertFalse(pipeline.detectorUnavailable)
         assertEquals(1, detector.failedFrames)
 
-        val frame3 = pipeline.processFrame(3, goodFrame(), rotationDegrees = 0, sensorTimestampNs = 1_210_000_000L)
-        // GH #412: frame-interval scaling is off, so the mapper gets no interval.
-        assertNull(mapper.frameIntervalMs)
-        assertNotSame(frame1.snapshot, frame3.snapshot)
-        assertEquals(3, frame3.snapshot.frameIndex)
+        // More than a second after the first frame's decode, so the reader decodes again on this frame.
+        val frame3 = pipeline.processFrame(3, goodFrame(), rotationDegrees = 0, sensorTimestampNs = TIMES_NS[3])
+        assertFalse(frame3.skipped)
+        assertEquals(1, frame3.free.facesRead)
         assertEquals(1, frame3.fittedFaces.size)
         assertEquals(1, frame3.viewOverlays.size)
         assertEquals(1, detector.failedFrames)
 
         assertEquals(listOf("frame 0", "frame 1", "skipped 2", "frame 3"), tap.events)
         assertEquals(listOf(1, 1, 1), tap.observationCounts)
+        assertEquals(listOf(true, false, true), tap.steps.map { it != null })
 
-        // A control scan that never saw frame 2 ends in an equal snapshot: the skipped frame left no trace in the mapper.
-        val control = ContinuousScanPipeline(CountingDetector(face))
+        // A control scan that never saw frame 2 ends in an equal state and decode: the skipped frame left no trace in the reader.
+        val controlTap = RecordingTap()
+        val control = ContinuousScanPipeline(CountingDetector(face)).apply { this.tap = controlTap }
         val controlLast =
-            listOf(0, 1, 3).map { i -> control.processFrame(i, goodFrame(), rotationDegrees = 0, viewWidth = 480, viewHeight = 480) }.last()
-        assertEquals(controlLast.snapshot.committedCount, frame3.snapshot.committedCount)
-        assertEquals(controlLast.snapshot.net, frame3.snapshot.net)
-        assertEquals(controlLast.snapshot.trackedQuads, frame3.snapshot.trackedQuads)
-        assertEquals(controlLast.snapshot, frame3.snapshot)
+            listOf(0, 1, 3)
+                .map { i -> control.processFrame(i, goodFrame(), rotationDegrees = 0, sensorTimestampNs = TIMES_NS[i]) }
+                .last()
+        assertEquals(controlLast.free, frame3.free)
+        assertEquals(controlTap.steps.last(), tap.steps.last())
     }
 
     /** GH #390 (PO decision 2026-12-03): detection succeeding does not break a run of frames that cannot be sampled. */
     @Test
-    fun `30 sampling failures in a row make the detector unavailable, and a frame mapped to the end restarts the run`() {
+    fun `30 sampling failures in a row make the detector unavailable, and a frame read to the end restarts the run`() {
         val real = CountingStickerCenterSession().detector
         val peaks = CountingDetector(face)
         val detector =
@@ -196,29 +194,6 @@ class ContinuousScanPipelineShortFrameTest {
         pipeline.processFrame(index, shortFrame(), rotationDegrees = 0)
         assertTrue(pipeline.detectorUnavailable)
         assertEquals(2 * limit - 1, real.failedFrames)
-    }
-
-    @Test
-    fun `the saved calibration and the torch state of each frame reach the mapper`() {
-        // Story 10.37 E9: the pipeline hands both to ContinuousFaceletMapper.processFrame with the frame, on the timed
-        // (debug) branch and on the untimed one release takes.
-        val saved = CalibrationCenters(Color.entries.associateWith { Lab(50.0, it.ordinal * 10.0, 0.0) }, torchOn = true)
-        for (timings in listOf(ContinuousStageTimings({ 0L }, {}), null)) {
-            val mapper = ContinuousFaceletMapper()
-            val pipeline = ContinuousScanPipeline(CountingDetector(face), mapper = mapper, timings = timings)
-
-            pipeline.processFrame(0, goodFrame(), rotationDegrees = 0)
-            assertNull(mapper.frameCalibration)
-            assertEquals(false, mapper.frameTorchLit)
-
-            pipeline.processFrame(1, goodFrame(), rotationDegrees = 0, savedCalibration = saved, torchLit = true)
-            assertSame(saved, mapper.frameCalibration)
-            assertEquals(true, mapper.frameTorchLit)
-
-            pipeline.processFrame(2, goodFrame(), rotationDegrees = 0, savedCalibration = null, torchLit = false)
-            assertNull(mapper.frameCalibration)
-            assertEquals(false, mapper.frameTorchLit)
-        }
     }
 
     @Test
@@ -272,6 +247,9 @@ class ContinuousScanPipelineShortFrameTest {
         const val FACE_LEFT = 400
         const val FACE_SIZE = 480
         const val FACE_TOP = HEIGHT - 1 - FACE_SIZE
+
+        /** Sensor times of frames 0 to 3: the fourth is more than a second after the first. */
+        val TIMES_NS = listOf(1_000_000_000L, 1_070_000_000L, 1_140_000_000L, 2_210_000_000L)
 
         /** The good frame's planes, rendered once (I420, pixel stride 1). */
         val GOOD: Planes by lazy {

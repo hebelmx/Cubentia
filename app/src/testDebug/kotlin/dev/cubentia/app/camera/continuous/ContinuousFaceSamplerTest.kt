@@ -7,16 +7,15 @@ import dev.cubentia.app.camera.StickerCenterPeak
 import dev.cubentia.app.camera.YuvFrame
 import dev.cubentia.app.camera.YuvPlane
 import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.FittedFace
 import dev.cubentia.domain.recognition.continuous.Point2D
 import dev.cubentia.domain.recognition.continuous.Quad2D
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.RgbColor
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -427,26 +426,39 @@ class ContinuousFaceSamplerTest {
                     )
             }
         val pipeline = ContinuousScanPipeline(fakeDetector)
-        // Two frames of a single face anchor the master fragment and emit a tracked overlay.
-        pipeline.processFrame(0, yuv, rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
-        val frame1 = pipeline.processFrame(1, yuv, rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
-        assertNotNull(frame1.snapshot)
+        // A frame of a single face is read as one face and outlined; once enough reads agree, the reader has seen a side.
+        var index = 0
+
+        fun next() =
+            pipeline
+                .processFrame(index, yuv, 0, viewWidth = 480, viewHeight = 480, sensorTimestampNs = (1_000L + index * 100L) * 1_000_000L)
+                .also { index++ }
+        var frame1 = next()
+        var seen = frame1.free.progress.sides
+        while (seen.isEmpty() && index < 100) {
+            frame1 = next()
+            seen = frame1.free.progress.sides
+        }
+        assertEquals(1, frame1.free.facesRead)
+        assertEquals(1, seen.size)
         assertEquals(1, frame1.fittedFaces.size)
         assertEquals(1, frame1.viewOverlays.size)
         frame1.viewOverlays.single().viewCorners.forEach { corner ->
             assertTrue(corner.x in 0.0..1.0 && corner.y in 0.0..1.0, corner.toString())
         }
 
-        // An invalid crop after a tracked frame keeps the accumulated scan state; after reset() it starts over.
-        assertTrue(frame1.snapshot.trackedQuads.isNotEmpty())
-        val stale = pipeline.processFrame(2, emptyYuv, rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
-        assertSame(frame1.snapshot, stale.snapshot)
+        // An invalid crop after a read frame keeps the accumulated scan state; after reset() it starts over.
+        val stale = pipeline.processFrame(index, emptyYuv, rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
+        assertTrue(stale.skipped)
+        assertSame(frame1.free.progress, stale.free.progress)
+        assertEquals(0, stale.free.facesRead)
         assertTrue(stale.fittedFaces.isEmpty())
         assertTrue(stale.viewOverlays.isEmpty())
         pipeline.reset()
-        val fresh = pipeline.processFrame(3, emptyYuv, rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
-        assertTrue(fresh.snapshot.trackedQuads.isEmpty())
-        assertEquals(0, fresh.snapshot.committedCount)
+        val fresh = pipeline.processFrame(0, emptyYuv, rotationDegrees = 0, viewWidth = 480, viewHeight = 480)
+        val freshProgress = fresh.free.progress
+        assertTrue(freshProgress.sides.isEmpty())
+        assertNull(fresh.free.accepted)
     }
 
     @Test
@@ -762,8 +774,10 @@ class ContinuousFaceSamplerTest {
                     StickerCenterDetection(
                         peaks =
                             face.gridCenters.map { p ->
+                                // Relative to the frame handed over, which is the tracked region of the crop on some frames.
                                 val x = p.x - frame.left
-                                StickerCenterPeak(x, p.y, 0.95f, x / frame.width, p.y / frame.height)
+                                val y = p.y - frame.top
+                                StickerCenterPeak(x, y, 0.95f, x / frame.width, y / frame.height)
                             },
                         uprightWidth = frame.width,
                         uprightHeight = frame.height,
@@ -778,11 +792,11 @@ class ContinuousFaceSamplerTest {
                 override fun onFrame(
                     frameIndex: Int,
                     observations: List<QuadObservation>,
-                    snapshot: ContinuousScanSnapshot,
                     detection: StickerCenterDetection,
                     modelInputFilled: Boolean,
-                    frameIntervalMs: Long?,
                     preview: SessionInputRegion?,
+                    step: FreeFaceStep?,
+                    sidesSeen: Int,
                 ) {
                     qualities.add(observations.single().cellQualities)
                 }
@@ -802,15 +816,20 @@ class ContinuousFaceSamplerTest {
                 ) = Unit
             }
 
-        val snapshots =
-            listOf(44, 44, 66, 44).mapIndexed { index, cropLeft ->
+        val crops = listOf(44, 44, 66, 44)
+        val frames =
+            crops.mapIndexed { index, cropLeft ->
                 val crop = YuvFrame(yuv.y, yuv.u, yuv.v, cropLeft, 0, 240, 240)
-                pipeline.processFrame(index, crop, rotationDegrees = 0).snapshot
+                pipeline.processFrame(index, crop, rotationDegrees = 0)
             }
-        val trackedFace = snapshots[1].trackedQuads.single().localFace
-        for (snapshot in snapshots.drop(2)) {
-            assertEquals(trackedFace, snapshot.trackedQuads.single().localFace)
-            assertEquals(0, snapshot.pendingFragmentFaces)
+        // The face is fitted where it is and read on every frame, also on the one whose crop clips a column of stickers.
+        for ((frame, cropLeft) in frames.zip(crops)) {
+            assertEquals(1, frame.free.facesRead)
+            val corners = frame.fittedFaces.single().let { it.quad.corners }
+            assertEquals(48.0 - cropLeft, corners.minOf { it.x }, 1e-6)
+            assertEquals(48.0, corners.minOf { it.y }, 1e-6)
+            assertEquals(192.0 - cropLeft, corners.maxOf { it.x }, 1e-6)
+            assertEquals(192.0, corners.maxOf { it.y }, 1e-6)
         }
         assertTrue(qualities[1].all { it > 0.0 })
         assertEquals(listOf(0, 3, 6), qualities[2].indices.filter { qualities[2][it] == 0.0 })
@@ -970,6 +989,8 @@ class ContinuousFaceSamplerTest {
         assertEquals(0, detectCalls)
         assertTrue(out.fittedFaces.isEmpty())
         assertTrue(out.viewOverlays.isEmpty())
-        assertEquals(0, out.snapshot.committedCount)
+        assertTrue(out.skipped)
+        val progress = out.free.progress
+        assertTrue(progress.sides.isEmpty())
     }
 }

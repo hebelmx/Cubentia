@@ -8,9 +8,9 @@ import dev.cubentia.app.camera.debugview.ContinuousDebugOverlay
 import dev.cubentia.app.camera.debugview.ModelInputThumbnail
 import dev.cubentia.app.camera.debugview.QuickScanDebugProbe
 import dev.cubentia.app.camera.debugview.overlay
-import dev.cubentia.domain.recognition.continuous.ContinuousScanSnapshot
 import dev.cubentia.domain.recognition.continuous.QuadObservation
 import dev.cubentia.domain.recognition.continuous.session.SessionInputRegion
+import dev.cubentia.domain.recognition.freeface.FreeFaceStep
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -223,11 +223,11 @@ class ContinuousScanPipelineModelInputTest {
         override fun onFrame(
             frameIndex: Int,
             observations: List<QuadObservation>,
-            snapshot: ContinuousScanSnapshot,
             detection: StickerCenterDetection,
             modelInputFilled: Boolean,
-            frameIntervalMs: Long?,
             preview: SessionInputRegion?,
+            step: FreeFaceStep?,
+            sidesSeen: Int,
         ) {
             previews += preview
             if (frameIndex == 0) filled += modelInputFilled
