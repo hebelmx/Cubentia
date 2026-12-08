@@ -4,7 +4,7 @@ plugins {
 
 // Story 1.10 NFR-3 harness: its own source set, so it never ships in the `main` jar and stays out
 // of the Kover denominator. `build` compiles and tests it; only `solveCorpusBenchmark` runs it.
-val benchmark: SourceSet by sourceSets.creating
+val benchmark: SourceSet = sourceSets.create("benchmark")
 benchmark.compileClasspath += sourceSets.main.get().output
 benchmark.runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
 // Story 3.8: the corpus code without `java.lang.management`, shared with the app's debug-only device runner.

@@ -96,7 +96,7 @@ tasks.named("check") {
 }
 
 // Offline evaluation tooling never enters the shipped main jar or Kover denominator.
-val evaluation: SourceSet by sourceSets.creating
+val evaluation: SourceSet = sourceSets.create("evaluation")
 // GH #497: the session directory readers; the app compiles the same directory into its debug test source sets.
 kotlin.sourceSets.named(evaluation.name) { kotlin.srcDir("src/sessionFiles/kotlin") }
 evaluation.compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
@@ -135,18 +135,19 @@ tasks.register<JavaExec>("evaluateScanAccuracy") {
 
 // Story 10.13 (OQ-7): OpenCV runs only in this on-demand spike source set. Nothing wires it into assemble, build,
 // check or test, so the ~110 MB JVM OpenCV jar is never downloaded or compiled by CI.
-val recognitionSpike: SourceSet by sourceSets.creating
+val recognitionSpike: SourceSet = sourceSets.create("recognitionSpike")
 recognitionSpike.compileClasspath += evaluation.output + evaluation.compileClasspath
 recognitionSpike.runtimeClasspath += evaluation.output + evaluation.runtimeClasspath
 dependencies { "recognitionSpikeImplementation"(libs.opencv.openpnp) }
 kover { currentProject { sources { excludedSourceSets.add(recognitionSpike.name) } } }
 
 // The Android runtimes OQ-7 would ship, resolved only to measure their size (never put on a classpath).
-val recognitionRuntimeAars: Configuration by configurations.creating {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-    isTransitive = false
-}
+val recognitionRuntimeAars =
+    configurations.create("recognitionRuntimeAars") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
 dependencies {
     recognitionRuntimeAars(variantOf(libs.opencv.android) { artifactType("aar") })
     recognitionRuntimeAars(variantOf(libs.litert) { artifactType("aar") })
