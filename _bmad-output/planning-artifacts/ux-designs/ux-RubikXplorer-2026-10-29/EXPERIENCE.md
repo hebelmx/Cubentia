@@ -2,7 +2,7 @@
 name: RubikXplorer
 status: final
 created: 2026-10-29
-updated: 2026-12-03
+updated: 2026-12-09
 sources:
   - ../../prds/prd-RubikXplorer-2026-10-29/prd.md
   - ../../prds/prd-RubikXplorer-2026-10-29/addendum.md
@@ -216,7 +216,11 @@ Behavioral rules here; visual contrast is in DESIGN.md.
 | Expanded (tablet) | Side by side, with the lesson panel capped at 560dp wide. Library uses a 4-column grid. | Navigation rail |
 
 - **Compact Lesson stage (2026-12-05, #558):** when large type or the View rotated badge grows the stage header, the stage takes more than 45% so the cube keeps its 96dp minimum above the face and Cube Rotation key rows, leaving the lesson panel at least 144dp. Where even that does not fit, the key area scrolls and, in a still shorter stage, the whole stage.
-- **Solve tab free cube (2026-12-05, #519 and #558):** in a landscape window under 480dp tall and at least 440dp wide, the cube stage takes the left pane (about 55%) and the header actions, Move keys and switches scroll in the right pane. Narrower or taller windows stay stacked; below 440dp wide the cube can still be small.
+- **Solve tab free cube (2026-12-05, #519 and #558; corrected 2026-12-09):** the layout follows the window, not the device. The same rules apply when the Solve tab shows the free cube without its header (content not loaded).
+  - **Short landscape, two panes:** in a window wider than it is tall, under 480dp tall and at least 440dp wide (a phone in landscape), the cube stage takes the left pane (about 55% of the width) at the full height. The right pane scrolls and holds the Solve header (its actions, such as *Scan my cube* and *Enter colors*, and its notes), then the Move keys and the switches. At 200% font the Learner scrolls that pane to reach the Move keys and *Haptics*; dragging on the cube still turns it.
+  - **Short landscape, too narrow for two panes** (under 440dp wide: a small phone or split screen): the whole page scrolls instead. The header comes first, then the cube stage at the window's full height (at least 200dp), then the Move keys and switches, so the cube never shrinks to share a few dp with the controls.
+  - **Every other window** (portrait, tablets in either orientation): stacked as before. The header sits on top and scrolls within its share when large type grows it, so it never squeezes the cube. The stage keeps at least 280dp, and the Move keys take at most half of what is left, scrolling when they need more but always keeping two rows (96dp) reachable.
+  - **TalkBack** reads header, cube stage, then Move keys in every layout, although in two panes the header is drawn beside the stage. Turning the device keeps the cube, its orientation and every session state; only the arrangement changes.
 - **State preservation:** changing orientation never changes session state. All state lives in the session (AD-3), so the layout just recomposes.
 - **Camera:** the camera runs in portrait. In landscape the scan UI rotates its overlays and keeps the grid upright.
 - **Scan layout (SCP 2026-11-15):** never scrolls.
