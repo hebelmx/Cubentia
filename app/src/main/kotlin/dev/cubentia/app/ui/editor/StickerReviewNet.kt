@@ -503,18 +503,8 @@ private fun SilentGlyph(
     cell: Dp,
     maxSize: Dp = Dp.Unspecified,
 ) {
-    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
-    StickerGlyph(
-        appearance,
-        cell,
-        modifier =
-            Modifier.clearAndSetSemantics {
-                testTag = "sticker:$index:glyph"
-                getTextLayoutResult { results -> layout[0]?.let(results::add) == true }
-            },
-        maxSize = maxSize,
-        onTextLayout = { layout[0] = it },
-    )
+    // StickerGlyph clears its own semantics and keeps its text layout (GH #507); only the test tag is added here.
+    StickerGlyph(appearance, cell, Modifier.testTag("sticker:$index:glyph"), maxSize)
 }
 
 /**

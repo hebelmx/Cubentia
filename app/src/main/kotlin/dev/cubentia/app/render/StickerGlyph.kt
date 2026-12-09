@@ -2,9 +2,12 @@ package dev.cubentia.app.render
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -24,6 +27,10 @@ private const val MIN_GLYPH_DP = 16f
  * The color-blind glyph of [appearance] (AD-17) for a sticker drawn in a [cell] with the
  * [STICKER_GAP_FRACTION] gap. Sized in dp so font scaling never shrinks it below legibility (≥ 16dp,
  * weight 600), but never larger than the sticker, so it cannot spill onto its neighbours.
+ *
+ * Decorative only (GH #507): its semantics are cleared, so TalkBack never reads the letter or merges it into a
+ * parent's description; the sticker or swatch says its colour itself. A [modifier] may still add a test tag, and the
+ * text layout stays exposed (TalkBack does not read it) so overflow checks still see the glyph.
  */
 @Composable
 internal fun StickerGlyph(
@@ -33,7 +40,18 @@ internal fun StickerGlyph(
     maxSize: Dp = Dp.Unspecified,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
-    StickerLabel(appearance.glyph.toString(), Color(appearance.glyphInk), cell, modifier, maxSize, onTextLayout)
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
+    // Remembered, so a recomposition does not hand the node new semantics or a new layout callback.
+    val silent =
+        remember(layout) { Modifier.clearAndSetSemantics { getTextLayoutResult { results -> layout[0]?.let(results::add) == true } } }
+    val record: (TextLayoutResult) -> Unit =
+        remember(onTextLayout) {
+            {
+                layout[0] = it
+                onTextLayout(it)
+            }
+        }
+    StickerLabel(appearance.glyph.toString(), Color(appearance.glyphInk), cell, modifier.then(silent), maxSize, record)
 }
 
 /** A [maxSize] (the room left beside a problem tag) caps the size further, below the floor only when the room is smaller. */

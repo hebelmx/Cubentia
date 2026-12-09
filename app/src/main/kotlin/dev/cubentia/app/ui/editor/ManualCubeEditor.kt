@@ -657,7 +657,7 @@ internal fun Swatch(
                 },
         contentAlignment = Alignment.Center,
     ) {
-        if (style.colorBlindGlyphs) StickerGlyph(appearance, Spacing.touchMin)
+        if (style.colorBlindGlyphs) StickerGlyph(appearance, Spacing.touchMin, Modifier.testTag("swatch:${color.name}:glyph"))
         if (locked) {
             Box(
                 Modifier

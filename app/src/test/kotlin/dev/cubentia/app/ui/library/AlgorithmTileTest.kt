@@ -5,7 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -76,7 +78,23 @@ class AlgorithmTileTest {
 
     private fun config(index: Int) = sticker(index).fetchSemanticsNode().config
 
-    private fun glyphCount(glyph: Char) = rule.onAllNodesWithText(glyph.toString(), useUnmergedTree = true)
+    /** Glyphs drawn as [glyph] (found by their text layout: GH #507 hides the letter from accessibility). */
+    private fun glyphCount(glyph: Char) =
+        rule.onAllNodes(
+            SemanticsMatcher("draws glyph $glyph") { node ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config
+                    .getOrNull(SemanticsActions.GetTextLayoutResult)
+                    ?.action
+                    ?.invoke(layouts)
+                layouts
+                    .firstOrNull()
+                    ?.layoutInput
+                    ?.text
+                    ?.text == glyph.toString()
+            },
+            useUnmergedTree = true,
+        )
 
     private fun assertNameAndNotationOnly(notation: String) {
         rule.onNodeWithText(strings.resolve(case.name)).assertIsDisplayed()
@@ -111,7 +129,16 @@ class AlgorithmTileTest {
         CubeColor.entries.forEach { color ->
             val appearance = StickerAppearance.of(color)
             glyphCount(appearance.glyph).assertCountEquals(cells.count { it == color })
+            // Drawn only: the letter is never read or merged into the diagram's description.
+            rule.onAllNodesWithText(appearance.glyph.toString(), useUnmergedTree = true).assertCountEquals(0)
         }
+        assertNull(
+            rule
+                .onNodeWithTag(DIAGRAM_TAG)
+                .fetchSemanticsNode()
+                .config
+                .getOrNull(SemanticsProperties.Text),
+        )
     }
 
     @Test

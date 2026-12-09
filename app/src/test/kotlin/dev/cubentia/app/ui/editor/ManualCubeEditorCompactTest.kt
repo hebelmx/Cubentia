@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -779,13 +780,20 @@ class ManualCubeEditorCompactTest {
             assertTrue("$color badge inside", badge.top >= bounds.top && badge.bottom <= bounds.bottom)
             // The badge sits in the top end corner, clear of the glyph's center.
             assertTrue("$color badge corner", badge.bottom - badge.top < (bounds.bottom - bounds.top) / 2)
-            val glyph =
-                rule
-                    .onNode(
-                        hasText(StickerAppearance.of(color).glyph.toString()) and hasAnyAncestor(hasTestTag("swatch:${color.name}")),
-                        useUnmergedTree = true,
-                    ).assertExists()
-                    .bounds()
+            val glyphNode = rule.onNodeWithTag("swatch:${color.name}:glyph", useUnmergedTree = true).assertExists()
+            val layouts = mutableListOf<TextLayoutResult>()
+            glyphNode
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(layouts)
+            assertEquals(
+                StickerAppearance.of(color).glyph.toString(),
+                layouts
+                    .single()
+                    .layoutInput.text.text,
+            )
+            val glyph = glyphNode.bounds()
             assertTrue("$color glyph inside", glyph.left >= bounds.left && glyph.right <= bounds.right)
             assertTrue("$color glyph inside", glyph.top >= bounds.top && glyph.bottom <= bounds.bottom)
             val x = (glyph.left + glyph.right) / 2

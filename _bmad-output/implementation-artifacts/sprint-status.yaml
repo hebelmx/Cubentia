@@ -4197,8 +4197,9 @@ action_items:
   - id: "issue-507-deferred-talkback-glyph-letters"
     epic: 10
     action: "Color-blind glyph sites outside the review net (editor palette swatches, paint mode, recognition diagram, 2D net, scan screens) were not checked for spoken glyph letters, and no TalkBack run confirmed the review net fix of 2026-12-05 (low; remainder of #507 wording)."
-    owner: "Dev (Amelia)"
+    owner: "Dev (Amelia) and PO (BMad)"
     status: open
+    resolution: "Partly done 2026-12-09: every glyph is drawn only (StickerGlyph clears its semantics; SeenStrip too), proven by Robolectric semantics tests (spec-gh-507-glyph-letters-silent.md). Still open: a real TalkBack listen to the review net, editor swatches and recognition diagram with glyphs on (PO)."
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"
   - id: "issue-507-deferred-scan-review-selected-shapes"
     epic: 10

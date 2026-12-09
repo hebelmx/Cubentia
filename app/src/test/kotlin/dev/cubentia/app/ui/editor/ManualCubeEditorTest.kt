@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import dev.cubentia.app.content.ContentStrings
 import dev.cubentia.app.preferences.LocalHaptics
 import dev.cubentia.app.render.RenderStyle
@@ -316,8 +319,12 @@ class ManualCubeEditorTest {
         CubeColor.entries.forEach { assertEquals(Color(StickerAppearance.of(it).glyphInk), inkOf("swatch:${it.name}")) }
         CubeColor.entries.forEach { color ->
             val glyph = StickerAppearance.of(color).glyph.toString()
-            // The swatch's glyph is text; the stickers' glyphs are drawn only (12.18 pass 3).
-            rule.onAllNodesWithText(glyph, useUnmergedTree = true).assertCountEquals(1)
+            // Every glyph is drawn only (12.18 pass 3; swatches GH #507): no letter in the tree, merged or not.
+            rule.onAllNodesWithText(glyph, useUnmergedTree = true).assertCountEquals(0)
+            rule.onAllNodesWithText(glyph, substring = true).assertCountEquals(0)
+            rule.onNodeWithTag("swatch:${color.name}:glyph", useUnmergedTree = true).assertExists()
+            val name = ApplicationProvider.getApplicationContext<Application>().getString(colorName(color))
+            rule.onNodeWithTag("swatch:${color.name}").assert(hasContentDescriptionExactly(name))
         }
         (0 until Facelets.SIZE).forEach { rule.onNodeWithTag("sticker:$it:glyph", useUnmergedTree = true).assertExists() }
 
