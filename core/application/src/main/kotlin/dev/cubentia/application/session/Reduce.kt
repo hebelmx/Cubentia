@@ -5,14 +5,19 @@ import dev.cubentia.domain.content.FaceletString
 import dev.cubentia.domain.content.FaceletStringResult
 import dev.cubentia.domain.content.Lesson
 import dev.cubentia.domain.content.TutorConfig
+import dev.cubentia.domain.cube.CubeRotation
 import dev.cubentia.domain.cube.CubeState
 import dev.cubentia.domain.cube.CubeValidator
 import dev.cubentia.domain.cube.Face
+import dev.cubentia.domain.cube.FaceTurn
 import dev.cubentia.domain.cube.Move
 import dev.cubentia.domain.cube.MoveHistory
 import dev.cubentia.domain.cube.Notation
 import dev.cubentia.domain.cube.NotationResult
+import dev.cubentia.domain.cube.SliceTurn
+import dev.cubentia.domain.cube.Turn
 import dev.cubentia.domain.cube.ValidationResult
+import dev.cubentia.domain.cube.WideTurn
 import dev.cubentia.domain.recognition.PartialCheck
 import dev.cubentia.domain.recognition.PartialConsistency
 import dev.cubentia.domain.recognition.PhysicalObservation
@@ -513,8 +518,9 @@ internal fun entryState(lesson: Lesson): CubeState {
  * Commits [move]. [Assess.classify] judges it against the step derived from the state before it
  * (AD-5) in *Test me*, and also in *Guide me* and *Let me try* while adaptive assistance is on; only
  * *Test me* keeps its feedback and Diagnosis, which any other mode clears. The result feeds adaptive
- * assistance ([adapted]). A [move] that is the next Move of a Planned Guided recovery keeps the plan
- * with the Moves left (none left: no Guided recovery); any other Move ends it.
+ * assistance ([adapted]). A [move] that follows a Planned Guided recovery ([planAfter]) shows plan
+ * progress instead of any feedback or Diagnosis and keeps the plan with the Moves left (none left:
+ * [GuidedRecovery.Done]); any other Move ends it (GH-506).
  */
 private fun committed(
     state: SessionState,
@@ -523,9 +529,11 @@ private fun committed(
     val history = state.history.commit(move)
     val lesson = state.lesson
     val assessment = assessment(state, move, history)
-    val moved = move(state, history, move, assessment.takeIf { state.teachingMode == TeachingMode.TEST_ME })
-    val counted = lesson?.let { moved.copy(state = adapted(state, moved.state, it, isMistake(state, move, assessment))) } ?: moved
-    return followingPlan(state, counted, move)
+    val planLeft = planAfter(state, move)
+    val shown = assessment.takeIf { state.teachingMode == TeachingMode.TEST_ME && planLeft == null }
+    val moved = move(state, history, move, shown)
+    val counted = lesson?.let { moved.copy(state = adapted(state, moved.state, it, isMistake(assessment, planLeft))) } ?: moved
+    return followingPlan(state, counted, planLeft)
 }
 
 /** [Assess.classify]'s word on [move] (now on top of [history]) when the session assesses it, else null. */
@@ -552,35 +560,62 @@ private fun assessment(
     }
 }
 
-/** Whether [move] is the next Move of the Planned Guided recovery [state] shows. */
-private fun isPlanMove(
+/**
+ * The plan left after [move] when it follows the Planned Guided recovery [state] shows, else null (GH-506):
+ * the plan's next Move drops off; a quarter turn of a planned half turn's layer (`U` or `U'` for `U2`)
+ * leaves that same quarter as the next Move. Face, wide and slice turns match by quarters; a Cube
+ * Rotation only exactly.
+ */
+private fun planAfter(
     state: SessionState,
     move: Move,
-): Boolean = (state.guidedRecovery as? GuidedRecovery.Planned)?.moves?.firstOrNull() == move
+): List<Move>? {
+    val plan = (state.guidedRecovery as? GuidedRecovery.Planned)?.moves ?: return null
+    val head = plan.firstOrNull() ?: return null
+    return when {
+        head == move -> plan.drop(1)
+        halfOf(move) == head -> listOf(move) + plan.drop(1)
+        else -> null
+    }
+}
+
+/** The half turn of [move]'s layer, or null for a Cube Rotation (matched only exactly). */
+private fun halfOf(move: Move): Move? =
+    when (move) {
+        is FaceTurn -> move.copy(turn = Turn.HALF)
+        is WideTurn -> move.copy(turn = Turn.HALF)
+        is SliceTurn -> move.copy(turn = Turn.HALF)
+        is CubeRotation -> null
+    }
 
 /**
- * Whether committing [move] from [before] is a mistake adaptive assistance counts: a Harmful [assessment],
- * unless the app itself asked for the Move as the next one of a Planned Guided recovery.
+ * Whether a commit is a mistake adaptive assistance counts: a Harmful [assessment], unless the app itself
+ * asked for the Move as part of a Planned Guided recovery ([planLeft] is not null).
  */
 private fun isMistake(
-    before: SessionState,
-    move: Move,
     assessment: MoveAssessment?,
-): Boolean = assessment?.feedback == MoveFeedback.HARMFUL && !isPlanMove(before, move)
+    planLeft: List<Move>?,
+): Boolean = assessment?.feedback == MoveFeedback.HARMFUL && planLeft == null
 
 /**
- * The Guided recovery after [moved], which committed [move] from [before]: the next Move of a Planned
- * plan keeps it with the Moves left (none left: no Guided recovery); any other Move ended it already.
+ * The Guided recovery after [moved], committed from [before]: a Move that followed the Planned plan
+ * ([planLeft], from [planAfter]) keeps it with the Moves left and their progress copy, or makes it
+ * [GuidedRecovery.Done] when none are left; any other Move ended it already ([withHistory]), as it
+ * does a Done one.
  */
 private fun followingPlan(
     before: SessionState,
     moved: Transition,
-    move: Move,
+    planLeft: List<Move>?,
 ): Transition {
     val plan = before.guidedRecovery as? GuidedRecovery.Planned
-    if (plan == null || !isPlanMove(before, move)) return moved
-    val left = plan.moves.drop(1)
-    val following = if (left.isEmpty()) GuidedRecovery.None else plan.copy(moves = left, text = RecoveryPlanner.describe(left, plan.pieces))
+    if (plan == null || planLeft == null) return moved
+    val following =
+        if (planLeft.isEmpty()) {
+            GuidedRecovery.Done(plan.pieces)
+        } else {
+            plan.copy(moves = planLeft, text = RecoveryPlanner.progress(planLeft))
+        }
     return moved.copy(state = moved.state.copy(guidedRecovery = following))
 }
 
@@ -786,9 +821,10 @@ private fun commitPhysical(
     val history = base.history.commit(move)
     val lesson = state.lesson
     val assessment = assessment(base, move, history)
-    val shown = assessment.takeIf { state.teachingMode == TeachingMode.TEST_ME && !reported }
+    val planLeft = planAfter(state, move)
+    val shown = assessment.takeIf { state.teachingMode == TeachingMode.TEST_ME && !reported && planLeft == null }
     val own = (if (reported) evidenceDiagnosis(base, move) else shown?.diagnosis)?.predicted()
-    val carried = state.lastDiagnosis?.takeIf { own == null && state.canGuideBack }?.carried()
+    val carried = state.lastDiagnosis?.takeIf { own == null && planLeft == null && state.canGuideBack }?.carried()
     val moved =
         withHistory(base, history).copy(
             expected = base.expected.apply(move),
@@ -809,7 +845,7 @@ private fun commitPhysical(
     // A Checkpoint holding the replaced Move would resume a cube that never existed, so it follows the replacement.
     val replacedCheckpoint = replacing && state.checkpoint == state.history.withoutRedo()
     val next = if (boundary || replacedCheckpoint) noticed.copy(checkpoint = noticed.history.withoutRedo()) else noticed
-    val counted = lesson?.let { l -> adapted(base, next, l, isMistake(state, move, assessment)) } ?: next
+    val counted = lesson?.let { l -> adapted(base, next, l, isMistake(assessment, planLeft)) } ?: next
     // The net shows the replaced Move, so the entered Move is not one turn from it: it snaps.
     val shownMove =
         if (replacing) {
@@ -817,7 +853,7 @@ private fun commitPhysical(
         } else {
             Presentation.Animate(move, counted.revision, counted.virtual)
         }
-    return followingPlan(state, Transition(counted, presentation = listOf(shownMove)), move)
+    return followingPlan(state, Transition(counted, presentation = listOf(shownMove)), planLeft)
 }
 
 /** The home faces the Move a mismatch-ladder entry replaces turns back; empty when nothing is replaced. */

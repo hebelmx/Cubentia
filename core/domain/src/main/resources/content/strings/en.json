@@ -166,6 +166,8 @@
   "msg.recovery.offer.try-again": "Try again",
   "msg.recovery.pending": "Finding the shortest way back…",
   "msg.recovery.plan": "{count, plural, one {# move} other {# moves}} — {layer, select, cross {your cross stays} first_layer {your first layer stays} other {your solved pieces stay}}",
+  "msg.recovery.plan-progress": "Good — {count, plural, one {# move left} other {# moves left}}",
+  "msg.recovery.done": "Good — {layer, select, cross {your cross is back} first_layer {your first layer is back} other {your solved pieces are back}}.",
   "msg.recovery.not-found": "I can't find a short way back. Undo, or start this step again.",
   "msg.move-note.face.u.clockwise": "Turn the Up face clockwise: the top row moves left.",
   "msg.move-note.face.u.counterclockwise": "Turn the Up face counter-clockwise: the top row moves right.",

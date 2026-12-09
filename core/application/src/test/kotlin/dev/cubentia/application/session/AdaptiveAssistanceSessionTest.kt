@@ -17,6 +17,7 @@ import dev.cubentia.domain.tutor.TeachingMode
 import dev.cubentia.domain.tutor.Tutor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -291,15 +292,21 @@ class AdaptiveAssistanceSessionTest {
 
         fun SessionState.turn(move: Move) = after(if (physical) SessionEvent.PhysicalConfirmed(move, T0) else commit(move))
 
-        // The first planned Move, judged Harmful, keeps the counts and advances the plan.
+        // The first planned Move, judged Harmful, keeps the counts, shows no outcome or Diagnosis and advances the plan (GH-506).
         val first = planned.turn(plan[0])
-        assertEquals(MoveFeedback.HARMFUL, first.lastMoveFeedback, "the fixture's planned Move is judged Harmful")
+        assertEquals(
+            MoveFeedback.HARMFUL,
+            planned.copy(guidedRecovery = GuidedRecovery.None).turn(plan[0]).lastMoveFeedback,
+            "the fixture's planned Move is judged Harmful",
+        )
+        assertNull(first.lastMoveFeedback)
+        assertNull(first.lastDiagnosis)
         assertEquals(mistakes, first.stepMistakes)
         assertEquals(2, first.cleanSteps)
         assertEquals(plan.drop(1), (first.guidedRecovery as GuidedRecovery.Planned).moves)
 
         val home = plan.drop(1).fold(first) { s, m -> s.turn(m) }
-        assertEquals(GuidedRecovery.None, home.guidedRecovery)
+        assertInstanceOf(GuidedRecovery.Done::class.java, home.guidedRecovery)
         assertEquals(planned.entry, home.virtual)
         assertEquals(mistakes, home.stepMistakes)
 
@@ -335,7 +342,7 @@ class AdaptiveAssistanceSessionTest {
 
     @Test
     fun `recording a demonstration keeps the feedback, Diagnosis, Guided recovery and restore note`() {
-        val planned = planned(physical = false).after(commit(notation("U'").single())).copy(restoreNote = Text("msg.lesson.resumed"))
+        val planned = planned(physical = false).copy(restoreNote = Text("msg.lesson.resumed"))
         assertNotNull(planned.lastDiagnosis)
         val recorded = planned.after(SessionEvent.StepDemonstrated(0, T0))
         assertEquals(planned, recorded.copy(demonstratedSteps = emptySet()))

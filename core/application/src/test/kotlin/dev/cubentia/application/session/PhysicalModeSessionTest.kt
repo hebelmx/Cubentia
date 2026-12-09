@@ -831,9 +831,9 @@ class PhysicalModeSessionTest {
         val next = following(R, U).after(confirm(R))
         val plan = next.guidedRecovery as GuidedRecovery.Planned
         assertEquals(listOf<Move>(U), plan.moves)
-        assertEquals(RecoveryPlanner.describe(listOf(U), emptySet()), plan.text)
+        assertEquals(RecoveryPlanner.progress(listOf(U)), plan.text)
 
-        assertEquals(GuidedRecovery.None, next.after(confirm(U)).guidedRecovery)
+        assertEquals(GuidedRecovery.Done(emptySet()), next.after(confirm(U)).guidedRecovery)
     }
 
     @Test
@@ -864,7 +864,7 @@ class PhysicalModeSessionTest {
         assertEquals(listOf<Move>(R_PRIME), (halfway.guidedRecovery as GuidedRecovery.Planned).moves)
         assertEquals(SyncState.PHYSICAL_PREDICTED, halfway.syncState)
         assertEquals(entered.apply(U_PRIME), halfway.expected)
-        assertEquals(GuidedRecovery.None, halfway.after(confirm(R_PRIME)).guidedRecovery)
+        assertInstanceOf(GuidedRecovery.Done::class.java, halfway.after(confirm(R_PRIME)).guidedRecovery)
     }
 
     @Test

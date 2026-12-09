@@ -231,7 +231,7 @@ data class SessionState internal constructor(
                 when (val recovery = guidedRecovery) {
                     is GuidedRecovery.Planning -> Recovery.Pending(recovery.effect.effectId)
                     is GuidedRecovery.Planned -> Recovery.Ready(recovery.moves)
-                    GuidedRecovery.None, GuidedRecovery.NotFound -> Recovery.Unavailable
+                    GuidedRecovery.None, GuidedRecovery.NotFound, is GuidedRecovery.Done -> Recovery.Unavailable
                 },
                 entry = pathEntry,
                 isPhysical = syncState != SyncState.VIRTUAL,
@@ -258,7 +258,7 @@ data class SessionState internal constructor(
      */
     val canGuideBack: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
         kind?.isTaught == true &&
-            guidedRecovery == GuidedRecovery.None &&
+            (guidedRecovery == GuidedRecovery.None || guidedRecovery is GuidedRecovery.Done) &&
             checkpoint != null &&
             decision
                 ?.diagnosis

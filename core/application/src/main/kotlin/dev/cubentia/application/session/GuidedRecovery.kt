@@ -13,7 +13,7 @@ sealed interface GuidedRecovery {
     /** The line the lesson panel shows, or null when there is none. */
     val text: Text?
 
-    /** No Guided recovery asked for, or the last one ended. */
+    /** No Guided recovery asked for, or the last one ended (a Done one included, at the next Move). */
     data object None : GuidedRecovery {
         override val text: Text? get() = null
     }
@@ -31,6 +31,16 @@ sealed interface GuidedRecovery {
         val pieces: Set<Piece>,
         override val text: Text,
     ) : GuidedRecovery
+
+    /**
+     * The Learner made the plan's last Move (GH-506): "Good — your cross is back." about the restored
+     * [pieces], until the next Move or a Lesson event that ends a Guided recovery.
+     */
+    data class Done(
+        val pieces: Set<Piece>,
+    ) : GuidedRecovery {
+        override val text: Text get() = RecoveryPlanner.done(pieces)
+    }
 
     /** No correction within the bound or the time: "I can't find a short way back…". */
     data object NotFound : GuidedRecovery {
