@@ -59,7 +59,8 @@ Logcat files have the stack-trace frames removed.
 
 - Physical arm64 proof is on the Lenovo TB128XU only, added after the review: see `lenovo-parity.md` (0.0001 px with
   the PNG stills; missing stills fail; the opt-out argument skips). The Galaxy S24 FE was not run. The same class's
-  latency test failed there on the debug build (p50 about 86 ms against the 50 ms R8 budget); no R8 run was made.
+  latency test failed there on the debug build (p50 about 86 ms against the 50 ms R8 budget). The R8 (`cornerR8`) run
+  of 2026-12-09 passes: p50 49.3 ms, see `lenovo-cornerr8-latency.md`.
 - The release-tag instrumentation run (`release.yml`, `.github/scripts/run-instrumentation.sh`) uses an emulator and
   pushes no stills, so it still skips parity.
 - A physical-device run of the whole debug instrumented suite now needs the stills pushed, or the opt-out argument.
