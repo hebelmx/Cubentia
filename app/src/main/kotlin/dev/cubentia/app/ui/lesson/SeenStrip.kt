@@ -16,9 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cubentia.app.R
@@ -114,6 +116,8 @@ fun SeenStrip(
                                                 androidx.compose.ui.graphics
                                                     .Color(appearance.glyphInk),
                                             fontSize = 10.sp,
+                                            // Drawn only (GH #507): the sticker's own description names the colour.
+                                            modifier = Modifier.clearAndSetSemantics { testTag = "seen:glyph" },
                                         )
                                     }
                                 }

@@ -104,3 +104,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-506-plan-move-feedback-and-half-turns.md`
   summary: A Move that replaces a confirmed plan Move on the mismatch ladder is matched against the plan that already advanced past the replaced Move.
   evidence: planAfter(state, move) reads the plan from `state`, while the replaced history comes from `base`; isPlanMove did the same before GH-506 (review 2026-12-09).
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-507-glyph-letters-silent.md`
+  summary: The 2D net's stickers (Net2DRenderer, Free Cube and Solution Playback 2D view) have no spoken colour description; with glyphs on they used to expose only a bare letter, now nothing.
+  evidence: Net2DRenderer Sticker sets only custom semantics (stickerColor, stickerGlyphInk), no contentDescription; whether a parent describes the net as a whole was not checked. A spoken net is new UX for the PO.
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-507-glyph-letters-silent.md`
+  summary: EXPERIENCE.md says only that "a review net sticker's glyph is drawn only"; it should say every colour-blind glyph is drawn only (amend through bmad-ux).
+  evidence: GH #507 glyph change of 2026-12-09 silences the glyph at StickerGlyph and in SeenStrip, for all sites.

@@ -4197,8 +4197,9 @@ action_items:
   - id: "issue-507-deferred-talkback-glyph-letters"
     epic: 10
     action: "Color-blind glyph sites outside the review net (editor palette swatches, paint mode, recognition diagram, 2D net, scan screens) were not checked for spoken glyph letters, and no TalkBack run confirmed the review net fix of 2026-12-05 (low; remainder of #507 wording)."
-    owner: "Dev (Amelia)"
+    owner: "Dev (Amelia) and PO (BMad)"
     status: open
+    resolution: "Partly done 2026-12-09: every glyph is drawn only (StickerGlyph clears its semantics; SeenStrip too), proven by Robolectric semantics tests (spec-gh-507-glyph-letters-silent.md). Still open: a real TalkBack listen to the review net, editor swatches and recognition diagram with glyphs on (PO)."
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-talkback-sticker-wording.md"
   - id: "issue-507-deferred-scan-review-selected-shapes"
     epic: 10
@@ -4239,7 +4240,8 @@ action_items:
     epic: 12
     action: "The detector latency budget is asserted only on a non-debug build on a physical device since 2026-12-05; run LiteRtStickerCenterDetectorDeviceTest on cornerR8 on the Lenovo to confirm the 50 ms figure (low; remainder of #506)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Done 2026-12-09: cornerR8 on the Lenovo TB128XU at 02247a02, OK (4 tests); end-to-end p50 49.34 ms at 640x480 and 49.19 ms at 1280x960 against 50 ms, parity 0.0001 px (docs/evidence/gh-506/lenovo-cornerr8-latency.md). Margin is 0.66 ms."
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
   - id: "issue-497-deferred-writer-failure-outcome"
     epic: 12
@@ -4435,7 +4437,8 @@ action_items:
     epic: 12
     action: "A transport button found by UI Automator could still go stale between find and click in rewindPlayback or the measured Step forward taps; a solutionPlaybackSteps run on the Lenovo TB128XU would settle it (medium, unverified)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Settled by existing evidence 2026-12-09: docs/evidence/gh-507/playback-2026-12-05.md ran Cube3DFrameBenchmark.solutionPlaybackSteps on the Lenovo TB128XU at 0a21147b (includes the PR #550 harness), 10 iterations, pass with no StaleObjectException."
     ref: "_bmad-output/implementation-artifacts/spec-gh-507-lenovo-playback-bench-harness.md"
   - id: "story-11.4-device-check-and-release-steps"
     epic: 10
