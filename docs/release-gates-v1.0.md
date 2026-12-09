@@ -151,7 +151,7 @@ Open GitHub issues today (2026-12-09): none. #556 and #558 were closed after the
 
 ## Open action items
 
-From the `action_items` of `sprint-status.yaml` (status `open`; 15 on 2026-12-09). "Blocks v1.0.0" follows each item's own text and Story 12.18's triage ([action-item-triage](evidence/12-18/action-item-triage.md)); the PO can waive any of them explicitly, and this checklist does not.
+From the `action_items` of `sprint-status.yaml` (status `open`; 12 on 2026-12-09). "Blocks v1.0.0" follows each item's own text and Story 12.18's triage ([action-item-triage](evidence/12-18/action-item-triage.md)); the PO can waive any of them explicitly, and this checklist does not.
 
 ### Block v1.0.0
 
@@ -173,10 +173,9 @@ From the `action_items` of `sprint-status.yaml` (status `open`; 15 on 2026-12-09
 | `issue-498-device-protected-copy` | Device check of the Quick Scan session copy tool (low) |
 | `issue-497-deferred-lattice-snap-device-scan` | No physical-device Quick Scan with the 2^-20 px peak snapping (medium, unverified); worth a look in the Gate 6 device check |
 | `issue-502-deferred-lenovo-paint-frames` | Editor paint drops frames on the Lenovo (low) |
-| `issue-506-deferred-lenovo-debug-latency-test` | Detector latency on cornerR8 on the Lenovo (low) |
-| `issue-506-deferred-planned-recovery-harmful-feedback` | Planned-recovery Move judged Harmful in Test me (needs a product decision) |
 | `issue-507-deferred-talkback-glyph-letters` | Spoken glyph letters outside the review net (low) |
-| `issue-507-deferred-bench-find-then-click-stale` | UI Automator stale button in a benchmark harness (medium, unverified; harness only) |
+
+Closed on 2026-12-09: `issue-506-deferred-planned-recovery-harmful-feedback` (PR #590), `issue-506-deferred-lenovo-debug-latency-test` (cornerR8 p50 49.3 ms on the Lenovo, [evidence](evidence/gh-506/lenovo-cornerr8-latency.md)) and `issue-507-deferred-bench-find-then-click-stale` (settled by the [2026-12-05 Lenovo playback run](evidence/gh-507/playback-2026-12-05.md)).
 
 Also in progress, not action items: Story 10.11 (run 2 steps above), Story 12.5 (store listing and portfolio; [12.5 record](evidence/12-5/README.md)) and Story 12.18 (settle open action items, pass 3 done 2026-12-05).
 
