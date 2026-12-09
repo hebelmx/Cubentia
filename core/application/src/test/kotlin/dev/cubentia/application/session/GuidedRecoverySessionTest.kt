@@ -13,6 +13,7 @@ import dev.cubentia.domain.cube.NotationResult
 import dev.cubentia.domain.predicate.Piece
 import dev.cubentia.domain.text.Text
 import dev.cubentia.domain.tutor.ErrorCategory
+import dev.cubentia.domain.tutor.MoveFeedback
 import dev.cubentia.domain.tutor.Recovery
 import dev.cubentia.domain.tutor.RecoveryPath
 import dev.cubentia.domain.tutor.RecoveryPlanner
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -178,12 +180,12 @@ class GuidedRecoverySessionTest {
 
         val halfway = ready.after(commit(move("F'")))
         assertEquals(
-            GuidedRecovery.Planned(moves("R'"), planned.pieces, RecoveryPlanner.describe(moves("R'"), planned.pieces)),
+            GuidedRecovery.Planned(moves("R'"), planned.pieces, RecoveryPlanner.progress(moves("R'"))),
             halfway.guidedRecovery,
         )
         assertEquals(Recovery.Ready(moves("R'")), halfway.decision?.recovery)
         val home = halfway.after(commit(move("R'")))
-        assertEquals(GuidedRecovery.None, home.guidedRecovery)
+        assertEquals(GuidedRecovery.Done(planned.pieces), home.guidedRecovery)
         assertEquals(harmed.entry, home.virtual)
         assertTrue(home.recoveryGoal!!.isMet(home.virtual))
 
@@ -257,5 +259,158 @@ class GuidedRecoverySessionTest {
                 .decision
                 ?.recovery,
         )
+    }
+
+    // GH-506: a plan Move shows plan progress, never a Test me outcome; a planned half turn accepts two quarters.
+
+    /** [state] showing a Planned Guided recovery of [plan] that keeps the cross. */
+    private fun withPlan(
+        state: SessionState,
+        plan: String,
+    ): SessionState =
+        state.copy(guidedRecovery = GuidedRecovery.Planned(moves(plan), crossEdges, RecoveryPlanner.describe(moves(plan), crossEdges)))
+
+    private val toPhysical = arrayOf(SessionEvent.ModeSwitched(CubeMode.PHYSICAL, T0), SessionEvent.PhysicalConfirmed(null, T0))
+
+    private fun confirm(notation: String) = SessionEvent.PhysicalConfirmed(move(notation), T0)
+
+    /** Asserts [after] shows plan progress for [left] and no Test me outcome, Diagnosis or recovery offer, counting nothing over [before]. */
+    private fun assertProgress(
+        before: SessionState,
+        after: SessionState,
+        left: String,
+    ) {
+        assertEquals(GuidedRecovery.Planned(moves(left), crossEdges, RecoveryPlanner.progress(moves(left))), after.guidedRecovery)
+        assertEquals(Text("msg.recovery.plan-progress", mapOf("count" to moves(left).size)), after.guidedRecovery.text)
+        assertEquals(Recovery.Ready(moves(left)), after.decision?.recovery)
+        assertNull(after.lastMoveFeedback)
+        assertNull(after.lastDiagnosis)
+        assertNull(after.decision?.diagnosis)
+        assertFalse(after.canGuideBack)
+        assertEquals(before.stepMistakes, after.stepMistakes)
+    }
+
+    @Test
+    fun `plan Move judged Harmful - no outcome, Diagnosis or recovery buttons, only plan progress`() {
+        val fresh = testMe()
+        assertEquals(MoveFeedback.HARMFUL, fresh.after(commit(move("R"))).lastMoveFeedback, "R off a plan is Harmful")
+        val planned = withPlan(fresh, "R U")
+        assertProgress(planned, planned.after(commit(move("R"))), "U")
+    }
+
+    @Test
+    fun `plan Move not judged Harmful - plan progress replaces the outcome too`() {
+        val fresh = testMe()
+        val calm = TUTOR_CONFIG.moves.first { fresh.after(commit(it)).lastMoveFeedback.let { f -> f != null && f != MoveFeedback.HARMFUL } }
+        val planned = fresh.copy(guidedRecovery = GuidedRecovery.Planned(listOf(calm, move("R")), crossEdges, Text("msg.recovery.plan")))
+        assertProgress(planned, planned.after(commit(calm)), "R")
+    }
+
+    @Test
+    fun `last plan Move - the plan ends with the done line, and the next Move is judged as usual`() {
+        val pending = testMe("R").after(guideBack)
+        val ready = pending.after(runPlan(planning(pending)))
+        assertEquals(moves("R'"), (ready.guidedRecovery as GuidedRecovery.Planned).moves)
+        val done = ready.after(commit(move("R'")))
+        assertEquals(GuidedRecovery.Done(crossEdges), done.guidedRecovery)
+        assertEquals(Text("msg.recovery.done", mapOf("layer" to "cross")), done.guidedRecovery.text)
+        assertEquals(Recovery.Unavailable, done.decision?.recovery)
+        assertNull(done.lastMoveFeedback)
+        assertNull(done.lastDiagnosis)
+        assertFalse(done.canGuideBack)
+        assertEquals(ready.stepMistakes, done.stepMistakes)
+
+        // The next Move: the done line goes and the Move gets its normal Test me outcome.
+        val next = done.after(commit(move("R")))
+        assertEquals(GuidedRecovery.None, next.guidedRecovery)
+        val plain = done.copy(guidedRecovery = GuidedRecovery.None).after(commit(move("R")))
+        assertEquals(plain, next)
+        assertEquals(MoveFeedback.HARMFUL, next.lastMoveFeedback)
+        assertNotNull(next.lastDiagnosis)
+        assertTrue(next.canGuideBack)
+
+        // Any other Lesson event ends the done line as well.
+        assertEquals(GuidedRecovery.None, done.after(undo).guidedRecovery)
+    }
+
+    @Test
+    fun `half turn by quarters - a matching quarter keeps the plan with that quarter next`() {
+        val planned = withPlan(testMe(), "U2 R")
+        val first = planned.after(commit(move("U")))
+        assertProgress(planned, first, "U R")
+        assertEquals(Text("msg.recovery.plan-progress", mapOf("count" to 2)), first.guidedRecovery.text)
+        assertProgress(planned, first.after(commit(move("U"))), "R")
+    }
+
+    @Test
+    fun `counter quarters - a counterclockwise quarter of a planned half turn keeps the plan the same way`() {
+        val planned = withPlan(testMe(), "U2")
+        val first = planned.after(commit(move("U'")))
+        assertProgress(planned, first, "U'")
+        assertInstanceOf(GuidedRecovery.Done::class.java, first.after(commit(move("U'"))).guidedRecovery)
+    }
+
+    @Test
+    fun `wrong second quarter - the plan ends and the Move is judged and counted as before`() {
+        val first = withPlan(testMe(), "U2").after(commit(move("U")))
+        val wrong = first.after(commit(move("U'")))
+        assertEquals(GuidedRecovery.None, wrong.guidedRecovery)
+        assertEquals(first.copy(guidedRecovery = GuidedRecovery.None).after(commit(move("U'"))), wrong)
+    }
+
+    @Test
+    fun `quarters match face, wide and slice half turns, and a cube rotation only exactly`() {
+        listOf("u2" to "u", "M2" to "M'", "R2" to "R").forEach { (half, quarter) ->
+            val planned = withPlan(testMe(), half)
+            assertEquals(moves(quarter), (planned.after(commit(move(quarter))).guidedRecovery as GuidedRecovery.Planned).moves, half)
+        }
+        // A quarter of another layer, or of another kind of turn on the same face, ends the plan.
+        assertEquals(GuidedRecovery.None, withPlan(testMe(), "U2").after(commit(move("D"))).guidedRecovery)
+        assertEquals(GuidedRecovery.None, withPlan(testMe(), "U2").after(commit(move("u"))).guidedRecovery)
+        assertEquals(GuidedRecovery.None, withPlan(testMe(), "y2").after(commit(move("y"))).guidedRecovery)
+        assertInstanceOf(GuidedRecovery.Done::class.java, withPlan(testMe(), "y2").after(commit(move("y2"))).guidedRecovery)
+    }
+
+    @Test
+    fun `every plan Move in any mix of half turns and quarter pairs - never Harmful, no mistakes, done at the end`() {
+        val harmed = testMe("R U2")
+        val planned = withPlan(harmed, "U2 R'")
+        var state = planned
+        moves("U U R'").forEach {
+            state = state.after(commit(it))
+            assertNull(state.lastMoveFeedback)
+            assertNull(state.decision?.diagnosis)
+            assertFalse(state.canGuideBack)
+            assertEquals(harmed.stepMistakes, state.stepMistakes)
+        }
+        assertEquals(GuidedRecovery.Done(crossEdges), state.guidedRecovery)
+        assertEquals(harmed.entry, state.virtual)
+    }
+
+    @Test
+    fun `physical confirm - a plan Move shows plan progress and the done line, with no carried Diagnosis`() {
+        val physical = testMe().after(*toPhysical)
+        assertEquals(MoveFeedback.HARMFUL, physical.after(confirm("R")).lastMoveFeedback, "R off a plan is Harmful")
+        val planned = withPlan(physical, "R U2")
+        val first = planned.after(confirm("R"))
+        assertProgress(planned, first, "U2")
+        val quarter = first.after(confirm("U"))
+        assertProgress(planned, quarter, "U")
+        val done = quarter.after(confirm("U"))
+        assertEquals(GuidedRecovery.Done(crossEdges), done.guidedRecovery)
+        assertNull(done.lastMoveFeedback)
+        assertNull(done.lastDiagnosis)
+        assertEquals(planned.stepMistakes, done.stepMistakes)
+
+        // A real plan after a confirmed Harmful Move: its last Move carries no Diagnosis over.
+        val harmed = physical.after(confirm("R"))
+        assertNotNull(harmed.lastDiagnosis)
+        val pending = harmed.after(guideBack)
+        val ready = pending.after(runPlan(planning(pending)))
+        val home = ready.after(confirm("R'"))
+        assertEquals(GuidedRecovery.Done(crossEdges), home.guidedRecovery)
+        assertNull(home.lastDiagnosis)
+        assertNull(home.decision?.diagnosis)
+        assertEquals(harmed.stepMistakes, home.stepMistakes)
     }
 }

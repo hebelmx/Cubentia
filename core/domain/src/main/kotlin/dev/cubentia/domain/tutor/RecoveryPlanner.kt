@@ -159,6 +159,12 @@ object RecoveryPlanner {
         pieces: Set<Piece>,
     ): Text = Text("msg.recovery.plan", mapOf("count" to moves.size, "layer" to layerOf(pieces)))
 
+    /** The plan copy once the Learner follows it (GH-506): "Good — {count} moves left". */
+    fun progress(moves: List<Move>): Text = Text("msg.recovery.plan-progress", mapOf("count" to moves.size))
+
+    /** The line once the plan's last Move is made (GH-506): "Good — {layer} is back.", the layer named as in [describe]. */
+    fun done(pieces: Set<Piece>): Text = Text("msg.recovery.done", mapOf("layer" to layerOf(pieces)))
+
     private val CROSS: Set<Piece> = WhitePieceSolved.EDGE_NAMES.mapNotNull(WhitePieceSolved::pieceNamed).toSet()
 
     private val FIRST_LAYER: Set<Piece> = WhitePieceSolved.NAMES.mapNotNull(WhitePieceSolved::pieceNamed).toSet()

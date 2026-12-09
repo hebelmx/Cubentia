@@ -98,3 +98,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-42-release-uses-the-free-order-reader-the-continuous-mapper-is-removed.md`
   summary: The device test `LiteRtStickerCenterDetectorDeviceTest` keeps its p50 limits (50 ms on the Lenovo, 20 ms on the Galaxy) over 60 frames, although the free-order reader decodes at most about once a second, so a slow decode cannot fail it.
   evidence: A median over 60 frames holds only one or two frames with a decode. In Story 10.42 the test was moved to the free-order pipeline and compiled (`:app:compileDebugAndroidTestKotlin`), not run on a device. A limit on the decode needs a p95 or a per-decode check and a device run.
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-506-plan-move-feedback-and-half-turns.md`
+  summary: In Physical mode, a Move entered after the Learner reports a mismatch keeps the mismatch evidence Diagnosis even when it follows the Guided recovery plan.
+  evidence: Reduce.kt commitPhysical builds `own` from evidenceDiagnosis when `reported`, independent of planLeft; pre-existing on the reported path (review 2026-12-09).
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-506-plan-move-feedback-and-half-turns.md`
+  summary: A Move that replaces a confirmed plan Move on the mismatch ladder is matched against the plan that already advanced past the replaced Move.
+  evidence: planAfter(state, move) reads the plan from `state`, while the replaced history comes from `base`; isPlanMove did the same before GH-506 (review 2026-12-09).

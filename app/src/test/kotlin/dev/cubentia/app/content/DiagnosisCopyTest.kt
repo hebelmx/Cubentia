@@ -150,4 +150,13 @@ class DiagnosisCopyTest {
         assertEquals("1 move — your solved pieces stay", plan(1, "other"))
         assertEquals("3 moves — your solved pieces stay", plan(3, "other"))
     }
+
+    @Test
+    fun `guided recovery progress and done lines (GH-506)`() {
+        assertEquals("Good — 1 move left", strings.resolve(Text("msg.recovery.plan-progress", mapOf("count" to 1))))
+        assertEquals("Good — 3 moves left", strings.resolve(Text("msg.recovery.plan-progress", mapOf("count" to 3))))
+        assertEquals("Good — your cross is back.", strings.resolve(Text("msg.recovery.done", mapOf("layer" to "cross"))))
+        assertEquals("Good — your first layer is back.", strings.resolve(Text("msg.recovery.done", mapOf("layer" to "first_layer"))))
+        assertEquals("Good — your solved pieces are back.", strings.resolve(Text("msg.recovery.done", mapOf("layer" to "other"))))
+    }
 }

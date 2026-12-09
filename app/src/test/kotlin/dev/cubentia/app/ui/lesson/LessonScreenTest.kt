@@ -2068,11 +2068,27 @@ class LessonScreenTest {
         assertEquals(expected, stickersWith(StickerHighlightedKey))
         assertNetMatchesSession("the Learner's cube is drawn as it is")
 
-        // The Learner turns the plan's Move; the line goes.
+        // The Learner turns the plan's Move; the plan line gives way to the done line (GH-506), text only,
+        // with no outcome line or Diagnosis for the plan Move.
         press("R'", 2)
-        rule.waitUntil(5_000) { host.state.value.guidedRecovery == GuidedRecovery.None }
+        rule.waitUntil(5_000) { host.state.value.guidedRecovery is GuidedRecovery.Done }
         rule.waitForIdle()
         node("lesson:guidedRecovery:plan").assertDoesNotExist()
+        node("lesson:guidedRecovery:done")
+            .performScrollTo()
+            .assertTextEquals("Good — your cross is back.")
+            .assert(hasAnyAncestor(hasTestTag("lesson:stepCard")))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        rule
+            .onAllNodes(hasTestTag("moveChip:R'") and hasAnyAncestor(hasTestTag("lesson:guidedRecovery:done")), useUnmergedTree = true)
+            .assertCountEquals(0)
+        assertEquals(
+            null,
+            host.state.value.decision
+                ?.diagnosis,
+        )
+        assertEquals(null, host.state.value.lastMoveFeedback)
+        node("lesson:recovery:guideMeBack").assertDoesNotExist()
         assertEquals(host.state.value.entry, host.state.value.virtual)
     }
 

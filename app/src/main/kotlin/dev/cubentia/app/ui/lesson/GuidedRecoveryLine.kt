@@ -24,13 +24,14 @@ import dev.cubentia.application.usecase.PlanRecovery
 import dev.cubentia.application.usecase.result
 import dev.cubentia.domain.cube.Move
 
-/** Which Guided recovery line shows: the plan is being found, is ready, or could not be found. */
+/** Which Guided recovery line shows: the plan is being found, is ready, could not be found, or was followed to the end. */
 internal enum class GuidedRecoveryKind(
     val tag: String,
 ) {
     PENDING("lesson:guidedRecovery:pending"),
     PLAN("lesson:guidedRecovery:plan"),
     NOT_FOUND("lesson:guidedRecovery:notFound"),
+    DONE("lesson:guidedRecovery:done"),
 }
 
 /** The Guided recovery line, already resolved: its [kind], its content [text] and the plan's [moves] (empty unless a plan). */
@@ -50,12 +51,14 @@ internal fun guidedRecoveryContent(
         is GuidedRecovery.Planning -> GuidedRecoveryContent(GuidedRecoveryKind.PENDING, strings.resolve(recovery.text))
         is GuidedRecovery.Planned -> GuidedRecoveryContent(GuidedRecoveryKind.PLAN, strings.resolve(recovery.text), recovery.moves)
         GuidedRecovery.NotFound -> GuidedRecoveryContent(GuidedRecoveryKind.NOT_FOUND, strings.resolve(GuidedRecovery.NotFound.text))
+        is GuidedRecovery.Done -> GuidedRecoveryContent(GuidedRecoveryKind.DONE, strings.resolve(recovery.text))
     }
 
 /**
  * The Guided recovery (UX-DR11): inline in the step card, never a dialog, neutral ink in one polite
  * live region. Pending says it is looking, a plan reads "1 move — your cross stays" with its Moves as
- * notation chips (the Learner turns them; nothing is applied for them), and no plan says to undo or
+ * notation chips (the Learner turns them; nothing is applied for them; once they follow it, "Good — 1 move
+ * left"), the last plan Move reads "Good — your cross is back." (text only), and no plan says to undo or
  * start the step again. It decides nothing: the session's Guided recovery is resolved by the caller.
  */
 @OptIn(ExperimentalLayoutApi::class)

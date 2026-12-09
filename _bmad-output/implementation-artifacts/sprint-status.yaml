@@ -4225,7 +4225,8 @@ action_items:
     epic: 12
     action: "A planned recovery Move judged Harmful still shows Harmful feedback in Test me, and a planned half turn entered as two quarter turns leaves the plan (needs a product decision)."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Done 2026-12-09: PO decisions 2026-12-09 (plan Move shows plan progress, a planned half turn accepts two quarter turns) implemented per spec-gh-506-plan-move-feedback-and-half-turns.md; JVM/Robolectric only, no device check. Two reported-mismatch edge cases deferred in deferred-work.md."
     ref: "_bmad-output/implementation-artifacts/spec-gh-506-core-tests-and-ci-tooling.md"
   - id: "issue-506-deferred-archived-tool-defaults-by-hand"
     epic: 12

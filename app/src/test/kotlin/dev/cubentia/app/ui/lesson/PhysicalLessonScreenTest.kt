@@ -1171,7 +1171,7 @@ class PhysicalLessonScreenTest {
         val afterPlan = afterFirst.apply(plan.last())
         rule.waitUntil(5_000) { host.state.value.expected == afterPlan }
         rule.waitForIdle()
-        assertEquals(GuidedRecovery.None, host.state.value.guidedRecovery)
+        assertTrue(host.state.value.guidedRecovery is GuidedRecovery.Done)
     }
 
     @Test

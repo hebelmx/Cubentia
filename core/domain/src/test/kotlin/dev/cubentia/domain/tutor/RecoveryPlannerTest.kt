@@ -139,4 +139,20 @@ class RecoveryPlannerTest {
         assertEquals(Text("msg.recovery.pending"), RecoveryPlanner.PENDING)
         assertEquals(Text("msg.recovery.not-found"), RecoveryPlanner.NOT_FOUND)
     }
+
+    @Test
+    fun `the progress copy counts the moves left and the done copy names what is back`() {
+        assertEquals(Text("msg.recovery.plan-progress", mapOf("count" to 1)), RecoveryPlanner.progress(moves("R'")))
+        assertEquals(Text("msg.recovery.plan-progress", mapOf("count" to 3)), RecoveryPlanner.progress(moves("R U R'")))
+        assertEquals(Text("msg.recovery.done", mapOf("layer" to "cross")), RecoveryPlanner.done(crossEdges))
+        val corners =
+            listOf(Color.GREEN to Color.RED, Color.RED to Color.BLUE, Color.BLUE to Color.ORANGE, Color.ORANGE to Color.GREEN)
+                .map { (a, b) -> Piece(setOf(Color.WHITE, a, b)) }
+                .toSet()
+        assertEquals(Text("msg.recovery.done", mapOf("layer" to "first_layer")), RecoveryPlanner.done(crossEdges + corners))
+        assertEquals(
+            Text("msg.recovery.done", mapOf("layer" to "other")),
+            RecoveryPlanner.done(setOf(Piece(setOf(Color.WHITE, Color.GREEN)))),
+        )
+    }
 }
