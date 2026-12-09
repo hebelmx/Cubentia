@@ -31,7 +31,7 @@
 # 2026-11-08: Epics 10 and 11 (camera recognition) deferred to v1.1. See planning-artifacts/sprint-change-proposal-2026-11-08-vision-deferral.md
 #   and planning-artifacts/post-launch/v1.1-camera-recognition.md
 generated: 10-29-2026 12:34
-last_updated: '12-07-2026 11:30'
+last_updated: '12-09-2026 10:40'
 project: RubikXplorer
 project_key: NOKEY
 tracking_system: file-system
@@ -4004,6 +4004,7 @@ action_items:
     action: "Run the Key Flow suite on an emulator before the next release tag (flows 3 and 6 rotate the Solve tab), note a TalkBack pass as owed, and describe the short-landscape Solve layout in EXPERIENCE.md through bmad-ux (low; deferred from #519 acceptance gate)"
     owner: "Dev (Amelia)"
     status: open
+    resolution: "Partly done 2026-12-08: Key Flow suite run offline on GalaxyS24FE_API36 at dff636ea before the v0.12.0 tag, flows 1, 2, 3, 6, 7, 8 and 9 pass. Still open: the TalkBack pass note and the EXPERIENCE.md short-landscape Solve layout; run Key Flow again before v1.0.0 if app code changes."
     ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
   - id: "issue-504-deferred-ghost-pixel-test-not-in-pr-ci"
     epic: 12
@@ -4292,7 +4293,8 @@ action_items:
     epic: 12
     action: "The release.yml cornerR8 emulator step has not run on GitHub; watch the instrumentation job on the next release tag or manual dispatch."
     owner: "Dev (Amelia)"
-    status: open
+    status: done
+    resolution: "Done 2026-12-09: the cornerR8 step ran on GitHub in the instrumentation job of Release pilot runs 48130235871 (v0.12.0) and 48139853003 (v0.12.1); LiteRtStickerCenterDetectorDeviceTest 4/4 passed, none skipped, both runs green. Recorded in docs/release-gates-v1.0.md gate 3."
     ref: "_bmad-output/implementation-artifacts/spec-gh-500-release-ci-follow-ups.md"
   - id: "issue-500-deferred-appshell-short-progress-waits"
     epic: 12
