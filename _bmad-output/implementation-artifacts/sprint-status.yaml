@@ -4004,7 +4004,7 @@ action_items:
     action: "Run the Key Flow suite on an emulator before the next release tag (flows 3 and 6 rotate the Solve tab), note a TalkBack pass as owed, and describe the short-landscape Solve layout in EXPERIENCE.md through bmad-ux (low; deferred from #519 acceptance gate)"
     owner: "Dev (Amelia)"
     status: open
-    resolution: "Partly done 2026-12-08: Key Flow suite run offline on GalaxyS24FE_API36 at dff636ea before the v0.12.0 tag, flows 1, 2, 3, 6, 7, 8 and 9 pass. Still open: the TalkBack pass note and the EXPERIENCE.md short-landscape Solve layout; run Key Flow again before v1.0.0 if app code changes."
+    resolution: "Partly done 2026-12-08: Key Flow suite run offline on GalaxyS24FE_API36 at dff636ea before the v0.12.0 tag, flows 1, 2, 3, 6, 7, 8 and 9 pass. EXPERIENCE.md short-landscape Solve layout done 2026-12-09 (Responsive & Platform, Solve tab free cube bullet corrected to the shipped #519/#558 code). Still open: a real TalkBack pass of the Solve tab layouts (owed, PO); run Key Flow again before v1.0.0 if app code changes."
     ref: "_bmad-output/implementation-artifacts/spec-gh-519-solve-cube-tiny-landscape.md"
   - id: "issue-504-deferred-ghost-pixel-test-not-in-pr-ci"
     epic: 12
